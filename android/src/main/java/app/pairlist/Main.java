@@ -20,7 +20,7 @@ public class Main extends Activity {
  void liveMode(boolean on){
   if(!trusted())return;
   if(!on){Live.disable(this);return;}
-  if(Sync.session(server)==null)return;
+  if(!Sync.signedIn(this,server))return;
   if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},2);return;
   }
@@ -49,7 +49,7 @@ public class Main extends Activity {
      Toast.makeText(this,tr("Enter an HTTPS origin without a path","Gib eine HTTPS-Adresse ohne Pfad ein"),Toast.LENGTH_LONG).show();
      choose();return;
     }
-    if(!server.equals(s)){synchronized(Sync.class){prefs.edit().putString("server",s).apply();Sync.clear(this);}}
+    if(!server.equals(s))Sync.changeServer(this,s);
     recreate();
    }).setNegativeButton(tr("Cancel","Abbrechen"),null).setOnDismissListener(d->{if(web==null&&prefs.getString("server","").isEmpty())finish();}).show();
  }
@@ -77,8 +77,10 @@ public class Main extends Activity {
    @JavascriptInterface public void changeServer(){runOnUiThread(()->choose());}
    @JavascriptInterface public void sync(String json){runOnUiThread(()->{
     if(!trusted())return;
-    if(Sync.session(server)==null){Sync.clear(Main.this);return;}
-    Reminder.sync(Main.this,json);Sync.refreshThrottled(Main.this);
+    if(Sync.applyFromWeb(Main.this,server,json))Sync.refreshThrottled(Main.this);
+   });}
+   @JavascriptInterface public void invalidate(){runOnUiThread(()->{
+    if(trusted())Sync.invalidate(Main.this,server);
    });}
    @JavascriptInterface public void live(boolean on){runOnUiThread(()->liveMode(on));}
    @JavascriptInterface public boolean isLive(){return prefs.getBoolean("live",false);}

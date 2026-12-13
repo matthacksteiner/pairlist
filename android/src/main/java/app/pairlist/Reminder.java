@@ -10,6 +10,12 @@ public class Reminder extends BroadcastReceiver {
   Intent i=new Intent(c,Reminder.class).setAction("app.pairlist.ALARM").putExtra("title",title).putExtra("id",id);
   return PendingIntent.getBroadcast(c,id,i,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
  }
+ static synchronized void clear(Context c){
+  sync(c,"[]");
+  NotificationManager nm=c.getSystemService(NotificationManager.class);
+  for(android.service.notification.StatusBarNotification n:nm.getActiveNotifications())
+   if("task".equals(n.getTag()))nm.cancel("task",n.getId());
+ }
  static synchronized void sync(Context c,String json){
   SharedPreferences prefs=c.getSharedPreferences("pair",0);
   AlarmManager am=c.getSystemService(AlarmManager.class);
