@@ -2,6 +2,16 @@
 
 Self-hosted tasks for two. Node 24, SQLite, plain browser JavaScript and an Android WebView with native alarms. The same server supplies both interfaces. Use the same HTTPS address on all devices.
 
+## Features
+
+- **Offline mode** with automatic re-sync, a UUID-keyed write queue and conflict detection.
+- **Instant Android push** via a foreground "Live" service, native alarms and a home-screen widget.
+- **Comments and file attachments** on shared tasks (up to 5 MiB, stored in SQLite).
+- **Calendar view**, **filters and favourites**, **dark mode**, **drag-to-reorder**, and an **activity history**.
+- Recurring tasks anchored to the original day across DST; German and English quick-input parsing.
+- Web push for browsers; a two-person permission model (shared projects, private inbox).
+- One-command Docker/Compose deploy behind Caddy, online backups and a verified recovery flow.
+
 ## Deploy on a VPS
 
 1. Point a DNS record such as tasks.example.org at the VPS. Allow TCP ports 80 and 443 and make sure they are free. Install Docker Engine with Compose. Copy the contents of the source archive onto the VPS and open its directory.
