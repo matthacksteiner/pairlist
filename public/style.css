@@ -68,7 +68,7 @@ svg {
 }
 .brand {
   font-size: 1.5333rem;
-  letter-spacing: -1px;
+  letter-spacing: -0.05em;
   margin: 0.4rem 0.4rem 2rem;
 }
 .brand b {
@@ -132,7 +132,7 @@ header {
 }
 h1 {
   font-size: 2.0667rem;
-  letter-spacing: -1px;
+  letter-spacing: -0.04em;
   overflow-wrap: anywhere;
 }
 h2 {

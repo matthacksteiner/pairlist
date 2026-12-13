@@ -403,3 +403,15 @@ As a guard against a well-intentioned "fix": `Notification.permission` *is* expo
 
 The two user-visible parser defects from the second pass are closed, with regression tests, and every open cosmetic item except `LICENSE` and the `rem`/bundle-size nits has landed. What remains are two web-push delivery gaps (T1/T2) sharing one root cause — subscription state is re-asserted only on a user action, never from the polling page that is already running — plus the still-missing `LICENSE`. 6/6 tests pass; nothing here is a data-loss or auth bug.
 
+---
+
+# Fourth pass (2026-12-13, closing the three cosmetic items)
+
+The three items left open above — `LICENSE`, CSS `px`, and the icon-bundle size — are now closed.
+
+- **`LICENSE`** — MIT, copyright Matthias Hacksteiner, added at the repo root.
+- **CSS `px` → `rem`** — the only two non-hairline `px` values (the `letter-spacing: -1px` on `.brand` and `h1`) became `-0.05em` / `-0.04em`, matching the correct typographic unit. The remaining `px` occurrences are all `1px`/`2px` hairlines — borders, outline, `outline-offset` and box-shadow insets — which are the standard exception: a `rem` hairline would scale with the root font and render visibly thicker. Left as `px` deliberately.
+- **Icon-bundle size** — no change needed. The earlier second-pass note (`512 KB`, `server.js:463-466`) described the un-pruned `lucide.min.js`, but the tree-shaken build (`scripts/build-icons.mjs`) already bundles only the 30 used icons: `public/icons.min.js` is **7 835 bytes (~7.8 KB)**, served cache-immutably as `/icons.1.91.0.js`. The size concern was already resolved by the pruning; only the review note was stale.
+
+One unrelated observation surfaced while re-reading: `public/language.js` still exists and is referenced by `index.html`, but the language switch still reloads the page (first-pass Low) — unchanged, cosmetic.
+
