@@ -1,8 +1,8 @@
 :root {
   --surface: #fff;
-  --muted: #607673;
+  --muted: #566d68;
   --ink: #203633;
-  --canvas: #f6f8f6;
+  --canvas: #f5f8f6;
   --hover: #edf3f0;
   --accent: #13685f;
 }
@@ -20,7 +20,6 @@
 body,
 dialog,
 dialog:has(#preview) footer,
-.welcome form,
 input,
 select,
 textarea {
@@ -76,6 +75,7 @@ summary,
 }
 aside {
   padding-top: 1.25rem;
+  border-right: 1px solid var(--line);
 }
 aside button {
   padding-block: 0.625rem;
@@ -88,7 +88,7 @@ aside .primary {
 }
 aside .account {
   position: sticky;
-  bottom: -1rem;
+  bottom: -1.6rem;
   background: var(--canvas);
 }
 .row .grip {
@@ -260,5 +260,132 @@ aside .account {
   }
   .filters select {
     flex: 1 1 43%;
+  }
+}
+:root:not([data-theme="dark"]) .welcome {
+  background: #f8faf6;
+}
+[data-theme="dark"] .art {
+  filter: brightness(0.72) saturate(0.82);
+}
+input,
+textarea,
+select,
+button {
+  transition:
+    background 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s,
+    opacity 0.16s;
+}
+:is(input:not([type="checkbox"]), textarea, select):focus {
+  outline: 0;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--soft);
+}
+.primary {
+  box-shadow: 0 2px 3px #0f493b14;
+}
+.primary:active {
+  transform: translateY(1px);
+}
+aside .primary {
+  min-height: 2.9rem;
+  margin-bottom: 1.2rem;
+}
+aside .active,
+aside .active:hover {
+  background: var(--soft);
+}
+aside .active small {
+  color: inherit;
+}
+aside small {
+  font-variant-numeric: tabular-nums;
+}
+aside header {
+  margin: 1rem 0 0;
+  border-top: 1px solid var(--line);
+  padding-top: 0.55rem;
+}
+aside header button {
+  margin-left: auto;
+}
+aside .account {
+  padding-block: 1.25rem;
+  font-weight: 600;
+}
+aside .account:hover {
+  background: var(--hover);
+}
+main > header {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 1.2rem;
+  margin-bottom: 0.65rem;
+}
+main > header [data-a="editProject"] {
+  color: var(--accent);
+  background: var(--soft);
+}
+main > .inline {
+  font-weight: 550;
+  padding-inline: 0.55rem;
+}
+main > [data-a="add"] svg {
+  background: var(--soft);
+  border-radius: 50%;
+  padding: 0.18rem;
+  width: 1.6rem;
+  height: 1.6rem;
+}
+.row {
+  align-items: center;
+  padding: 0.5rem 0;
+}
+.row button:last-child {
+  font-weight: 500;
+  line-height: 1.5;
+}
+.row small {
+  font-weight: 400;
+  column-gap: 0.5rem;
+}
+.row .only:not(.favorite) {
+  padding: 0.75rem 0.45rem;
+}
+.row .only:not(.favorite) svg {
+  width: 1.36rem;
+  height: 1.36rem;
+}
+.row .favorite:not(.starred) {
+  color: var(--muted);
+}
+[data-theme="dark"] .row .favorite.starred {
+  color: #ffd580;
+}
+@media (hover: hover) and (pointer: fine) {
+  .row:not(:hover, :focus-within, .dragging)
+    :is(.grip, .favorite:not(.starred)) {
+    opacity: 0;
+  }
+  .row:hover {
+    background: var(--canvas);
+  }
+  .row button:last-child:hover {
+    background: transparent;
+  }
+}
+@media (max-width: 46.25rem) {
+  aside:not(.open) {
+    visibility: hidden;
+    transition:
+      transform 0.18s,
+      visibility 0s 0.18s;
+  }
+  main > header {
+    padding-bottom: 0.8rem;
+  }
+  .row .grip {
+    padding: 0.9rem 0.35rem 0.9rem 0;
   }
 }

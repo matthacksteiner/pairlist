@@ -78,9 +78,38 @@ const esc = (v) =>
 const icon = (name) => '<i data-lucide="' + name + '"></i>';
 const btn = (a, label, i = "", c = "") =>
   `<button type="button" class="${c}" data-a="${a}" aria-label="${label.replace(/<[^>]*>/g, "").replaceAll('"', "&quot;")}">${i ? icon(i) : ""}${label}</button>`;
-const brand = '<strong class="brand"><b>✓✓</b>Pairlist</strong>';
-const landscape = `<svg class="art" viewBox="0 0 480 155" aria-hidden="true"><circle cx="326" cy="68" r="44" fill="#ffb170"/><path fill="#b3d9cf" d="M0 113Q74 37 164 83T303 94T480 56V155H0"/><path fill="#5eaba1" d="M0 70Q70 46 167 119T360 115T480 89V155H0"/><path fill="#13685f" d="M0 125Q140 160 273 111T480 122V155H0"/><path d="M133 36q11 -2 17 8q5 -11 16 -12M185 19q8 0 12 7q4 -8 12 -9" fill="none" stroke="#15463f" stroke-width="3" stroke-linecap="round"/></svg>`;
-let lastDay,
+const brand =
+  '<strong class="brand"><img src="/icon.svg" alt="">Pairlist</strong>';
+// A shared alpine shoreline for sign-in and the compact empty state.
+const landscape = `<svg class="art" viewBox="0 0 1440 340" preserveAspectRatio="none" aria-hidden="true">
+<defs>
+<path id="pine" d="M0 0l-8 22 4-2-10 20 7-3-13 22 9-4-15 24 11-4-17 26h64L15 75l11 4-15-24 9 4L7 37l7 3L4 20l4 2z"/>
+<linearGradient id="water" x2="0" y2="1"><stop stop-color="#b9ddd2"/><stop offset="1" stop-color="#76b8ae"/></linearGradient>
+</defs>
+<circle cx="1124" cy="107" r="64" fill="#ffb778"/>
+<path fill="none" stroke="#32685e" stroke-width="3" stroke-linecap="round" d="M269 67q14-3 23 9q6-14 20-16M326 35q10-2 17 7q4-11 15-12M366 82q7-2 13 5 3-8 11-9"/>
+<path fill="#c7ded4" d="M0 98L157 53 239 97 282 91 432 158 492 145 597 188 680 169 738 183 890 120 943 137 1016 90 1075 134 1173 114 1304 41 1440 81V227H0Z"/>
+<path fill="#93c5b8" d="M0 49L79 86 120 83 165 114 207 109 327 160 385 151 496 171 575 209 705 209 836 171 897 183 1030 139 1089 154 1167 143 1228 116 1250 120 1370 60 1440 71V223H0Z"/>
+<path fill="#549d93" d="M0 115Q116 101 222 165T527 218H0ZM842 218Q959 205 1053 172T1172 165Q1290 154 1440 88V220Z"/>
+<path fill="url(#water)" d="M0 218H1440V340H0Z"/>
+<path stroke="#e0f1e4" stroke-width="3" stroke-linecap="round" d="M569 231h90m102 10h199m-135 10h71m-346 22h180m-97 15h34m127 20h70M443 246h58"/>
+<path fill="#27776e" d="M0 120Q160 139 232 197T493 250L0 267ZM1440 144Q1293 145 1196 193T956 246L1440 258Z"/>
+<g fill="#155b53">
+${Array.from({ length: 72 }, (_, i) => {
+  const right = i % 2,
+    x = Math.floor(i / 2) * 10,
+    h = (1 - x / 365) * (64 + 55 * Math.sin(i * 37) ** 2);
+  const y = 191 + x * 0.29 + (right ? 20 : 0);
+  return `<use href="#pine" transform="translate(${right ? 1440 - x : x} ${y - h}) scale(${h / 100})"/>`;
+}).join("")}
+<path d="M0 180Q176 235 391 288L530 311 0 332ZM1440 185Q1240 276 914 307L1440 330Z"/>
+</g>
+<g fill="#103f3b"><path d="M0 233Q227 304 654 340H0ZM1440 247Q1242 301 927 340H1440Z"/>
+<use href="#pine" transform="translate(52 37) scale(2.5)"/><use href="#pine" transform="translate(132 131) scale(1.7)"/><use href="#pine" transform="translate(203 191) scale(1.1)"/>
+<use href="#pine" transform="translate(1386 64) scale(2.3)"/><use href="#pine" transform="translate(1307 151) scale(1.5)"/><use href="#pine" transform="translate(1252 206) scale(1)"/>
+</g></svg>`;
+let renderedOffline,
+  lastDay,
   state,
   view = "Inbox",
   query = "",
@@ -204,14 +233,14 @@ async function request(action, data = {}) {
   return result;
 }
 function auth(register = false) {
-  root.innerHTML = `<section class="welcome"><form><div>${brand}<h1>${register ? L("Create your account") : L("Welcome back")}</h1>
+  root.innerHTML = `<section class="welcome"><header>${brand}${language()}</header><form><div><h1>${register ? L("Create your account") : L("Welcome back")}</h1>
  <label>${L("Username")}<input name="name" autocomplete="username" required autofocus></label>
  <label>${L("Password")}<input name="password" type="password" minlength="10" autocomplete="${register ? "new" : "current"}-password" required></label>
  ${register ? "<label>" + L("Invitation code") + '<input name="code" required></label>' : ""}
+ ${!register ? btn("reset", tr("Passwort vergessen?", "Forgot password?")) : ""}
  <button class="primary">${register ? L("Create account") : L("Sign in")}</button>
  ${btn(register ? "login" : "register", register ? L("Already registered? Sign in") : L("Have an invitation? Create account"))}
- ${!register ? btn("reset", tr("Passwort vergessen?", "Forgot password?")) : ""}
- ${native ? btn("server", L("Change server"), "server") : ""}${language()}</div>${landscape}</form></section>`;
+ ${native ? btn("server", L("Change server"), "server") : ""}</div></form>${landscape}</section>`;
   lucide.createIcons();
   $("form").onsubmit = async (e) => {
     e.preventDefault();
@@ -252,6 +281,7 @@ function matches(t, v) {
   return t.p === (v === "Inbox" ? 0 : v);
 }
 function render() {
+  renderedOffline = offlineStatus().offline;
   if (
     prefs.scope &&
     prefs.scope !== "0" &&
@@ -271,7 +301,9 @@ function render() {
       esc(label) +
         extra +
         "<small>" +
-        (state.tasks.filter((t) => matches(t, v)).length || "") +
+        (["Activity", "Filters", "Search"].includes(v)
+          ? ""
+          : state.tasks.filter((t) => matches(t, v)).length || "") +
         "</small>",
       i,
       v === view ? "active" : "",
@@ -292,6 +324,7 @@ function render() {
  <button id="push-status" type="button" data-a="notify" hidden></button>
  ${p ? btn("section", L("Add section"), "list-plus", "inline") : ""}<article></article>${!["Search", "Completed", "Activity"].includes(view) ? btn("add", L("Add task"), "plus", "inline") : ""}</main>`;
   showPushStatus();
+  syncStatus();
   if ($("#query"))
     $("#query").oninput = (e) => {
       query = e.target.value;
@@ -373,6 +406,7 @@ async function refresh(force = false) {
   if (
     force ||
     JSON.stringify(next) !== JSON.stringify(state) ||
+    renderedOffline !== offlineStatus().offline ||
     lastDay !== today()
   ) {
     if (state && state.me.id !== next.me.id) resetAccount();
@@ -409,8 +443,7 @@ async function refresh(force = false) {
     if (focus) $("#query")?.focus();
     if (grip) focusGrip(grip);
     if (verifyPush) void checkPush();
-  }
-  syncStatus();
+  } else syncStatus();
 }
 function dialog(title, html, save, extra = "") {
   modal.innerHTML = `<form><header><h2>${title}</h2>${btn("close", L("Close"), "x", "only")}</header>${html}<footer>${extra}${save ? '<button class="primary">' + L("Save") + "</button>" : ""}</footer></form>`;
@@ -482,13 +515,24 @@ function account() {
       btn("logout", L("Sign out"), "log-out"),
   );
 }
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !modal.open && $("aside.open")) {
+    $("aside").classList.remove("open");
+    $('[data-a="menu"]').focus();
+  }
+});
 document.onclick = async (e) => {
-  const button = e.target.closest("[data-a]");
-  if (!button) {
-    if (e.target.closest("main")) $("aside").classList.remove("open");
+  if (
+    $("aside.open") &&
+    e.target.closest("main") &&
+    matchMedia("(max-width: 46.25rem)").matches
+  ) {
+    $("aside").classList.remove("open");
     return;
   }
-  const [a, s] = button.dataset.a.split(":"),
+  const button = e.target.closest("[data-a]");
+  if (!button) return;
+  const [a, s, version] = button.dataset.a.split(":"),
     id = Number(s),
     t = state?.tasks.find((x) => x.id === id);
   switch (a) {
@@ -573,7 +617,8 @@ document.onclick = async (e) => {
       render();
       break;
     case "menu":
-      $("aside").classList.toggle("open");
+      $("aside").classList.add("open");
+      $("aside .active")?.focus();
       break;
     case "go":
       view = id || s;
@@ -635,6 +680,7 @@ document.onclick = async (e) => {
       task();
       break;
     case "task":
+      if (!t) return message(L("Task unavailable"));
       task(t);
       break;
     case "new":
@@ -649,13 +695,17 @@ document.onclick = async (e) => {
       if (
         a !== "toggle" &&
         !confirm(
-          L(t ? "Delete task permanently?" : "Delete project permanently?"),
+          L(
+            a === "delete"
+              ? "Delete task permanently?"
+              : "Delete project permanently?",
+          ),
         )
       )
         return;
       const result = await api(a === "removeProject" ? "deleteProject" : a, {
         id,
-        v: t?.v,
+        v: a === "delete" ? Number(version) : t?.v,
       });
       if (result.next) message(L("Next") + " · " + formatDate(result.next));
       if (modal.open) modal.close();
@@ -827,7 +877,7 @@ function renderRows(items) {
     return `<section data-task="${t.id}" class="row pr${t.priority} ${t.done ? "done" : ""}">${(view === "Inbox" || typeof view === "number") && t.id > 0 && !offline ? '<button class="grip" aria-label="' + tr("Verschieben", "Reorder") + '">' + icon("grip-vertical") + "</button>" : ""}${btn("toggle:" + t.id, L(t.done ? "Reopen" : "Complete"), t.done ? "circle-check" : "circle", "only")}
  ${btn("favorite:" + t.id, tr("Favorit", "Favorite"), "star", "only favorite " + (t.starred ? "starred" : ""))}
  <button data-a="task:${t.id}"><span>${esc(t.title)}</span><small>
- <b class="flag">P${t.priority}</b>
+ ${t.priority < 4 ? '<b class="flag">P' + t.priority + "</b>" : ""}
  ${date ? '<em class="' + (t.due < today() ? "late" : "") + '">' + icon("calendar") + date + "</em>" : ""}
  ${reminder ? icon("bell") + reminder : ""}
  ${t.repeat ? icon("repeat") + repeatText(t) : ""}
@@ -861,7 +911,7 @@ function renderRows(items) {
     });
   } else html = roots.map(row).join("");
   $("article").innerHTML =
-    html ||
+    html.replace(/<small>\s*<\/small>/g, "") ||
     `<center>${landscape}<h3>${L(view === "Search" ? "No matching tasks" : view === "Completed" ? "No completed tasks yet" : "All clear")}</h3></center>`;
 }
 function task(t = {}) {
@@ -957,7 +1007,9 @@ function task(t = {}) {
       if (alarm && !native && window.Notification?.permission !== "granted")
         message(L("Enable reminders"));
     },
-    t.id ? btn("delete:" + t.id, L("Delete"), "trash-2", "danger") : "",
+    t.id
+      ? btn("delete:" + t.id + ":" + t.v, L("Delete"), "trash-2", "danger")
+      : "",
   );
   if (t.id > 0) void discussion(t, state.me.id, api, refresh, native);
   const form = modal.querySelector("form"),

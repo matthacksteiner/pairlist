@@ -3,7 +3,8 @@
 }
 :root {
   font:
-    0.9375rem -apple-system,
+    0.9375rem system-ui,
+    -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
@@ -69,16 +70,10 @@ svg {
 .brand {
   font-size: 1.5333rem;
   letter-spacing: -0.05em;
-  margin: 0.4rem 0.4rem 2rem;
+  margin: 0.4rem 0.7rem 2rem;
 }
-.brand b {
-  color: white;
-  background: var(--green);
-  padding: 0.2667rem 0.7333rem 0.2667rem 0.2rem;
-  border-radius: 0.7333rem;
-  letter-spacing: -0.7333rem;
-  width: 2.4rem;
-  text-align: left;
+.brand img {
+  width: 2.15rem;
 }
 aside {
   position: fixed;
@@ -124,7 +119,7 @@ footer .primary {
 }
 main {
   margin-left: 17.3333rem;
-  padding: 4.6667rem max(5vw, (100vw - 68rem)/2);
+  padding: clamp(2.5rem, 7vh, 5rem) max(5vw, (100vw - 66rem)/2);
 }
 header {
   justify-content: space-between;
@@ -202,45 +197,90 @@ center {
   color: #59706c;
 }
 center .art {
-  width: 12.6667rem;
-  border-radius: 50%;
+  width: min(20rem, 100%);
+  height: 6rem;
+  border-radius: 0 0 1rem 1rem;
 }
 .welcome {
   display: grid;
-  place-items: center;
+  grid-template-rows: auto 1fr auto;
   min-height: 100dvh;
-  background: #f3f7f5;
-  padding: 1.3333rem;
-}
-.welcome form,
-dialog {
-  width: min(29.3333rem, 100%);
-  border: none;
-  background: white;
-  border-radius: 1.3333rem;
-  box-shadow: 0 0.8rem 3.6667rem #18342d12;
   overflow: hidden;
-  padding: 0;
-  color: inherit;
 }
-.welcome form > div,
-dialog form {
-  padding: clamp(1.3333rem, 5vw, 2.5333rem);
+.welcome header {
+  margin: 0;
+  padding: clamp(1.2rem, 3vw, 2.5rem) clamp(1.25rem, 4vw, 5rem);
+}
+.welcome .brand,
+.welcome header label {
+  margin: 0;
+}
+.welcome form {
+  align-self: center;
+  justify-self: center;
+  width: min(24rem, 88vw);
+  margin: 2rem auto 1rem;
+  animation: enter 0.35s ease-out;
+}
+.welcome h1 {
+  margin-bottom: 1.8rem;
+  font-size: clamp(2rem, 4vw, 2.4rem);
+  letter-spacing: -0.05em;
+}
+.welcome input {
+  padding: 0.9rem;
+  margin-top: 0.55rem;
+}
+.welcome label {
+  margin-top: 1.35rem;
 }
 .welcome button {
   width: 100%;
   justify-content: center;
-  margin-top: 0.6667rem;
-  font-size: 0.9333rem;
-  color: var(--green);
+  margin-top: 0.6rem;
+  font-size: 0.94rem;
+}
+.welcome [data-a="reset"] {
+  width: auto;
+  margin: 0.25rem -0.5rem 0 auto;
+  padding: 0.5rem;
+  font-size: 0.87rem;
 }
 .welcome .primary {
-  margin-top: 1.6rem;
-  color: white;
-  font-size: 1.0667rem;
+  margin-top: 1.2rem;
+  min-height: 3.2rem;
+  font-size: 1.03rem;
 }
-.welcome .brand {
-  margin-left: 0;
+.welcome .art {
+  align-self: end;
+  width: max(100%, 52rem);
+  justify-self: center;
+  height: clamp(9rem, min(32vh, 24vw), 28rem);
+  margin-top: -1.5rem;
+  pointer-events: none;
+}
+@media (max-width: 46.25rem) {
+  .welcome .art {
+    width: 125%;
+    height: 9rem;
+    margin: 0;
+  }
+  .welcome header label:has(#language) {
+    font-size: 0;
+    gap: 0;
+  }
+}
+dialog {
+  width: min(29.3333rem, 100%);
+  border: none;
+  background: white;
+  border-radius: 1.15rem;
+  box-shadow: 0 1.25rem 5rem #10241f26;
+  padding: 0;
+  color: inherit;
+}
+dialog form {
+  padding: clamp(1.3333rem, 5vw, 2.2rem);
 }
 label {
   display: block;

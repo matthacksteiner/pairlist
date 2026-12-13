@@ -129,12 +129,38 @@ function apply(state, { action, target, data }, result = {}) {
       repeat: "",
       notes: "",
     };
+    const oldSection = task.section;
     Object.assign(task, fields, {
       id: result.id ?? target,
       v: result.v ?? (t?.v ?? 0) + 1,
       u: state.me.id,
     });
+    if (task.p === 0) task.section = "";
+    if (task.parent) {
+      const parent = state.tasks.find((x) => x.id === task.parent);
+      if (parent) task.section = parent.section;
+    }
+    // Match SQLite NOCASE, which folds only ASCII letters.
+    if (task.section && state.sections) {
+      const fold = (s) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
+      const existing = state.sections.find(
+        (s) => s.p === task.p && fold(s.name) === fold(task.section),
+      );
+      if (existing) task.section = existing.name;
+    }
     if (!t) state.tasks.unshift(task);
+    else if (oldSection !== task.section) {
+      // The server increments every descendant version in the same write.
+      const descendants = new Set([task.id]);
+      for (const id of descendants) {
+        for (const child of state.tasks) {
+          if (child.parent !== id || descendants.has(child.id)) continue;
+          descendants.add(child.id);
+          child.section = task.section;
+          child.v++;
+        }
+      }
+    }
     if (
       task.section &&
       task.p &&

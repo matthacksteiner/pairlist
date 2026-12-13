@@ -428,3 +428,29 @@ test("rejected recurring toggles restore the occurrence and preserve independent
     preview.tasks,
   );
 });
+
+test("offline section moves advance nested versions before later edits", async () => {
+  const app = await start();
+  const save = (data) => app.offlineApi("save", data, down);
+  const parent = await save({ p: 1, title: "Parent", section: "First" });
+  const child = await save({ p: 1, title: "Child", parent: parent.id });
+  const leaf = await save({ p: 1, title: "Leaf", parent: child.id });
+  await save({ ...parent, section: "first" });
+  await save({ ...parent, v: 2, section: "Next" });
+  const snapshot = await app.offlineApi("state", {}, down);
+  assert.deepEqual(
+    snapshot.tasks.slice(0, 2).map((t) => [t.section, t.v]),
+    [
+      ["Next", 2],
+      ["Next", 2],
+    ],
+  );
+  await save({ ...leaf, v: 2, title: "Edited" });
+  const sent = [];
+  await app.offlineApi("state", {}, async (action, data) => {
+    if (action === "state") return state();
+    sent.push(data);
+    return { id: data.id || sent.length, v: (data.v || 0) + 1 };
+  });
+  assert.equal(sent.at(-1).v, 2);
+});

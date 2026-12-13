@@ -157,6 +157,7 @@ test("private inbox, partner editing, conflicts and revocation", async (t) => {
   assert.equal((await b("alarms"))[0].title, "Milk");
   assert.equal((await a("alarms")).length, 1);
   await a("toggle", tasks[0], 409);
+  await a("delete", tasks[0], 409);
   await a("toggle", { id: 2, v: 2 });
   assert.equal((await b("state")).tasks[0].done, 1);
   await a("project", { id: 1, name: "Home", guest: "" });
