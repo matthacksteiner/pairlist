@@ -1,0 +1,12 @@
+services:
+  app:
+    healthcheck:
+      interval: 2s
+  backup:
+    environment:
+      KEEP: "2"
+    healthcheck:
+      interval: 2s
+networks:
+  default:
+    internal: true

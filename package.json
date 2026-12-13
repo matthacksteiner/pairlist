@@ -1,0 +1,23 @@
+{
+  "name": "pairlist",
+  "private": true,
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "dev": "INSECURE=1 node server.js",
+    "check": "prettier --check \"*.js\" public package.json compose.yaml && node --test"
+  },
+  "dependencies": {
+    "@js-temporal/polyfill": "^0.5.1",
+    "lucide": "^1.91.0",
+    "web-push": "^4.0.0"
+  },
+  "devDependencies": {
+    "prettier": "3.10.2"
+  }
+}

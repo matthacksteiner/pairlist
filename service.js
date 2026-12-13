@@ -1,0 +1,205 @@
+import { randomUUID } from "node:crypto";
+
+// Only wake a user's own connections and those of affected project members.
+export function setup({ db, run, one, all, check, str }) {
+  db.exec(`
+ CREATE TABLE IF NOT EXISTS recoveries(u INTEGER PRIMARY KEY,digest TEXT,expires INTEGER);
+ CREATE TABLE IF NOT EXISTS operations(u INTEGER,op TEXT,result TEXT,created INTEGER,PRIMARY KEY(u,op));
+ CREATE TABLE IF NOT EXISTS favorites(u INTEGER,task INTEGER REFERENCES tasks(id) ON DELETE CASCADE,PRIMARY KEY(u,task));
+ CREATE TABLE IF NOT EXISTS positions(u INTEGER,task INTEGER REFERENCES tasks(id) ON DELETE CASCADE,pos INTEGER,PRIMARY KEY(u,task));
+ CREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY AUTOINCREMENT,task INTEGER REFERENCES tasks(id) ON DELETE CASCADE,u INTEGER,body TEXT,created INTEGER);
+ CREATE TABLE IF NOT EXISTS attachments(id INTEGER PRIMARY KEY AUTOINCREMENT,task INTEGER REFERENCES tasks(id) ON DELETE CASCADE,u INTEGER,name TEXT,data BLOB,created INTEGER);
+ CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY AUTOINCREMENT,u INTEGER,p INTEGER,actor TEXT,action TEXT,task INTEGER,title TEXT,created INTEGER);
+ CREATE INDEX IF NOT EXISTS history_project ON history(p,u,id);
+ CREATE INDEX IF NOT EXISTS task_comments ON comments(task);
+ CREATE INDEX IF NOT EXISTS task_files ON attachments(task);
+ CREATE TRIGGER IF NOT EXISTS project_cleanup AFTER DELETE ON projects BEGIN DELETE FROM history WHERE p=OLD.id;END;
+ `);
+  const cursors = new Map(),
+    listeners = new Map();
+  function cursor(u) {
+    if (!cursors.has(u)) cursors.set(u, randomUUID());
+    return cursors.get(u);
+  }
+  function notify(...ids) {
+    for (const u of new Set(ids.filter(Boolean))) {
+      cursors.set(u, randomUUID());
+      for (const finish of listeners.get(u) || []) finish();
+    }
+  }
+  function wait(u, previous, res) {
+    if (previous !== cursor(u)) return { cursor: cursor(u) };
+    const group = listeners.get(u) || new Set();
+    check(group.size < 12, "Try again in a minute", 429);
+    listeners.set(u, group);
+    return new Promise((resolve) => {
+      const timer = setTimeout(finish, 25000);
+      function finish() {
+        group.delete(finish);
+        clearTimeout(timer);
+        res.off("close", finish);
+        resolve({ cursor: cursor(u) });
+      }
+      group.add(finish);
+      res.once("close", finish);
+    });
+  }
+  const visible =
+    "((t.p=0 AND t.u=?) OR t.p IN (SELECT id FROM projects WHERE owner=? OR partner=?))";
+  function tasks(u) {
+    return all(
+      `SELECT t.*,f.task IS NOT NULL AS starred,r.pos,
+ (SELECT count(*) FROM comments WHERE task=t.id) commentCount,
+ (SELECT count(*) FROM attachments WHERE task=t.id) fileCount
+ FROM tasks t LEFT JOIN favorites f ON f.task=t.id AND f.u=?
+ LEFT JOIN positions r ON r.task=t.id AND r.u=?
+ WHERE ${visible} ORDER BY t.id DESC`,
+      u,
+      u,
+      u,
+      u,
+      u,
+    );
+  }
+  function widget(u) {
+    return all(
+      `SELECT id,title,due FROM tasks t WHERE done=0 AND assigned IN (0,?) AND ${visible}
+ ORDER BY due='',due,priority,id DESC LIMIT 20`,
+      u,
+      u,
+      u,
+      u,
+    );
+  }
+  function activity(u) {
+    return all(
+      "SELECT * FROM history WHERE (p=0 AND u=?) OR p IN (SELECT id FROM projects WHERE owner=? OR partner=?) ORDER BY id DESC LIMIT 150",
+      u,
+      u,
+      u,
+    );
+  }
+  function record(me, t, action) {
+    run(
+      "INSERT INTO history(u,p,actor,action,task,title,created) VALUES(?,?,?,?,?,?,?)",
+      me.id,
+      t.p,
+      me.name,
+      action,
+      t.id,
+      t.title,
+      Date.now(),
+    );
+    const project = one("SELECT owner,partner FROM projects WHERE id=?", t.p);
+    notify(me.id, project?.owner, project?.partner);
+  }
+  function handle(me, b) {
+    const u = me.id,
+      a = b.action;
+    const get = (id) => {
+      const task = one(
+        "SELECT * FROM tasks t WHERE t.id=? AND " + visible,
+        id,
+        u,
+        u,
+        u,
+      );
+      check(task, "Task unavailable", 403);
+      return task;
+    };
+    if (a === "order") {
+      check(
+        Array.isArray(b.ids) &&
+          b.ids.length > 0 &&
+          b.ids.length <= 3000 &&
+          new Set(b.ids).size === b.ids.length,
+      );
+      const first = get(b.ids[0]);
+      for (const id of b.ids) {
+        const t = get(id);
+        check(
+          t.parent === first.parent &&
+            t.p === first.p &&
+            t.section === first.section,
+        );
+      }
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        b.ids.forEach((id, pos) =>
+          run("INSERT OR REPLACE INTO positions VALUES(?,?,?)", u, id, pos),
+        );
+        db.exec("COMMIT");
+      } catch (e) {
+        db.exec("ROLLBACK");
+        throw e;
+      }
+      return {};
+    }
+    const t = get(b.id);
+    if (a === "favorite") {
+      if (b.enabled)
+        run("INSERT OR IGNORE INTO favorites VALUES(?,?)", u, t.id);
+      else run("DELETE FROM favorites WHERE u=? AND task=?", u, t.id);
+      return {};
+    }
+    if (a === "details") {
+      return {
+        comments: all(
+          "SELECT c.*,users.name author FROM comments c JOIN users ON c.u=users.id WHERE task=? ORDER BY c.id",
+          t.id,
+        ),
+        files: all(
+          "SELECT a.id,a.u,a.name,a.created,length(a.data) size,users.name author FROM attachments a JOIN users ON a.u=users.id WHERE task=? ORDER BY a.id",
+          t.id,
+        ),
+      };
+    }
+    if (a === "comment")
+      run(
+        "INSERT INTO comments(task,u,body,created) VALUES(?,?,?,?)",
+        t.id,
+        u,
+        str(b.body, 4000),
+        Date.now(),
+      );
+    else if (a === "upload") {
+      const data = Buffer.from(str(b.data, 7000000), "base64");
+      check(data.length && data.length <= 5 * 1024 * 1024);
+      const name = str(b.name, 200).replace(/[\\/\x00-\x1f]/g, "_");
+      run(
+        "INSERT INTO attachments(task,u,name,data,created) VALUES(?,?,?,?,?)",
+        t.id,
+        u,
+        name,
+        data,
+        Date.now(),
+      );
+    } else if (a === "download") {
+      const file = one(
+        "SELECT name,data FROM attachments WHERE id=? AND task=?",
+        b.item,
+        t.id,
+      );
+      check(file, "File unavailable", 404);
+      return {
+        name: file.name,
+        data: Buffer.from(file.data).toString("base64"),
+      };
+    } else if (a === "removeFile" || a === "removeComment") {
+      const table = a === "removeFile" ? "attachments" : "comments";
+      check(
+        run(
+          "DELETE FROM " + table + " WHERE task=? AND id=? AND u=?",
+          t.id,
+          b.item,
+          u,
+        ).changes,
+        "Owner only",
+        403,
+      );
+    } else check(false);
+    record(me, t, a);
+    return {};
+  }
+  return { wait, notify, tasks, widget, activity, record, handle };
+}

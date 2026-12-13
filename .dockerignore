@@ -1,0 +1,10 @@
+*
+!package.json
+!pnpm-lock.yaml
+!server.js
+!public
+!public/**
+!recurrence.js
+
+!service.js
+!ops/backup.mjs

@@ -1,0 +1,264 @@
+:root {
+  --surface: #fff;
+  --muted: #607673;
+  --ink: #203633;
+  --canvas: #f6f8f6;
+  --hover: #edf3f0;
+  --accent: #13685f;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #182220;
+  --canvas: #111a19;
+  --ink: #ebf4f0;
+  --muted: #a9c1b9;
+  --line: #334642;
+  --soft: #254943;
+  --hover: #243733;
+  --accent: #84dac7;
+}
+body,
+dialog,
+dialog:has(#preview) footer,
+.welcome form,
+input,
+select,
+textarea {
+  background: var(--surface);
+  color: var(--ink);
+}
+aside,
+.welcome,
+input:disabled,
+select:disabled {
+  background: var(--canvas);
+}
+button:hover {
+  background: var(--hover);
+}
+small,
+em,
+.syntax,
+.literal,
+center,
+aside header,
+.welcome label:has(#language) {
+  color: var(--muted);
+}
+.inline,
+.active,
+summary,
+.welcome button:not(.primary),
+#preview span,
+#discussion label {
+  color: var(--accent);
+}
+[data-theme="dark"] :is(input, textarea, select) {
+  border-color: var(--line);
+}
+[data-theme="dark"] .pr1 {
+  --priority: #ff938e;
+}
+[data-theme="dark"] .pr2 {
+  --priority: #ffbc74;
+}
+[data-theme="dark"] .pr3 {
+  --priority: #92baff;
+}
+[data-theme="dark"] .pr4 {
+  --priority: #acc1bb;
+}
+[data-theme="dark"] .row .only {
+  color: var(--priority);
+}
+[data-theme="dark"] :is(.late, .danger) {
+  color: #ff938e;
+}
+aside {
+  padding-top: 1.25rem;
+}
+aside button {
+  padding-block: 0.625rem;
+}
+aside .brand {
+  margin-bottom: 1.25rem;
+}
+aside .primary {
+  margin-bottom: 0.75rem;
+}
+aside .account {
+  position: sticky;
+  bottom: -1rem;
+  background: var(--canvas);
+}
+.row .grip {
+  touch-action: none;
+  cursor: grab;
+  color: var(--muted);
+  padding: 0.8125rem 0.3rem 0.8125rem 0;
+  opacity: 0.65;
+}
+.grip svg {
+  width: 1rem;
+}
+.row .favorite {
+  order: 3;
+  align-self: center;
+  color: var(--muted);
+  padding: 0.75rem 0.4rem;
+}
+.row .favorite.starred {
+  color: #c38118;
+}
+.starred svg {
+  fill: #ffd580;
+}
+.row.dragging {
+  background: var(--soft);
+}
+.drop-before {
+  box-shadow: inset 0 2px var(--accent);
+}
+.drop-after {
+  box-shadow: inset 0 -2px var(--accent);
+}
+.calendar {
+  border-block: 1px solid var(--line);
+  padding: 0.75rem 0;
+}
+.calendar header {
+  margin: 0 0 0.4rem;
+  gap: 0.3rem;
+}
+.calendar strong {
+  margin-right: auto;
+  font-size: 1.1rem;
+}
+.calendar header button {
+  color: var(--accent);
+  font-weight: 550;
+  padding: 0.5rem 0.65rem;
+}
+.calendar header button:nth-last-child(-n + 2) {
+  font-size: 1.5rem;
+}
+.calendar > div {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.15rem;
+}
+.calendar small {
+  justify-content: center;
+  padding: 0.3rem 0;
+}
+.calendar div button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  padding: 0.4rem 0 0.2rem;
+}
+.calendar div button small {
+  color: var(--accent);
+  min-height: 1rem;
+  padding: 0;
+  font-weight: 650;
+}
+.calendar .outside {
+  opacity: 0.55;
+}
+.calendar .now {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.calendar .picked {
+  background: var(--green);
+  color: white;
+  opacity: 1;
+}
+.calendar div .picked small {
+  color: white;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.filters select {
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  font-size: 0.95rem;
+  background: var(--canvas);
+  padding: 0.625rem;
+}
+.filters button {
+  color: var(--accent);
+}
+.event {
+  display: grid;
+  border-radius: 0;
+  gap: 0.4rem;
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+  padding: 1rem 0.25rem;
+}
+.event:disabled {
+  opacity: 0.8;
+  cursor: default;
+}
+#discussion {
+  margin-top: 1rem;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#discussion h3 {
+  margin: 1rem 0 0.5rem;
+  font-size: 1rem;
+}
+#discussion section,
+#discussion > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.4rem 0;
+}
+#discussion p {
+  white-space: pre-wrap;
+  margin: 0.3rem 0;
+}
+#discussion > div button {
+  background: var(--soft);
+  color: var(--accent);
+}
+#discussion > div label {
+  margin: 0;
+  cursor: pointer;
+}
+#discussion textarea {
+  min-height: 4rem;
+}
+#sync-status {
+  background: var(--soft);
+  color: var(--accent);
+  width: 100%;
+  margin-bottom: 0.75rem;
+}
+@media (max-width: 46.25rem) {
+  aside {
+    width: min(85vw, 20rem);
+  }
+  main {
+    padding-block: 1rem 3rem;
+  }
+  .calendar strong {
+    font-size: 1rem;
+  }
+  .calendar header button {
+    padding: 0.35rem;
+  }
+  .filters select {
+    flex: 1 1 43%;
+  }
+}

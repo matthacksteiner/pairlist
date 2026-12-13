@@ -1,0 +1,14 @@
+services:
+  recover:
+    build:
+      context: .
+      target: backup
+    network_mode: none
+    command: ["node", "ops/backup.mjs", "restore"]
+    volumes:
+      - tasks:/data
+      - source:/backups:ro
+volumes:
+  source:
+    external: true
+    name: ${SOURCE_VOLUME:?Set SOURCE_VOLUME to the old backup volume}

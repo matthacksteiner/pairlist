@@ -1,0 +1,321 @@
+// One atomic snapshot + outbox per account. Never persist authentication requests.
+const prefix = "pairlist:offline:1:";
+const active = prefix + "active";
+const key = (id) => prefix + id;
+const read = (name) => JSON.parse(localStorage.getItem(name));
+const current = () => read(active);
+let session;
+let generation = 0;
+let disconnected = false;
+let tail = Promise.resolve();
+
+function uuid() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  // Local HTTP development WebViews expose getRandomValues only.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  return Array.from(
+    bytes,
+    (b, i) =>
+      ([4, 6, 8, 10].includes(i) ? "-" : "") + b.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+function outdated() {
+  return Object.assign(new Error("Sign in again"), { status: 401 });
+}
+
+function checkSession(token) {
+  if (current()?.token !== token) throw outdated();
+}
+
+function detach() {
+  generation++;
+  localStorage.removeItem(active);
+  session = null;
+  disconnected = false;
+}
+
+export function forgetOffline() {
+  const account = current();
+  if (session !== undefined && session?.token !== account?.token) return;
+  if (account) localStorage.removeItem(key(account.id));
+  detach();
+}
+
+export function offlineStatus() {
+  const account = current();
+  const record =
+    account && session?.token === account.token && read(key(account.id));
+  return {
+    pending: record?.queue.length || 0,
+    offline: disconnected,
+    conflict: record?.conflict || null,
+  };
+}
+
+// Web Locks serialize read/modify/write across windows. Also serialize in older WebViews.
+function serialize(fn) {
+  const run = () =>
+    globalThis.navigator?.locks?.request
+      ? navigator.locks.request(prefix, fn)
+      : fn();
+  const result = tail.then(run);
+  tail = result.catch(() => {});
+  return result;
+}
+
+function persist(record) {
+  checkSession(session?.token);
+  if (record.base.me.id !== session?.id) throw outdated();
+  writeRecord(record);
+}
+
+function writeRecord(record) {
+  localStorage.setItem(key(record.base.me.id), JSON.stringify(record));
+}
+
+function independentQueue([head, ...remaining]) {
+  const blocked = new Set([head.target]);
+  // Subsequent versions of this task depend on the discarded write. A child
+  // referencing a discarded local parent cannot be uploaded independently.
+  return remaining.filter(({ target, data }) => {
+    if (!blocked.has(target) && !(data.parent < 0 && blocked.has(data.parent)))
+      return true;
+    blocked.add(target);
+    return false;
+  });
+}
+
+function discard(record) {
+  record.queue = independentQueue(record.queue);
+  record.conflict = null;
+}
+
+export function resolveOffline() {
+  return serialize(() => {
+    if (!session) return;
+    checkSession(session.token);
+    const record = read(key(session.id));
+    if (record?.conflict) {
+      discard(record);
+      persist(record);
+    }
+  });
+}
+
+function apply(state, { action, target, data }, result = {}) {
+  const t = state.tasks.find((x) => x.id === target);
+  if (action === "delete") {
+    state.tasks = state.tasks.filter((x) => x.id !== target);
+    if (state.notices)
+      state.notices = state.notices.filter((n) => n.task !== target);
+  } else if (action === "toggle") {
+    if (!t) return;
+    if (result.next) {
+      t.due = result.next;
+      t.done = 0;
+      if (result.nextAlarm !== undefined) t.alarm = result.nextAlarm;
+    } else t.done = Number(!t.done);
+    t.v = result.v ?? t.v + 1;
+  } else {
+    const { op, accountId, ...fields } = data;
+    const task = t || {
+      done: 0,
+      parent: 0,
+      section: "",
+      labels: "",
+      repeat: "",
+      notes: "",
+    };
+    Object.assign(task, fields, {
+      id: result.id ?? target,
+      v: result.v ?? (t?.v ?? 0) + 1,
+      u: state.me.id,
+    });
+    if (!t) state.tasks.unshift(task);
+    if (
+      task.section &&
+      task.p &&
+      state.sections &&
+      !state.sections.some((s) => s.p === task.p && s.name === task.section)
+    )
+      state.sections.push({ p: task.p, name: task.section });
+  }
+}
+
+function preview(record) {
+  const state = structuredClone(record.base);
+  const queue = record.conflict ? independentQueue(record.queue) : record.queue;
+  for (const entry of queue) apply(state, entry);
+  return state;
+}
+
+function enqueue(record, action, data) {
+  if (record.conflict) throw Error(record.conflict);
+  const state = preview(record);
+  const create = action === "save" && !data.id;
+  const task = state.tasks.find((x) => x.id === data.id);
+  if (!create && (!task || task.v !== data.v))
+    throw Object.assign(
+      Error("Task changed. Reopen it to see the latest version."),
+      { status: 409 },
+    );
+  if (action === "delete" && state.tasks.some((x) => x.parent === data.id))
+    throw Error("Move or delete subtasks first");
+  const target = create ? record.next-- : data.id;
+  const entry = {
+    action,
+    target,
+    created: Date.now(),
+    data: { ...data, op: uuid(), accountId: state.me.id },
+  };
+  record.queue.push(entry);
+  persist(record);
+  return { id: target, v: (task?.v ?? 0) + 1 };
+}
+
+async function flush(record, request, direct = false) {
+  const token = session.token;
+  let result;
+  while (record.queue.length && !record.conflict) {
+    const entry = record.queue[0];
+    // The server trims operation receipts after 90 days. Never automatically
+    // retry beyond that window, even if the previous response was lost.
+    if (Date.now() - entry.created >= 89 * 86400000) {
+      record.conflict =
+        "Retry expired. Check the server copy before recreating this task.";
+      persist(record);
+      return;
+    }
+    try {
+      result = await request(entry.action, { ...entry.data });
+    } catch (error) {
+      checkSession(token);
+      const status = error.status;
+      if (status === 409 && error.message === "Sign in again") throw outdated();
+      if (status === 401 || error instanceof TypeError) throw error;
+      if (status >= 400 && status < 500 && ![408, 425, 429].includes(status)) {
+        disconnected = false;
+        if (direct) {
+          discard(record);
+          persist(record);
+          throw error;
+        }
+        record.conflict = error.message || "Sync conflict";
+        persist(record);
+        return;
+      }
+      // Ambiguous failures keep the same UUID for the next refresh.
+      disconnected = true;
+      return;
+    }
+    checkSession(token);
+    disconnected = false;
+    record.queue.shift();
+    apply(record.base, entry, result);
+    if (entry.action === "save" && !entry.data.id) {
+      for (const next of record.queue) {
+        if (next.target === entry.target)
+          next.target = next.data.id = result.id;
+        if (next.data.parent === entry.target) next.data.parent = result.id;
+      }
+    }
+    persist(record);
+  }
+  return result;
+}
+
+async function refresh(data, request) {
+  const version = generation;
+  const before = current();
+  if (session === undefined && before) session = before;
+  let record = before && read(key(before.id));
+  if (session && session.token !== before?.token) throw outdated();
+  try {
+    let state = await request("state", data);
+    if (version !== generation) throw outdated();
+    checkSession(before?.token);
+    disconnected = false;
+    const id = state.me.id;
+    if (before?.id !== id) {
+      // Only a successful state response can unlock another account's queue.
+      record = read(key(id));
+      const nextSession = { id, token: uuid() };
+      if (!record) writeRecord({ base: state, queue: [], next: -1 });
+      localStorage.setItem(active, JSON.stringify(nextSession));
+      session = nextSession;
+      if (!record) return structuredClone(state);
+    } else session = before;
+    record ??= { base: state, queue: [], next: -1 };
+    if (record.queue.length && !record.conflict) {
+      await flush(record, request);
+      if (version !== generation) throw outdated();
+      checkSession(session.token);
+      if (disconnected && !record.conflict) return preview(record);
+      state = await request("state", data);
+      if (version !== generation) throw outdated();
+      checkSession(session.token);
+      if (state.me.id !== id) throw outdated();
+    }
+    record.base = state;
+    persist(record);
+    return preview(record);
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    disconnected = true;
+    if (version !== generation) throw outdated();
+    if (!record || !session) throw error;
+    checkSession(session.token);
+    return preview(record);
+  }
+}
+
+export async function offlineApi(action, data = {}, request) {
+  const caller = session;
+  const version = generation;
+  const auth = ["login", "register", "reset"].includes(action);
+  const authToken = auth ? current()?.token : undefined;
+  return serialize(async () => {
+    if (version !== generation || (caller && caller.token !== session?.token))
+      throw outdated();
+    if (auth) {
+      const token = current()?.token;
+      if (
+        token !== authToken ||
+        (token && caller !== undefined && caller?.token !== token)
+      )
+        throw outdated();
+      detach();
+      return request(action, data);
+    }
+    if (session !== undefined && session?.token !== current()?.token)
+      throw outdated();
+    try {
+      if (action === "state") return await refresh(data, request);
+      if (["save", "delete", "toggle"].includes(action)) {
+        if (!session) throw outdated();
+        const record = read(key(session.id));
+        const pending = record.queue.length;
+        const local = enqueue(record, action, data);
+        if (pending) return local;
+        try {
+          return (await flush(record, request, true)) ?? local;
+        } catch (error) {
+          if (!(error instanceof TypeError)) throw error;
+          if (!session) throw outdated();
+          checkSession(session.token);
+          disconnected = true;
+          return local;
+        }
+      }
+      const result = await request(action, data);
+      if (action === "logout") forgetOffline();
+      return result;
+    } catch (error) {
+      if (error.status === 401 && session?.token === current()?.token) detach();
+      throw error;
+    }
+  });
+}

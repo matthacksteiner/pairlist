@@ -1,0 +1,55 @@
+services:
+  app:
+    build: .
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3847/').then(r=>process.exit(r.ok?0:1))",
+        ]
+      interval: 10s
+      start_period: 15s
+      timeout: 5s
+    restart: unless-stopped
+    volumes:
+      - tasks:/data
+    environment:
+      TRUST_PROXY: "1"
+      CONTACT: https://${DOMAIN:?Set DOMAIN}
+  backup:
+    build:
+      context: .
+      target: backup
+    depends_on:
+      app:
+        condition: service_healthy
+    network_mode: none
+    restart: unless-stopped
+    volumes:
+      - tasks:/data:ro
+      - backups:/backups
+    environment:
+      KEEP: "${BACKUP_KEEP:-14}"
+      HOURS: "${BACKUP_HOURS:-24}"
+    healthcheck:
+      test: ["CMD", "node", "ops/backup.mjs", "health"]
+      interval: 1m
+      start_period: 2m
+      timeout: 10s
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN} --to app:3847
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - certificates:/data
+      - config:/config
+volumes:
+  tasks:
+  backups:
+  certificates:
+  config:

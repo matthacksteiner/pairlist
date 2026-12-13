@@ -1,0 +1,786 @@
+import { setup } from "./service.js";
+import { promisify } from "node:util";
+import { isIP } from "node:net";
+import { nextOccurrence } from "./recurrence.js";
+import { DatabaseSync } from "node:sqlite";
+import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
+import { createServer } from "node:http";
+import { mkdirSync, readFileSync } from "node:fs";
+import * as push from "web-push";
+const derive = promisify(scrypt);
+const secure =
+  process.env.INSECURE !== "1" ||
+  (process.env.HOST || "127.0.0.1") !== "127.0.0.1";
+const cost = 17;
+const dir = process.env.DATA || "data";
+mkdirSync(dir, { recursive: true, mode: 0o700 });
+const db = new DatabaseSync(dir + "/pair.db");
+const run = (q, ...a) => db.prepare(q).run(...a),
+  one = (q, ...a) => db.prepare(q).get(...a),
+  all = (q, ...a) => db.prepare(q).all(...a);
+const token = () => randomBytes(24).toString("hex"),
+  hash = (s) => createHash("sha256").update(s).digest("hex");
+db.exec(`
+PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE COLLATE NOCASE,salt TEXT,pw BLOB);
+CREATE TABLE IF NOT EXISTS sessions(key TEXT PRIMARY KEY,u INTEGER,expires INTEGER);
+CREATE TABLE IF NOT EXISTS invites(key TEXT PRIMARY KEY,expires INTEGER);
+CREATE TABLE IF NOT EXISTS projects(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT,owner INTEGER,partner INTEGER);
+CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT,notes TEXT,p INTEGER,u INTEGER,due TEXT,alarm INTEGER,priority INTEGER,assigned INTEGER,done INTEGER DEFAULT 0,sent INTEGER DEFAULT 0,v INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS devices(endpoint TEXT PRIMARY KEY,u INTEGER,sub TEXT,s TEXT);
+CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
+for (const [field, type] of Object.entries({
+  repeat: "TEXT DEFAULT ''",
+  zone: "TEXT DEFAULT 'UTC'",
+  anchor: "INTEGER DEFAULT 1",
+  interval: "INTEGER DEFAULT 1",
+  fromDone: "INTEGER DEFAULT 0",
+  parent: "INTEGER DEFAULT 0",
+  section: "TEXT DEFAULT ''",
+  labels: "TEXT DEFAULT ''",
+})) {
+  if (
+    !one("SELECT name FROM pragma_table_info(?) WHERE name=?", "tasks", field)
+  )
+    db.exec("ALTER TABLE tasks ADD COLUMN " + field + " " + type);
+}
+db.exec(
+  "CREATE TABLE IF NOT EXISTS sections(p INTEGER,name TEXT COLLATE NOCASE,UNIQUE(p,name))",
+);
+db.exec(
+  "CREATE TABLE IF NOT EXISTS notices(id INTEGER PRIMARY KEY AUTOINCREMENT,task INTEGER UNIQUE,u INTEGER,actor TEXT)",
+);
+if (!one("SELECT name FROM pragma_table_info('users') WHERE name='logN'"))
+  db.exec("ALTER TABLE users ADD COLUMN logN INTEGER DEFAULT 14");
+db.exec(
+  "CREATE TRIGGER IF NOT EXISTS remove_notice AFTER DELETE ON tasks BEGIN DELETE FROM notices WHERE task=OLD.id; END;",
+);
+const service = setup({ db, run, one, all, check, str });
+function sendPush(users, payload) {
+  for (const d of all(
+    "SELECT * FROM devices JOIN sessions ON s=key WHERE expires>?",
+    Date.now(),
+  )) {
+    if (users.includes(d.u))
+      push
+        .sendNotification(JSON.parse(d.sub), JSON.stringify(payload), {
+          TTL: 3600,
+        })
+        .catch((e) => {
+          console.warn(
+            JSON.stringify({ event: "push_error", status: e.statusCode || 0 }),
+          );
+          if ([404, 410].includes(e.statusCode))
+            run("DELETE FROM devices WHERE endpoint=?", d.endpoint);
+        });
+  }
+}
+function invite() {
+  const code = token();
+  run("INSERT INTO invites VALUES(?,?)", hash(code), Date.now() + 86400000);
+  return code;
+}
+if (process.argv[2] === "invite") {
+  console.log(invite());
+  db.close();
+  process.exit();
+}
+if (process.argv[2] === "recover") {
+  const user = one(
+    "SELECT id FROM users WHERE name=?",
+    str(process.argv[3], 32),
+  );
+  check(user, "User unavailable");
+  const code = token();
+  run(
+    "INSERT OR REPLACE INTO recoveries VALUES(?,?,?)",
+    user.id,
+    hash(code),
+    Date.now() + 900000,
+  );
+  console.log(code);
+  db.close();
+  process.exit();
+}
+if (!one("SELECT * FROM keys")) {
+  const k = push.generateVAPIDKeys();
+  run("INSERT INTO keys VALUES(?,?)", k.publicKey, k.privateKey);
+}
+const { pub, priv } = one("SELECT * FROM keys");
+push.setVapidDetails(
+  process.env.CONTACT || "mailto:admin@example.org",
+  pub,
+  priv,
+);
+function check(ok, message = "Invalid request", status = 400) {
+  if (!ok) throw Object.assign(new Error(message), { status });
+}
+function str(s, max = 100) {
+  check(typeof s === "string" && s.trim() && s.length <= max);
+  return s.trim();
+}
+const limits = new Map();
+function cleanup() {
+  const now = Date.now();
+  for (const [key, value] of limits) if (value.until <= now) limits.delete(key);
+  run("DELETE FROM recoveries WHERE expires<=?", now);
+  run("DELETE FROM history WHERE created<?", now - 180 * 86400000);
+  run("DELETE FROM operations WHERE created<?", now - 90 * 86400000);
+  run("DELETE FROM sessions WHERE expires<=?", now);
+  run("DELETE FROM invites WHERE expires<=?", now);
+  run("DELETE FROM devices WHERE s NOT IN (SELECT key FROM sessions)");
+  run(
+    "DELETE FROM notices WHERE NOT EXISTS (SELECT 1 FROM tasks WHERE tasks.id=notices.task AND tasks.assigned=notices.u)",
+  );
+}
+cleanup();
+setInterval(cleanup, 3600000).unref();
+function bucket(key) {
+  let b = limits.get(key);
+  if (!b || b.until <= Date.now()) {
+    b = { count: 0, until: Date.now() + 60000 };
+    limits.set(key, b);
+  }
+  return b;
+}
+let hashing = 0;
+async function api(b, key, res, ip) {
+  const a = b.action,
+    now = Date.now();
+  if (a === "login" || a === "register" || a === "reset") {
+    const source = bucket("ip:" + ip);
+    check(++source.count <= 30, "Try again in a minute", 429);
+    const name = str(b.name, 32);
+    check(
+      /^[A-Za-z0-9._-]{2,32}$/.test(name),
+      "Use 2–32 letters, numbers, dots, underscores or dashes",
+    );
+    check(
+      typeof b.password === "string" &&
+        b.password.length >= 10 &&
+        b.password.length <= 200,
+      "Use 10–200 characters for your password",
+    );
+    const account = bucket("user:" + name.toLowerCase());
+    check(account.count < 3 && hashing < 2, "Try again in a minute", 429);
+    const register = a === "register";
+    const code = register ? hash(str(b.code)) : null;
+    if (register)
+      check(
+        one("SELECT key FROM invites WHERE key=? AND expires>?", code, now),
+        "Invalid or expired invitation",
+      );
+    let user = one("SELECT * FROM users WHERE name=?", name);
+    if (register) check(!user, "Username taken");
+    const reset = a === "reset";
+    const digest = reset ? hash(str(b.code)) : null;
+    if (reset)
+      check(
+        user &&
+          one(
+            "SELECT 1 FROM recoveries WHERE u=? AND digest=? AND expires>?",
+            user.id,
+            digest,
+            now,
+          ),
+        "Invalid recovery code",
+      );
+    const salt = reset ? token() : (user?.salt ?? token());
+    const compute = (logN) =>
+      derive(b.password, salt, 64, {
+        N: 2 ** logN,
+        r: 8,
+        p: 1,
+        maxmem: 192 * 1024 * 1024,
+      });
+    hashing++;
+    account.count++;
+    try {
+      const pw = await compute(reset ? cost : (user?.logN ?? cost));
+      if (reset) {
+        db.exec("BEGIN IMMEDIATE");
+        try {
+          check(
+            run(
+              "DELETE FROM recoveries WHERE u=? AND digest=? AND expires>?",
+              user.id,
+              digest,
+              Date.now(),
+            ).changes === 1,
+            "Invalid recovery code",
+          );
+          run(
+            "UPDATE users SET salt=?,pw=?,logN=? WHERE id=?",
+            salt,
+            pw,
+            cost,
+            user.id,
+          );
+          run("DELETE FROM devices WHERE u=?", user.id);
+          run("DELETE FROM sessions WHERE u=?", user.id);
+          db.exec("COMMIT");
+          service.notify(user.id);
+        } catch (e) {
+          db.exec("ROLLBACK");
+          throw e;
+        }
+      } else if (register) {
+        // Recheck the invitation and username after yielding to the hash worker.
+        db.exec("BEGIN IMMEDIATE");
+        try {
+          check(
+            run(
+              "DELETE FROM invites WHERE key=? AND expires>?",
+              code,
+              Date.now(),
+            ).changes === 1,
+            "Invalid or expired invitation",
+          );
+          check(
+            run(
+              "INSERT OR IGNORE INTO users(name,salt,pw,logN) VALUES(?,?,?,?)",
+              name,
+              salt,
+              pw,
+              cost,
+            ).changes === 1,
+            "Username taken",
+          );
+          user = one("SELECT id FROM users WHERE name=?", name);
+          db.exec("COMMIT");
+        } catch (e) {
+          db.exec("ROLLBACK");
+          throw e;
+        }
+      } else {
+        check(
+          user && timingSafeEqual(user.pw, pw),
+          "Incorrect username or password",
+        );
+        if (user.logN < cost)
+          run(
+            "UPDATE users SET pw=?,logN=? WHERE id=? AND salt=?",
+            await compute(cost),
+            cost,
+            user.id,
+            user.salt,
+          );
+        check(
+          one("SELECT id FROM users WHERE id=? AND salt=?", user.id, user.salt),
+          "Sign in again",
+          401,
+        );
+      }
+      account.count = 0;
+      source.count = Math.max(0, source.count - 1);
+    } finally {
+      hashing--;
+    }
+    const cookie = token();
+    run(
+      "INSERT INTO sessions VALUES(?,?,?)",
+      hash(cookie),
+      user.id,
+      Date.now() + 7776000000,
+    );
+    res.setHeader(
+      "Set-Cookie",
+      "pair=" +
+        cookie +
+        "; HttpOnly; SameSite=Strict; Path=/; Max-Age=7776000" +
+        (secure ? "; Secure" : ""),
+    );
+    return {};
+  }
+  const me = one(
+    "SELECT id,name FROM users JOIN sessions ON users.id=u WHERE key=? AND expires>?",
+    key,
+    now,
+  );
+  check(me, "Sign in again", 401);
+  const u = me.id;
+  if (b.accountId !== undefined) check(b.accountId === u, "Sign in again", 409);
+  if (a === "wait") return service.wait(u, b.cursor, res);
+  if (a === "widget") return service.widget(u);
+  if (a === "recovery") {
+    const code = token();
+    run(
+      "INSERT OR REPLACE INTO recoveries VALUES(?,?,?)",
+      u,
+      hash(code),
+      Date.now() + 365 * 86400000,
+    );
+    return { code };
+  }
+  if (
+    [
+      "favorite",
+      "order",
+      "details",
+      "comment",
+      "upload",
+      "download",
+      "removeFile",
+      "removeComment",
+    ].includes(a)
+  )
+    return service.handle(me, b);
+  const projects = () =>
+    all(
+      "SELECT p.*,a.name creator,b.name guest FROM projects p JOIN users a ON owner=a.id LEFT JOIN users b ON partner=b.id WHERE owner=? OR partner=?",
+      u,
+      u,
+    );
+  const project = (id) => {
+    const p = projects().find((x) => x.id === id);
+    check(p, "Project unavailable", 403);
+    return p;
+  };
+  const notices = () =>
+    all(
+      "SELECT n.id,n.task,n.actor,t.title FROM notices n JOIN tasks t ON n.task=t.id JOIN projects p ON t.p=p.id WHERE n.u=? AND t.assigned=n.u AND t.done=0 AND (p.owner=n.u OR p.partner=n.u) ORDER BY n.id DESC",
+      u,
+    );
+  if (a === "read") {
+    check(Number.isSafeInteger(b.id) && b.id > 0);
+    run("DELETE FROM notices WHERE u=? AND id<=?", u, b.id);
+    return {};
+  }
+  if (a === "alarms" || a === "mobile") {
+    const alarms = all(
+      "SELECT id,title,alarm FROM tasks WHERE done=0 AND alarm>? AND assigned IN (0,?) AND ((p=0 AND u=?) OR p IN (SELECT id FROM projects WHERE owner=? OR partner=?))",
+      now,
+      u,
+      u,
+      u,
+      u,
+    );
+    if (a === "mobile")
+      return alarms.concat(
+        notices().map((n) => ({
+          id: -n.id,
+          title: n.actor + " → " + n.title,
+          alarm: 0,
+          notice: true,
+        })),
+      );
+    return alarms;
+  }
+  if (a === "logout") {
+    res.setHeader(
+      "Set-Cookie",
+      "pair=; Max-Age=0; Path=/; HttpOnly; SameSite=Strict" +
+        (secure ? "; Secure" : ""),
+    );
+    run("DELETE FROM devices WHERE s=?", key);
+    run("DELETE FROM sessions WHERE key=?", key);
+    service.notify(u);
+  } else if (a === "invite") {
+    check(u === 1, "Only the first account can invite", 403);
+    return { code: invite() };
+  } else if (a === "subscribe") {
+    if (b.userId !== undefined) check(b.userId === u, "Sign in again", 409);
+    const url = new URL(b.sub.endpoint);
+    if (b.previous !== undefined) {
+      check(
+        typeof b.previous === "string" &&
+          one(
+            "SELECT 1 FROM devices WHERE endpoint=? AND s=? AND u=?",
+            b.previous,
+            key,
+            u,
+          ),
+        "Subscription expired",
+        409,
+      );
+    }
+    check(
+      url.protocol === "https:" &&
+        [
+          "fcm.googleapis.com",
+          "updates.push.services.mozilla.com",
+          "web.push.apple.com",
+        ].includes(url.host),
+    );
+    const data = JSON.stringify(b.sub);
+    if (
+      !one(
+        "SELECT 1 FROM devices WHERE s=? AND endpoint=? AND sub=?",
+        key,
+        url.href,
+        data,
+      )
+    ) {
+      run(
+        "INSERT OR REPLACE INTO devices VALUES(?,?,?,?)",
+        url.href,
+        u,
+        data,
+        key,
+      );
+    }
+    run("DELETE FROM devices WHERE s=? AND endpoint<>?", key, url.href);
+  } else if (a === "state") {
+    return {
+      me,
+      pushEnabled: !!one("SELECT 1 FROM devices WHERE s=? AND u=?", key, u),
+      notices: notices(),
+      projects: projects(),
+      sections: all(
+        "SELECT * FROM sections WHERE p IN (SELECT id FROM projects WHERE owner=? OR partner=?)",
+        u,
+        u,
+      ),
+      pub,
+      tasks: service.tasks(u),
+      history: service.activity(u),
+    };
+  } else if (a === "section") {
+    project(b.p);
+    const name = str(b.name, 80);
+    if (b.remove) {
+      check(
+        !one(
+          "SELECT id FROM tasks WHERE p=? AND section=? COLLATE NOCASE",
+          b.p,
+          name,
+        ),
+        "Section contains tasks",
+      );
+      run("DELETE FROM sections WHERE p=? AND name=?", b.p, name);
+    } else run("INSERT OR IGNORE INTO sections VALUES(?,?)", b.p, name);
+  } else if (a === "project") {
+    if (!b.id)
+      run("INSERT INTO projects(name,owner) VALUES(?,?)", str(b.name), u);
+    else {
+      const p = project(b.id);
+      check(p.owner === u, "Owner only", 403);
+      const guest = b.guest
+        ? one("SELECT id FROM users WHERE name=?", str(b.guest))
+        : null;
+      check(
+        !b.guest || (guest && guest.id !== u),
+        "Enter your partner’s registered username",
+      );
+      service.notify(p.owner, p.partner, guest?.id);
+      run(
+        "UPDATE projects SET name=?,partner=? WHERE id=?",
+        str(b.name),
+        guest?.id ?? null,
+        p.id,
+      );
+      run(
+        "UPDATE tasks SET assigned=0,v=v+1 WHERE p=? AND assigned NOT IN(0,?,?)",
+        p.id,
+        u,
+        guest?.id || 0,
+      );
+    }
+  } else if (a === "deleteProject") {
+    check(project(b.id).owner === u, "Owner only", 403);
+    check(
+      !one("SELECT id FROM tasks WHERE p=?", b.id),
+      "Move or delete all tasks first, including completed tasks",
+    );
+    run("DELETE FROM sections WHERE p=?", b.id);
+    run("DELETE FROM projects WHERE id=?", b.id);
+  } else {
+    check(["save", "delete", "toggle"].includes(a));
+    if (b.op !== undefined) {
+      check(typeof b.op === "string" && /^[a-zA-Z0-9_-]{8,100}$/.test(b.op));
+      const previous = one(
+        "SELECT result FROM operations WHERE u=? AND op=?",
+        u,
+        b.op,
+      );
+      if (previous) return JSON.parse(previous.result);
+    }
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = mutate();
+      if (b.op)
+        run(
+          "INSERT INTO operations VALUES(?,?,?,?)",
+          u,
+          b.op,
+          JSON.stringify(result),
+          now,
+        );
+      db.exec("COMMIT");
+      return result;
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
+    function mutate() {
+      let t;
+      if (b.id) {
+        t = one("SELECT * FROM tasks WHERE id=?", b.id);
+        check(t && (t.p ? project(t.p) : t.u === u), "Task unavailable", 403);
+        check(
+          t.v === b.v,
+          "Task changed. Reopen it to see the latest version.",
+          409,
+        );
+      }
+      if (a === "delete" && t) {
+        check(
+          !one("SELECT id FROM tasks WHERE parent=?", t.id),
+          "Move or delete subtasks first",
+        );
+        service.record(me, t, "delete");
+        run("DELETE FROM tasks WHERE id=?", t.id);
+        return { id: t.id, v: t.v + 1 };
+      } else if (a === "toggle" && t?.repeat && !t.done) {
+        const next = nextOccurrence(t, now);
+        run(
+          "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,section,labels,done,sent) SELECT title,notes,p,u,due,alarm,priority,assigned,section,labels,1,1 FROM tasks WHERE id=?",
+          t.id,
+        );
+        run(
+          "UPDATE tasks SET due=?,alarm=?,sent=0,v=v+1 WHERE id=?",
+          next.due,
+          next.alarm,
+          t.id,
+        );
+        service.record(me, t, "repeat");
+        return { next: next.due, nextAlarm: next.alarm, id: t.id, v: t.v + 1 };
+      } else if (a === "toggle" && t) {
+        run("UPDATE tasks SET done=1-done,v=v+1 WHERE id=?", t.id);
+        service.record(me, t, t.done ? "reopen" : "complete");
+        return { id: t.id, v: t.v + 1 };
+      } else {
+        check(a === "save");
+        const p = b.p === 0 ? null : project(b.p);
+        check([0, u, p?.partner || 0, p?.owner || 0].includes(b.assigned));
+        check(
+          typeof b.notes === "string" &&
+            b.notes.length <= 4000 &&
+            [1, 2, 3, 4].includes(b.priority),
+        );
+        check(b.due === "" || /^\d{4}-\d\d-\d\d$/.test(b.due));
+        check(
+          Number.isSafeInteger(b.alarm) &&
+            b.alarm >= 0 &&
+            b.alarm < 253402300800000,
+        );
+        const repeat = b.repeat ?? t?.repeat ?? "";
+        check(
+          [
+            "",
+            "daily",
+            "weekdays",
+            "weekly",
+            "monthly",
+            "yearly",
+            "last",
+          ].includes(repeat),
+        );
+        const zone = b.zone ?? t?.zone ?? "UTC";
+        check(typeof zone === "string" && zone.length <= 80);
+        if (repeat) {
+          check(b.due && !t?.done, "Choose a due date for repetition");
+          try {
+            new Intl.DateTimeFormat("en", { timeZone: zone });
+          } catch {
+            check(false, "Invalid time zone");
+          }
+        }
+        if (b.due)
+          check(
+            Number.isFinite(Date.parse(b.due)) &&
+              new Date(b.due).toISOString().slice(0, 10) === b.due,
+            "Invalid date",
+          );
+        const anchor =
+          t?.repeat === repeat && t.due === b.due
+            ? t.anchor
+            : Number(b.due.slice(-2));
+        const interval = Number(b.interval ?? t?.interval ?? 1),
+          fromDone = b.fromDone ? 1 : 0;
+        check(Number.isInteger(interval) && interval >= 1 && interval <= 365);
+        const parent = b.parent ?? t?.parent ?? 0;
+        check(Number.isSafeInteger(parent) && parent >= 0);
+        let section = (b.section ?? t?.section ?? "").trim();
+        const labels = (b.labels ?? t?.labels ?? "").trim();
+        check(section.length <= 80 && labels.length <= 500);
+        if (t && t.p !== b.p)
+          check(
+            !one("SELECT id FROM tasks WHERE parent=?", t.id),
+            "Move or delete subtasks first",
+          );
+        let ancestor = parent;
+        while (ancestor) {
+          const row = one("SELECT * FROM tasks WHERE id=?", ancestor);
+          check(
+            row && row.p === b.p && (p || row.u === u) && ancestor !== t?.id,
+            "Invalid parent task",
+          );
+          if (ancestor === parent) section = row.section;
+          ancestor = row.parent;
+        }
+        if (!p) section = "";
+        if (section) {
+          run("INSERT OR IGNORE INTO sections VALUES(?,?)", b.p, section);
+          section = one(
+            "SELECT name FROM sections WHERE p=? AND name=?",
+            b.p,
+            section,
+          ).name;
+        }
+        const args = [
+          str(b.title, 300),
+          b.notes,
+          b.p,
+          u,
+          b.due,
+          b.alarm,
+          b.priority,
+          b.assigned,
+          repeat,
+          zone,
+          anchor,
+          interval,
+          fromDone,
+          parent,
+          section,
+          labels,
+        ];
+        if (t)
+          run(
+            "UPDATE tasks SET title=?,notes=?,p=?,u=?,due=?,alarm=?,priority=?,assigned=?,repeat=?,zone=?,anchor=?,interval=?,fromDone=?,parent=?,section=?,labels=?,sent=CASE WHEN alarm=? THEN sent ELSE 0 END,v=v+1 WHERE id=?",
+            ...args,
+            b.alarm,
+            t.id,
+          );
+        else
+          run(
+            "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,repeat,zone,anchor,interval,fromDone,parent,section,labels) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            ...args,
+          );
+        const taskId = t?.id ?? one("SELECT last_insert_rowid() AS id").id;
+        if (t?.assigned !== b.assigned) {
+          run("DELETE FROM notices WHERE task=?", taskId);
+          if (b.assigned && b.assigned !== u && !t?.done) {
+            run(
+              "INSERT INTO notices(task,u,actor) VALUES(?,?,?)",
+              taskId,
+              b.assigned,
+              me.name,
+            );
+            sendPush([b.assigned], {
+              title: me.name + " → " + args[0],
+              id: "assigned-" + taskId,
+            });
+          }
+        }
+        if (t && section !== t.section)
+          run(
+            "WITH RECURSIVE tree(id) AS (SELECT id FROM tasks WHERE parent=? UNION SELECT tasks.id FROM tasks JOIN tree ON tasks.parent=tree.id) UPDATE tasks SET section=?,v=v+1 WHERE id IN (SELECT id FROM tree)",
+            t.id,
+            section,
+          );
+        if (t && t.p !== b.p) {
+          run("DELETE FROM positions WHERE task=?", t.id);
+          run(
+            "DELETE FROM favorites WHERE task=? AND u NOT IN(?,?)",
+            t.id,
+            p?.owner ?? u,
+            p?.partner ?? u,
+          );
+          const old = one("SELECT owner,partner FROM projects WHERE id=?", t.p);
+          service.notify(old?.owner, old?.partner);
+        }
+        const updated = one("SELECT * FROM tasks WHERE id=?", taskId);
+        service.record(me, updated, t ? "edit" : "create");
+        return { id: taskId, v: updated.v };
+      }
+    }
+  }
+  return {};
+}
+const files = {
+  "/": ["public/index.html", "text/html"],
+  "/input.js": ["public/input.js", "text/javascript"],
+  "/language.js": ["public/language.js", "text/javascript"],
+  "/push.js": ["public/push.js", "text/javascript"],
+  "/offline.js": ["public/offline.js", "text/javascript"],
+  "/extras.js": ["public/extras.js", "text/javascript"],
+  "/extras.css": ["public/extras.css", "text/css"],
+  "/app.js": ["public/app.js", "text/javascript"],
+  "/manifest.webmanifest": [
+    "public/manifest.webmanifest",
+    "application/manifest+json",
+  ],
+  "/icon.svg": ["public/icon.svg", "image/svg+xml"],
+  "/style.css": ["public/style.css", "text/css"],
+  "/sw.js": ["public/sw.js", "text/javascript"],
+  "/icons.1.91.0.js": ["public/icons.min.js", "text/javascript"],
+  "/icons.1.2.0.js": ["public/icons.min.js", "text/javascript"],
+  "/icons-license.txt": ["public/icons-license.txt", "text/plain"],
+};
+const server = createServer(async (req, res) => {
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  if (secure) res.setHeader("Strict-Transport-Security", "max-age=31536000");
+
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'self'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'",
+  );
+  try {
+    if (req.method === "GET" && Object.hasOwn(files, req.url)) {
+      if (req.url.startsWith("/icons."))
+        res.setHeader("Cache-Control", "public,max-age=31536000,immutable");
+      const [file, type] = files[req.url];
+      res.setHeader("Content-Type", type + "; charset=utf-8");
+      return res.end(readFileSync(file));
+    }
+    check(req.url === "/api", "Not found", 404);
+    check(req.method === "POST" && req.headers["x-pairlist"] === "1");
+    let body = "";
+    req.setEncoding("utf8");
+    for await (const part of req) {
+      body += part;
+      check(
+        body.length < (req.headers["x-attachment"] === "1" ? 7010000 : 32000),
+      );
+    }
+    const key = hash(
+      req.headers.cookie?.match(/(?:^|; )pair=([a-f0-9]+)/)?.[1] || "",
+    );
+    res.setHeader("Content-Type", "application/json");
+    const forwarded = String(req.headers["x-forwarded-for"] || "")
+      .split(",")
+      .at(-1)
+      .trim();
+    const ip =
+      process.env.TRUST_PROXY === "1" && isIP(forwarded)
+        ? forwarded
+        : req.socket.remoteAddress;
+    const payload = JSON.parse(body);
+    check(body.length < 32000 || payload.action === "upload");
+    res.end(JSON.stringify(await api(payload, key, res, ip)));
+  } catch (e) {
+    res.statusCode = e.status || 400;
+    res.end(JSON.stringify({ error: e.status ? e.message : "Request failed" }));
+  }
+});
+server.listen(
+  Number(process.env.PORT || 3847),
+  process.env.HOST || "127.0.0.1",
+  () => process.send?.({ port: server.address().port }),
+);
+setInterval(() => {
+  for (const t of all(
+    "SELECT * FROM tasks WHERE done=0 AND sent=0 AND alarm>0 AND alarm<=?",
+    Date.now(),
+  )) {
+    const p = one("SELECT * FROM projects WHERE id=?", t.p);
+    const users = t.assigned ? [t.assigned] : p ? [p.owner, p.partner] : [t.u];
+    run("UPDATE tasks SET sent=1 WHERE id=?", t.id);
+    sendPush(users, { title: t.title, id: t.id });
+  }
+}, 10000);

@@ -1,0 +1,7 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:id="@+id/card" android:layout_width="match_parent" android:layout_height="match_parent"
+ android:orientation="vertical" android:background="@drawable/card" android:padding="16dp">
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:text="@string/app_name" android:textColor="#90E9C0" android:textStyle="bold" android:textSize="18sp"/>
+ <LinearLayout android:id="@+id/rows" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+</LinearLayout>

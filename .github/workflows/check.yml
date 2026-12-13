@@ -1,0 +1,39 @@
+name: Pairlist checks
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "23 5 * * 1"
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: grep -Fx "FROM node:$(node -p process.versions.node)-alpine AS backup" Dockerfile
+      - run: bash ops/smoke.sh
+        if: ${{ !cancelled() }}
+      - run: pnpm exec prettier --check "*.js" public package.json compose.yaml ops .github/workflows/check.yml
+        if: ${{ !cancelled() }}
+  sqlite-upgrade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.x"
+          check-latest: true
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: |
+          sed -Ei "s/^FROM node:[0-9.]+-alpine AS backup$/FROM node:$(node -p process.versions.node)-alpine AS backup/" Dockerfile
+          grep -Fx "FROM node:$(node -p process.versions.node)-alpine AS backup" Dockerfile
+          bash ops/smoke.sh

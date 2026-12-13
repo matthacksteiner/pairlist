@@ -1,0 +1,328 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+
+test("collaboration API with two accounts", async (t) => {
+  const dataDir = mkdtempSync(join(tmpdir(), "pairlist-collaboration-"));
+  let server;
+  let closed;
+  t.after(async () => {
+    try {
+      server?.kill();
+      await closed;
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  const env = { ...process.env, DATA: dataDir, PORT: "0", HOST: "127.0.0.1" };
+  const invitation = execFileSync(process.execPath, ["server.js", "invite"], {
+    env,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    timeout: 10000,
+  }).trim();
+  server = spawn(process.execPath, ["server.js"], {
+    env,
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
+  });
+  closed = once(server, "close");
+
+  const startup = AbortSignal.timeout(10000);
+  const [{ port }] = await Promise.race([
+    once(server, "message", { signal: startup }),
+    closed.then(([code, signal]) => {
+      throw new Error(`Test server exited during startup (${code ?? signal})`);
+    }),
+  ]);
+  assert.ok(Number.isInteger(port) && port > 0);
+  const url = `http://127.0.0.1:${port}/api`;
+
+  function client() {
+    let cookie = "";
+    return async (action, data = {}, status = 200) => {
+      const headers = { cookie, "x-pairlist": "1" };
+      if (action === "upload") headers["x-attachment"] = "1";
+      const response = await fetch(url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ ...data, action }),
+        signal: AbortSignal.timeout(5000),
+      });
+      assert.equal(response.status, status, action);
+      const session = response.headers.get("set-cookie");
+      if (session) cookie = session.split(";")[0];
+      return response.json();
+    };
+  }
+
+  const owner = client();
+  const partner = client();
+  const ownerPassword = randomUUID();
+  const partnerPassword = randomUUID();
+  await owner("register", {
+    code: invitation,
+    name: "owner",
+    password: ownerPassword,
+  });
+  const { code } = await owner("invite");
+  await partner("register", {
+    code,
+    name: "partner",
+    password: partnerPassword,
+  });
+  const ownerId = (await owner("state")).me.id;
+  const partnerId = (await partner("state")).me.id;
+  assert.notEqual(ownerId, partnerId);
+
+  const name = "Shared project";
+  await owner("project", { name });
+  const [{ id: projectId }] = (await owner("state")).projects;
+  await owner("project", { id: projectId, name, guest: "partner" });
+
+  const draft = {
+    p: projectId,
+    notes: "",
+    due: "",
+    alarm: 0,
+    priority: 2,
+    assigned: 0,
+  };
+  const shared = await owner("save", {
+    ...draft,
+    title: "Shared",
+    due: "2031-02-02",
+  });
+  const assigned = await owner("save", {
+    ...draft,
+    title: "Assigned",
+    due: "2031-02-01",
+    assigned: partnerId,
+  });
+  const completed = await owner("save", { ...draft, title: "Completed" });
+  await owner("toggle", completed);
+  const privateTask = await owner("save", { ...draft, p: 0, title: "Private" });
+
+  let retainedFile;
+  await t.test(
+    "partners share comments and attachments with author-only removal",
+    async () => {
+      await partner("details", { id: privateTask.id }, 403);
+      await partner("comment", { id: shared.id, body: "Ready to review" });
+      const data = Buffer.alloc(25000, 0x79).toString("base64");
+      await partner("upload", {
+        id: shared.id,
+        name: "notes/review.bin",
+        data,
+      });
+      const {
+        comments: [comment],
+        files: [file],
+      } = await owner("details", { id: shared.id });
+      assert.equal(comment.author, "partner");
+      assert.equal(comment.body, "Ready to review");
+      assert.equal(file.author, "partner");
+      assert.equal(file.size, 25000);
+      assert.equal(Object.hasOwn(file, "data"), false);
+      const item = { id: shared.id, item: file.id };
+      assert.deepEqual(await owner("download", item), {
+        name: "notes_review.bin",
+        data,
+      });
+      await owner("download", { ...item, id: assigned.id }, 404);
+
+      const state = await owner("state");
+      const task = state.tasks.find(({ id }) => id === shared.id);
+      assert.equal(task.commentCount, 1);
+      assert.equal(task.fileCount, 1);
+      assert.deepEqual(
+        state.history
+          .filter(
+            ({ task, actor }) => task === shared.id && actor === "partner",
+          )
+          .map(({ action }) => action),
+        ["upload", "comment"],
+      );
+
+      const commentItem = { id: shared.id, item: comment.id };
+      await owner("removeComment", commentItem, 403);
+      await owner("removeFile", item, 403);
+      await partner("removeComment", commentItem);
+      await partner("removeFile", item);
+      await owner("download", item, 404);
+      assert.deepEqual(await owner("details", { id: shared.id }), {
+        comments: [],
+        files: [],
+      });
+
+      await owner("upload", {
+        id: shared.id,
+        name: "retained.txt",
+        data: "b2s=",
+      });
+      const {
+        files: [remaining],
+      } = await partner("details", { id: shared.id });
+      retainedFile = remaining.id;
+    },
+  );
+
+  await t.test("favorites and ordering stay personal", async () => {
+    await owner("favorite", { id: shared.id, enabled: true });
+    await owner("favorite", { id: shared.id, enabled: true });
+    await owner("order", { ids: [assigned.id, shared.id] });
+    await partner("order", { ids: [shared.id, assigned.id] });
+    await owner("order", { ids: [shared.id, shared.id] }, 400);
+    await owner("order", { ids: [shared.id, privateTask.id] }, 400);
+    const view = async (account) => {
+      const { tasks } = await account("state");
+      return [shared.id, assigned.id].map((id) => {
+        const { starred, pos } = tasks.find((task) => task.id === id);
+        return { starred, pos };
+      });
+    };
+    assert.deepEqual(await view(owner), [
+      { starred: 1, pos: 1 },
+      { starred: 0, pos: 0 },
+    ]);
+    assert.deepEqual(await view(partner), [
+      { starred: 0, pos: 0 },
+      { starred: 0, pos: 1 },
+    ]);
+    await owner("favorite", { id: shared.id, enabled: false });
+    assert.equal((await view(owner))[0].starred, 0);
+  });
+
+  await t.test(
+    "widget filters by completion, assignment and visibility",
+    async () => {
+      const sharedEntry = { id: shared.id, title: "Shared", due: "2031-02-02" };
+      assert.deepEqual(await owner("widget"), [
+        sharedEntry,
+        { id: privateTask.id, title: "Private", due: "" },
+      ]);
+      assert.deepEqual(await partner("widget"), [
+        { id: assigned.id, title: "Assigned", due: "2031-02-01" },
+        sharedEntry,
+      ]);
+    },
+  );
+
+  await t.test(
+    "wait stays pending through a private update and wakes for a shared comment",
+    async () => {
+      const { cursor } = await partner("wait");
+      const waiting = partner("wait", { cursor });
+      const pending = Symbol("pending");
+      const observe = () => Promise.race([waiting, delay(100, pending)]);
+      assert.equal(await observe(), pending);
+      await owner("comment", { id: privateTask.id, body: "Private update" });
+      assert.equal(await observe(), pending);
+      await owner("comment", { id: shared.id, body: "Shared update" });
+      const { cursor: next } = await waiting;
+      assert.ok(next && next !== cursor);
+      assert.equal((await partner("wait", { cursor })).cursor, next);
+    },
+  );
+
+  await t.test(
+    "offline retries apply once per account and enforce the queued account",
+    async () => {
+      const op = randomUUID();
+      const save = { ...draft, title: "Offline task", op, accountId: ownerId };
+      await partner("save", save, 409);
+      const created = await owner("save", save);
+      assert.deepEqual(await owner("save", save), created);
+      const partnerCreated = await partner("save", {
+        ...save,
+        accountId: partnerId,
+        title: "Partner offline task",
+      });
+      assert.notEqual(partnerCreated.id, created.id);
+
+      const toggle = { ...created, op: randomUUID(), accountId: ownerId };
+      const toggled = await owner("toggle", toggle);
+      assert.deepEqual(await owner("toggle", toggle), toggled);
+      await owner("toggle", { ...toggle, op: randomUUID() }, 409);
+
+      const { tasks, history } = await partner("state");
+      assert.equal(tasks.filter(({ title }) => title === save.title).length, 1);
+      const updated = tasks.find(({ id }) => id === created.id);
+      assert.equal(updated.done, 1);
+      assert.equal(updated.v, created.v + 1);
+      assert.equal(toggled.v, updated.v);
+      assert.deepEqual(
+        history
+          .filter(({ task }) => task === created.id)
+          .map(({ action }) => action),
+        ["complete", "create"],
+      );
+    },
+  );
+
+  await t.test(
+    "revoking access removes shared data and blocks new mutations",
+    async () => {
+      await owner("project", { id: projectId, name, guest: "" });
+      const state = await partner("state");
+      assert.equal(state.projects.length, 0);
+      assert.equal(state.tasks.length, 0);
+      assert.equal(state.history.length, 0);
+      assert.deepEqual(await partner("widget"), []);
+      await partner("details", { id: shared.id }, 403);
+      await partner("download", { id: shared.id, item: retainedFile }, 403);
+      await partner(
+        "comment",
+        { id: shared.id, body: "After revocation" },
+        403,
+      );
+      await partner("favorite", { id: shared.id, enabled: true }, 403);
+      await partner("order", { ids: [shared.id] }, 403);
+      await partner(
+        "save",
+        {
+          ...draft,
+          title: "Queued after revocation",
+          op: randomUUID(),
+          accountId: partnerId,
+        },
+        403,
+      );
+      const { comments } = await owner("details", { id: shared.id });
+      assert.deepEqual(
+        comments.map(({ body }) => body),
+        ["Shared update"],
+      );
+    },
+  );
+
+  await t.test(
+    "password reset consumes its code and invalidates prior sessions",
+    async () => {
+      const { code: recoveryCode } = await partner("recovery");
+      const resetClient = client();
+      const password = randomUUID();
+      const reset = { name: "partner", password, code: recoveryCode };
+      await resetClient("reset", { ...reset, name: "owner" }, 400);
+      await resetClient("reset", reset);
+      await partner("state", {}, 401);
+      assert.equal((await resetClient("state")).me.id, partnerId);
+      await client()("reset", reset, 400);
+      await client()(
+        "login",
+        { name: "partner", password: partnerPassword },
+        400,
+      );
+      const fresh = client();
+      await fresh("login", { name: "partner", password });
+      assert.equal((await fresh("state")).me.id, partnerId);
+      assert.equal((await owner("state")).me.id, ownerId);
+    },
+  );
+});

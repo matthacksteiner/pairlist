@@ -1,0 +1,9 @@
+{
+  "name": "Pairlist",
+  "short_name": "Pairlist",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#13685f",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

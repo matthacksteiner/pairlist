@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 // Keep in sync with tabs, nav(), btn() and icon() in public/app.js and extras.js.
 const names = `
   inbox calendar-check calendar-days calendar-range star sliders-horizontal
-  search circle-check history hash users circle-user-round menu plus bell
+  search circle-check circle history hash users circle-user-round menu plus bell
   server list-plus x trash-2 key-round user-plus log-out check grip-vertical
   calendar repeat user align-left message-circle paperclip
 `.trim().split(/\s+/);

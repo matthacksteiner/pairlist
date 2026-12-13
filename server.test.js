@@ -1,0 +1,214 @@
+import { DatabaseSync } from "node:sqlite";
+import { scryptSync } from "node:crypto";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawn, execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { randomUUID } from "node:crypto";
+
+test("private inbox, partner editing, conflicts and revocation", async (t) => {
+  const DATA = mkdtempSync(tmpdir() + "/pair-"),
+    PORT = "0",
+    env = { ...process.env, PORT, DATA, HOST: "127.0.0.1", INSECURE: "0" };
+  const code = execFileSync(process.execPath, ["server.js", "invite"], {
+    env,
+    encoding: "utf8",
+  }).trim();
+  const legacy = randomUUID();
+  const db = new DatabaseSync(DATA + "/pair.db");
+  db.prepare("INSERT INTO users(id,name,salt,pw) VALUES(0,?,?,?)").run(
+    "legacy",
+    "test-salt",
+    scryptSync(legacy, "test-salt", 64),
+  );
+  db.exec(
+    "INSERT INTO sessions VALUES('expired',0,1);INSERT INTO invites VALUES('expired',1);INSERT INTO devices VALUES('obsolete',0,'{}','expired');INSERT INTO notices(task,u,actor) VALUES(99,0,'old')",
+  );
+  const server = spawn(process.execPath, ["server.js"], {
+    env,
+    stdio: ["ignore", "ignore", "pipe", "ipc"],
+  });
+  t.after(() => {
+    db.close();
+    server.kill();
+    rmSync(DATA, { recursive: true, force: true });
+  });
+  let stderr = "";
+  server.stderr.on("data", (data) => (stderr += data));
+  const port = await new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(Error("Startup timeout " + stderr)),
+      10000,
+    );
+    server.once("exit", () => {
+      clearTimeout(timer);
+      reject(Error("Startup failed " + stderr));
+    });
+    server.once("message", (m) => {
+      clearTimeout(timer);
+      resolve(m.port);
+    });
+  });
+  const url = "http://127.0.0.1:" + port;
+  const missing = await fetch(url + "/missing");
+  assert.equal(missing.status, 404);
+  assert.match(missing.headers.get("content-type"), /application\/json/);
+  assert.equal(missing.headers.get("x-content-type-options"), "nosniff");
+  assert.ok(missing.headers.has("strict-transport-security"));
+  function client() {
+    let cookie = "";
+    return async (action, data = {}, status = 200) => {
+      const res = await fetch(url + "/api", {
+        method: "POST",
+        headers: { cookie, "x-pairlist": "1" },
+        body: JSON.stringify({ action, ...data }),
+      });
+      if (res.headers.has("set-cookie"))
+        assert.match(res.headers.get("set-cookie"), /; Secure/);
+      if (res.headers.has("set-cookie"))
+        cookie = res.headers.get("set-cookie").split(";")[0];
+      const body = await res.json();
+      assert.equal(res.status, status, body.error);
+      return body;
+    };
+  }
+  for (const table of ["sessions", "devices", "notices"])
+    assert.equal(db.prepare("SELECT count(*) n FROM " + table).get().n, 0);
+  assert.equal(db.prepare("SELECT count(*) n FROM invites").get().n, 1);
+  await client()("login", { name: "legacy", password: legacy });
+  assert.equal(db.prepare("SELECT logN FROM users WHERE id=0").get().logN, 17);
+  await client()("login", { name: "legacy", password: legacy });
+  const a = client(),
+    b = client(),
+    password = randomUUID();
+  await a("register", { code, name: "one", password });
+  await b("register", { code, name: "two", password }, 400);
+  await b("register", {
+    code: (await a("invite")).code,
+    name: "two",
+    password,
+  });
+  const raceCode = (await a("invite")).code;
+  const race = await Promise.allSettled(
+    ["alice", "bob"].map((name) =>
+      client()("register", { name, password, code: raceCode }),
+    ),
+  );
+  assert.equal(race.filter((x) => x.status === "fulfilled").length, 1);
+  assert.equal(
+    db
+      .prepare("SELECT count(*) n FROM users WHERE name IN ('alice','bob')")
+      .get().n,
+    1,
+  );
+  const previous = "https://fcm.googleapis.com/test-old";
+  const sub = { endpoint: "https://fcm.googleapis.com/test-new" };
+  await a("subscribe", { sub: { endpoint: previous } });
+  await b("subscribe", { previous, sub }, 409);
+  await a("subscribe", { previous, sub });
+  assert.equal(
+    db.prepare("SELECT count(*) n FROM devices WHERE endpoint=?").get(previous)
+      .n,
+    0,
+  );
+  assert.equal(
+    db
+      .prepare("SELECT count(*) n FROM devices WHERE endpoint=?")
+      .get(sub.endpoint).n,
+    1,
+  );
+  assert.equal((await a("state")).pushEnabled, true);
+  assert.equal((await b("state")).pushEnabled, false);
+  await b("subscribe", { userId: 1, sub }, 409);
+  await a("subscribe", { userId: 1, sub: { endpoint: previous } });
+  assert.equal(
+    db
+      .prepare("SELECT count(*) n FROM devices WHERE endpoint=?")
+      .get(sub.endpoint).n,
+    0,
+  );
+  db.exec("DELETE FROM devices");
+  assert.equal((await a("state")).pushEnabled, false);
+  const other = client();
+  for (let i = 0; i < 3; i++)
+    await other("login", { name: "ONE", password: randomUUID() }, 400);
+  await other("login", { name: "one", password }, 429);
+  await other("login", { name: "two", password });
+  await a("project", { name: "Home" });
+  const draft = {
+    p: 0,
+    title: "Bread",
+    notes: "",
+    due: "2031-02-01",
+    assigned: 0,
+    priority: 2,
+    alarm: Date.now() + 60000,
+  };
+  await a("save", draft);
+  await a("save", { ...draft, p: 1 });
+  assert.equal((await b("state")).tasks.length, 0);
+  await b("toggle", { id: 2, v: 1 }, 403);
+  await a("project", { id: 1, name: "Home", guest: "two" });
+  const { tasks } = await b("state");
+  assert.equal(tasks.length, 1);
+  assert.equal(tasks[0].alarm, draft.alarm);
+  await b("save", { ...tasks[0], assigned: 2, title: "Milk" });
+  assert.equal((await b("alarms"))[0].title, "Milk");
+  assert.equal((await a("alarms")).length, 1);
+  await a("toggle", tasks[0], 409);
+  await a("toggle", { id: 2, v: 2 });
+  assert.equal((await b("state")).tasks[0].done, 1);
+  await a("project", { id: 1, name: "Home", guest: "" });
+  assert.equal((await b("state")).tasks.length, 0);
+  await b("delete", { id: 2, v: 4 }, 403);
+  await b("logout");
+  await b("state", {}, 401);
+  await b("login", { name: "two", password });
+  await a("delete", { id: 2, v: 4 });
+  await a("deleteProject", { id: 1 });
+  await a("project", { name: "Tea" });
+  await a("project", { id: 2, name: "Tea", guest: "two" });
+  const shared = {
+    ...draft,
+    p: 2,
+    assigned: 2,
+    repeat: "daily",
+    interval: 3,
+    zone: "Europe/Vienna",
+    section: "Kitchen",
+    labels: "@tea",
+    alarm: Date.parse("2031-02-01T07:00Z"),
+  };
+  await a("save", shared);
+  const first = (await b("state")).notices;
+  assert.equal(first.length, 1);
+  assert.equal(first[0].actor, "one");
+  assert.equal((await a("state")).notices.length, 0);
+  assert.equal((await b("mobile")).filter((x) => x.notice).length, 1);
+  await b("read", { id: first[0].id });
+  await a("save", { ...shared, id: 3, v: 1, notes: "updated" });
+  assert.equal((await b("state")).notices.length, 0);
+  await b("toggle", { id: 3, v: 2 });
+  const after = (await a("state")).tasks.filter((t) => t.p === 2);
+  assert.equal(after.find((t) => t.done).repeat, "");
+  assert.equal(after.find((t) => !t.done).due, "2031-02-04");
+  assert.equal(
+    after.find((t) => !t.done).alarm,
+    Date.parse("2031-02-04T07:00Z"),
+  );
+  await b("save", { ...draft, p: 2, parent: 3 });
+  await a("save", { ...draft, p: 2, parent: 5 });
+  await a("save", { ...shared, id: 3, v: 3, parent: 6 }, 400);
+  await a("delete", { id: 3, v: 3 }, 400);
+  await b("save", { ...draft, p: 2, parent: 1 }, 400);
+  await a("save", { ...shared, id: 3, v: 3, section: "Changed" });
+  assert.equal(
+    (await b("state")).tasks.find((t) => t.id === 6).section,
+    "Changed",
+  );
+  await a("project", { id: 2, name: "Tea", guest: "" });
+  assert.equal((await b("state")).tasks.length, 0);
+  assert.equal((await b("state")).sections.length, 0);
+  assert.equal((await b("mobile")).length, 0);
+});
