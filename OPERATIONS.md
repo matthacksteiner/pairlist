@@ -8,7 +8,9 @@ Keep an encrypted off-host copy of the previous data and release. Ensure adequat
 
 If the host already runs an HTTPS proxy on ports 80 and 443, prefix both deploy commands with `PROXY=host`. The script then skips Caddy and publishes the app on `127.0.0.1:3847` (`APP_PORT` changes the host port). Point your proxy there and let it overwrite `X-Forwarded-For` with the client address.
 
-For a first installation, run `bash ops/deploy.sh init pairlist tasks.example.org`. Init refuses existing containers or the default tasks volume. For an existing running deployment, confirm the original project name with `docker compose ls` and run the following in a maintenance window.
+For a first installation, run `bash ops/deploy.sh init pairlist tasks.example.org`.
+
+Optional automatic deploys: after the checks pass on `main`, the `deploy` job in `.github/workflows/check.yml` pipes a `git archive` over SSH to the host. There, `ops/ship.sh` (installed as root-owned `/usr/local/bin/pairlist-deploy`) replaces the code and runs the upgrade. The deploy key in `authorized_keys` carries `restrict,command="sudo -n /usr/local/bin/pairlist-deploy"`, and a sudoers rule allows exactly that command without arguments. The job needs the secrets `DEPLOY_SSH_KEY`, `DEPLOY_HOST` and `DEPLOY_KNOWN_HOSTS`. After changing `ops/ship.sh`, copy it to the host again. Init refuses existing containers or the default tasks volume. For an existing running deployment, confirm the original project name with `docker compose ls` and run the following in a maintenance window.
 
 ```sh
 bash ops/deploy.sh upgrade pairlist tasks.example.org

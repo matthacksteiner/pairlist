@@ -22,6 +22,27 @@ jobs:
         if: ${{ !cancelled() }}
       - run: pnpm exec prettier --check "*.js" public package.json compose.yaml ops .github/workflows/check.yml
         if: ${{ !cancelled() }}
+  # Ships main to the VPS once the checks pass. The key may only run ops/ship.sh
+  # (installed as /usr/local/bin/pairlist-deploy), which reads the archive from stdin.
+  deploy:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          git archive --format=tar.gz HEAD | ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes -o ServerAliveInterval=30 "agent@$HOST"
   sqlite-upgrade:
     runs-on: ubuntu-latest
     steps:
