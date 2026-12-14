@@ -22,6 +22,7 @@
   --p2: #f5a524;
   --check: var(--muted);
   --hover: #f4f5f7;
+  --field: #cfd2d9;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   font:
     0.9375rem Outfit,
@@ -40,6 +41,7 @@
   --danger: #ff7a7a;
   --check: #4b5470;
   --hover: #1c2235;
+  --field: #39415a;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -606,7 +608,7 @@ select {
   width: 100%;
   margin-top: 0.4rem;
   padding: 0.75rem 0.9rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field);
   border-radius: 0.9rem;
   background: var(--bg);
   font-size: 1rem;

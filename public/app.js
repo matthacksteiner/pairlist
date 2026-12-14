@@ -438,7 +438,7 @@ function viewMeta(items) {
       progress.open +
       " " +
       L("open");
-  else if (items && !["Search", "Completed"].includes(view))
+  else if (items && view !== "Completed")
     text += " · " + items.filter((t) => !t.done).length + " " + L("open");
   meta.textContent = text;
   bar.hidden = !progress;
@@ -803,6 +803,9 @@ document.onclick = async (e) => {
         } catch (err) {
           row?.classList.remove("ticked");
           button.disabled = false;
+          // The row may have been redrawn meanwhile; redraw it unticked.
+          toggling.delete(id);
+          if (state) list();
           throw err;
         }
         if (result.next) message(L("Next") + " · " + formatDate(result.next));
@@ -889,7 +892,8 @@ refresh().catch((e) => {
 // At most one periodic refresh at a time, so slow responses cannot pile up.
 let polling = false;
 setInterval(() => {
-  if (!state || document.hidden || polling) return;
+  // A poll would redraw a check that is still being ticked.
+  if (!state || document.hidden || polling || toggling.size) return;
   polling = true;
   refresh()
     .catch(() => {
@@ -1004,7 +1008,7 @@ function renderRows(items) {
           timeStyle: "short",
         })
       : "";
-    return `<section data-task="${t.id}" class="row pr${t.priority} ${t.done ? "done" : ""}">${(view === "Inbox" || typeof view === "number") && t.id > 0 && !offline ? '<button class="grip" aria-label="' + tr("Verschieben", "Reorder") + '">' + icon("grip-vertical") + "</button>" : ""}<button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}">${tick}</button>
+    return `<section data-task="${t.id}" class="row pr${t.priority} ${t.done ? "done" : toggling.has(t.id) ? "ticked" : ""}">${(view === "Inbox" || typeof view === "number") && t.id > 0 && !offline ? '<button class="grip" aria-label="' + tr("Verschieben", "Reorder") + '">' + icon("grip-vertical") + "</button>" : ""}<button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}">${tick}</button>
  ${btn("favorite:" + t.id, tr("Favorit", "Favorite"), "star", "only favorite " + (t.starred ? "starred" : ""))}
  <button class="body" data-a="task:${t.id}"><span>${esc(t.title)}</span><small>
  ${t.priority < 4 ? '<b class="flag">P' + t.priority + "</b>" : ""}
