@@ -1,0 +1,116 @@
+package app.pairlist.shared
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
+
+val json = Json {
+	ignoreUnknownKeys = true
+	coerceInputValues = true
+	encodeDefaults = true
+}
+
+@Serializable
+data class Me(val id: Long, val name: String)
+
+@Serializable
+data class Notice(val id: Long, val task: Long, val actor: String = "", val title: String = "")
+
+@Serializable
+data class Project(
+	val id: Long,
+	val name: String,
+	val owner: Long = 0,
+	val partner: Long? = null,
+	val todoistKey: String? = null,
+	val importNotes: String? = null,
+	val creator: String = "",
+	val guest: String? = null,
+)
+
+@Serializable
+data class Section(val p: Long, val name: String)
+
+// Defaults mirror a new task in public/offline.js and the server's column defaults.
+@Serializable
+data class Task(
+	val id: Long,
+	val title: String = "",
+	val notes: String = "",
+	val p: Long = 0,
+	val u: Long = 0,
+	val due: String = "",
+	val alarm: Long = 0,
+	val priority: Int = 4,
+	val assigned: Long = 0,
+	val done: Int = 0,
+	val v: Long = 0,
+	val repeat: String = "",
+	val zone: String = "UTC",
+	val anchor: Int = 1,
+	val interval: Int = 1,
+	val fromDone: Int = 0,
+	val parent: Long = 0,
+	val section: String = "",
+	val labels: String = "",
+	val starred: Int = 0,
+	val pos: Int? = null,
+	val commentCount: Int = 0,
+	val fileCount: Int = 0,
+)
+
+@Serializable
+data class History(
+	val id: Long,
+	val u: Long = 0,
+	val p: Long = 0,
+	val actor: String = "",
+	val action: String = "",
+	val task: Long = 0,
+	val title: String = "",
+	val created: Long = 0,
+)
+
+@Serializable
+data class State(
+	val me: Me,
+	val pushEnabled: Boolean = false,
+	val notices: List<Notice> = emptyList(),
+	val projects: List<Project> = emptyList(),
+	val sections: List<Section> = emptyList(),
+	val tasks: List<Task> = emptyList(),
+	val history: List<History> = emptyList(),
+)
+
+@Serializable
+data class Comment(
+	val id: Long,
+	val task: Long = 0,
+	val u: Long = 0,
+	val body: String = "",
+	val created: Long = 0,
+	val author: String = "",
+)
+
+@Serializable
+data class FileInfo(
+	val id: Long,
+	val u: Long = 0,
+	val name: String = "",
+	val created: Long = 0,
+	val size: Long = 0,
+	val author: String = "",
+)
+
+@Serializable
+data class Details(
+	val comments: List<Comment> = emptyList(),
+	val files: List<FileInfo> = emptyList(),
+)
+
+fun Task.toJson(): JsonObject = json.encodeToJsonElement(this).jsonObject
+
+fun JsonObject.toTask(): Task = json.decodeFromJsonElement(this)

@@ -1,0 +1,209 @@
+package app.pairlist
+
+import android.app.Application
+import androidx.compose.runtime.*
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.pairlist.shared.*
+import kotlinx.coroutines.*
+import kotlinx.serialization.json.*
+import app.pairlist.ui.Tokens
+import app.pairlist.ui.animationsOn
+import app.pairlist.ui.errorText
+import app.pairlist.ui.formatDate
+import kotlinx.datetime.toKotlinLocalDate
+
+class PairModel(app: Application) : AndroidViewModel(app) {
+	var ready by mutableStateOf(false)
+	var startupError by mutableStateOf(false)
+	var today by mutableStateOf(java.time.LocalDate.now().toKotlinLocalDate())
+	var date by mutableStateOf(today)
+	var view by mutableStateOf<View>(View.Inbox)
+	var query by mutableStateOf("")
+	var filter by mutableStateOf(Filter())
+	var draft by mutableStateOf(Task(0))
+	private var user: Pair<String, Long>? = null
+
+	fun account(server: String, id: Long) {
+		if (user == (server to id)) return
+		user = server to id
+		view = View.Inbox
+		filter = Filter()
+		query = ""
+		date = today
+		draft = Task(0)
+		saveDone = false
+		saveError = ""
+	}
+
+	fun start() = viewModelScope.launch {
+		startupError = false
+		try {
+			Repo.init(getApplication())
+			ready = true
+		} catch (e: CancellationException) {
+			throw e
+		} catch (_: Exception) {
+			startupError = true
+		}
+	}
+
+	init { start() }
+
+	fun newTask(section: String = "") = Task(
+		id = 0, p = (view as? View.ProjectView)?.id ?: 0, section = section,
+		due = when (view) {
+			View.Today, View.Upcoming -> today.toString()
+			View.Calendar -> date.toString()
+			else -> ""
+		},
+	)
+
+	val toggling = mutableStateListOf<Long>()
+
+	// Set only by the user's own actions, so lists animate after a tap but never on a background refresh.
+	var animate by mutableStateOf(false)
+		private set
+	private var animateJob: Job? = null
+	// Own changes whose refresh has not landed yet. Only the last one lets the animation end.
+	private var inFlight = 0
+
+	// Every own() is paired with exactly one refreshed(), also on failure. Background refreshes never call it.
+	fun own() {
+		inFlight++
+		animateJob?.cancel()
+		animate = true
+		// Fallback if no refresh follows, so a failed write cannot leave the list animating for good.
+		animateJob = viewModelScope.launch {
+			delay(Tokens.ownTimeout)
+			inFlight = 0
+			animate = false
+		}
+	}
+
+	// The refresh that follows the user's own change has landed: keep animating for one more transition.
+	private fun refreshed() {
+		if (inFlight > 0) inFlight--
+		if (inFlight > 0 || !animate) return
+		animateJob?.cancel()
+		animateJob = viewModelScope.launch {
+			delay(Tokens.slow.toLong())
+			animate = false
+		}
+	}
+
+	// A saved or deleted task from the editor: animate the list change that its refresh brings.
+	fun saved() {
+		val animated = animationsOn(getApplication())
+		if (animated) own()
+		viewModelScope.launch {
+			try {
+				if (!Repo.status.value.offline) Repo.refresh()
+			} catch (e: CancellationException) { throw e }
+			catch (_: Exception) {}
+			finally { if (animated) refreshed() }
+		}
+	}
+
+	// The editor's save/delete runs here, so a rotation cannot cancel it and the restored editor cannot send a second create.
+	var saving by mutableStateOf(false)
+		private set
+	var saveError by mutableStateOf("")
+	var saveDone by mutableStateOf(false)
+
+	fun save(action: String, payload: JsonObject) {
+		if (saving) return
+		saving = true
+		saveError = ""
+		saveDone = false
+		viewModelScope.launch {
+			try {
+				Repo.write(action, payload)
+				saved()
+				saveDone = true
+			} catch (e: CancellationException) {
+				throw e
+			} catch (e: Exception) {
+				saveError = errorText(getApplication(), e.message ?: "Request failed")
+			} finally { saving = false }
+		}
+	}
+
+	// Shown once by the UI after a failed poll, like the web's "Could not sync. Retrying…".
+	var syncFailed by mutableStateOf(false)
+
+	fun toggle(task: Task, context: android.content.Context, message: (String) -> Unit) {
+		if (task.id in toggling) return
+		toggling.add(task.id)
+		val session = user
+		val started = System.currentTimeMillis()
+		val animated = animationsOn(getApplication())
+		val tick = task.done == 0 && animated
+		if (animated) own()
+		viewModelScope.launch {
+			try {
+				if (session != (Repo.settings.value.server to Repo.state.value?.me?.id) || !Repo.status.value.signedIn) return@launch
+				val result = Repo.write("toggle", buildJsonObject { put("id", task.id); put("v", task.v) })
+				result["next"]?.jsonPrimitive?.contentOrNull?.let {
+					val date = runCatching { formatDate(it, context.resources.configuration.locales[0]) }.getOrDefault(it)
+					message(context.getString(R.string.next) + " · " + date)
+				}
+				// The request is already on its way. Only the list redraw waits out the tick.
+				if (tick) delay(Tokens.normal - (System.currentTimeMillis() - started))
+				if (!Repo.status.value.offline) Repo.refresh()
+			} catch (e: CancellationException) { throw e }
+			catch (e: Exception) { message(errorText(context, e.message ?: "Request failed")) }
+			finally {
+				toggling.remove(task.id)
+				if (animated) refreshed()
+			}
+		}
+	}
+
+	suspend fun watch() = coroutineScope {
+		launch {
+			while (isActive) {
+				today = java.time.LocalDate.now().toKotlinLocalDate()
+				delay(10_000)
+			}
+		}
+		syncFailed = false
+		var cursor = ""
+		var failures = 0
+		try {
+			while (isActive && Repo.status.value.signedIn) {
+				try {
+					var next = cursor
+					// An empty cursor makes the server answer at once: seed it first, so a change
+					// landing after the refresh is still caught by the next wait.
+					if (cursor.isEmpty() && !Repo.status.value.offline) next = Repo.waitForChange("")
+					if (cursor.isEmpty() || Repo.status.value.offline) Repo.refresh()
+					if (!Repo.status.value.signedIn) break
+					if (Repo.status.value.offline) {
+						delay(8000)
+						continue
+					}
+					if (cursor.isNotEmpty()) {
+						next = Repo.waitForChange(cursor)
+						if (next != cursor || Repo.status.value.pending > 0) Repo.refresh()
+					} else if (Repo.status.value.pending > 0) {
+						Repo.refresh()
+					}
+					cursor = next
+					syncFailed = false
+					failures = 0
+				} catch (e: CancellationException) {
+					throw e
+				} catch (_: Exception) {
+					// One interrupted wait (a write cancels it) is not a sync problem. Two in a row are.
+					if (++failures >= 2 && Repo.state.value != null) syncFailed = true
+					delay(8000)
+					cursor = ""
+				}
+			}
+		} finally {
+			// Sign-out or an account switch ends the watch, a stale failure must not toast again.
+			syncFailed = false
+		}
+	}
+}

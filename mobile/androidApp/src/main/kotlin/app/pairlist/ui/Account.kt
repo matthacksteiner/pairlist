@@ -1,0 +1,225 @@
+package app.pairlist.ui
+
+import android.Manifest
+import android.app.AlarmManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import app.pairlist.R
+import app.pairlist.Repo
+import app.pairlist.shared.normalizeServer
+import app.pairlist.setLiveService
+import app.pairlist.shared.State
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.*
+
+private fun Context.needsNotifications() = Build.VERSION.SDK_INT >= 33 &&
+	checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+
+@Composable
+internal fun EnableReminders() {
+	val context = LocalContext.current
+	val enabled = tr("Benachrichtigungen aktiviert", "Reminders enabled")
+	val denied = tr("Benachrichtigungen in den Einstellungen erlauben", "Allow notifications in settings")
+	fun exact() {
+		if (Build.VERSION.SDK_INT >= 31 && context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == false) {
+			val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName))
+			try {
+				context.startActivity(intent)
+			} catch (_: android.content.ActivityNotFoundException) {
+				context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, intent.data))
+			}
+		} else Toast.makeText(context, enabled, Toast.LENGTH_SHORT).show()
+	}
+	val permission = rememberLauncherForActivityResult(RequestPermission()) {
+		if (it) exact() else Toast.makeText(context, denied, Toast.LENGTH_SHORT).show()
+	}
+	TextButton({
+		if (Build.VERSION.SDK_INT >= 33 && context.needsNotifications()) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+		else exact()
+	}) { Text(tr("Erinnerungen aktivieren", "Enable reminders")) }
+}
+
+@Composable
+fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (String) -> Unit) {
+	val settings by Repo.settings.collectAsState()
+	val status by Repo.status.collectAsState()
+	val context = LocalContext.current
+	val scope = rememberCoroutineScope()
+	var busy by remember { mutableStateOf(false) }
+	// The recovery password is deliberately not saved across recreation.
+	var dialog by rememberSaveable { mutableStateOf("") }
+	var password by remember { mutableStateOf("") }
+	var code by rememberSaveable { mutableStateOf("") }
+	var error by rememberSaveable { mutableStateOf("") }
+	fun dismiss() {
+		password = ""
+		code = ""
+		dialog = ""
+		error = ""
+	}
+	fun perform(action: suspend () -> Unit) {
+		if (busy) return
+		busy = true
+		scope.launch {
+			try {
+				action()
+			} catch (e: CancellationException) {
+				throw e
+			} catch (e: Exception) {
+				// Under an open dialog the snackbar would sit behind the scrim, so the error goes into the dialog.
+				val text = errorText(context, e.message ?: "Request failed")
+				if (dialog.isNotBlank()) error = text else message(text)
+			} finally { busy = false }
+		}
+	}
+	fun live(on: Boolean) = perform {
+		Repo.setLive(on)
+		try {
+			setLiveService(context, on)
+		} catch (e: Exception) {
+			if (on) Repo.setLive(false)
+			throw e
+		}
+	}
+	val denied = tr("Benachrichtigungen in den Einstellungen erlauben", "Allow notifications in settings")
+	val permission = rememberLauncherForActivityResult(RequestPermission()) { if (it) live(true) else message(denied) }
+	val recovery = tr("Wiederherstellungscode", "Recovery code")
+	val invite = tr("Partner einladen", "Invite partner")
+	val sync = tr("Bitte synchronisiere zuerst die offenen Änderungen.", "Sync pending changes before signing out.")
+	Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(Tokens.s16),
+		verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
+		TextButton(onClose, enabled = !busy) { Text(tr("Zurück", "Back")) }
+		Text(state.me.name, style = MaterialTheme.typography.headlineMedium)
+		Text(settings.server, color = Tokens.muted)
+		HorizontalDivider()
+		val system = tr("System", "System")
+		EditChoice(tr("Sprache", "Language"), settings.language, listOf("" to system, "de" to "Deutsch", "en" to "English")) {
+			perform { changeLanguage(it) }
+		}
+		EditChoice(tr("Darstellung", "Appearance"), settings.appearance,
+			listOf("system" to system, "light" to tr("Hell", "Light"), "dark" to tr("Dunkel", "Dark"))) {
+			perform { Repo.setAppearance(it) }
+		}
+		Row(verticalAlignment = Alignment.CenterVertically) {
+			Text(tr("Live-Benachrichtigungen im Hintergrund", "Live background notifications"), Modifier.weight(1f))
+			Switch(settings.live, { on ->
+				if (on && Build.VERSION.SDK_INT >= 33 && context.needsNotifications()) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+				else live(on)
+			}, enabled = !busy)
+		}
+		EnableReminders()
+		HorizontalDivider()
+		TextButton({ dialog = "recovery" }, enabled = !busy) { Text(recovery) }
+		TextButton(onTodoist, enabled = !busy) { Text(tr("Aus Todoist importieren", "Import from Todoist")) }
+		if (state.me.id == 1L) TextButton({
+			perform {
+				error = ""
+				code = Repo.online("invite").jsonObject.getValue("code").jsonPrimitive.content
+				dialog = "invite"
+			}
+		}, enabled = !busy) { Text(invite) }
+		HorizontalDivider()
+		TextButton({ dialog = "server" }, enabled = !busy) { Text(tr("Server wechseln", "Change server")) }
+		TextButton({ if (status.pending > 0) message(sync) else perform { Repo.signOut() } }, enabled = !busy) {
+			Text(tr("Abmelden", "Sign out"), color = Tokens.danger)
+		}
+		if (busy) LinearProgressIndicator()
+	}
+	if (dialog == "server") ChangeServerDialog(settings.server, status.pending, ::dismiss)
+	else if (dialog.isNotBlank()) AlertDialog(onDismissRequest = { if (!busy) dismiss() }, title = {
+		Text(if (dialog == "invite") invite else recovery)
+	}, text = {
+		if (code.isBlank()) Column(verticalArrangement = Arrangement.spacedBy(Tokens.s12)) {
+			if (dialog == "recovery") Text(tr("Erstellt einen Einmalcode für ein Jahr. Der bisherige Code wird ungültig.",
+				"Creates a one-use code valid for one year. This invalidates any previous code."))
+			OutlinedTextField(password, { password = it }, singleLine = true,
+				visualTransformation = PasswordVisualTransformation(), label = { Text(tr("Passwort", "Password")) })
+			if (error.isNotEmpty()) Text(error, color = Tokens.danger)
+		}
+		else Column(verticalArrangement = Arrangement.spacedBy(Tokens.s12)) {
+			Text(if (dialog == "invite") tr(
+				"Gib diesen Einmalcode privat weiter. Er läuft in 24 Stunden ab. Teile nach der Registrierung ein Projekt mit dem Benutzernamen.",
+				"Share this one-use code privately. It expires in 24 hours. Once they register, share a project with their username."
+			) else tr(
+				"Speichere diesen Einmalcode in deinem Passwortmanager. Beim Zurücksetzen werden alle Geräte abgemeldet.",
+				"Store this one-use code in your password manager. Resetting signs out every device."
+			))
+			SelectionContainer { Text(code, style = MaterialTheme.typography.titleLarge) }
+		}
+	}, confirmButton = {
+		if (code.isNotBlank()) Button(::dismiss) { Text(tr("Fertig", "Done")) }
+		else Button({
+			perform {
+				error = ""
+				val data = buildJsonObject { put("password", password) }
+				password = ""
+				code = Repo.online("recovery", data).jsonObject.getValue("code").jsonPrimitive.content
+			}
+		}, enabled = !busy && password.isNotEmpty()) { Text(tr("Code erstellen", "Create code")) }
+	}, dismissButton = {
+		if (code.isBlank()) TextButton(::dismiss, enabled = !busy) { Text(tr("Abbrechen", "Cancel")) }
+	})
+}
+
+// The session stays until Connect, so Cancel leaves everything as it was. Pending changes block it like sign-out.
+@Composable
+internal fun ChangeServerDialog(current: String, pending: Int, dismiss: () -> Unit) {
+	val scope = rememberCoroutineScope()
+	var server by rememberSaveable { mutableStateOf(current) }
+	var invalid by rememberSaveable { mutableStateOf(false) }
+	var busy by remember { mutableStateOf(false) }
+	var error by remember { mutableStateOf("") }
+	val sync = tr("Bitte synchronisiere zuerst die offenen Änderungen.", "Sync pending changes before changing server.")
+	AlertDialog(onDismissRequest = { if (!busy) dismiss() },
+		title = { Text(tr("Dein Pairlist-Server", "Your Pairlist server")) }, text = {
+			Column(verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
+				Text(tr("Verbinde dich nur mit deinem eigenen Server.", "Only connect to your own trusted server."))
+				OutlinedTextField(server, { server = it; invalid = false; error = "" }, Modifier.fillMaxWidth(), singleLine = true,
+					label = { Text(stringResource(R.string.server_address)) }, placeholder = { Text("https://") },
+					isError = invalid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+				if (invalid) Text(stringResource(R.string.error_invalid_server), color = Tokens.danger)
+				if (error.isNotEmpty()) Text(error, color = Tokens.danger)
+			}
+		}, confirmButton = {
+			Button({
+				val next = normalizeServer(server)
+				if (next == null) invalid = true
+				else if (next == current) dismiss()
+				else if (pending > 0) error = sync
+				else {
+					busy = true
+					scope.launch {
+						try {
+							Repo.changeServer(next)
+						} catch (e: CancellationException) {
+							throw e
+						} catch (_: Exception) {
+							invalid = true
+						} finally { busy = false }
+					}
+				}
+			}, enabled = !busy && server.isNotBlank()) { Text(tr("Verbinden", "Connect")) }
+		}, dismissButton = { TextButton(dismiss, enabled = !busy) { Text(tr("Abbrechen", "Cancel")) } })
+}

@@ -1,9 +1,13 @@
 node_modules/
 data/
-android/.gradle/
-android/build/
 *.apk
 .env
 *.tar.gz
 *.zip
 .superpowers/
+
+mobile/.gradle/
+mobile/build/
+mobile/*/build/
+mobile/.kotlin/
+mobile/local.properties

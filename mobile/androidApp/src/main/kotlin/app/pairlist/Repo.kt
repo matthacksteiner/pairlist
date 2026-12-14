@@ -1,0 +1,309 @@
+package app.pairlist
+
+import android.content.Context
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.edit
+import app.pairlist.shared.*
+import app.pairlist.shared.Record
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpTimeout
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.*
+import java.util.UUID
+
+data class Status(
+	val pending: Int = 0,
+	val offline: Boolean = false,
+	val conflict: String? = null,
+	val signedIn: Boolean = false,
+)
+
+internal typealias Request = suspend (String, CookieJar, String, JsonObject) -> JsonElement
+private val empty = JsonObject(emptyMap())
+private val client by lazy {
+	HttpClient(OkHttp) {
+		followRedirects = false
+		expectSuccess = false
+		install(HttpTimeout) {
+			connectTimeoutMillis = 12_000
+			requestTimeoutMillis = 20_000
+			socketTimeoutMillis = 20_000
+		}
+	}
+}
+
+private fun unauthorized(): Nothing = throw ApiError(401, "Sign in again")
+// Like offline.js, only 401 ends the session. flush already maps a queued write's 409 "Sign in again" to 401.
+private fun ApiError.expired() = status == 401
+// transferActions have no timeout (Api.kt), so they never hold the mutex: a stalled transfer must not block toggles or refreshes.
+
+object Repo {
+	private val mutex = Mutex()
+	// Settings are written outside the main mutex; this lock only keeps prefs.value in DataStore order.
+	private val settingsLock = Mutex()
+	private lateinit var store: Store
+	private lateinit var request: Request
+	private val current = MutableStateFlow<State?>(null)
+	private val sync = MutableStateFlow(Status())
+	private val prefs = MutableStateFlow(Settings())
+	val state = current.asStateFlow()
+	val status = sync.asStateFlow()
+	val settings = prefs.asStateFlow()
+	@Volatile var onChanged: (State?) -> Unit = {}
+	internal var onWrite: () -> Unit = {}
+
+	private val origin get() = prefs.value.server
+	private var record: Record? = null
+	@Volatile private var token: String? = null
+	@Volatile private var generation = 0L
+
+	suspend fun init(context: Context) = withContext(Dispatchers.IO) {
+		mutex.withLock {
+			if (::store.isInitialized) return@withLock
+			val app = context.applicationContext
+			migrateFromWebView(app)
+			restore(Store(app.filesDir, app.preferences)) { server, jar, action, body ->
+				Api(server, jar, client).call(action, body)
+			}
+		}
+	}
+
+	internal suspend fun start(storage: Store, send: Request) = mutex.withLock { restore(storage, send) }
+
+	private suspend fun restore(storage: Store, send: Request) {
+		val saved = storage.read()
+		val server = saved[serverKey].orEmpty()
+		val cookie = saved[cookieKey(server)]
+		val snapshot = if (cookie == null) null else saved[accountKey(server)]?.let { storage.load(server, it) }
+		store = storage
+		request = send
+		prefs.value = saved.settings()
+		token = cookie
+		generation++
+		publish(snapshot, false)
+	}
+
+	private fun publish(next: Record?, offline: Boolean) {
+		record = next
+		current.value = next?.let(::preview)
+		sync.value = Status(next?.queue?.size ?: 0, offline, next?.conflict, token != null)
+		onChanged(current.value)
+	}
+
+	private suspend fun edit(change: (MutablePreferences) -> Unit) = settingsLock.withLock {
+		store.preferences.edit { change(it) }.also { prefs.value = it.settings() }
+	}
+
+	// Settings never wait behind a sync and are not tied to a session, so Live "Stop" always sticks.
+	private suspend fun setting(change: (MutablePreferences) -> Unit) {
+		withContext(Dispatchers.IO + NonCancellable) { edit(change) }
+	}
+
+	suspend fun setLanguage(value: String) = setting { it[languageKey] = value }
+	suspend fun setAppearance(value: String) = setting { it[appearanceKey] = value }
+	// Turning Live off always sticks; turning it on is dropped when the session ended since the caller started.
+	suspend fun setLive(value: Boolean) {
+		val expected = generation
+		withContext(Dispatchers.IO + NonCancellable) {
+			settingsLock.withLock {
+				if (value && (expected != generation || token == null)) return@withLock
+				store.preferences.edit { it[liveKey] = value }.also { prefs.value = it.settings() }
+			}
+		}
+	}
+	suspend fun setSeenIds(value: Set<String>) = setting { it[seenKey] = value }
+
+	private suspend fun <T> locked(block: suspend () -> T): T {
+		val expected = generation
+		return withContext(Dispatchers.IO) {
+			mutex.withLock {
+				if (expected != generation) unauthorized()
+				try {
+					block()
+				} catch (e: ApiError) {
+					if (e.expired() && token != null) detach()
+					throw e
+				}
+			}
+		}
+	}
+
+	private suspend fun detach() = withContext(NonCancellable) {
+		edit {
+			it.remove(cookieKey(origin))
+			it.remove(accountKey(origin))
+			it[liveKey] = false
+		}
+		token = null
+		generation++
+		publish(null, false)
+	}
+
+	// Like the WebView app, every server keeps its own cookie and queue; switching back resumes that session.
+	suspend fun changeServer(origin: String) = locked {
+		val server = if (origin.isBlank()) "" else normalizeServer(origin) ?: throw ApiError(400, "Invalid server")
+		if (server == this.origin) return@locked
+		withContext(NonCancellable) {
+			val saved = edit {
+				it[serverKey] = server
+				it[liveKey] = false
+			}
+			token = saved[cookieKey(server)]
+			generation++
+			publish(token?.let { saved[accountKey(server)]?.let { id -> store.load(server, id) } }, false)
+		}
+	}
+
+	suspend fun signIn(action: String, data: JsonObject) = locked {
+		if (action !in setOf("login", "register", "reset")) throw ApiError(400, "Request failed")
+		if (origin.isEmpty()) throw ApiError(400, "Invalid server")
+		detach()
+		var cookie: String? = null
+		request(origin, CookieJar({ null }, { cookie = it }), action, data)
+		val issued = cookie ?: unauthorized()
+		withContext(NonCancellable) {
+			edit { it[cookieKey(origin)] = issued }
+			token = issued
+			generation++
+			publish(null, false)
+		}
+		refreshLocked()
+		Unit
+	}
+
+	// Like app.js: log out on the server first, so offline the user stays signed in and sees the error.
+	// An explicit sign-out then deletes the account's snapshot (offline.js forgetOffline); 401 keeps it.
+	suspend fun signOut() = locked {
+		if (sync.value.pending > 0) throw ApiError(409, "Sync first")
+		if (token != null) {
+			try {
+				send("logout")
+			} catch (e: ApiError) {
+				if (!e.expired()) throw e
+			}
+		}
+		val id = record?.base?.me?.id
+		withContext(NonCancellable) {
+			detach()
+			if (id != null) store.forget(origin, id)
+		}
+	}
+
+	private suspend fun send(action: String, data: JsonObject = empty): JsonElement {
+		val cookie = token ?: unauthorized()
+		return request(origin, CookieJar({ cookie }, {}), action, data)
+	}
+
+	suspend fun online(action: String, data: JsonObject = empty): JsonElement {
+		if (action in setOf("login", "register", "reset", "logout", "save", "toggle", "delete")) throw ApiError(400, "Request failed")
+		if (action in transferActions) return unlocked(action, data)
+		return locked { send(action, data) }
+	}
+
+	// Never keep the write mutex during a long poll or a transfer. Discard replies for an old session.
+	// IO for the whole call: encoding and parsing up to 8 MiB must never run on the caller's (Main) thread.
+	private suspend fun unlocked(action: String, data: JsonObject): JsonElement {
+		val expected = generation
+		return withContext(Dispatchers.IO) {
+			val (server, cookie) = mutex.withLock {
+				if (expected != generation) unauthorized()
+				origin to (token ?: unauthorized())
+			}
+			val result = try {
+				request(server, CookieJar({ cookie }, {}), action, data)
+			} catch (e: ApiError) {
+				if (e.expired()) mutex.withLock { if (generation == expected) detach() }
+				throw e
+			}
+			if (expected != generation) unauthorized()
+			result
+		}
+	}
+
+	suspend fun waitForChange(cursor: String): String =
+		unlocked("wait", buildJsonObject { put("cursor", cursor) }).jsonObject.getValue("cursor").jsonPrimitive.content
+
+	private fun persist(next: Record) {
+		store.save(origin, next)
+		publish(next, false)
+	}
+
+	private suspend fun fetch(): State = json.decodeFromJsonElement(send("state"))
+
+	suspend fun refresh(): State? = locked { if (token == null) null else refreshLocked() }
+
+	private suspend fun refreshLocked(): State? {
+		var fresh = try {
+			fetch()
+		} catch (e: Exception) {
+			return disconnected(e)
+		}
+		val id = fresh.me.id
+		var active = record
+		if (active?.base?.me?.id != id) {
+			val switched = active != null
+			active = store.load(origin, id) ?: Record(fresh).also { store.save(origin, it) }
+			edit { it[accountKey(origin)] = id }
+			// Only a real account switch invalidates waiting callers, not the first load after migration.
+			if (switched) generation++
+			publish(active, false)
+		}
+		if (active.queue.isNotEmpty() && active.conflict == null) {
+			val (updated, offline) = flush(active, { a, d -> send(a, d).jsonObject }, System.currentTimeMillis(), false, ::persist)
+			if (offline) {
+				publish(updated, true)
+				return current.value
+			}
+			active = updated
+			fresh = try {
+				fetch()
+			} catch (e: Exception) {
+				return disconnected(e)
+			}
+			if (fresh.me.id != id) unauthorized()
+		}
+		val updated = active.copy(base = fresh)
+		if (updated != active) persist(updated) else publish(updated, false)
+		return current.value
+	}
+
+	private fun disconnected(e: Exception): State? {
+		if (!isTemporary(e)) throw e
+		publish(record, true)
+		return current.value
+	}
+
+	// Without a loaded snapshot there is nothing to queue into; that is not an expired session.
+	private fun loaded() = record ?: throw ApiError(409, "Sync first")
+
+	suspend fun write(action: String, data: JsonObject): JsonObject = locked {
+		if (action !in setOf("save", "toggle", "delete")) throw ApiError(400, "Request failed")
+		val previous = loaded()
+		val now = System.currentTimeMillis()
+		val (queued, local) = enqueue(previous, action, data, now) { UUID.randomUUID().toString() }
+		store.save(origin, queued)
+		publish(queued, sync.value.offline)
+		try {
+			if (previous.queue.isNotEmpty()) return@locked local
+			var reply = local
+			val (_, offline) = flush(queued, { a, d -> send(a, d).jsonObject.also { reply = it } }, now, true, ::persist)
+			if (offline) {
+				publish(queued, true)
+				local
+			} else reply
+		} finally {
+			// Background sync only when something is left to send, not after every direct write.
+			if (record?.queue?.isNotEmpty() == true) onWrite()
+		}
+	}
+
+	suspend fun resolveConflict() = locked {
+		persist(resolve(loaded()))
+		refreshLocked()
+		Unit
+	}
+}

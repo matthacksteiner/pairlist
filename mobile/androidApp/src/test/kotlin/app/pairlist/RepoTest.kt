@@ -1,0 +1,326 @@
+package app.pairlist
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import app.pairlist.shared.*
+import kotlinx.coroutines.*
+import kotlinx.serialization.json.*
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.IOException
+import java.security.MessageDigest
+import java.util.Base64
+import kotlin.test.*
+
+class RepoTest {
+	@get:Rule val folder = TemporaryFolder()
+	private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+	private val origin = "https://example.test"
+	private val empty = JsonObject(emptyMap())
+	private val edit = buildJsonObject { put("title", "Test") }
+	private var user = 1L
+	private var fail: Int? = null
+	private var before: suspend (String) -> Unit = {}
+	private val ops = mutableListOf<String>()
+	private val accounts = mutableListOf<Long>()
+	private lateinit var store: Store
+
+	private suspend fun request(server: String, cookies: CookieJar, action: String, data: JsonObject): JsonElement {
+		assertEquals(origin, server)
+		before(action)
+		if (action == "save") {
+			ops += data.getValue("op").jsonPrimitive.content
+			accounts += data.getValue("accountId").jsonPrimitive.long
+		}
+		fail?.let { throw ApiError(it, "Sign in again") }
+		return when (action) {
+			"login", "reset" -> { cookies.write("abc"); empty }
+			"state" -> json.encodeToJsonElement(State(Me(user, "test")))
+			"save" -> buildJsonObject { put("id", ops.size); put("v", 1) }
+			"wait" -> buildJsonObject { put("cursor", "updated") }
+			"logout", "upload" -> empty
+			"widget" -> JsonArray(emptyList())
+			else -> error("Unexpected $action")
+		}
+	}
+
+	@Before fun setup() = runBlocking {
+		store = Store(folder.root, PreferenceDataStoreFactory.create(scope = scope) { folder.root.resolve("test.preferences_pb") })
+		Repo.start(store, ::request)
+		Repo.changeServer(origin)
+		Repo.signIn("login", empty)
+	}
+
+	@After fun cleanup() = runBlocking {
+		Repo.onChanged = {}
+		Repo.onWrite = {}
+		scope.coroutineContext.job.cancelAndJoin()
+	}
+
+	// Blocks the fake server on [action] until the returned resume is completed.
+	private fun hold(action: String): Pair<CompletableDeferred<Unit>, CompletableDeferred<Unit>> {
+		val reached = CompletableDeferred<Unit>()
+		val resume = CompletableDeferred<Unit>()
+		before = { if (it == action) { reached.complete(Unit); resume.await() } }
+		return reached to resume
+	}
+
+	private suspend fun forgetAccount() {
+		store.preferences.edit { it.remove(accountKey(origin)) }
+		Repo.start(store, ::request)
+	}
+
+	private suspend fun enqueueOffline() {
+		fail = 503
+		Repo.write("save", edit)
+		fail = null
+		ops.clear()
+	}
+
+	@Test fun concurrentRefreshSendsEachOpOnce() = runBlocking {
+		enqueueOffline()
+		Repo.write("save", edit)
+		List(3) { async { Repo.refresh() } }.awaitAll()
+		assertEquals(2, ops.size)
+		assertEquals(2, ops.distinct().size)
+		assertEquals(0, Repo.status.value.pending)
+	}
+
+	@Test fun unauthorizedClearsButKeepsQueue() = runBlocking {
+		enqueueOffline()
+		var cleared = false
+		Repo.onChanged = { cleared = it == null }
+		fail = 401
+		runCatching { Repo.refresh() }
+		assertTrue(cleared)
+		assertFalse(Repo.status.value.signedIn)
+		assertEquals(1, store.load(origin, 1)?.queue?.size)
+		Repo.start(store, ::request)
+		assertNull(Repo.state.value)
+	}
+
+	@Test fun snapshotSurvivesRestart() = runBlocking {
+		enqueueOffline()
+		Repo.start(store, ::request)
+		assertEquals("Test", Repo.state.value?.tasks?.single()?.title)
+		assertEquals(1, Repo.status.value.pending)
+	}
+
+	@Test fun resetDetachesBeforeSendingAndNeverQueuesCredentials() = runBlocking {
+		enqueueOffline()
+		before = { assertNull(Repo.state.value) }
+		fail = 503
+		assertFailsWith<ApiError> { Repo.signIn("reset", buildJsonObject { put("password", "dummy") }) }
+		assertFalse(Repo.status.value.signedIn)
+		assertEquals(listOf("save"), store.load(origin, 1)?.queue?.map { it.action })
+	}
+
+	@Test fun accountMismatchKeepsEditsIsolated() = runBlocking {
+		fail = 409
+		assertFailsWith<ApiError> { Repo.write("save", edit) }
+		assertFalse(Repo.status.value.signedIn)
+		assertEquals(1, store.load(origin, 1)?.queue?.size)
+		user = 2
+		fail = null
+		ops.clear()
+		accounts.clear()
+		Repo.signIn("login", empty)
+		assertTrue(ops.isEmpty())
+		assertEquals(0, Repo.status.value.pending)
+		Repo.signOut()
+		user = 1
+		Repo.signIn("login", empty)
+		assertEquals(listOf(1L), accounts)
+		assertEquals(0, Repo.status.value.pending)
+	}
+
+	@Test fun staleCallerIsRejectedWithoutSigningOut() = runBlocking {
+		val (reached, resume) = hold("login")
+		val login = async(start = CoroutineStart.UNDISPATCHED) { Repo.signIn("login", empty) }
+		reached.await()
+		val stale = async(start = CoroutineStart.UNDISPATCHED) { runCatching { Repo.write("save", edit) } }
+		resume.complete(Unit)
+		login.await()
+		assertEquals(401, (stale.await().exceptionOrNull() as ApiError).status)
+		assertTrue(Repo.status.value.signedIn)
+		assertTrue(ops.isEmpty())
+	}
+
+	@Test fun resetSucceedsWithoutQueueingCredentials() = runBlocking {
+		enqueueOffline()
+		user = 2
+		val code = "c0de-" + java.util.UUID.randomUUID()
+		Repo.signIn("reset", buildJsonObject { put("code", code) })
+		assertEquals(2L, Repo.state.value?.me?.id)
+		assertEquals(0, Repo.status.value.pending)
+		assertTrue(ops.isEmpty())
+		assertEquals(1, store.load(origin, 1)?.queue?.size)
+		assertFalse(folder.root.walk().filter { it.isFile }.any { code in it.readText() })
+	}
+
+	@Test fun signOutDeletesSnapshot() = runBlocking {
+		val name = store.snapshot(origin, 1).name.removeSuffix("-1.json")
+		val corrupt = folder.root.resolve("$name-1.corrupt-123.json").apply { writeText("{}") }
+		val other = folder.root.resolve("$name-12.corrupt-123.json").apply { writeText("{}") }
+		Repo.signOut()
+		assertFalse(store.snapshot(origin, 1).exists())
+		assertFalse(corrupt.exists())
+		assertTrue(other.exists())
+		Repo.start(store, ::request)
+		assertNull(Repo.state.value)
+		assertFalse(Repo.status.value.signedIn)
+	}
+
+	@Test fun offlineSignOutKeepsSession() = runBlocking {
+		fail = 503
+		assertFailsWith<ApiError> { Repo.signOut() }
+		assertTrue(Repo.status.value.signedIn)
+		assertNotNull(Repo.state.value)
+		assertTrue(store.snapshot(origin, 1).exists())
+	}
+
+	@Test fun signOutDuringRefreshLeavesNothing() = runBlocking {
+		val (reached, resume) = hold("state")
+		val refresh = async(start = CoroutineStart.UNDISPATCHED) { Repo.refresh() }
+		reached.await()
+		val out = async(start = CoroutineStart.UNDISPATCHED) { Repo.signOut() }
+		resume.complete(Unit)
+		refresh.await()
+		out.await()
+		assertNull(Repo.state.value)
+		assertFalse(Repo.status.value.signedIn)
+		assertFalse(store.snapshot(origin, 1).exists())
+	}
+
+	@Test fun corruptSnapshotIsSetAside() = runBlocking {
+		store.snapshot(origin, 1).writeText("{broken")
+		Repo.start(store, ::request)
+		assertTrue(Repo.status.value.signedIn)
+		assertNull(Repo.state.value)
+		assertEquals(1L, Repo.refresh()?.me?.id)
+		assertEquals(1, folder.root.listFiles()!!.count { ".corrupt-" in it.name })
+	}
+
+	@Test fun settingsDoNotWaitForSync() = runBlocking {
+		val (reached, resume) = hold("state")
+		val refresh = async(start = CoroutineStart.UNDISPATCHED) { Repo.refresh() }
+		reached.await()
+		withTimeout(3000) { Repo.setLive(true) }
+		assertTrue(Repo.settings.value.live)
+		resume.complete(Unit)
+		refresh.await()
+		assertTrue(Repo.settings.value.live)
+	}
+
+	@Test fun transfersDoNotBlockWrites() = runBlocking {
+		val (reached, resume) = hold("upload")
+		val upload = async(start = CoroutineStart.UNDISPATCHED) { Repo.online("upload", edit) }
+		reached.await()
+		withTimeout(3000) { Repo.write("save", edit) }
+		assertEquals(1, ops.size)
+		resume.complete(Unit)
+		assertEquals(empty, upload.await())
+	}
+
+	@Test fun transfersRunOffCallerThread() = runBlocking {
+		val caller = Thread.currentThread()
+		val threads = mutableListOf<Thread>()
+		before = { if (it == "upload") threads += Thread.currentThread() }
+		Repo.online("upload", edit)
+		assertNotEquals(caller, threads.single())
+	}
+
+	@Test fun changeServerKeepsEachServerSession() = runBlocking {
+		Repo.changeServer("https://other.test")
+		assertFalse(Repo.status.value.signedIn)
+		assertNull(Repo.state.value)
+		Repo.changeServer(origin)
+		assertTrue(Repo.status.value.signedIn)
+		assertEquals(1L, Repo.state.value?.me?.id)
+	}
+
+	@Test fun onlineConflictDoesNotSignOut() = runBlocking {
+		fail = 409
+		assertFailsWith<ApiError> { Repo.online("widget") }
+		assertTrue(Repo.status.value.signedIn)
+	}
+
+	@Test fun writeWithoutSnapshotKeepsSession() = runBlocking {
+		forgetAccount()
+		assertEquals(409, assertFailsWith<ApiError> { Repo.write("save", edit) }.status)
+		assertTrue(Repo.status.value.signedIn)
+	}
+
+	@Test fun firstLoadDoesNotRejectWaitingCallers() = runBlocking {
+		forgetAccount()
+		val (reached, resume) = hold("state")
+		val refresh = async(start = CoroutineStart.UNDISPATCHED) { Repo.refresh() }
+		reached.await()
+		val widget = async(start = CoroutineStart.UNDISPATCHED) { Repo.online("widget") }
+		resume.complete(Unit)
+		refresh.await()
+		assertEquals(JsonArray(emptyList()), widget.await())
+	}
+
+	@Test fun backgroundSyncOnlyWhenQueued() = runBlocking {
+		var scheduled = 0
+		Repo.onWrite = { scheduled++ }
+		Repo.write("save", edit)
+		assertEquals(0, scheduled)
+		fail = 503
+		Repo.write("save", edit)
+		assertEquals(1, scheduled)
+	}
+
+	@Test fun legacyTokenHonorsRevokedCookie() {
+		val revoked = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest("pair=ab12".encodeToByteArray()))
+		assertEquals("ab12", legacyToken("x=1; pair=ab12; y=2", null))
+		assertEquals("ab12", legacyToken("pair=ab12", "other"))
+		assertNull(legacyToken("pair=ab12", revoked))
+		assertNull(legacyToken("pair=NOT-HEX", null))
+		assertNull(legacyToken("other=ab12", null))
+		assertNull(legacyToken(null, null))
+	}
+
+	@Test fun directRejectionRollsBack() = runBlocking {
+		fail = 400
+		assertFailsWith<ApiError> { Repo.write("save", edit) }
+		assertEquals(0, Repo.status.value.pending)
+		assertTrue(Repo.state.value!!.tasks.isEmpty())
+	}
+
+	@Test fun staleWaitCannotRestoreSession() = runBlocking {
+		val waiting = CompletableDeferred<Unit>()
+		val resume = CompletableDeferred<Unit>()
+		before = { if (it == "wait") { waiting.complete(Unit); resume.await() } }
+		val poll = async { runCatching { Repo.waitForChange("") } }
+		withTimeout(3000) {
+			waiting.await()
+			Repo.signOut()
+			resume.complete(Unit)
+			assertTrue(poll.await().isFailure)
+		}
+		assertNull(Repo.state.value)
+		assertFalse(Repo.status.value.signedIn)
+	}
+
+	@Test fun failedSnapshotDoesNotPublishAndReceiptRetriesSameOp() = runBlocking {
+		val block = folder.root.resolve(store.snapshot(origin, 1).name + ".tmp")
+		assertTrue(block.mkdir())
+		assertFailsWith<IOException> { Repo.write("save", edit) }
+		assertEquals(0, Repo.status.value.pending)
+		assertTrue(ops.isEmpty())
+		block.delete()
+		before = { if (it == "save") block.mkdir() }
+		assertFailsWith<IOException> { Repo.write("save", edit) }
+		assertEquals(1, Repo.status.value.pending)
+		block.delete()
+		before = {}
+		Repo.refresh()
+		assertEquals(2, ops.size)
+		assertEquals(ops.first(), ops.last())
+	}
+}

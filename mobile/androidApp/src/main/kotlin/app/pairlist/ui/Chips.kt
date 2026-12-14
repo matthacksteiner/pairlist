@@ -1,0 +1,147 @@
+package app.pairlist.ui
+
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.content.Context
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.KeyboardType
+import app.pairlist.shared.State
+import app.pairlist.shared.Task
+import java.time.*
+import kotlinx.datetime.TimeZone
+import app.pairlist.shared.localAlarmMillis
+
+internal fun pickDate(context: Context, current: String, onPick: (String) -> Unit) {
+	val day = current.takeIf(String::isNotBlank)?.let(LocalDate::parse) ?: LocalDate.now()
+	DatePickerDialog(context, { _, y, m, d -> onPick(LocalDate.of(y, m + 1, d).toString()) },
+		day.year, day.monthValue - 1, day.dayOfMonth).show()
+}
+
+@Composable
+internal fun <T> EditChoice(label: String, selected: T, options: List<Pair<T, String>>, change: (T) -> Unit) {
+	var expanded by remember { mutableStateOf(false) }
+	Box {
+		OutlinedButton({ expanded = true }) {
+			Text(label + " · " + options.firstOrNull { it.first == selected }?.second.orEmpty() + " ▾")
+		}
+		DropdownMenu(expanded, { expanded = false }) {
+			for ((value, name) in options) DropdownMenuItem({ Text(name) }, {
+				expanded = false
+				change(value)
+			})
+		}
+	}
+}
+
+internal fun validParents(state: State, task: Task, originalParent: Long): List<Task> {
+	val excluded = mutableSetOf<Long>()
+	if (task.id != 0L) excluded += task.id
+	do {
+		val size = excluded.size
+		for (t in state.tasks) if (t.parent in excluded) excluded += t.id
+	} while (size != excluded.size)
+	return state.tasks.filter { it.p == task.p && it.id !in excluded && (it.done == 0 || it.id == originalParent) }
+}
+
+@Composable
+internal fun Chips(state: State, task: Task, originalParent: Long, edit: (Task) -> Unit) {
+	var panel by remember { mutableStateOf("") }
+	val context = LocalContext.current
+	val today = LocalDate.now()
+	val due = task.due.ifEmpty { today.toString() }
+	val repeatOptions = listOf(
+		"" to tr("Keine", "None"), "daily" to tr("Täglich", "Daily"),
+		"weekdays" to tr("Werktags", "Weekdays"), "weekly" to tr("Wöchentlich", "Weekly"),
+		"monthly" to tr("Monatlich", "Monthly"), "yearly" to tr("Jährlich", "Yearly"),
+		"last" to lastDayLabel(due),
+	)
+	val project = state.projects.find { it.id == task.p && it.partner != null }
+	val assignees = if (project == null) emptyList() else listOf(
+		0L to tr("Beide", "Both"), project.owner to project.creator, requireNotNull(project.partner) to project.guest.orEmpty()
+	)
+	val alarm = if (task.alarm == 0L) null else Instant.ofEpochMilli(task.alarm).atZone(ZoneId.systemDefault())
+	val time = alarm?.toLocalTime()?.withNano(0)?.withSecond(0) ?: LocalTime.of(9, 0)
+	val date = alarm?.toLocalDate()?.toString() ?: due
+	val reminder = tr("Erinnerung", "Reminder")
+	val priority = tr("Priorität", "Priority")
+	val repeat = tr("Wiederholung", "Repeat")
+	val assign = tr("Zuweisen", "Assign")
+	val calendar = tr("Datum", "Date")
+	fun setDate(day: String) {
+		edit(task.copy(due = day, repeat = if (day.isEmpty()) "" else task.repeat))
+		panel = ""
+	}
+	FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) {
+		@Composable fun chip(id: String, label: String, set: Boolean, tint: Color = Color.Unspecified) {
+			FilterChip(selected = panel == id || set, onClick = { panel = if (panel == id) "" else id },
+				label = { Text(label, maxLines = 1, color = tint) })
+		}
+		chip("due", if (task.due.isEmpty()) calendar else shortDate(task.due, today), task.due.isNotEmpty(),
+			if (task.due.isNotEmpty() && task.due < today.toString()) Tokens.danger else Color.Unspecified)
+		chip("priority", if (task.priority < 4) "P${task.priority}" else priority, task.priority < 4,
+			when (task.priority) { 1 -> Tokens.danger; 2 -> Tokens.p2; 3 -> Tokens.partner; else -> Color.Unspecified })
+		chip("alarm", if (alarm == null) reminder else if (date == task.due) "$time" else shortDate(date, today) + " $time", alarm != null)
+		if (task.done == 0) chip("repeat", if (task.repeat.isEmpty()) repeat else
+			repeatText(task.copy(interval = task.interval.coerceAtLeast(1), due = due)), task.repeat.isNotEmpty())
+		if (project != null) chip("assigned", assignees.find { it.first == task.assigned && it.first != 0L }?.second ?: assign,
+			task.assigned != 0L)
+		chip("more", task.labels.ifBlank { tr("Mehr", "More") }, task.labels.isNotBlank() || task.parent != 0L)
+	}
+	when (panel) {
+		"due" -> FlowRow {
+			TextButton({ setDate(today.toString()) }) { Text(tr("Heute", "Today")) }
+			TextButton({ setDate(today.plusDays(1).toString()) }) { Text(tr("Morgen", "Tomorrow")) }
+			TextButton({ setDate(today.plusDays(8L - today.dayOfWeek.value).toString()) }) { Text(tr("Nächste Woche", "Next week")) }
+			TextButton({ pickDate(context, due, ::setDate) }) { Text(tr("Datum wählen", "Choose date")) }
+			if (task.due.isNotBlank()) TextButton({ setDate("") }) { Text(tr("Kein Datum", "No date")) }
+		}
+		"priority" -> FlowRow {
+			listOf(tr("Dringend", "Urgent"), tr("Hoch", "High"), tr("Mittel", "Medium"), tr("Normal", "Normal"))
+				.forEachIndexed { index, label ->
+					TextButton({ edit(task.copy(priority = index + 1)); panel = "" }) { Text("P${index + 1} · $label") }
+				}
+		}
+		"alarm" -> FlowRow {
+			OutlinedButton({
+				pickDate(context, date) { day ->
+					TimePickerDialog(context, { _, h, m ->
+						val stamp = localAlarmMillis(day + "T" + LocalTime.of(h, m), TimeZone.currentSystemDefault())
+						edit(task.copy(alarm = stamp, due = task.due.ifEmpty { day }))
+						panel = ""
+					}, time.hour, time.minute, android.text.format.DateFormat.is24HourFormat(context)).show()
+				}
+			}) { Text(tr("Erinnern am", "Remind at")) }
+			if (alarm != null) TextButton({ edit(task.copy(alarm = 0)); panel = "" }) { Text(tr("Entfernen", "Remove")) }
+		}
+		"repeat" -> {
+			EditChoice(repeat, task.repeat, repeatOptions) {
+				edit(task.copy(repeat = it, due = if (it.isEmpty()) task.due else due, interval = task.interval.coerceAtLeast(1)))
+			}
+			if (task.repeat.isNotEmpty()) {
+				OutlinedTextField(if (task.interval == 0) "" else task.interval.toString(), {
+					if (it.length <= 3 && it.all(Char::isDigit)) edit(task.copy(interval = it.toIntOrNull() ?: 0))
+				}, label = { Text(tr("Alle", "Every")) }, singleLine = true,
+					keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+				EditChoice(tr("Berechnungsgrundlage", "Repeat from"), task.fromDone, listOf(
+					0 to tr("Ab Fälligkeit", "From due date"), 1 to tr("Ab Erledigung", "From completion")
+				)) { edit(task.copy(fromDone = it)) }
+			}
+		}
+		"assigned" -> if (project != null) EditChoice(assign, task.assigned, assignees) { edit(task.copy(assigned = it)) }
+		"more" -> {
+			OutlinedTextField(task.labels, { edit(task.copy(labels = it.take(500))) }, Modifier.fillMaxWidth(),
+				label = { Text(tr("Etiketten", "Labels")) }, singleLine = true)
+			val parents = remember(state.tasks, task.id, task.p) { validParents(state, task, originalParent) }
+			EditChoice(tr("Übergeordnete Aufgabe", "Parent task"), task.parent,
+				listOf(0L to tr("Keine", "None")) + parents.map { it.id to it.title }) { edit(task.copy(parent = it)) }
+			Text(tr("Im Titel: #Projekt · /Abschnitt · @Etikett · p1–p4 · morgen 8 Uhr",
+				"In the title: #project · /section · @label · p1–p4 · tomorrow 8am"), style = MaterialTheme.typography.bodySmall)
+		}
+	}
+}

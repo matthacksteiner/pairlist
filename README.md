@@ -1,6 +1,6 @@
 # Pairlist
 
-Self-hosted tasks for two. Node 24, SQLite, plain browser JavaScript and an Android WebView with native alarms. The same server supplies both interfaces. Use the same HTTPS address on all devices.
+Self-hosted tasks for two. Node 24, SQLite, plain browser JavaScript and a native Android app built with Kotlin and Jetpack Compose. The same server supplies both interfaces. Use the same HTTPS address on all devices.
 
 ## Features
 
@@ -11,6 +11,14 @@ Self-hosted tasks for two. Node 24, SQLite, plain browser JavaScript and an Andr
 - Recurring tasks anchored to the original day across DST; German and English quick-input parsing.
 - Web push for browsers; a two-person permission model (shared projects, private inbox).
 - One-command Docker/Compose deploy behind Caddy, online backups and a verified recovery flow.
+
+## Import from Todoist
+
+Open your account menu while online and select **Import from Todoist**. Choose a Todoist backup ZIP or one or more UTF-8 project CSVs. Preview sends the files to your own Pairlist server without saving the archive or creating projects. The limits per import are 5 MiB uploaded, 100 CSVs, 8 MiB unpacked and 15,000 rows.
+
+- Select projects, review dates and rename any conflicting projects. Each selection creates a new private project, including a nonempty Todoist Inbox. To share, enter a registered partner’s username under **Project & sharing**. Map assignees to yourself or your partner there. Unmapped names stay in notes.
+- Sections, nested tasks, descriptions, priorities and inline labels are supported. Recognized dates are filled in. Enter the next occurrence to activate a supported recurrence. Unresolved schedules, reminders and task comments stay in notes. No alarms are scheduled. Project comments appear in project settings. Attachment files are not copied.
+- The import is atomic. Pairlist detects repeats by Todoist project ID in backup filenames or by project name and CSV contents. The confirmation dialog lets you undo the entire batch for 15 minutes while the projects remain unchanged.
 
 ## Deploy on a VPS
 
@@ -29,13 +37,13 @@ docker compose exec -T app node server.js invite
 
 ## Android and reminders
 
-Install the included debug APK on Android 8 or later for personal testing. The connected Galaxy A52 already has it. Enter the full HTTPS address with no path. For a USB preview, use **Change server** on the sign-in screen or under your username to switch to the VPS. If the preview cannot connect, the server picker opens automatically. Local and VPS accounts are separate. Sign out before leaving a server if you want to end that session.
+Use Android 8 or later. **Before upgrading from the WebView app, open it online and let all pending changes sync.** The new app can reuse your server and session on an in-place update. It cannot import unsent edits from browser storage. Enter the full HTTPS origin without a path. Use **Change server** on the sign-in screen or under your username to switch servers. Local and VPS accounts are separate.
 
 On each device open your account and select **Enable reminders**. Allow notifications and, on Android, alarms and reminders for precise timing. A due date controls Today and Upcoming. Set **Remind at** separately for a one-time notification. Both people receive unassigned shared reminders. Assigned reminders go to the assignee. Reminder timestamps follow the device time zone. Due dates are calendar dates.
 
-- Android schedules alarms locally and refreshes the list on boot from the last saved schedule. While open it checks the server every eight seconds. HTTPS background sync requests a 15-minute interval. Battery saving, connectivity and Android scheduling can delay it. Open the app after urgent changes. A previously scheduled alarm can still fire before a cancellation syncs.
+- Android schedules alarms locally and refreshes the list on boot from the last saved schedule. While open it waits for server changes using long polling. WorkManager requests background sync every 15 minutes. Battery saving, connectivity and Android scheduling can delay it. Open the app after urgent changes. A previously scheduled alarm can still fire before a cancellation syncs.
 - Web push requires HTTPS or localhost and a supported browser with permission. The server checks every ten seconds and attempts delivery once. Push delivery relies on the browser provider. Reminders are best effort. Editing tasks requires a connection.
-- Build the APK from android/ with JDK 21, Android SDK 36 and `./gradlew assembleDebug`. Output is build/outputs/apk/debug/Pairlist-debug.apk. Keep the same signing key for upgrades. Use your own release signing key before wider distribution.
+- Build from `mobile/` with JDK 21, Android SDK 36 and `./gradlew :androidApp:assembleDev`. Install `androidApp/build/outputs/apk/dev/androidApp-dev.apk` for testing alongside your current app. See [Android builds, migration and checks](ANDROID.md) for debug upgrades and signed releases.
 
 ## Maintenance
 

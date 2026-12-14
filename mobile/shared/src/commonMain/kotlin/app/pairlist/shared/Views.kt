@@ -1,0 +1,141 @@
+package app.pairlist.shared
+
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
+
+sealed interface View {
+	data object Inbox : View
+	data object Today : View
+	data object Upcoming : View
+	data object Calendar : View
+	data object Favorites : View
+	data object Filters : View
+	data object Search : View
+	data object Completed : View
+	data object Activity : View
+	data class ProjectView(val id: Long) : View
+}
+
+/** scope: null = all, 0 = inbox. person: "", "me", "other", "none". due: "", "overdue", "none". */
+data class Filter(
+	val scope: Long? = null,
+	val priority: Int? = null,
+	val person: String = "",
+	val tag: String = "",
+	val due: String = "",
+)
+
+data class Node(val task: Task, val children: List<Node>)
+
+data class Progress(val done: Int, val open: Int)
+
+private fun projectName(state: State, p: Long) =
+	state.projects.find { it.id == p }?.name ?: "Inbox"
+
+// public/extras.js filterTask
+private fun filterTask(t: Task, me: Long, today: String, f: Filter): Boolean =
+	(f.priority == null || t.priority == f.priority) &&
+		(f.person.isEmpty() ||
+			when (f.person) {
+				"me" -> t.assigned == me
+				"other" -> t.assigned != 0L && t.assigned != me
+				else -> t.assigned == 0L
+			}) &&
+		(f.tag.isEmpty() || t.labels.split(" ").contains(f.tag)) &&
+		(f.scope == null || t.p == f.scope) &&
+		(f.due.isEmpty() ||
+			if (f.due == "overdue") t.due.isNotEmpty() && t.due < today else t.due.isEmpty())
+
+// public/app.js matches
+private fun matches(
+	state: State,
+	t: Task,
+	view: View,
+	today: String,
+	date: String,
+	filter: Filter,
+	query: String,
+): Boolean {
+	if (view is View.Completed) return t.done != 0
+	if (view is View.Search) {
+		return listOf(t.title, t.notes, t.section, t.labels, projectName(state, t.p))
+			.joinToString(" ").lowercase().contains(query.lowercase())
+	}
+	if (t.done != 0) return false
+	return when (view) {
+		is View.Calendar -> t.due == date
+		is View.Favorites -> t.starred != 0
+		is View.Filters -> filterTask(t, state.me.id, today, filter)
+		is View.Today -> t.due.isNotEmpty() && t.due <= today
+		// JS compares strings, so "" >= today is false: undated tasks drop out.
+		is View.Upcoming -> t.due >= today
+		is View.Inbox -> t.p == 0L
+		is View.ProjectView -> t.p == view.id
+		is View.Activity -> false
+		else -> false
+	}
+}
+
+fun visible(
+	state: State,
+	view: View,
+	today: LocalDate,
+	date: LocalDate,
+	filter: Filter,
+	query: String,
+): List<Task> {
+	val t = today.toString()
+	val d = date.toString()
+	return state.tasks.filter { matches(state, it, view, t, d, filter, query) }
+}
+
+// public/app.js sort; pos only counts in sortable views (Inbox, projects).
+fun sorted(tasks: List<Task>, manual: Boolean): List<Task> =
+	tasks.sortedWith(
+		compareBy<Task> { it.done }
+			.thenBy { if (manual) (it.pos ?: Int.MAX_VALUE) else 0 }
+			.thenBy { it.due.ifEmpty { "z" } }
+			.thenBy { it.priority },
+	)
+
+// public/app.js renderRows: a parent outside the list puts the task on root level.
+fun tree(tasks: List<Task>): List<Node> {
+	val ids = tasks.map { it.id }.toSet()
+	val groups = LinkedHashMap<Long, MutableList<Task>>()
+	for (t in tasks) {
+		val parent = if (t.parent in ids) t.parent else 0L
+		groups.getOrPut(parent) { mutableListOf() }.add(t)
+	}
+	fun node(t: Task): Node = Node(t, groups[t.id].orEmpty().map(::node))
+	return groups[0L].orEmpty().map(::node)
+}
+
+/** "" = without section, then one entry per section of the project in state order. */
+fun grouped(
+	state: State,
+	projectId: Long,
+	nodes: List<Node>,
+): List<Pair<String, List<Node>>> =
+	listOf("" to nodes.filter { it.task.section.isEmpty() }) +
+		state.sections.filter { it.p == projectId }
+			.map { s -> s.name to nodes.filter { it.task.section == s.name } }
+
+fun count(state: State, view: View, today: LocalDate, date: LocalDate = today): Int =
+	when (view) {
+		is View.Activity, is View.Filters, is View.Search -> 0
+		else -> visible(state, view, today, date, Filter(), "").size
+	}
+
+// public/motion.js todayProgress, fed like app.js: reopened tasks count as open.
+fun todayProgress(state: State, today: LocalDate, zone: TimeZone): Progress {
+	val open = visible(state, View.Today, today, today, Filter(), "")
+	val openIds = open.map { it.id }.toSet()
+	val finished = state.history
+		.filter { it.task !in openIds && (it.action == "complete" || it.action == "repeat") }
+		.filter { Instant.fromEpochMilliseconds(it.created).toLocalDateTime(zone).date == today }
+		.map { it.task }
+		.toSet()
+	return Progress(finished.size, open.size)
+}

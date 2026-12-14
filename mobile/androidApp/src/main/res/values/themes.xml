@@ -1,0 +1,7 @@
+<resources>
+	<color name="ic_launcher_background">#121726</color>
+	<color name="window_background">#FFFFFF</color>
+	<style name="Theme.Pairlist" parent="Theme.AppCompat.DayNight.NoActionBar">
+		<item name="android:windowBackground">@color/window_background</item>
+	</style>
+</resources>
