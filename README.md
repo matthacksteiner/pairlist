@@ -5,7 +5,7 @@ Self-hosted tasks for two. Node 24, SQLite, plain browser JavaScript and a nativ
 ## Features
 
 - **Offline mode** with automatic re-sync, a UUID-keyed write queue and conflict detection.
-- **Instant Android push** via a foreground "Live" service, native alarms and a home-screen widget.
+- **Instant Android push** via a foreground "Live" service, native alarms and two home-screen widgets (a task list and an add button).
 - **Comments and file attachments** on shared tasks (up to 5 MiB, stored in SQLite).
 - **Calendar view**, **filters and favourites**, **dark mode**, **drag-to-reorder**, and an **activity history**.
 - Recurring tasks anchored to the original day across DST; German and English quick-input parsing.
