@@ -9,6 +9,10 @@ export DOMAIN=${3:-}
 [[ $DOMAIN =~ ^([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$ ]] || fail 'Expected a DNS hostname'
 files=(-f compose.yaml)
 services=(app backup proxy)
+if [[ ${PROXY:-caddy} == host ]]; then
+  files+=(-f ops/host-proxy.yaml)
+  services=(app backup)
+fi
 if [[ $mode == smoke-upgrade ]]; then
   [[ $project =~ ^pairlistcheck[0-9]+$ && $DOMAIN == isolated.invalid ]] || fail 'Invalid isolated test target'
   files+=(-f ops/smoke.yaml)

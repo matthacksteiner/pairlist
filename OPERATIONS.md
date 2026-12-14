@@ -6,6 +6,8 @@ Run commands from the project root on a trusted Linux Docker host with Bash and 
 
 Keep an encrypted off-host copy of the previous data and release. Ensure adequate free disk space, DNS pointing to the VPS, ports 80 and 443 available to Caddy and outbound access for certificates and notifications. Only Caddy publishes ports. Use the complete release including ops/, public/, service.js and the pnpm lockfile.
 
+If the host already runs an HTTPS proxy on ports 80 and 443, prefix both deploy commands with `PROXY=host`. The script then skips Caddy and publishes the app on `127.0.0.1:3847` (`APP_PORT` changes the host port). Point your proxy there and let it overwrite `X-Forwarded-For` with the client address.
+
 For a first installation, run `bash ops/deploy.sh init pairlist tasks.example.org`. Init refuses existing containers or the default tasks volume. For an existing running deployment, confirm the original project name with `docker compose ls` and run the following in a maintenance window.
 
 ```sh
