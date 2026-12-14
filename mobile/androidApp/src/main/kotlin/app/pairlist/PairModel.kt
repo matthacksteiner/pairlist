@@ -22,6 +22,8 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 	var query by mutableStateOf("")
 	var filter by mutableStateOf(Filter())
 	var draft by mutableStateOf(Task(0))
+	// A widget tap waiting for Routes, consumed once.
+	var launch by mutableStateOf<Launch?>(null)
 	private var user: Pair<String, Long>? = null
 
 	fun account(server: String, id: Long) {

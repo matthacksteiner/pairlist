@@ -2,6 +2,7 @@ package app.pairlist
 
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
@@ -34,13 +35,23 @@ fun nightMode(appearance: String) = when (appearance) {
 }
 
 class MainActivity : AppCompatActivity() {
+	// Same ViewModelStore as viewModel() in PairApp, so both see one PairModel.
+	private val model: PairModel by viewModels()
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		// The stored appearance is read before the first frame, so window, bars and content agree from the start.
 		val stored = runBlocking { preferences.data.first().settings().appearance }
 		AppCompatDelegate.setDefaultNightMode(nightMode(stored))
 		super.onCreate(savedInstanceState)
 		enableEdgeToEdge()
+		// A recreated activity must not replay the widget tap that first started it.
+		if (savedInstanceState == null) model.launch = parseLaunch(intent?.dataString)
 		setContent { PairApp(stored) }
+	}
+
+	override fun onNewIntent(intent: android.content.Intent) {
+		super.onNewIntent(intent)
+		parseLaunch(intent.dataString)?.let { model.launch = it }
 	}
 }
 
@@ -109,6 +120,18 @@ private fun Routes(model: PairModel, state: State) {
 	val open: (Task) -> Unit = {
 		model.draft = it
 		nav.navigate("task/${it.id}")
+	}
+	LaunchedEffect(model.launch) {
+		val launch = model.launch ?: return@LaunchedEffect
+		model.launch = null
+		when (launch) {
+			is Launch.OpenTask -> state.tasks.find { it.id == launch.id }?.let(open)
+			is Launch.NewTask -> open(newTaskFor(widgetView(launch.key, state), model.today))
+			is Launch.OpenView -> {
+				nav.popBackStack("main", false)
+				model.view = widgetView(launch.key, state)
+			}
+		}
 	}
 	Box(Modifier.fillMaxSize()) {
 		NavHost(nav, startDestination = "main") {
