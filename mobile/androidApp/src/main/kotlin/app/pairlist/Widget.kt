@@ -120,8 +120,8 @@ private fun ListContent(context: Context, state: State?, signedIn: Boolean, serv
 	when {
 		// Signed in but no snapshot yet: show nothing instead of a false "Sign in".
 		state == null && signedIn -> {}
-		state == null || !signedIn -> Message(context.getString(R.string.sign_in))
-		tasks.isNullOrEmpty() -> Message(context.getString(R.string.all_done))
+		state == null || !signedIn -> Message(context.getString(R.string.sign_in), openApp(context, Launch.OpenView(key)))
+		tasks.isNullOrEmpty() -> Message(context.getString(R.string.all_done), openApp(context, Launch.OpenView(key)))
 		else -> LazyColumn(GlanceModifier.fillMaxSize()) {
 			items(tasks, itemId = { it.id }) { TaskLine(context, it, server, state.me.id, today) }
 		}
@@ -129,8 +129,8 @@ private fun ListContent(context: Context, state: State?, signedIn: Boolean, serv
 }
 
 @Composable
-private fun Message(text: String) {
-	Text(text, GlanceModifier.padding(vertical = Tokens.s8), style = TextStyle(color = muted, fontSize = 15.sp))
+private fun Message(text: String, open: androidx.glance.action.Action) {
+	Text(text, GlanceModifier.fillMaxWidth().padding(vertical = Tokens.s8).clickable(open), style = TextStyle(color = muted, fontSize = 15.sp))
 }
 
 @Composable
