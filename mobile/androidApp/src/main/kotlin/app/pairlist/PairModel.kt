@@ -144,8 +144,8 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		if (animated) own()
 		viewModelScope.launch {
 			try {
-				if (session != (Repo.settings.value.server to Repo.state.value?.me?.id) || !Repo.status.value.signedIn) return@launch
-				val result = Repo.write("toggle", buildJsonObject { put("id", task.id); put("v", task.v) })
+				val (server, me) = session ?: return@launch
+				val result = toggleTask(task, server, me) ?: return@launch
 				result["next"]?.jsonPrimitive?.contentOrNull?.let {
 					val date = runCatching { formatDate(it, context.resources.configuration.locales[0]) }.getOrDefault(it)
 					message(context.getString(R.string.next) + " · " + date)

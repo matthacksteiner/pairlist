@@ -32,6 +32,9 @@ class WidgetListTest {
 		assertEquals(View.Today, storedView(stored, "https://a", state(me = 2)))
 		assertEquals(View.Today, storedView(null, "https://a", state()))
 		assertEquals(View.Today, storedView("garbage", "https://a", state()))
+		assertEquals(View.Today, storedView("project:7", "https://a", state()))
+		// A fixed view chosen while signed out still applies after sign-in.
+		assertEquals(View.Inbox, storedView(storedKey("", 0, View.Inbox), "https://a", state()))
 	}
 
 	@Test fun todayRowsAreOpenAndDue() {
@@ -55,5 +58,15 @@ class WidgetListTest {
 			listOf(View.Inbox, View.Today, View.Upcoming, View.Favorites, View.ProjectView(5), View.ProjectView(3)),
 			widgetChoices(state(projects = listOf(5, 3))),
 		)
+	}
+
+	@Test fun sessionMustMatch() {
+		val s = state()
+		val settings = Settings(server = "https://a")
+		assertEquals(true, sameSession("https://a", 1, settings, s, true))
+		assertEquals(false, sameSession("https://b", 1, settings, s, true))
+		assertEquals(false, sameSession("https://a", 2, settings, s, true))
+		assertEquals(false, sameSession("https://a", 1, settings, null, true))
+		assertEquals(false, sameSession("https://a", 1, settings, s, false))
 	}
 }

@@ -1,100 +1,156 @@
 package app.pairlist
 
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.*
-import androidx.glance.action.actionStartActivity
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.*
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.lazy.LazyColumn
+import androidx.glance.appwidget.lazy.items
+import androidx.glance.color.ColorProvider
 import androidx.glance.layout.*
+import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.*
-import androidx.glance.unit.ColorProvider
 import app.pairlist.shared.*
 import app.pairlist.ui.Tokens
+import app.pairlist.ui.formatDate
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
-import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toKotlinLocalDate
 
-private val rows = MutableStateFlow<List<Task>?>(null)
-private val titleStyle = TextStyle(color = ColorProvider(Tokens.accent), fontWeight = FontWeight.Bold, fontSize = 18.sp)
-private val rowStyle = TextStyle(color = ColorProvider(Color.White), fontSize = 15.sp)
+internal val listKey = stringPreferencesKey("list")
 
-private fun fallback(state: State?) = state?.tasks
-	?.filter { it.done == 0 && (it.assigned == 0L || it.assigned == state.me.id) }
-	?.sortedWith(compareBy<Task> { it.due.isEmpty() }.thenBy { it.due }.thenBy { it.priority }.thenByDescending { it.id })
-	?.take(4)
+// Day and night values of the matching Tokens, which only resolve inside the app's theme.
+private fun color(day: Long, night: Long) = ColorProvider(day = Color(day), night = Color(night))
+private val bg = color(0xffffffff, 0xff121726)
+private val ink = color(0xff121726, 0xfff4f5f8)
+private val muted = color(0xff676c7a, 0xff8c93a8)
+private val danger = color(0xffcf3338, 0xffff7a7a)
+private val check = color(0xff676c7a, 0xff4b5470)
+private val p2 = androidx.glance.unit.ColorProvider(Tokens.p2)
+private val partner = androidx.glance.unit.ColorProvider(Tokens.partner)
 
-internal suspend fun updateWidget(context: Context) {
-	val ids = AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, Widget::class.java))
-	val state = Repo.state.value
-	// Keep the shared rows current even with no widget installed, so one added later never shows stale rows.
-	rows.value = fallback(state)
-	if (ids.isEmpty()) return
-	PairWidget().updateAll(context)
-	if (state != null && !Repo.status.value.offline && Repo.status.value.pending == 0) {
-		val fresh = try {
-			json.decodeFromJsonElement<List<Task>>(Repo.online("widget")).take(4)
-		} catch (e: CancellationException) {
-			throw e
-		} catch (_: Exception) {
-			return
-		}
-		if (Repo.state.value === state && rows.value != fresh) {
-			rows.value = fresh
-			PairWidget().updateAll(context)
-		}
-	}
-}
+private val idParam = ActionParameters.Key<Long>("id")
+private val versionParam = ActionParameters.Key<Long>("v")
+private val serverParam = ActionParameters.Key<String>("server")
+private val meParam = ActionParameters.Key<Long>("me")
+
+internal suspend fun updateWidget(context: Context) = PairWidget().updateAll(context)
+
+internal fun openApp(context: Context, launch: Launch) = actionStartActivity(
+	Intent(Intent.ACTION_VIEW, Uri.parse(launchUri(launch))).setClass(context, MainActivity::class.java),
+)
 
 class Widget : GlanceAppWidgetReceiver() {
 	override val glanceAppWidget = PairWidget()
+}
 
-	override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-		super.onUpdate(context, appWidgetManager, appWidgetIds)
-		// Like the old Widget.java: a new or refreshed widget also fetches from the server.
-		val pending = goAsync()
-		background.launch {
-			try {
-				Repo.init(context)
-				updateWidget(context)
-			} catch (e: CancellationException) {
-				throw e
-			} catch (_: Exception) {
-			} finally {
-				pending.finish()
-			}
+class ToggleTask : ActionCallback {
+	override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+		val id = parameters[idParam] ?: return
+		val server = parameters[serverParam] ?: return
+		val me = parameters[meParam] ?: return
+		try {
+			Repo.init(context)
+			// Repo.write publishes the queued state, so the widget redraws without the row even offline.
+			toggleTask(Task(id, v = parameters[versionParam] ?: 0), server, me) ?: return
+			if (!Repo.status.value.offline) Repo.refresh()
+		} catch (e: CancellationException) {
+			throw e
+		} catch (_: Exception) {
 		}
 	}
 }
 
 class PairWidget : GlanceAppWidget() {
+	override val stateDefinition = PreferencesGlanceStateDefinition
+
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		Repo.init(context)
-		if (rows.value == null) rows.value = fallback(Repo.state.value)
 		provideContent {
-			val tasks by rows.collectAsState()
+			val state by Repo.state.collectAsState()
 			val status by Repo.status.collectAsState()
-			Column(
-				GlanceModifier.fillMaxSize().background(Tokens.onAccent)
-					.clickable(actionStartActivity<MainActivity>()).padding(Tokens.s16),
-			) {
-				Text("Pairlist", style = titleStyle)
-				Spacer(GlanceModifier.height(Tokens.s8))
-				if (tasks == null && status.signedIn) {
-					// Signed in but no snapshot yet: show nothing instead of a false "Sign in".
-				} else if (tasks.isNullOrEmpty()) {
-					Text(context.getString(if (tasks == null) R.string.sign_in else R.string.all_done), style = rowStyle)
-				}
-				for (task in tasks.orEmpty()) {
-					Text("○  " + task.title + task.due.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), style = rowStyle, maxLines = 1)
-					Spacer(GlanceModifier.height(Tokens.s6))
-				}
+			val settings by Repo.settings.collectAsState()
+			val view = storedView(currentState(listKey), settings.server, state)
+			val today = java.time.LocalDate.now().toKotlinLocalDate()
+			Column(GlanceModifier.fillMaxSize().appWidgetBackground().background(bg).cornerRadius(Tokens.s16).padding(Tokens.s12)) {
+				ListContent(context, state, status.signedIn, settings.server, view, today)
+			}
+		}
+	}
+}
+
+@Composable
+private fun ListContent(context: Context, state: State?, signedIn: Boolean, server: String, view: View, today: LocalDate) {
+	val tasks = state?.let { widgetTasks(it, view, today) }
+	val title = when (view) {
+		is View.ProjectView -> state?.projects?.find { it.id == view.id }?.name.orEmpty()
+		View.Inbox -> context.getString(R.string.inbox)
+		View.Upcoming -> context.getString(R.string.upcoming)
+		View.Favorites -> context.getString(R.string.favorites)
+		else -> context.getString(R.string.today)
+	}
+	val key = widgetKey(view)
+	Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+		Row(GlanceModifier.defaultWeight().clickable(openApp(context, Launch.OpenView(key))), verticalAlignment = Alignment.CenterVertically) {
+			Text(title, style = TextStyle(color = ink, fontWeight = FontWeight.Bold, fontSize = 18.sp), maxLines = 1)
+			if (!tasks.isNullOrEmpty()) {
+				Spacer(GlanceModifier.width(Tokens.s8))
+				Text(tasks.size.toString(), style = TextStyle(color = muted, fontSize = 14.sp))
+			}
+		}
+		Box(GlanceModifier.size(40.dp).clickable(openApp(context, Launch.NewTask(key))), contentAlignment = Alignment.Center) {
+			Image(ImageProvider(R.drawable.ic_plus), context.getString(R.string.add_task), GlanceModifier.size(24.dp), colorFilter = ColorFilter.tint(ink))
+		}
+	}
+	Spacer(GlanceModifier.height(Tokens.s4))
+	when {
+		// Signed in but no snapshot yet: show nothing instead of a false "Sign in".
+		state == null && signedIn -> {}
+		state == null || !signedIn -> Message(context.getString(R.string.sign_in))
+		tasks.isNullOrEmpty() -> Message(context.getString(R.string.all_done))
+		else -> LazyColumn(GlanceModifier.fillMaxSize()) {
+			items(tasks, itemId = { it.id }) { TaskLine(context, it, server, state.me.id, today) }
+		}
+	}
+}
+
+@Composable
+private fun Message(text: String) {
+	Text(text, GlanceModifier.padding(vertical = Tokens.s8), style = TextStyle(color = muted, fontSize = 15.sp))
+}
+
+@Composable
+private fun TaskLine(context: Context, task: Task, server: String, me: Long, today: LocalDate) {
+	val tint = when (task.priority) {
+		1 -> danger
+		2 -> p2
+		3 -> partner
+		else -> check
+	}
+	val toggle = actionRunCallback<ToggleTask>(actionParametersOf(idParam to task.id, versionParam to task.v, serverParam to server, meParam to me))
+	Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+		Box(GlanceModifier.size(40.dp).clickable(toggle), contentAlignment = Alignment.Center) {
+			Image(ImageProvider(R.drawable.ic_circle), context.getString(R.string.complete), GlanceModifier.size(20.dp), colorFilter = ColorFilter.tint(tint))
+		}
+		Column(GlanceModifier.defaultWeight().padding(vertical = Tokens.s6).clickable(openApp(context, Launch.OpenTask(task.id)))) {
+			Text(task.title, style = TextStyle(color = ink, fontSize = 15.sp), maxLines = 1)
+			if (task.due.isNotEmpty()) {
+				val date = runCatching { formatDate(task.due, context.resources.configuration.locales[0]) }.getOrDefault(task.due)
+				Text(date, style = TextStyle(color = if (task.due < today.toString()) danger else muted, fontSize = 12.sp), maxLines = 1)
 			}
 		}
 	}

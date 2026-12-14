@@ -292,4 +292,8 @@
 	<string name="ui_weekdays">Werktage</string>
 	<string name="ui_weeks">Wochen</string>
 	<string name="ui_years">Jahre</string>
+	<string name="widget_list">Aufgabenliste</string>
+	<string name="widget_list_description">Aufgaben aus einer Liste, abhaken direkt am Homescreen</string>
+	<string name="widget_choose_list">Liste wählen</string>
+	<string name="widget_add_description">Aufgabe mit einem Tipp hinzufügen</string>
 </resources>

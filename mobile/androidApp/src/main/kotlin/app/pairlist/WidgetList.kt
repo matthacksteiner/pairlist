@@ -15,12 +15,15 @@ fun widgetView(key: String?, state: State?): View {
 	return if (state?.projects?.any { it.id == id } == true) View.ProjectView(id) else View.Today
 }
 
-// Project ids are per server and account, so the stored list remembers whose it is.
-fun storedKey(server: String, me: Long, view: View) = "$server $me ${widgetKey(view)}"
+// Project ids are per server and account, so a stored project remembers whose it is.
+// Fixed views belong to no account and can be chosen signed out.
+fun storedKey(server: String, me: Long, view: View) =
+	if (view is View.ProjectView) "$server $me ${widgetKey(view)}" else widgetKey(view)
 
 fun storedView(stored: String?, server: String, state: State?): View {
-	val parts = stored?.split(" ")
-	if (parts?.size != 3 || parts[0] != server || parts[1] != state?.me?.id?.toString()) return View.Today
+	val parts = stored?.split(" ") ?: return View.Today
+	if (parts.size == 1) return widgetView(parts[0].takeUnless { it.startsWith("project:") }, state)
+	if (parts.size != 3 || parts[0] != server || parts[1] != state?.me?.id?.toString()) return View.Today
 	return widgetView(parts[2], state)
 }
 

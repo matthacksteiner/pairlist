@@ -292,4 +292,8 @@
 	<string name="ui_weekdays">weekdays</string>
 	<string name="ui_weeks">weeks</string>
 	<string name="ui_years">years</string>
+	<string name="widget_list">Task list</string>
+	<string name="widget_list_description">Tasks from one list, check them off from the home screen</string>
+	<string name="widget_choose_list">Choose a list</string>
+	<string name="widget_add_description">Add a task with one tap</string>
 </resources>

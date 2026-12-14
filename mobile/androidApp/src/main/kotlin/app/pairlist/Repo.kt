@@ -307,3 +307,12 @@ object Repo {
 		Unit
 	}
 }
+
+fun sameSession(server: String, me: Long, current: Settings, state: State?, signedIn: Boolean) =
+	signedIn && server == current.server && me == state?.me?.id
+
+// The toggle shared by the app and the widget. null when the tap belongs to an account that is no longer active.
+suspend fun toggleTask(task: Task, server: String, me: Long): JsonObject? {
+	if (!sameSession(server, me, Repo.settings.value, Repo.state.value, Repo.status.value.signedIn)) return null
+	return Repo.write("toggle", buildJsonObject { put("id", task.id); put("v", task.v) })
+}

@@ -36,7 +36,12 @@
       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled continuous self-hosted long-poll listener for immediate shared task assignment alerts without FCM" />
     </service>
     <receiver android:name=".Live$Stop" android:exported="false" />
-    <receiver android:name=".Widget" android:exported="false" android:label="@string/app_name">
+    <activity android:name=".WidgetConfig" android:exported="true" android:excludeFromRecents="true" android:taskAffinity="">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+      </intent-filter>
+    </activity>
+    <receiver android:name=".Widget" android:exported="false" android:label="@string/widget_list">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
       </intent-filter>
