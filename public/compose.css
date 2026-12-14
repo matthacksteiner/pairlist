@@ -240,6 +240,7 @@ dialog:has(.compose) {
   margin: 1rem -1.25rem 0;
   padding: 0.75rem 1.25rem max(0.75rem, env(safe-area-inset-bottom));
   border-top: 0.0625rem solid var(--line);
+  background: var(--bg);
 }
 .where {
   display: flex;
@@ -287,7 +288,12 @@ dialog:has(.compose) {
     max-height: 92dvh;
     margin: auto 0 0;
     border-radius: 1.5rem 1.5rem 0 0;
-    transition: none;
+    scale: 1;
+  }
+  @starting-style {
+    dialog:has(.compose)[open] {
+      scale: 1;
+    }
   }
   dialog:has(.compose)[open] {
     animation: sheet 300ms var(--ease);

@@ -13,12 +13,12 @@
   --bg: #ffffff;
   --surface: #f4f5f7;
   --ink: #121726;
-  --muted: #8a8f9c;
+  --muted: #676c7a;
   --line: #eeeef0;
   --accent: #fff46b;
   --on-accent: #121726;
   --partner: #5f8cf2;
-  --danger: #e5484d;
+  --danger: #cf3338;
   --p2: #f5a524;
   --check: var(--muted);
   --hover: #f4f5f7;
@@ -305,7 +305,7 @@ h2 {
 }
 .avatar.partner {
   background: var(--partner);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 .avatar.small {
   width: 1.4rem;
@@ -512,7 +512,6 @@ main > .add {
 .seal {
   width: 5.5rem;
   height: 5.5rem;
-  animation: rise 450ms var(--ease) both;
 }
 .seal circle {
   fill: var(--accent);
@@ -765,6 +764,10 @@ main > article {
 :root[data-transition="switch"]::view-transition-new(*) {
   animation: rise 300ms var(--ease) both;
 }
+:root[data-transition="switch"]::view-transition-old(root),
+:root[data-transition="switch"]::view-transition-new(root) {
+  animation: none;
+}
 @keyframes slide-out {
   to {
     opacity: 0;
@@ -820,10 +823,16 @@ main > article {
   *,
   *::before,
   *::after,
+  ::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+/* Separate rule: browsers without view transitions drop it as a whole. */
+@media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
-    transition: none !important;
   }
 }

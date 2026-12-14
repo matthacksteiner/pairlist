@@ -23,9 +23,12 @@ let running = null;
 // view switches from completions.
 export function transition(update, { animate = false, type = "" } = {}) {
   const doc = globalThis.document;
+  // While a transition waits for its own update, later ones run after it,
+  // so an older update cannot overwrite a newer one.
+  if (animate && running)
+    return running.updateCallbackDone.catch(() => {}).then(update);
   if (
     !animate ||
-    running ||
     !doc?.startViewTransition ||
     globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches
   ) {

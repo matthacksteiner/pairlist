@@ -379,8 +379,12 @@ function list() {
       const order = new Map(ids.map((id, i) => [id, i]));
       for (const row of state.tasks)
         if (order.has(row.id)) row.pos = order.get(row.id);
-      await transition(
+      // Queue the order before anything waits, so a poll cannot undo it.
+      const saved = api("order", { ids, accountId: owner });
+      void transition(
         () => {
+          // A failed request may have signed the user out meanwhile.
+          if (!state) return;
           list();
           focusGrip(moved);
         },
@@ -393,7 +397,7 @@ function list() {
           ids.length,
       );
       try {
-        await api("order", { ids, accountId: owner });
+        await saved;
       } catch (err) {
         await refresh(true);
         throw err;
@@ -401,7 +405,9 @@ function list() {
     });
   lucide.createIcons();
 }
-let lastRatio = null;
+let lastRatio = null,
+  growBar = false;
+const toggling = new Set();
 // Date line under the heading; in "Today" also the progress bar.
 function viewMeta(items) {
   const meta = $(".view-meta"),
@@ -439,7 +445,8 @@ function viewMeta(items) {
   const fill = bar.firstElementChild;
   if (progress) {
     // Start from the last width so the bar grows instead of jumping.
-    if (lastRatio !== null) {
+    // Only after the user's own action; polling redraws it in place.
+    if (growBar && lastRatio !== null) {
       fill.style.width = lastRatio * 100 + "%";
       fill.getBoundingClientRect();
     }
@@ -495,7 +502,9 @@ async function refresh(force = false, animate = false) {
     );
     await transition(
       () => {
+        growBar = animate;
         render();
+        growBar = false;
         if (focus) $("#query")?.focus();
         if (grip) focusGrip(grip);
       },
@@ -775,26 +784,37 @@ document.onclick = async (e) => {
       project(state.projects.find((x) => x.id === view));
       break;
     case "toggle": {
-      // Fill the check at once; the list moves only after the tick is drawn.
+      // One request per task, even if the row was redrawn meanwhile.
+      if (toggling.has(id)) return;
+      toggling.add(id);
+      // Completing fills the check at once; the list moves after the tick.
       const row = button.closest(".row"),
+        tick =
+          row &&
+          !t?.done &&
+          !matchMedia("(prefers-reduced-motion: reduce)").matches,
         started = Date.now();
       button.disabled = true;
-      row?.classList.add("ticked");
-      let result;
+      if (tick) row.classList.add("ticked");
       try {
-        result = await api("toggle", { id, v: t?.v });
-      } catch (err) {
-        row?.classList.remove("ticked");
-        button.disabled = false;
-        throw err;
+        let result;
+        try {
+          result = await api("toggle", { id, v: t?.v });
+        } catch (err) {
+          row?.classList.remove("ticked");
+          button.disabled = false;
+          throw err;
+        }
+        if (result.next) message(L("Next") + " · " + formatDate(result.next));
+        if (modal.open) modal.close();
+        if (tick)
+          await new Promise((done) =>
+            setTimeout(done, 300 - (Date.now() - started)),
+          );
+        await refresh(false, !!row);
+      } finally {
+        toggling.delete(id);
       }
-      if (result.next) message(L("Next") + " · " + formatDate(result.next));
-      if (modal.open) modal.close();
-      if (row)
-        await new Promise((done) =>
-          setTimeout(done, 300 - (Date.now() - started)),
-        );
-      await refresh(false, !!row);
       break;
     }
     case "delete":

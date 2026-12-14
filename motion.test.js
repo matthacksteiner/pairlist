@@ -107,6 +107,25 @@ test("transition skips animation while another one runs", async () => {
   assert.equal(calls.length, 2);
 });
 
+test("a later animated update never runs before a pending one", async () => {
+  const order = [];
+  globalThis.matchMedia = () => ({ matches: false });
+  let release;
+  const gate = new Promise((r) => (release = r));
+  globalThis.document = {
+    documentElement: { dataset: {} },
+    startViewTransition(update) {
+      const done = gate.then(update);
+      return { updateCallbackDone: done, ready: done, finished: done };
+    },
+  };
+  const first = transition(() => order.push("first"), { animate: true });
+  const second = transition(() => order.push("second"), { animate: true });
+  release();
+  await Promise.all([first, second]);
+  assert.deepEqual(order, ["first", "second"]);
+});
+
 test("transition works without view transition support", async () => {
   globalThis.document = {};
   let updates = 0;
