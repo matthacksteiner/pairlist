@@ -12,6 +12,7 @@ import {
   installDrag,
   discussion,
 } from "./extras.js";
+import { importTodoist } from "./todoist.js";
 import { offlineApi, offlineStatus, resolveOffline } from "./offline.js";
 import { transition, nameRows, todayProgress } from "./motion.js";
 if ("serviceWorker" in navigator)
@@ -205,7 +206,9 @@ async function request(action, data = {}) {
       method: "POST",
       headers: {
         "X-Pairlist": "1",
-        ...(action === "upload" ? { "X-Attachment": "1" } : {}),
+        ...(["upload", "todoistPreview", "todoistImport"].includes(action)
+          ? { "X-Attachment": "1" }
+          : {}),
       },
       body: JSON.stringify({ ...data, action }),
       // A hung connection must not block the serialized queue forever.
@@ -536,6 +539,7 @@ function project(p = {}) {
   dialog(
     p.id ? L("Project settings") : L("New project"),
     `<label>${L("Project name")}<input name="name" required maxlength="100" value="${esc(p.name)}" autofocus></label>
+ ${p.importNotes ? '<details class="import-notes"><summary>' + tr("Todoist-Projektkommentare", "Todoist project comments") + "</summary><p>" + esc(p.importNotes) + "</p></details>" : ""}
  ${p.id ? "<label>" + L("Share with") + '<input name="guest" placeholder="' + L("Partner’s username") + '"  value="' + esc(p.guest) + '"></label><small>' + L("They can edit all tasks. Clear the username to revoke access.") + "</small>" : ""}`,
     async (data) => {
       if (
@@ -576,6 +580,11 @@ function account() {
         "key-round",
       ) +
       btn("notify", L("Enable reminders"), "bell") +
+      btn(
+        "todoist",
+        tr("Aus Todoist importieren", "Import from Todoist"),
+        "list-plus",
+      ) +
       (state.me.id === 1
         ? btn("invite", L("Invite partner"), "user-plus")
         : "") +
@@ -845,6 +854,9 @@ document.onclick = async (e) => {
     case "login":
     case "register":
       auth(a === "register");
+      break;
+    case "todoist":
+      importTodoist({ api, dialog, modal, refresh, me: state.me });
       break;
     case "account":
       account();

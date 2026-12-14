@@ -1,3 +1,4 @@
+import { todoist } from "./todoist.js";
 import { setup } from "./service.js";
 import { promisify } from "node:util";
 import { isIP } from "node:net";
@@ -54,6 +55,15 @@ if (!one("SELECT name FROM pragma_table_info('users') WHERE name='logN'"))
   db.exec("ALTER TABLE users ADD COLUMN logN INTEGER DEFAULT 14");
 db.exec(
   "CREATE TRIGGER IF NOT EXISTS remove_notice AFTER DELETE ON tasks BEGIN DELETE FROM notices WHERE task=OLD.id; END;",
+);
+for (const column of ["todoistKey", "importNotes"]) {
+  if (
+    !one("SELECT name FROM pragma_table_info('projects') WHERE name=?", column)
+  )
+    db.exec("ALTER TABLE projects ADD COLUMN " + column + " TEXT");
+}
+db.exec(
+  "CREATE TABLE IF NOT EXISTS todoistUndo(batch TEXT PRIMARY KEY,u INTEGER,expires INTEGER,projects TEXT,snapshot TEXT)",
 );
 const service = setup({ db, run, one, all, check, str });
 function sendPush(users, payload) {
@@ -312,6 +322,10 @@ async function api(b, key, res, ip) {
   check(me, "Sign in again", 401);
   const u = me.id;
   if (b.accountId !== undefined) check(b.accountId === u, "Sign in again", 409);
+  if (["todoistPreview", "todoistImport", "todoistUndo"].includes(a)) {
+    check(++bucket("todoist:" + u).count <= 20, "Try again in a minute", 429);
+    return todoist({ db, one, all, run, check, str, service }, me, b);
+  }
   if (a === "wait") return service.wait(u, b.cursor, res);
   if (a === "widget") return service.widget(u);
   if (a === "recovery") {
@@ -756,6 +770,7 @@ async function api(b, key, res, ip) {
 }
 const files = {
   "/": ["public/index.html", "text/html"],
+  "/todoist.js": ["public/todoist.js", "text/javascript"],
   "/input.js": ["public/input.js", "text/javascript"],
   "/language.js": ["public/language.js", "text/javascript"],
   "/push.js": ["public/push.js", "text/javascript"],
@@ -826,7 +841,10 @@ const server = createServer(async (req, res) => {
         ? forwarded
         : req.socket.remoteAddress;
     const payload = JSON.parse(body);
-    check(body.length < 32000 || payload.action === "upload");
+    check(
+      body.length < 32000 ||
+        ["upload", "todoistPreview", "todoistImport"].includes(payload.action),
+    );
     res.end(JSON.stringify(await api(payload, key, res, ip)));
   } catch (e) {
     // Unexpected failures (busy database, I/O) are temporary: clients retry 5xx.

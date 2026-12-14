@@ -239,4 +239,60 @@ test("private inbox, partner editing, conflicts and revocation", async (t) => {
   assert.equal((await b("state")).tasks.length, 0);
   assert.equal((await b("state")).sections.length, 0);
   assert.equal((await b("mobile")).length, 0);
+
+  await t.test(
+    "Todoist preview, privacy, rollback, duplicate detection and guarded undo",
+    async () => {
+      const csv = (name, body) => ({
+        name: name + ".csv",
+        data: Buffer.from(
+          "TYPE,CONTENT,PRIORITY,INDENT,RESPONSIBLE,DATE\n" + body,
+        ).toString("base64"),
+      });
+      const files = [
+        csv("Books", "task,Read,1,1,,2027-01-03"),
+        csv(
+          "Travel [abc]",
+          "section,Plans,,,,\ntask,Trip,4,1,A (1),alle 2 Monate\ntask,Pack,4,2,,",
+        ),
+      ];
+      const payload = { files, accountId: 1, zone: "Europe/Vienna" };
+      const before = (await a("state")).tasks.length;
+      await client()("todoistPreview", payload, 401);
+      await b("todoistPreview", payload, 409);
+      const { projects } = await a("todoistPreview", payload);
+      assert.equal((await a("state")).tasks.length, before);
+      const selected = projects.map(({ name, key }) => ({ name, key }));
+      const data = { ...payload, selected };
+      Object.assign(selected[1], {
+        guest: "two",
+        people: ["guest"],
+        dates: { 0: "2027-02-31" },
+      });
+      await a("todoistImport", data, 400);
+      assert.equal((await a("state")).tasks.length, before);
+      selected[1].dates[0] = "2027-02-28";
+      const { batch } = await a("todoistImport", data);
+      const tasks = (await b("state")).tasks;
+      assert.equal(tasks.length, 2);
+      const trip = tasks.find((t) => t.title === "Trip");
+      assert.equal(trip.assigned, 2);
+      assert.equal(trip.repeat, "monthly");
+      assert.equal(trip.interval, 2);
+      assert.equal(trip.anchor, 28);
+      assert.equal(tasks.find((t) => t.title === "Pack").parent, trip.id);
+      assert.ok(
+        (await a("todoistPreview", payload)).projects.every((p) => p.duplicate),
+      );
+      await a("todoistImport", data, 409);
+      await b("todoistUndo", { batch, accountId: 2 }, 409);
+      await a("todoistUndo", { batch, accountId: 1 });
+      assert.equal((await a("state")).tasks.length, before);
+      const again = await a("todoistImport", data);
+      const edited = (await b("state")).tasks[0];
+      await b("save", { ...edited, title: "Changed by partner" });
+      await a("todoistUndo", { batch: again.batch, accountId: 1 }, 409);
+      assert.equal((await a("state")).tasks.length, before + 3);
+    },
+  );
 });

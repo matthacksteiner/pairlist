@@ -185,3 +185,55 @@
     flex: 1 1 43%;
   }
 }
+
+dialog:has(.todoist) {
+  width: min(35rem, 94vw);
+}
+.todoist,
+.import-notes p {
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.import-notes p {
+  white-space: pre-wrap;
+}
+.import-row {
+  min-width: 0;
+  margin: 1rem 0 0;
+  padding: 1rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.import-row .literal {
+  margin: 0 0 0.25rem;
+}
+.import-row small,
+.todoist small {
+  color: var(--muted);
+}
+.import-row summary,
+.import-notes summary {
+  cursor: pointer;
+  padding: 0.6rem 0;
+  font-weight: 500;
+}
+.import-row details[open] {
+  background: var(--surface);
+  padding: 0 0.9rem 0.75rem;
+  border-radius: 0.8rem;
+  margin-top: 0.5rem;
+}
+.import-task {
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--field);
+}
+.import-task label {
+  margin: 0.3rem 0;
+}
+.todoist + [role="status"]:empty {
+  display: none;
+}
+.import-toggle {
+  margin-top: 1rem;
+  background: var(--surface);
+}
