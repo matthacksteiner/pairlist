@@ -11,7 +11,8 @@ const names = `
   inbox calendar-check calendar-days calendar-range star sliders-horizontal
   search circle-check circle history hash users circle-user-round menu plus bell
   server list-plus x trash-2 key-round user-plus log-out check grip-vertical
-  calendar repeat user align-left message-circle paperclip
+  calendar repeat user align-left message-circle paperclip flag alarm-clock
+  ellipsis
 `.trim().split(/\s+/);
 const exportsList = names.map(name =>
   name.split("-").map(part => part[0].toUpperCase() + part.slice(1)).join("")

@@ -318,11 +318,6 @@ dialog[open] {
 dialog::backdrop {
   background: #10241f55;
 }
-.grid {
-  display: grid;
-  grid-template-columns: 55% 1fr;
-  gap: 0.6667rem;
-}
 label {
   min-width: 0;
 }
@@ -383,64 +378,6 @@ footer {
 [hidden] {
   display: none !important;
 }
-dialog:has(#preview) {
-  width: min(38.6667rem, 94vw);
-}
-dialog:has(#preview) form {
-  padding: 1.4667rem;
-}
-dialog:has(#preview) label {
-  margin: 0.6rem 0 0;
-}
-dialog:has(#preview) input,
-dialog:has(#preview) select {
-  padding: 0.6rem;
-}
-dialog:has(#preview) footer {
-  position: sticky;
-  bottom: -1.4667rem;
-  background: white;
-  padding: 0.8rem 0;
-  margin-top: 0.5333rem;
-  border-top: 1px solid var(--line);
-}
-.literal,
-#preview,
-#suggestions {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-}
-.literal {
-  color: #607673;
-  font-weight: 400;
-}
-.literal input {
-  margin: 0;
-  width: auto;
-  accent-color: var(--green);
-}
-#preview span,
-#suggestions button {
-  font-size: 0.8667rem;
-  border-radius: 0.4rem;
-  padding: 0.2667rem 0.4667rem;
-  background: var(--soft);
-  color: var(--green);
-  margin-top: 0.3333rem;
-  overflow-wrap: anywhere;
-}
-#preview span:first-child {
-  width: 100%;
-  font-weight: 600;
-  background: none;
-  padding: 0.2667rem 0 0;
-}
-#suggestions button {
-  background: #edf1fa;
-  color: #345785;
-}
 .section {
   margin: 1.6rem 0 0;
   border-bottom: 1px solid var(--line);
@@ -494,52 +431,15 @@ select[name="priority"] {
   margin: 0;
 }
 @media (max-width: 30rem) {
-  dialog:has(#preview) form {
-    padding: 0.9333rem;
-  }
-  dialog:has(#preview) footer {
-    bottom: -0.9333rem;
-  }
-  .grid {
-    grid-template-columns: 1fr 1fr;
-  }
   .children {
     padding-left: 0.4rem;
     margin-left: 0.3333rem;
   }
 }
-.syntax {
-  margin: 0.5333rem 0;
-  color: #526b65;
-}
-details {
-  margin-top: 1.0667rem;
-}
-summary {
-  cursor: pointer;
-  color: var(--green);
-  font-size: 0.9333rem;
-  font-weight: 600;
-}
-dialog:has(#preview) footer {
-  bottom: 0;
-  padding: 0.6667rem 0 0;
-}
-dialog:has(#preview) .inline {
-  font-size: 0.9333rem;
-}
-dialog:has(#preview) .grid label {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-}
 input:disabled,
 select:disabled {
   background: #f4f6f5;
   color: #889894;
-}
-dialog:has(#preview) .frequency {
-  grid-template-columns: minmax(0, 1fr) 6rem;
 }
 #push-status {
   width: 100%;

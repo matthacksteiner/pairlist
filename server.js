@@ -762,6 +762,7 @@ const files = {
   "/offline.js": ["public/offline.js", "text/javascript"],
   "/extras.js": ["public/extras.js", "text/javascript"],
   "/extras.css": ["public/extras.css", "text/css"],
+  "/compose.css": ["public/compose.css", "text/css"],
   "/app.js": ["public/app.js", "text/javascript"],
   "/manifest.webmanifest": [
     "public/manifest.webmanifest",
@@ -772,6 +773,7 @@ const files = {
   "/sw.js": ["public/sw.js", "text/javascript"],
   "/icons.1.91.0.js": ["public/icons.min.js", "text/javascript"],
   "/icons.1.2.0.js": ["public/icons.min.js", "text/javascript"],
+  "/icons.1.3.0.js": ["public/icons.min.js", "text/javascript"],
   "/icons-license.txt": ["public/icons-license.txt", "text/plain"],
 };
 const server = createServer(async (req, res) => {

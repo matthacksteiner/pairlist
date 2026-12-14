@@ -966,32 +966,60 @@ function task(t = {}) {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const initialAlarm = t.alarm ? local(new Date(t.alarm)).slice(0, 16) : "";
   let parsed;
+  // Only title and description are always visible. Every other field sits
+  // behind a chip and opens on demand, so a quick task stays one line.
+  const chip = (name, i, label) =>
+    `<button type="button" class="chip" data-panel="${name}" aria-expanded="false" aria-controls="panel-${name}" aria-label="${label}">${icon(i)}<span></span></button>`;
+  const flags = ["Urgent", "High", "Medium", "Normal"]
+    .map(
+      (s, i) =>
+        `<label class="pr${i + 1}"><input type="radio" name="priority" value="${i + 1}" ${(t.priority || 4) === i + 1 ? "checked" : ""}>${icon("flag")}P${i + 1}<span>${L(s)}</span></label>`,
+    )
+    .join("");
   dialog(
     L(t.id ? "Edit task" : t.parent ? "Add subtask" : "New task"),
     `
- <input aria-label="${L("Task name")}" name="title" placeholder="${L("Tomorrow 8am Make tea")}" value="${esc(t.title)}" maxlength="300" required autofocus autocomplete="off">
- <div id="preview"></div><div id="suggestions"></div>
- <small class="syntax">${lang === "de" ? "#Projekt · /Abschnitt · @Etikett · p1–p4" : "#project · /section · @label · p1–p4"}</small>
- <label class="literal"><input type="checkbox" id="literal" ${t.id ? "checked" : ""}>${L("Use exact title")}</label>
- <div class="grid"><label>${L("Project")}<select name="p">${opt(0, L("Inbox"), p) + state.projects.map((x) => opt(x.id, x.name, p)).join("")}</select></label>
- <label>${L("Section")}<input name="section" list="sections" maxlength="80" value="${esc(t.section)}"><datalist id="sections"></datalist></label></div>
- <div class="grid"><label>${L("Due date")}<input name="due" type="date" value="${due}"></label>
- <label>${L("Priority")}<select name="priority">${["Urgent", "High", "Medium", "Normal"].map((s, i) => opt(i + 1, "P" + (i + 1) + " · " + L(s), t.priority || 4)).join("")}</select></label></div>
- <label>${L("Remind at")}<input name="alarm" type="datetime-local" value="${initialAlarm}"></label>
- <div class="grid frequency" ${t.done ? "hidden" : ""}><label>${L("Repeat")}<select name="repeat">${Object.entries(
-   repeats,
- )
+ <input class="title" aria-label="${L("Task name")}" name="title" placeholder="${L("Tomorrow 8am Make tea")}" value="${esc(t.title)}" maxlength="300" required autofocus autocomplete="off">
+ <textarea class="description" name="notes" rows="1" aria-label="${L("Notes")}" placeholder="${L("Description")}" maxlength="4000">${esc(t.notes)}</textarea>
+ <div id="preview" hidden></div>
+ <label class="literal" hidden><input type="checkbox" id="literal" ${t.id ? "checked" : ""}>${L("Use exact title")}</label>
+ <div id="suggestions"></div>
+ <div class="chips">
+ ${chip("due", "calendar", L("Due date"))}
+ ${chip("priority", "flag", L("Priority"))}
+ ${chip("alarm", "alarm-clock", L("Remind at"))}
+ ${t.done ? "" : chip("repeat", "repeat", L("Repeat"))}
+ ${chip("assigned", "user", L("Assigned to"))}
+ ${chip("more", "ellipsis", L("More"))}
+ </div>
+ <div class="panel" id="panel-due" hidden>
+ <div class="quick">${[
+   ["Today", 0],
+   ["Tomorrow", 1],
+   ["Next week", "week"],
+   ["No date", ""],
+ ]
+   .map(([s, v]) => `<button type="button" data-due="${v}">${L(s)}</button>`)
+   .join("")}</div>
+ <input name="due" type="date" aria-label="${L("Due date")}" value="${due}">
+ </div>
+ <div class="panel flags" id="panel-priority" role="radiogroup" aria-label="${L("Priority")}" hidden>${flags}</div>
+ <div class="panel" id="panel-alarm" hidden><input name="alarm" type="datetime-local" aria-label="${L("Remind at")}" value="${initialAlarm}"></div>
+ <div class="panel repeat" id="panel-repeat" hidden>
+ <select name="repeat" aria-label="${L("Repeat")}">${Object.entries(repeats)
    .map(([v, s]) => opt(v, L(s), t.repeat || ""))
-   .join("")}</select></label>
- <label>${L("Interval")}<input type="number" min="1" max="365" name="interval" value="${t.interval || 1}"></label></div>
+   .join("")}</select>
+ <label class="every">${L("Every")}<input type="number" min="1" max="365" name="interval" aria-label="${L("Interval")}" value="${t.interval || 1}"></label>
  <select name="basis" aria-label="${lang === "de" ? "Berechnungsgrundlage" : "Repeat from"}">${opt(0, L("From due date"), t.fromDone || 0) + opt(1, L("From completion"), t.fromDone || 0)}</select>
- <label>${L("Assigned to")}<select name="assigned"></select></label>
- <details ${t.parent || t.notes || t.labels ? "open" : ""}><summary>${L("Additional details")}</summary>
- <div class="grid"><label>${L("Parent task")}<select name="parent"></select></label>
- <label>${L("Labels")}<input name="labels" maxlength="500" placeholder="@…" value="${esc(t.labels)}"></label></div>
- <textarea name="notes" placeholder="${L("Notes")}" maxlength="4000">${esc(t.notes)}</textarea></details>
- ${t.id ? btn("child:" + t.id, L("Add subtask"), "list-plus") : ""}
+ </div>
+ <div class="panel" id="panel-assigned" hidden><select name="assigned" aria-label="${L("Assigned to")}"></select></div>
+ <div class="panel more" id="panel-more" hidden>
+ <label>${L("Labels")}<input name="labels" maxlength="500" placeholder="@…" value="${esc(t.labels)}"></label>
+ <label>${L("Parent task")}<select name="parent"></select></label>
+ <small class="syntax">${lang === "de" ? "Im Titel: #Projekt · /Abschnitt · @Etikett · p1–p4 · morgen 8 Uhr" : "In the title: #project · /section · @label · p1–p4 · tomorrow 8am"}</small>
+ </div>
  ${btn("notify", L("Enable reminders"), "bell", "inline")}
+ ${t.id ? btn("child:" + t.id, L("Add subtask"), "list-plus", "inline") : ""}
  ${t.id > 0 ? '<section id="discussion"></section>' : ""}`,
     async (d) => {
       if (parsed?.section && !+d.p)
@@ -1047,18 +1075,58 @@ function task(t = {}) {
       if (alarm && !native && window.Notification?.permission !== "granted")
         message(L("Enable reminders"));
     },
-    t.id
-      ? btn("delete:" + t.id + ":" + t.v, L("Delete"), "trash-2", "danger")
-      : "",
+    `<div class="where">${icon("hash")}<select name="p" aria-label="${L("Project")}">${opt(0, L("Inbox"), p) + state.projects.map((x) => opt(x.id, x.name, p)).join("")}</select>
+ <input name="section" list="sections" maxlength="80" aria-label="${L("Section")}" placeholder="/${L("Section")}" value="${esc(t.section)}"><datalist id="sections"></datalist></div>` +
+      (t.id
+        ? btn(
+            "delete:" + t.id + ":" + t.v,
+            L("Delete"),
+            "trash-2",
+            "danger only",
+          )
+        : ""),
   );
   if (t.id > 0) void discussion(t, state.me.id, api, refresh, native);
   const form = modal.querySelector("form"),
     f = form.elements;
-  const panel = modal.querySelector("details");
-  panel.addEventListener("toggle", () => {
-    if (panel.open && panel.matches(":focus-within"))
-      panel.scrollIntoView({ block: "nearest" });
-  });
+  form.classList.add("compose");
+  const chips = Object.fromEntries(
+    [...form.querySelectorAll("[data-panel]")].map((el) => [
+      el.dataset.panel,
+      el,
+    ]),
+  );
+  function toggle(name, open) {
+    for (const [key, el] of Object.entries(chips)) {
+      const show = key === name && (open ?? el.ariaExpanded !== "true");
+      el.ariaExpanded = String(show);
+      $("#panel-" + key).hidden = !show;
+      if (show)
+        $("#panel-" + key)
+          .querySelector("input:not([type=radio]), select, :checked")
+          ?.focus({ preventScroll: true });
+    }
+  }
+  for (const el of Object.values(chips))
+    el.onclick = () => toggle(el.dataset.panel);
+  for (const el of form.querySelectorAll("[data-due]"))
+    el.onclick = () => {
+      const day = new Date(),
+        v = el.dataset.due;
+      if (v === "week")
+        day.setDate(day.getDate() + ((8 - day.getDay()) % 7 || 7));
+      else day.setDate(day.getDate() + +v);
+      f.due.value = v === "" ? "" : local(day).slice(0, 10);
+      if (!f.due.value) f.repeat.value = "";
+      update();
+      toggle("due", false);
+      f.title.focus();
+    };
+  form.querySelector(".flags").onchange = () => {
+    update();
+    toggle("priority", false);
+    f.title.focus();
+  };
   function members() {
     const project = state.projects.find((x) => x.id === +f.p.value);
     const chosen = f.assigned.options.length
@@ -1090,8 +1158,11 @@ function task(t = {}) {
       .filter((x) => x.p === +f.p.value)
       .map((x) => opt(x.name, x.name))
       .join("");
-    f.section.disabled = !project;
+    f.section.disabled = f.section.hidden = !project;
+    chips.assigned.hidden = !project?.partner;
+    if (chips.assigned.hidden) toggle("assigned", false);
     parentChanged();
+    update();
   }
   function parentChanged() {
     const parent = state.tasks.find((x) => x.id === +f.parent.value);
@@ -1099,7 +1170,6 @@ function task(t = {}) {
     if (parent) f.section.value = parent.section;
   }
   members();
-  f.parent.onchange = parentChanged;
   f.p.onchange = () => {
     defaults.p = +f.p.value;
     defaults.section = "";
@@ -1121,13 +1191,23 @@ function task(t = {}) {
   let previous = {};
   function preview() {
     const raw = f.title.value;
-    parsed = $("#literal").checked
-      ? null
-      : parseTask(raw, state.projects, new Date(), state.sections, defaults.p);
+    const candidate = parseTask(
+      raw,
+      state.projects,
+      new Date(),
+      state.sections,
+      defaults.p,
+    );
+    parsed = $("#literal").checked ? null : candidate;
+    // The literal switch only matters once the title contains something the
+    // parser would pick up, so it stays hidden until then.
+    const detected =
+      !!raw.trim() &&
+      (candidate.invalid ||
+        candidate.title !== raw.trim().replace(/\s+/g, " "));
+    form.querySelector(".literal").hidden = !detected;
     const values = {};
     if (parsed) {
-      if (parsed.section || parsed.labels)
-        modal.querySelector("details").open = true;
       if (parsed.project) values.p = parsed.project.id;
       for (const key of [
         "priority",
@@ -1153,22 +1233,13 @@ function task(t = {}) {
     }
     previous = values;
     parentChanged();
-    $("#preview").innerHTML = parsed
-      ? [
-          parsed.title,
-          parsed.invalid ? L("Check date, time or interval") : "",
-          parsed.project ? "#" + parsed.project.name : "",
-          parsed.section ? "/" + parsed.section : "",
-          parsed.labels,
-          parsed.priority ? "P" + parsed.priority : "",
-          parsed.due ? formatDate(parsed.due) : "",
-          parsed.alarm.slice(11),
-          repeatText(parsed),
-        ]
-          .filter(Boolean)
-          .map((x) => "<span>" + esc(x) + "</span>")
-          .join("")
-      : "";
+    const box = $("#preview");
+    box.hidden = !(parsed && detected);
+    box.innerHTML = box.hidden
+      ? ""
+      : parsed.invalid
+        ? `<span class="late">${L("Check date, time or interval")}</span>`
+        : `${L("Title")}: <strong>${esc(parsed.title)}</strong>`;
     const tag = /(?:^|\s)([#/@])([^#/@]*)$/.exec(raw);
     const options =
       tag?.[1] === "#"
@@ -1205,13 +1276,75 @@ function task(t = {}) {
       }
     update();
   }
+  function shortDate(value) {
+    const offset = Math.round(
+      (Date.parse(value) - Date.parse(today())) / 864e5,
+    );
+    if (offset === 0) return L("Today");
+    if (offset === 1) return L("Tomorrow");
+    return new Date(value + "T12:00").toLocaleDateString(lang, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      ...(value.slice(0, 4) !== today().slice(0, 4) && { year: "numeric" }),
+    });
+  }
+  // Show each chip's current value, or its plain name while it is empty.
+  function show(name, value, empty) {
+    const el = chips[name];
+    if (!el) return;
+    el.classList.toggle("set", !!value);
+    el.querySelector("span").textContent = value || empty;
+  }
   function update() {
     f.repeat.querySelector('[value="last"]').textContent = lastDayLabel(
       f.due.value,
     );
-    f.basis.hidden = !f.repeat.value;
-    f.interval.disabled = !f.repeat.value;
-    f.priority.className = "pr" + f.priority.value;
+    const repeating = !!f.repeat.value;
+    f.basis.hidden = f.interval.parentElement.hidden = !repeating;
+    f.interval.disabled = !repeating;
+    const due = f.due.value,
+      alarm = f.alarm.value,
+      priority = +f.priority.value || 4;
+    show("due", due && shortDate(due), L("Date"));
+    chips.due.classList.toggle("late", !!due && due < today());
+    show("priority", priority < 4 && "P" + priority, L("Priority"));
+    for (let i = 1; i < 5; i++)
+      chips.priority.classList.toggle("pr" + i, i === priority);
+    show(
+      "alarm",
+      alarm &&
+        (alarm.slice(0, 10) === due
+          ? ""
+          : shortDate(alarm.slice(0, 10)) + " ") + alarm.slice(11, 16),
+      L("Reminder"),
+    );
+    show(
+      "repeat",
+      repeating &&
+        repeatText({
+          repeat: f.repeat.value,
+          interval: +f.interval.value || 1,
+          fromDone: +f.basis.value,
+          due,
+        }),
+      L("Repeat"),
+    );
+    show(
+      "assigned",
+      +f.assigned.value && f.assigned.selectedOptions[0]?.textContent,
+      L("Assign"),
+    );
+    show("more", f.labels.value.trim(), "");
+    chips.more.classList.toggle(
+      "set",
+      !!(f.labels.value.trim() || +f.parent.value),
+    );
+    form.querySelector('[data-a="notify"]').hidden = !(
+      alarm &&
+      (native || window.Notification?.permission !== "granted")
+    );
+    for (const el of form.querySelectorAll("[data-due='']")) el.hidden = !due;
   }
   f.title.oninput = preview;
   $("#literal").onchange = preview;
@@ -1221,8 +1354,14 @@ function task(t = {}) {
   };
   f.alarm.onchange = () => {
     if (!f.due.value && f.alarm.value) f.due.value = f.alarm.value.slice(0, 10);
+    update();
   };
   f.due.onchange = update;
-  f.priority.onchange = update;
+  f.interval.oninput = f.basis.onchange = f.assigned.onchange = update;
+  f.labels.oninput = update;
+  f.parent.onchange = () => {
+    parentChanged();
+    update();
+  };
   update();
 }

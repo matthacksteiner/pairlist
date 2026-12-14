@@ -19,7 +19,7 @@
 }
 body,
 dialog,
-dialog:has(#preview) footer,
+.compose footer,
 input,
 select,
 textarea {
@@ -46,9 +46,7 @@ aside header,
 }
 .inline,
 .active,
-summary,
 .welcome button:not(.primary),
-#preview span,
 #discussion label {
   color: var(--accent);
 }
