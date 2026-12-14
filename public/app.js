@@ -13,6 +13,7 @@ import {
   discussion,
 } from "./extras.js";
 import { offlineApi, offlineStatus, resolveOffline } from "./offline.js";
+import { transition, nameRows, todayProgress } from "./motion.js";
 if ("serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 function applyTheme() {
@@ -80,34 +81,12 @@ const btn = (a, label, i = "", c = "") =>
   `<button type="button" class="${c}" data-a="${a}" aria-label="${label.replace(/<[^>]*>/g, "").replaceAll('"', "&quot;")}">${i ? icon(i) : ""}${label}</button>`;
 const brand =
   '<strong class="brand"><img src="/icon.svg" alt="">Pairlist</strong>';
-// A shared alpine shoreline for sign-in and the compact empty state.
-const landscape = `<svg class="art" viewBox="0 0 1440 340" preserveAspectRatio="none" aria-hidden="true">
-<defs>
-<path id="pine" d="M0 0l-8 22 4-2-10 20 7-3-13 22 9-4-15 24 11-4-17 26h64L15 75l11 4-15-24 9 4L7 37l7 3L4 20l4 2z"/>
-<linearGradient id="water" x2="0" y2="1"><stop stop-color="#b9ddd2"/><stop offset="1" stop-color="#76b8ae"/></linearGradient>
-</defs>
-<circle cx="1124" cy="107" r="64" fill="#ffb778"/>
-<path fill="none" stroke="#32685e" stroke-width="3" stroke-linecap="round" d="M269 67q14-3 23 9q6-14 20-16M326 35q10-2 17 7q4-11 15-12M366 82q7-2 13 5 3-8 11-9"/>
-<path fill="#c7ded4" d="M0 98L157 53 239 97 282 91 432 158 492 145 597 188 680 169 738 183 890 120 943 137 1016 90 1075 134 1173 114 1304 41 1440 81V227H0Z"/>
-<path fill="#93c5b8" d="M0 49L79 86 120 83 165 114 207 109 327 160 385 151 496 171 575 209 705 209 836 171 897 183 1030 139 1089 154 1167 143 1228 116 1250 120 1370 60 1440 71V223H0Z"/>
-<path fill="#549d93" d="M0 115Q116 101 222 165T527 218H0ZM842 218Q959 205 1053 172T1172 165Q1290 154 1440 88V220Z"/>
-<path fill="url(#water)" d="M0 218H1440V340H0Z"/>
-<path stroke="#e0f1e4" stroke-width="3" stroke-linecap="round" d="M569 231h90m102 10h199m-135 10h71m-346 22h180m-97 15h34m127 20h70M443 246h58"/>
-<path fill="#27776e" d="M0 120Q160 139 232 197T493 250L0 267ZM1440 144Q1293 145 1196 193T956 246L1440 258Z"/>
-<g fill="#155b53">
-${Array.from({ length: 72 }, (_, i) => {
-  const right = i % 2,
-    x = Math.floor(i / 2) * 10,
-    h = (1 - x / 365) * (64 + 55 * Math.sin(i * 37) ** 2);
-  const y = 191 + x * 0.29 + (right ? 20 : 0);
-  return `<use href="#pine" transform="translate(${right ? 1440 - x : x} ${y - h}) scale(${h / 100})"/>`;
-}).join("")}
-<path d="M0 180Q176 235 391 288L530 311 0 332ZM1440 185Q1240 276 914 307L1440 330Z"/>
-</g>
-<g fill="#103f3b"><path d="M0 233Q227 304 654 340H0ZM1440 247Q1242 301 927 340H1440Z"/>
-<use href="#pine" transform="translate(52 37) scale(2.5)"/><use href="#pine" transform="translate(132 131) scale(1.7)"/><use href="#pine" transform="translate(203 191) scale(1.1)"/>
-<use href="#pine" transform="translate(1386 64) scale(2.3)"/><use href="#pine" transform="translate(1307 151) scale(1.5)"/><use href="#pine" transform="translate(1252 206) scale(1)"/>
-</g></svg>`;
+// The brand mark as one big check, used on sign-in and in empty views.
+const seal = `<svg class="seal" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24"/><path d="M14 24.5l7 7 13-15"/></svg>`;
+const tick =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const avatar = (name, who, size = "") =>
+  `<span class="avatar ${who} ${size}" role="img" title="${esc(name)}" aria-label="${esc(name)}">${esc([...(name || "?")][0])}</span>`;
 let renderedOffline,
   lastDay,
   state,
@@ -245,14 +224,14 @@ async function request(action, data = {}) {
   return result;
 }
 function auth(register = false) {
-  root.innerHTML = `<section class="welcome"><header>${brand}${language()}</header><form><div><h1>${register ? L("Create your account") : L("Welcome back")}</h1>
+  root.innerHTML = `<section class="welcome"><header>${brand}${language()}</header><form><div>${seal}<h1>${register ? L("Create your account") : L("Welcome back")}</h1>
  <label>${L("Username")}<input name="name" autocomplete="username" required autofocus></label>
  <label>${L("Password")}<input name="password" type="password" minlength="10" autocomplete="${register ? "new" : "current"}-password" required></label>
  ${register ? "<label>" + L("Invitation code") + '<input name="code" required></label>' : ""}
  ${!register ? btn("reset", tr("Passwort vergessen?", "Forgot password?")) : ""}
  <button class="primary">${register ? L("Create account") : L("Sign in")}</button>
  ${btn(register ? "login" : "register", register ? L("Already registered? Sign in") : L("Have an invitation? Create account"))}
- ${native ? btn("server", L("Change server"), "server") : ""}</div></form>${landscape}</section>`;
+ ${native ? btn("server", L("Change server"), "server") : ""}</div></form></section>`;
   lucide.createIcons();
   $("form").onsubmit = async (e) => {
     e.preventDefault();
@@ -321,20 +300,26 @@ function render() {
       v === view ? "active" : "",
     );
   const p = state.projects.find((x) => x.id === view);
-  root.innerHTML = `<aside>${brand}${btn("add", L("Add task"), "plus", "primary")}
+  const people = p?.partner
+    ? '<span class="avatars">' +
+      avatar(state.me.name, "me") +
+      avatar(p.owner === state.me.id ? p.guest : p.creator, "partner") +
+      "</span>"
+    : "";
+  root.innerHTML = `<aside>${brand}${btn("add", L("Add task"), "plus", "add")}
  ${Object.entries(tabs)
    .map(([v, i]) => nav(v, label(L(v)), i))
    .join("")}
  ${btn("notices", L("Notifications") + (state.notices.length ? " · " + state.notices.length : ""), "bell")}<header>${L("Projects")}${btn("new", L("New"), "plus", "only")}</header>
  ${state.projects.map((x) => nav(x.id, x.name, "hash", x.partner ? icon("users") : "")).join("")}
  ${btn("account", esc(state.me.name), "circle-user-round", "account")}</aside>
- <main><header>${btn("menu", L("Menu"), "menu", "only mobile")}<h1>${esc(p ? p.name : label(L(view)))}</h1>
- ${p?.owner === state.me.id ? btn("editProject", p.partner ? L("Manage") : L("Share"), "users") : ""}</header>
+ <main><header class="view-head"><div class="view-top">${btn("menu", L("Menu"), "menu", "only mobile")}<h1>${esc(p ? p.name : label(L(view)))}</h1>
+ ${people}${p?.owner === state.me.id ? btn("editProject", p.partner ? L("Manage") : L("Share"), "users") : ""}</div><p class="view-meta"></p><div class="progress" hidden><i></i></div></header>
  ${view === "Search" ? '<input id="query" placeholder="' + L("Search tasks, notes and projects") + '"  type="search" value="' + esc(query) + '">' : ""}
  <button id="sync-status" data-a="sync" hidden></button>
  ${view === "Calendar" ? calendar(state.tasks, today()) : view === "Filters" ? filters(state) : ""}
  <button id="push-status" type="button" data-a="notify" hidden></button>
- ${p ? btn("section", L("Add section"), "list-plus", "inline") : ""}<article></article>${!["Search", "Completed", "Activity"].includes(view) ? btn("add", L("Add task"), "plus", "inline") : ""}</main>`;
+ ${p ? btn("section", L("Add section"), "list-plus", "inline") : ""}<article></article>${!["Search", "Completed", "Activity"].includes(view) ? btn("add", L("Add task"), "plus", "add") : ""}</main>`;
   showPushStatus();
   syncStatus();
   if ($("#query"))
@@ -360,6 +345,7 @@ function syncStatus() {
 function list() {
   if (view === "Activity") {
     $("article").innerHTML = historyList(state);
+    viewMeta();
     lucide.createIcons();
     return;
   }
@@ -381,6 +367,8 @@ function list() {
     if (count) count.textContent = items.length || "";
   }
   renderRows(items);
+  nameRows($("article"));
+  viewMeta(items);
   if (sortable && !offlineStatus().offline)
     installDrag($("article"), items, async (ids, moved) => {
       if (ids.some((id) => id < 0))
@@ -391,8 +379,13 @@ function list() {
       const order = new Map(ids.map((id, i) => [id, i]));
       for (const row of state.tasks)
         if (order.has(row.id)) row.pos = order.get(row.id);
-      list();
-      focusGrip(moved);
+      await transition(
+        () => {
+          list();
+          focusGrip(moved);
+        },
+        { animate: true },
+      );
       message(
         tr("Position ", "Position ") +
           (order.get(moved) + 1) +
@@ -408,12 +401,59 @@ function list() {
     });
   lucide.createIcons();
 }
+let lastRatio = null;
+// Date line under the heading; in "Today" also the progress bar.
+function viewMeta(items) {
+  const meta = $(".view-meta"),
+    bar = $(".progress");
+  if (!meta) return;
+  let text = new Date().toLocaleDateString(lang, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  let progress = null;
+  if (view === "Today") {
+    // A reopened task counts as open, not as done.
+    const open = new Set(items.map((t) => t.id));
+    progress = todayProgress(
+      (state.history || []).filter((h) => !open.has(h.task)),
+      items.length,
+      today(),
+    );
+  }
+  if (progress)
+    text +=
+      " · " +
+      progress.done +
+      " " +
+      L("done") +
+      ", " +
+      progress.open +
+      " " +
+      L("open");
+  else if (items && !["Search", "Completed"].includes(view))
+    text += " · " + items.filter((t) => !t.done).length + " " + L("open");
+  meta.textContent = text;
+  bar.hidden = !progress;
+  const fill = bar.firstElementChild;
+  if (progress) {
+    // Start from the last width so the bar grows instead of jumping.
+    if (lastRatio !== null) {
+      fill.style.width = lastRatio * 100 + "%";
+      fill.getBoundingClientRect();
+    }
+    fill.style.width = progress.ratio * 100 + "%";
+  }
+  lastRatio = progress?.ratio ?? null;
+}
 function focusGrip(id) {
   document
     .querySelector('[data-task="' + Number(id) + '"] .grip')
     ?.focus({ preventScroll: true });
 }
-async function refresh(force = false) {
+// Only refreshes after the user's own action animate; polling never does.
+async function refresh(force = false, animate = false) {
   const id = ++revision,
     next = await api("state");
   if (id !== revision) return;
@@ -453,9 +493,14 @@ async function refresh(force = false) {
           ),
       ),
     );
-    render();
-    if (focus) $("#query")?.focus();
-    if (grip) focusGrip(grip);
+    await transition(
+      () => {
+        render();
+        if (focus) $("#query")?.focus();
+        if (grip) focusGrip(grip);
+      },
+      { animate },
+    );
     if (verifyPush) void checkPush();
   } else syncStatus();
 }
@@ -656,8 +701,13 @@ document.onclick = async (e) => {
       $("aside .active")?.focus();
       break;
     case "go":
-      view = id || s;
-      render();
+      await transition(
+        () => {
+          view = id || s;
+          render();
+        },
+        { animate: true, type: "switch" },
+      );
       $("#query")?.focus();
       break;
     case "notices":
@@ -724,11 +774,32 @@ document.onclick = async (e) => {
     case "editProject":
       project(state.projects.find((x) => x.id === view));
       break;
+    case "toggle": {
+      // Fill the check at once; the list moves only after the tick is drawn.
+      const row = button.closest(".row"),
+        started = Date.now();
+      button.disabled = true;
+      row?.classList.add("ticked");
+      let result;
+      try {
+        result = await api("toggle", { id, v: t?.v });
+      } catch (err) {
+        row?.classList.remove("ticked");
+        button.disabled = false;
+        throw err;
+      }
+      if (result.next) message(L("Next") + " · " + formatDate(result.next));
+      if (modal.open) modal.close();
+      if (row)
+        await new Promise((done) =>
+          setTimeout(done, 300 - (Date.now() - started)),
+        );
+      await refresh(false, !!row);
+      break;
+    }
     case "delete":
-    case "toggle":
     case "removeProject":
       if (
-        a !== "toggle" &&
         !confirm(
           L(
             a === "delete"
@@ -738,11 +809,10 @@ document.onclick = async (e) => {
         )
       )
         return;
-      const result = await api(a === "removeProject" ? "deleteProject" : a, {
+      await api(a === "removeProject" ? "deleteProject" : a, {
         id,
-        v: a === "delete" ? Number(version) : t?.v,
+        v: a === "delete" ? Number(version) : undefined,
       });
-      if (result.next) message(L("Next") + " · " + formatDate(result.next));
       if (modal.open) modal.close();
       await refresh();
       break;
@@ -914,18 +984,17 @@ function renderRows(items) {
           timeStyle: "short",
         })
       : "";
-    return `<section data-task="${t.id}" class="row pr${t.priority} ${t.done ? "done" : ""}">${(view === "Inbox" || typeof view === "number") && t.id > 0 && !offline ? '<button class="grip" aria-label="' + tr("Verschieben", "Reorder") + '">' + icon("grip-vertical") + "</button>" : ""}${btn("toggle:" + t.id, L(t.done ? "Reopen" : "Complete"), t.done ? "circle-check" : "circle", "only")}
+    return `<section data-task="${t.id}" class="row pr${t.priority} ${t.done ? "done" : ""}">${(view === "Inbox" || typeof view === "number") && t.id > 0 && !offline ? '<button class="grip" aria-label="' + tr("Verschieben", "Reorder") + '">' + icon("grip-vertical") + "</button>" : ""}<button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}">${tick}</button>
  ${btn("favorite:" + t.id, tr("Favorit", "Favorite"), "star", "only favorite " + (t.starred ? "starred" : ""))}
- <button data-a="task:${t.id}"><span>${esc(t.title)}</span><small>
+ <button class="body" data-a="task:${t.id}"><span>${esc(t.title)}</span><small>
  ${t.priority < 4 ? '<b class="flag">P' + t.priority + "</b>" : ""}
  ${date ? '<em class="' + (t.due < today() ? "late" : "") + '">' + icon("calendar") + date + "</em>" : ""}
  ${reminder ? icon("bell") + reminder : ""}
  ${t.repeat ? icon("repeat") + repeatText(t) : ""}
- ${t.assigned ? icon("user") + esc(owner) : ""}
- ${t.notes ? icon("align-left") : ""}
+  ${t.notes ? icon("align-left") : ""}
  ${view !== t.p && t.p ? " #" + esc(title(t.p)) + (t.section ? " /" + esc(t.section) : "") : ""}
  ${t.commentCount ? icon("message-circle") + t.commentCount : ""}${t.fileCount ? icon("paperclip") + t.fileCount : ""}
- ${esc(t.labels)}</small></button></section>
+ ${esc(t.labels)}</small></button>${t.assigned ? (t.assigned === state.me.id ? avatar(state.me.name, "me", "small") : avatar(owner, "partner", "small")) : ""}</section>
  ${children.length ? '<div class="children">' + children.map(row).join("") + "</div>" : ""}`;
   }
   const roots = groups.get(0) || [];
@@ -952,7 +1021,7 @@ function renderRows(items) {
   } else html = roots.map(row).join("");
   $("article").innerHTML =
     html.replace(/<small>\s*<\/small>/g, "") ||
-    `<center>${landscape}<h3>${L(view === "Search" ? "No matching tasks" : view === "Completed" ? "No completed tasks yet" : "All clear")}</h3></center>`;
+    `<div class="empty">${seal}<h3>${L(view === "Search" ? "No matching tasks" : view === "Completed" ? "No completed tasks yet" : "All clear")}</h3></div>`;
 }
 function task(t = {}) {
   const p = t.p ?? (typeof view === "number" ? view : 0);

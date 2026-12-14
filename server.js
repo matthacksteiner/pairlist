@@ -761,6 +761,9 @@ const files = {
   "/push.js": ["public/push.js", "text/javascript"],
   "/offline.js": ["public/offline.js", "text/javascript"],
   "/extras.js": ["public/extras.js", "text/javascript"],
+  "/motion.js": ["public/motion.js", "text/javascript"],
+  "/fonts/outfit.5.3.1.woff2": ["public/fonts/outfit.woff2", "font/woff2"],
+  "/fonts/OFL.txt": ["public/fonts/OFL.txt", "text/plain"],
   "/extras.css": ["public/extras.css", "text/css"],
   "/compose.css": ["public/compose.css", "text/css"],
   "/app.js": ["public/app.js", "text/javascript"],
@@ -789,7 +792,10 @@ const server = createServer(async (req, res) => {
   );
   try {
     if (req.method === "GET" && Object.hasOwn(files, req.url)) {
-      if (req.url.startsWith("/icons."))
+      if (
+        req.url.startsWith("/icons.") ||
+        req.url === "/fonts/outfit.5.3.1.woff2"
+      )
         res.setHeader("Cache-Control", "public,max-age=31536000,immutable");
       const [file, type] = files[req.url];
       res.setHeader("Content-Type", type + "; charset=utf-8");

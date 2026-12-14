@@ -3,5 +3,5 @@
  <TextView android:id="@+id/title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
   android:textColor="#FFFFFF" android:textSize="14sp" android:maxLines="1" android:ellipsize="end"/>
  <TextView android:id="@+id/due" android:layout_width="wrap_content" android:layout_height="wrap_content"
-  android:paddingEnd="0dp" android:paddingStart="6dp" android:textColor="#B6DCD6" android:textSize="12sp"/>
+  android:paddingEnd="0dp" android:paddingStart="6dp" android:textColor="#8C93A8" android:textSize="12sp"/>
 </LinearLayout>

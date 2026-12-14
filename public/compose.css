@@ -54,16 +54,11 @@ dialog:has(.compose) {
   font-size: 0.8125rem;
   font-weight: 400;
   color: var(--muted);
-  animation: reveal 0.16s ease-out;
+  animation: reveal 200ms var(--ease);
 }
 .compose #preview strong {
   color: var(--ink);
   overflow-wrap: anywhere;
-}
-.compose .literal input {
-  width: auto;
-  margin: 0;
-  accent-color: var(--accent);
 }
 #suggestions {
   display: flex;
@@ -73,10 +68,10 @@ dialog:has(.compose) {
 #suggestions button {
   margin-top: 0.375rem;
   padding: 0.25rem 0.5rem;
-  border-radius: 0.375rem;
+  border-radius: 99rem;
   font-size: 0.8125rem;
-  background: var(--soft);
-  color: var(--accent);
+  background: var(--surface);
+  color: var(--ink);
 }
 
 /* Chip row */
@@ -90,7 +85,6 @@ dialog:has(.compose) {
   gap: 0.375rem;
   padding: 0.375rem 0.625rem;
   border: 0.0625rem solid var(--line);
-  border-radius: 0.5rem;
   font-size: 0.8125rem;
   line-height: 1.2;
   color: var(--muted);
@@ -100,26 +94,23 @@ dialog:has(.compose) {
   height: 0.9375rem;
 }
 .chip[aria-expanded="true"] {
-  border-color: var(--accent);
+  border-color: var(--ink);
   color: var(--ink);
 }
 .chip.set {
   border-color: transparent;
-  background: var(--soft);
-  color: var(--accent);
-  font-weight: 550;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
 }
-.chip.set[data-panel="priority"] {
+.chip.set[data-panel="priority"] svg {
   color: var(--priority);
 }
 .chip.set.late {
-  color: #bf4935;
-}
-[data-theme="dark"] .chip.set.late {
-  color: #ff938e;
+  color: var(--danger);
 }
 .chip[aria-expanded="true"].set {
-  border-color: var(--accent);
+  border-color: var(--ink);
 }
 .chip span:empty {
   display: none;
@@ -129,9 +120,9 @@ dialog:has(.compose) {
 .panel {
   margin-top: 0.625rem;
   padding: 0.75rem;
-  border-radius: 0.75rem;
-  background: var(--canvas);
-  animation: reveal 0.16s ease-out;
+  border-radius: 1rem;
+  background: var(--surface);
+  animation: reveal 200ms var(--ease);
 }
 .panel :is(input, select) {
   margin: 0;
@@ -147,8 +138,10 @@ dialog:has(.compose) {
 .quick button,
 .flags label {
   border: 0.0625rem solid var(--line);
-  border-radius: 0.5rem;
-  background: var(--surface);
+  background: var(--bg);
+}
+.flags label {
+  border-radius: 0.9rem;
 }
 .quick button {
   padding: 0.375rem 0.625rem;
@@ -169,6 +162,8 @@ dialog:has(.compose) {
   padding: 0.5rem 0.25rem;
   cursor: pointer;
   font-weight: 600;
+}
+.flags label svg {
   color: var(--priority);
 }
 .flags label span {
@@ -187,10 +182,10 @@ dialog:has(.compose) {
 }
 .flags label:has(:checked) {
   border-color: var(--priority);
-  background: color-mix(in srgb, var(--priority) 12%, var(--surface));
+  background: color-mix(in srgb, var(--priority) 14%, var(--bg));
 }
 .flags label:has(:focus-visible) {
-  outline: 0.125rem solid var(--accent);
+  outline: 2px solid var(--ink);
   outline-offset: 0.0625rem;
 }
 .repeat {
@@ -263,13 +258,13 @@ dialog:has(.compose) {
   margin: 0;
   padding: 0.375rem 0.5rem;
   border: 0;
-  border-radius: 0.5rem;
+  border-radius: 99rem;
   background: transparent;
   font-size: 0.875rem;
 }
 .where select {
   max-width: 12rem;
-  font-weight: 550;
+  font-weight: 600;
 }
 .where input {
   width: 8rem;
@@ -291,10 +286,11 @@ dialog:has(.compose) {
     max-width: 100%;
     max-height: 92dvh;
     margin: auto 0 0;
-    border-radius: 1rem 1rem 0 0;
+    border-radius: 1.5rem 1.5rem 0 0;
+    transition: none;
   }
   dialog:has(.compose)[open] {
-    animation: sheet 0.22s ease-out;
+    animation: sheet 300ms var(--ease);
   }
   .compose {
     padding-inline: 1rem;
