@@ -190,10 +190,16 @@ function enqueue(record, action, data) {
     );
   if (action === "delete" && state.tasks.some((x) => x.parent === data.id))
     throw Error("Move or delete subtasks first");
+  // Only the server computes the next occurrence. Later edits to a recurring
+  // task must wait until its completion has synced.
+  const repeat = action === "toggle" && !!task.repeat && !task.done;
+  if (record.queue.some((e) => e.repeat && e.target === data.id))
+    throw Error("Sync first");
   const target = create ? record.next-- : data.id;
   const entry = {
     action,
     target,
+    repeat,
     created: Date.now(),
     data: { ...data, op: uuid(), accountId: state.me.id },
   };

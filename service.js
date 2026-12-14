@@ -165,7 +165,8 @@ export function setup({ db, run, one, all, check, str }) {
     else if (a === "upload") {
       const data = Buffer.from(str(b.data, 7000000), "base64");
       check(data.length && data.length <= 5 * 1024 * 1024);
-      const name = str(b.name, 200).replace(/[\\/\x00-\x1f]/g, "_");
+      // Also drop bidi controls that could disguise the file extension.
+      const name = str(b.name, 200).replace(/[\\/\x00-\x1f‪-‮⁦-⁩]/g, "_");
       run(
         "INSERT INTO attachments(task,u,name,data,created) VALUES(?,?,?,?,?)",
         t.id,

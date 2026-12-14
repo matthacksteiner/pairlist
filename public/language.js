@@ -11,6 +11,9 @@ const de = {
   "Invalid recovery code":
     "Ungültiger oder abgelaufener Wiederherstellungscode",
   "File unavailable": "Datei nicht verfügbar",
+  "Incorrect password": "Passwort falsch",
+  "Sync first": "Bitte zuerst synchronisieren",
+  "Server unreachable": "Server nicht erreichbar",
   "Retry expired. Check the server copy before recreating this task.":
     "Synchronisierungsfrist abgelaufen. Prüfe vor dem erneuten Anlegen die Serverversion.",
   "Sync conflict": "Synchronisierungskonflikt",

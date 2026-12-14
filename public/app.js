@@ -220,15 +220,27 @@ async function api(action, data = {}) {
   }
 }
 async function request(action, data = {}) {
-  const r = await fetch("/api", {
-    method: "POST",
-    headers: {
-      "X-Pairlist": "1",
-      ...(action === "upload" ? { "X-Attachment": "1" } : {}),
-    },
-    body: JSON.stringify({ ...data, action }),
-  });
-  const result = await r.json();
+  let r, result;
+  try {
+    r = await fetch("/api", {
+      method: "POST",
+      headers: {
+        "X-Pairlist": "1",
+        ...(action === "upload" ? { "X-Attachment": "1" } : {}),
+      },
+      body: JSON.stringify({ ...data, action }),
+      // A hung connection must not block the serialized queue forever.
+      signal: ["upload", "download"].includes(action)
+        ? undefined
+        : AbortSignal.timeout?.(20000),
+    });
+    result = await r.json();
+  } catch {
+    // Timeouts and non-JSON proxy pages count as "offline", like fetch failures.
+    throw new TypeError("Server unreachable");
+  }
+  // Server errors are temporary: keep queued edits and show the cached state.
+  if (r.status >= 500) throw new TypeError("Server unreachable");
   if (!r.ok) throw Object.assign(Error(result.error), { status: r.status });
   return result;
 }
@@ -373,6 +385,8 @@ function list() {
     installDrag($("article"), items, async (ids, moved) => {
       if (ids.some((id) => id < 0))
         return message(tr("Bitte zuerst synchronisieren", "Sync first"));
+      // Discard any state request already in flight with the old order.
+      revision++;
       const owner = state.me.id;
       const order = new Map(ids.map((id, i) => [id, i]));
       for (const row of state.tasks)
@@ -567,28 +581,49 @@ document.onclick = async (e) => {
       );
       break;
     case "recovery": {
-      if (
-        !confirm(
-          tr(
-            "Einen neuen Einmalcode für ein Jahr erstellen? Der bisherige Code wird ungültig.",
-            "Create a one-use code valid for one year? This invalidates any previous code.",
-          ),
-        )
-      )
-        return;
-      const { code } = await api("recovery");
+      const title = tr("Wiederherstellungscode", "Recovery code");
       dialog(
-        tr("Wiederherstellungscode", "Recovery code"),
+        title,
         "<p>" +
           tr(
-            "Speichere diesen Einmalcode in deinem Passwortmanager. Beim Zurücksetzen werden alle Geräte abgemeldet.",
-            "Store this one-use code in your password manager. Resetting signs out every device.",
+            "Erstellt einen Einmalcode für ein Jahr. Der bisherige Code wird ungültig.",
+            "Creates a one-use code valid for one year. This invalidates any previous code.",
           ) +
-          '</p><input readonly value="' +
-          code +
-          '">',
+          "</p><label>" +
+          L("Password") +
+          '<input type="password" name="password" required autocomplete="current-password"></label>',
+        null,
+        '<button class="primary">' +
+          tr("Code erstellen", "Create code") +
+          "</button>",
       );
-      modal.querySelector("input").select();
+      // The server asks for the current password before issuing a code.
+      modal.querySelector("form").onsubmit = async (e) => {
+        e.preventDefault();
+        const submit = modal.querySelector(".primary");
+        submit.disabled = true;
+        try {
+          const { code } = await api(
+            "recovery",
+            Object.fromEntries(new FormData(e.target)),
+          );
+          modal.close();
+          dialog(
+            title,
+            "<p>" +
+              tr(
+                "Speichere diesen Einmalcode in deinem Passwortmanager. Beim Zurücksetzen werden alle Geräte abgemeldet.",
+                "Store this one-use code in your password manager. Resetting signs out every device.",
+              ) +
+              '</p><input readonly value="' +
+              esc(code) +
+              '">',
+          );
+          modal.querySelector("input").select();
+        } finally {
+          submit.disabled = false;
+        }
+      };
       break;
     }
     case "favorite":
@@ -761,11 +796,16 @@ document.onclick = async (e) => {
 refresh().catch((e) => {
   if (e.message !== "Sign in again") message(e.message);
 });
+// At most one periodic refresh at a time, so slow responses cannot pile up.
+let polling = false;
 setInterval(() => {
-  if (state && !document.hidden)
-    refresh().catch(() => {
+  if (!state || document.hidden || polling) return;
+  polling = true;
+  refresh()
+    .catch(() => {
       if (state) message("Could not sync. Retrying…");
-    });
+    })
+    .finally(() => (polling = false));
 }, 8000);
 window.addEventListener("storage", (e) => {
   if (e.key === "pairlist:offline:1:active" && state) {

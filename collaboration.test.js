@@ -305,7 +305,12 @@ test("collaboration API with two accounts", async (t) => {
   await t.test(
     "password reset consumes its code and invalidates prior sessions",
     async () => {
-      const { code: recoveryCode } = await partner("recovery");
+      // A session alone cannot issue a code: the current password is required.
+      await partner("recovery", {}, 403);
+      await partner("recovery", { password: randomUUID() }, 403);
+      const { code: recoveryCode } = await partner("recovery", {
+        password: partnerPassword,
+      });
       const resetClient = client();
       const password = randomUUID();
       const reset = { name: "partner", password, code: recoveryCode };

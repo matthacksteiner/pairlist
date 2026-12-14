@@ -184,7 +184,7 @@ small svg {
 }
 .inline {
   color: var(--green);
-  padding-left: 2px;
+  padding-left: 0.125rem;
   margin-top: 0.5333rem;
 }
 .art {

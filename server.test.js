@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { randomUUID } from "node:crypto";
+import { randomUUID, randomBytes, createECDH } from "node:crypto";
 
 test("private inbox, partner editing, conflicts and revocation", async (t) => {
   const DATA = mkdtempSync(tmpdir() + "/pair-"),
@@ -56,6 +56,12 @@ test("private inbox, partner editing, conflicts and revocation", async (t) => {
   assert.match(missing.headers.get("content-type"), /application\/json/);
   assert.equal(missing.headers.get("x-content-type-options"), "nosniff");
   assert.ok(missing.headers.has("strict-transport-security"));
+  const anonymousUpload = await fetch(url + "/api", {
+    method: "POST",
+    headers: { "x-pairlist": "1", "x-attachment": "1" },
+    body: JSON.stringify({ action: "upload", data: "a".repeat(40000) }),
+  });
+  assert.equal(anonymousUpload.status, 400);
   function client() {
     let cookie = "";
     return async (action, data = {}, status = 200) => {
@@ -103,8 +109,18 @@ test("private inbox, partner editing, conflicts and revocation", async (t) => {
     1,
   );
   const previous = "https://fcm.googleapis.com/test-old";
-  const sub = { endpoint: "https://fcm.googleapis.com/test-new" };
-  await a("subscribe", { sub: { endpoint: previous } });
+  const keys = {
+    p256dh: createECDH("prime256v1").generateKeys("base64url"),
+    auth: randomBytes(16).toString("base64url"),
+  };
+  const sub = { endpoint: "https://fcm.googleapis.com/test-new", keys };
+  await a("subscribe", { sub: { endpoint: previous } }, 400);
+  await a(
+    "subscribe",
+    { sub: { endpoint: previous, keys: { ...keys, auth: "a" } } },
+    400,
+  );
+  await a("subscribe", { sub: { endpoint: previous, keys } });
   await b("subscribe", { previous, sub }, 409);
   await a("subscribe", { previous, sub });
   assert.equal(
@@ -121,7 +137,7 @@ test("private inbox, partner editing, conflicts and revocation", async (t) => {
   assert.equal((await a("state")).pushEnabled, true);
   assert.equal((await b("state")).pushEnabled, false);
   await b("subscribe", { userId: 1, sub }, 409);
-  await a("subscribe", { userId: 1, sub: { endpoint: previous } });
+  await a("subscribe", { userId: 1, sub: { endpoint: previous, keys } });
   assert.equal(
     db
       .prepare("SELECT count(*) n FROM devices WHERE endpoint=?")
@@ -207,6 +223,17 @@ test("private inbox, partner editing, conflicts and revocation", async (t) => {
   assert.equal(
     (await b("state")).tasks.find((t) => t.id === 6).section,
     "Changed",
+  );
+  const child = await a("save", {
+    ...shared,
+    assigned: 0,
+    alarm: 0,
+    parent: 3,
+  });
+  await a("toggle", { id: child.id, v: child.v });
+  assert.equal(
+    (await a("state")).tasks.filter((t) => t.done && t.parent === 3).length,
+    1,
   );
   await a("project", { id: 2, name: "Tea", guest: "" });
   assert.equal((await b("state")).tasks.length, 0);

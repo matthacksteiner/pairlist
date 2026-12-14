@@ -44,7 +44,8 @@ public class Main extends Activity {
   new AlertDialog.Builder(this).setTitle(tr("Your Pairlist server","Dein Pairlist-Server")).setView(field)
    .setMessage(tr("Only connect to your own trusted server.","Verbinde dich nur mit deinem eigenen Server."))
    .setPositiveButton(tr("Connect","Verbinden"),(d,w)->{
-    String s=field.getText().toString().trim().replaceAll("/+$","");
+    // Match WebView's canonical URL (lowercase host, no default port), or trusted() never matches.
+    String s=field.getText().toString().trim().replaceAll("/+$","").toLowerCase(java.util.Locale.ROOT).replaceFirst("^(https://[^/]+):443$","$1");
     if(!s.matches("https://[a-zA-Z0-9.-]+(:[0-9]+)?")&&!s.equals("http://127.0.0.1:3847")){
      Toast.makeText(this,tr("Enter an HTTPS origin without a path","Gib eine HTTPS-Adresse ohne Pfad ein"),Toast.LENGTH_LONG).show();
      choose();return;

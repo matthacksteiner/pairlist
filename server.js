@@ -70,8 +70,13 @@ function sendPush(users, payload) {
           console.warn(
             JSON.stringify({ event: "push_error", status: e.statusCode || 0 }),
           );
-          if ([404, 410].includes(e.statusCode))
-            run("DELETE FROM devices WHERE endpoint=?", d.endpoint);
+          try {
+            if ([404, 410].includes(e.statusCode))
+              run("DELETE FROM devices WHERE endpoint=?", d.endpoint);
+          } catch (error) {
+            // An unhandled rejection would terminate the process.
+            console.error(error);
+          }
         });
   }
 }
@@ -134,7 +139,13 @@ function cleanup() {
   );
 }
 cleanup();
-setInterval(cleanup, 3600000).unref();
+setInterval(() => {
+  try {
+    cleanup();
+  } catch (e) {
+    console.error(e);
+  }
+}, 3600000).unref();
 function bucket(key) {
   let b = limits.get(key);
   if (!b || b.until <= Date.now()) {
@@ -161,7 +172,8 @@ async function api(b, key, res, ip) {
         b.password.length <= 200,
       "Use 10–200 characters for your password",
     );
-    const account = bucket("user:" + name.toLowerCase());
+    // Per source and account, so nobody can lock another person out from afar.
+    const account = bucket("user:" + ip + ":" + name.toLowerCase());
     check(account.count < 3 && hashing < 2, "Try again in a minute", 429);
     const register = a === "register";
     const code = register ? hash(str(b.code)) : null;
@@ -303,6 +315,40 @@ async function api(b, key, res, ip) {
   if (a === "wait") return service.wait(u, b.cursor, res);
   if (a === "widget") return service.widget(u);
   if (a === "recovery") {
+    // A stolen session alone must not be enough to take over the account.
+    check(
+      typeof b.password === "string" && b.password.length <= 200,
+      "Incorrect password",
+      403,
+    );
+    const account = bucket("user:" + ip + ":" + me.name.toLowerCase());
+    check(account.count < 3 && hashing < 2, "Try again in a minute", 429);
+    const user = one("SELECT salt,pw,logN FROM users WHERE id=?", u);
+    hashing++;
+    account.count++;
+    try {
+      const pw = await derive(b.password, user.salt, 64, {
+        N: 2 ** user.logN,
+        r: 8,
+        p: 1,
+        maxmem: 192 * 1024 * 1024,
+      });
+      check(timingSafeEqual(user.pw, pw), "Incorrect password", 403);
+    } finally {
+      hashing--;
+    }
+    account.count = 0;
+    // A reset may have changed the password and revoked this session meanwhile.
+    check(
+      one("SELECT 1 FROM users WHERE id=? AND salt=?", u, user.salt) &&
+        one(
+          "SELECT 1 FROM sessions WHERE key=? AND expires>?",
+          key,
+          Date.now(),
+        ),
+      "Sign in again",
+      401,
+    );
     const code = token();
     run(
       "INSERT OR REPLACE INTO recoveries VALUES(?,?,?)",
@@ -380,7 +426,16 @@ async function api(b, key, res, ip) {
     return { code: invite() };
   } else if (a === "subscribe") {
     if (b.userId !== undefined) check(b.userId === u, "Sign in again", 409);
+    check(URL.canParse(b.sub?.endpoint));
     const url = new URL(b.sub.endpoint);
+    // web-push needs an uncompressed P-256 key and an auth secret of 16+ bytes.
+    const keys = b.sub.keys;
+    check(
+      typeof keys?.p256dh === "string" &&
+        typeof keys.auth === "string" &&
+        Buffer.from(keys.p256dh, "base64url").length === 65 &&
+        Buffer.from(keys.auth, "base64url").length >= 16,
+    );
     if (b.previous !== undefined) {
       check(
         typeof b.previous === "string" &&
@@ -534,7 +589,7 @@ async function api(b, key, res, ip) {
       } else if (a === "toggle" && t?.repeat && !t.done) {
         const next = nextOccurrence(t, now);
         run(
-          "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,section,labels,done,sent) SELECT title,notes,p,u,due,alarm,priority,assigned,section,labels,1,1 FROM tasks WHERE id=?",
+          "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,section,labels,parent,done,sent) SELECT title,notes,p,u,due,alarm,priority,assigned,section,labels,parent,1,1 FROM tasks WHERE id=?",
           t.id,
         );
         run(
@@ -597,7 +652,7 @@ async function api(b, key, res, ip) {
             ? t.anchor
             : Number(b.due.slice(-2));
         const interval = Number(b.interval ?? t?.interval ?? 1),
-          fromDone = b.fromDone ? 1 : 0;
+          fromDone = (b.fromDone ?? t?.fromDone) ? 1 : 0;
         check(Number.isInteger(interval) && interval >= 1 && interval <= 365);
         const parent = b.parent ?? t?.parent ?? 0;
         check(Number.isSafeInteger(parent) && parent >= 0);
@@ -740,17 +795,19 @@ const server = createServer(async (req, res) => {
     }
     check(req.url === "/api", "Not found", 404);
     check(req.method === "POST" && req.headers["x-pairlist"] === "1");
+    const key = hash(
+      req.headers.cookie?.match(/(?:^|; )pair=([a-f0-9]+)/)?.[1] || "",
+    );
+    // Only a signed-in session may send a large upload body.
+    const upload =
+      req.headers["x-attachment"] === "1" &&
+      one("SELECT 1 FROM sessions WHERE key=? AND expires>?", key, Date.now());
     let body = "";
     req.setEncoding("utf8");
     for await (const part of req) {
       body += part;
-      check(
-        body.length < (req.headers["x-attachment"] === "1" ? 7010000 : 32000),
-      );
+      check(body.length < (upload ? 7010000 : 32000));
     }
-    const key = hash(
-      req.headers.cookie?.match(/(?:^|; )pair=([a-f0-9]+)/)?.[1] || "",
-    );
     res.setHeader("Content-Type", "application/json");
     const forwarded = String(req.headers["x-forwarded-for"] || "")
       .split(",")
@@ -764,7 +821,10 @@ const server = createServer(async (req, res) => {
     check(body.length < 32000 || payload.action === "upload");
     res.end(JSON.stringify(await api(payload, key, res, ip)));
   } catch (e) {
-    res.statusCode = e.status || 400;
+    // Unexpected failures (busy database, I/O) are temporary: clients retry 5xx.
+    const status = e.status || (e instanceof SyntaxError ? 400 : 500);
+    if (status === 500) console.error(e);
+    res.statusCode = status;
     res.end(JSON.stringify({ error: e.status ? e.message : "Request failed" }));
   }
 });
@@ -774,13 +834,23 @@ server.listen(
   () => process.send?.({ port: server.address().port }),
 );
 setInterval(() => {
-  for (const t of all(
-    "SELECT * FROM tasks WHERE done=0 AND sent=0 AND alarm>0 AND alarm<=?",
-    Date.now(),
-  )) {
-    const p = one("SELECT * FROM projects WHERE id=?", t.p);
-    const users = t.assigned ? [t.assigned] : p ? [p.owner, p.partner] : [t.u];
-    run("UPDATE tasks SET sent=1 WHERE id=?", t.id);
-    sendPush(users, { title: t.title, id: t.id });
+  try {
+    for (const t of all(
+      "SELECT * FROM tasks WHERE done=0 AND sent=0 AND alarm>0 AND alarm<=?",
+      Date.now(),
+    )) {
+      const p = one("SELECT * FROM projects WHERE id=?", t.p);
+      const users = t.assigned
+        ? [t.assigned]
+        : p
+          ? [p.owner, p.partner]
+          : [t.u];
+      // Read recipients first: if that fails, the next tick retries the alarm.
+      sendPush(users, { title: t.title, id: t.id });
+      run("UPDATE tasks SET sent=1 WHERE id=?", t.id);
+    }
+  } catch (e) {
+    // A busy database must not crash the server; the next tick retries.
+    console.error(e);
   }
 }, 10000);

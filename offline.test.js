@@ -403,7 +403,11 @@ test("rejected recurring toggles restore the occurrence and preserve independent
 
   await app.offlineApi("toggle", toggle, down);
   assert.equal((await app.offlineApi("state", {}, down)).tasks[0].done, 1);
-  await app.offlineApi("save", { id: 10, v: 2, title: "Dependent" }, down);
+  // The next occurrence is unknown offline, so edits wait for the sync.
+  await assert.rejects(
+    app.offlineApi("save", { id: 10, v: 2, title: "Dependent" }, down),
+    { message: "Sync first" },
+  );
   const independent = await app.offlineApi(
     "save",
     { title: "Independent" },
@@ -420,13 +424,24 @@ test("rejected recurring toggles restore the occurrence and preserve independent
     preview.tasks.find(({ id }) => id === independent.id).title,
     "Independent",
   );
-  assert.equal(app.offlineStatus().pending, 3);
+  assert.equal(app.offlineStatus().pending, 2);
   await app.resolveOffline();
   assert.equal(app.offlineStatus().pending, 1);
   assert.deepEqual(
     (await app.offlineApi("state", {}, down)).tasks,
     preview.tasks,
   );
+});
+
+test("an unsynced recurring completion blocks a second toggle of that task", async () => {
+  const app = await start();
+  await app.offlineApi("state", {}, async () => recurringState());
+  await app.offlineApi("save", { title: "Queued" }, down);
+  await app.offlineApi("toggle", { id: 10, v: 1 }, down);
+  await assert.rejects(app.offlineApi("toggle", { id: 10, v: 2 }, down), {
+    message: "Sync first",
+  });
+  assert.equal(app.offlineStatus().pending, 2);
 });
 
 test("offline section moves advance nested versions before later edits", async () => {

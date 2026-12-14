@@ -21,10 +21,13 @@ public class Live extends Service {
   nm.createNotificationChannel(new NotificationChannel("live","Pairlist Live",NotificationManager.IMPORTANCE_LOW));
   PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,Main.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_IMMUTABLE);
   PendingIntent off=PendingIntent.getBroadcast(this,0,new Intent(this,Stop.class),PendingIntent.FLAG_IMMUTABLE);
-  startForeground(1,new Notification.Builder(this,"live").setSmallIcon(android.R.drawable.ic_popup_sync)
-    .setContentTitle("Pairlist Live").setContentIntent(open).setOngoing(true)
-    .setContentText(de?"Aufgaben werden synchronisiert":"Syncing tasks")
-    .addAction(new Notification.Action.Builder(null,de?"Beenden":"Stop",off).build()).build());
+  // A sticky restart from the background may not enter the foreground (Android 12+).
+  try{
+   startForeground(1,new Notification.Builder(this,"live").setSmallIcon(android.R.drawable.ic_popup_sync)
+     .setContentTitle("Pairlist Live").setContentIntent(open).setOngoing(true)
+     .setContentText(de?"Aufgaben werden synchronisiert":"Syncing tasks")
+     .addAction(new Notification.Action.Builder(null,de?"Beenden":"Stop",off).build()).build());
+  }catch(IllegalStateException|SecurityException e){stopSelf();return START_NOT_STICKY;}
   if(!prefs.getBoolean("live",false)){stopSelf();return START_NOT_STICKY;}
   if(client!=null&&client.current())return START_STICKY;
   cancel();
@@ -42,7 +45,8 @@ public class Live extends Service {
     try{
      long start=SystemClock.elapsedRealtime();
      String next=new JSONObject(run.post("wait",cursor)).getString("cursor");
-     run.update();
+     // A timed-out wait returns the same cursor: nothing changed, skip the refresh.
+     if(!next.equals(cursor))run.update();
      cursor=next;
      retry=1;
      Thread.sleep(Math.max(0,1000-(SystemClock.elapsedRealtime()-start)));

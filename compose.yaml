@@ -1,6 +1,8 @@
 services:
   app:
     build: .
+    # Node as PID 1 ignores SIGTERM; tini forwards it so stops do not hang 10 s.
+    init: true
     healthcheck:
       test:
         [
@@ -22,6 +24,7 @@ services:
     build:
       context: .
       target: backup
+    init: true
     depends_on:
       app:
         condition: service_healthy
