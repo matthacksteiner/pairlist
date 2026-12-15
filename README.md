@@ -10,6 +10,7 @@ Self-hosted tasks for two. Node 24, SQLite, plain browser JavaScript and a nativ
 - **Calendar view**, **filters and favourites**, **dark mode**, **drag-to-reorder**, and an **activity history**.
 - Recurring tasks anchored to the original day across DST; German and English quick-input parsing.
 - **Todoist's keyboard shortcuts** in the browser: press `?` for the overview, or open it from the account menu. They act on the focused task, otherwise on the one under the mouse. `Z` undoes the last steps, except deleting.
+- **A menu on every task** with date, priority, reminder, move, duplicate, copy and delete: right-click it, use its three dots or press `.`. On selected tasks it changes all of them.
 - Web push for browsers; a two-person permission model (shared projects, private inbox).
 - One-command Docker/Compose deploy behind Caddy, online backups and a verified recovery flow.
 

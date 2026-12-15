@@ -240,6 +240,17 @@ test("private inbox, partner editing, conflicts and revocation", async (t) => {
   assert.equal((await b("state")).sections.length, 0);
   assert.equal((await b("mobile")).length, 0);
 
+  // A copy of a monthly task keeps the 31st, even when made in February.
+  const copy = await a("save", {
+    ...draft,
+    p: 0,
+    due: "2031-02-28",
+    alarm: 0,
+    repeat: "monthly",
+    anchor: 31,
+  });
+  assert.equal((await a("toggle", copy)).next, "2031-03-31");
+
   await t.test(
     "Todoist preview, privacy, rollback, duplicate detection and guarded undo",
     async () => {

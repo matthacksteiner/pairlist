@@ -40,8 +40,8 @@ import {
   keysHtml,
   overview,
   startsSequence,
-  taskActions,
 } from "./keys.js";
+import { closeMenu, menuOpen, openMenu } from "./menu.js";
 import { lang, L, setLanguage } from "./language.js";
 const language = () =>
   "<label>" +
@@ -349,12 +349,14 @@ function browse() {
 // Redrawing drops the focus. Returns a function that puts it back: on the
 // same control, or on the row that moved up into its place.
 function holdFocus() {
+  // An open menu belongs to a row that is about to be replaced.
+  closeMenu();
   const el = document.activeElement,
     row = el.closest(".row");
   if (!root.contains(el) || !el.matches(".grip, :focus-visible"))
     return () => {};
   const at = rows().indexOf(row),
-    part = [".grip", ".check", ".favorite"].find((x) => el.matches(x)),
+    part = [".grip", ".check", ".favorite", ".dots"].find((x) => el.matches(x)),
     action = el.dataset.a;
   return () => {
     if (root.contains(document.activeElement)) return;
@@ -910,6 +912,9 @@ async function act(action, button) {
     case "fold":
       fold(id);
       break;
+    case "menu":
+      taskMenu(t, button.closest(".row"));
+      break;
     case "notices":
       dialog(
         L("Notifications"),
@@ -1096,6 +1101,7 @@ setInterval(() => {
     polling ||
     toggling.size ||
     isDragging() ||
+    menuOpen() ||
     carry
   )
     return;
@@ -1215,6 +1221,7 @@ function renderRows(items) {
       : "";
     return `<section data-task="${t.id}" class="row pr${t.priority} ${t.done ? "done" : toggling.has(t.id) ? "ticked" : ""} ${carry?.id === t.id ? "carried" : ""}">${movable() && t.id > 0 ? '<button class="grip" aria-label="' + tr("Verschieben", "Reorder") + '">' + icon("grip-vertical") + "</button>" : ""}<button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}">${tick}</button>
  ${btn("favorite:" + t.id, tr("Favorit", "Favorite"), "star", "only favorite " + (t.starred ? "starred" : ""))}
+ <button type="button" class="dots" data-a="menu:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${tr("Weitere Aktionen", "More actions")}: ${esc(t.title)}">${icon("ellipsis")}</button>
  ${children.length ? `<button type="button" class="fold" data-a="fold:${t.id}" aria-expanded="${!folded.has(t.id)}" aria-label="${tr("Unteraufgaben", "Subtasks")}">${children.length}${icon("chevron-down")}</button>` : ""}
  <button class="body" data-a="task:${t.id}"><span>${esc(t.title)}</span><small>
  ${t.priority < 4 ? '<b class="flag">P' + t.priority + "</b>" : ""}
@@ -1430,8 +1437,9 @@ function suggestions(input, options) {
 }
 // `spot` places a new task: { after: id }, { before: id },
 // { first: true } or { last: true }.
-// With `chain`, Enter saves and opens the next one. `comment` starts there.
-function task(t = {}, { spot, chain, comment } = {}) {
+// With `chain`, Enter saves and opens the next one. `comment` starts there,
+// `panel` opens the field behind that chip.
+function task(t = {}, { spot, chain, comment, panel } = {}) {
   let then = "";
   const open = rows().map((row) => row.dataset.task);
   const p = t.p ?? (typeof view === "number" ? view : 0);
@@ -1845,35 +1853,21 @@ function task(t = {}, { spot, chain, comment } = {}) {
     if (symbol === "!") return reminders();
     return allLabels().map((x) => ({ name: x.slice(1), icon: "tag" }));
   });
-  function reminders() {
-    const at = (name, days, hour) => {
-      const when = new Date();
-      if (days === null) when.setTime(when.getTime() + 36e5);
-      else {
-        when.setDate(when.getDate() + days);
-        when.setHours(hour, 0, 0, 0);
-      }
-      return {
-        name,
-        icon: "bell",
-        when,
-        run() {
-          f.alarm.value = local(when).slice(0, 16);
-          f.alarm.onchange();
-        },
-      };
-    };
-    return [
-      at(tr("In einer Stunde", "In one hour"), null),
-      at(tr("Heute 18:00", "Today 18:00"), 0, 18),
-      at(tr("Morgen 9:00", "Tomorrow 9:00"), 1, 9),
-      {
-        name: tr("Andere Zeit …", "Another time…"),
-        icon: "alarm-clock",
-        run: () => toggle("alarm", true),
+  const reminders = () => [
+    ...reminderTimes().map(({ name, when }) => ({
+      name,
+      icon: "bell",
+      run() {
+        f.alarm.value = local(when).slice(0, 16);
+        f.alarm.onchange();
       },
-    ].filter((x) => !x.when || x.when > new Date());
-  }
+    })),
+    {
+      name: anotherTime(),
+      icon: "alarm-clock",
+      run: () => toggle("alarm", true),
+    },
+  ];
   f.title.oninput = () => {
     preview();
     suggest();
@@ -1895,6 +1889,7 @@ function task(t = {}, { spot, chain, comment } = {}) {
     update();
   };
   update();
+  if (panel) toggle(panel, true);
   const values = () => JSON.stringify([...new FormData(form)]);
   const untouched = values();
   form.onkeydown = (e) => {
@@ -2157,12 +2152,14 @@ function choose(title, options) {
   show();
 }
 
+const inDays = (days) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return local(d).slice(0, 10);
+};
+// The next Monday (1) or Saturday (6), never today.
+const nextWeekday = (n) => inDays((n + 7 - new Date().getDay()) % 7 || 7);
 function chooseDate(tasks) {
-  const on = (days) => {
-    const d = new Date();
-    d.setDate(d.getDate() + days);
-    return local(d).slice(0, 10);
-  };
   const set = (name, due, more) => ({
     name: name + (due ? " · " + formatDate(due) : ""),
     icon: due ? "calendar" : "x",
@@ -2173,8 +2170,8 @@ function chooseDate(tasks) {
       alarm = typed?.alarm ? Date.parse(typed.alarm) : 0,
       rest = [
         set(L("Today"), today()),
-        set(L("Tomorrow"), on(1)),
-        set(L("Next week"), on((8 - new Date().getDay()) % 7 || 7)),
+        set(L("Tomorrow"), inDays(1)),
+        set(L("Next week"), nextWeekday(1)),
         set(L("No date"), "", { repeat: "" }),
       ];
     if (!typed?.due || typed.invalid || typed.title) return rest;
@@ -2186,6 +2183,60 @@ function chooseDate(tasks) {
     });
     return [{ ...choice, typed: true }];
   });
+}
+// The reminders offered by name, without those already past.
+function reminderTimes() {
+  const at = (name, days, hour) => {
+    const when = new Date();
+    when.setDate(when.getDate() + days);
+    when.setHours(hour, 0, 0, 0);
+    return { name, when };
+  };
+  return [
+    {
+      name: tr("In einer Stunde", "In one hour"),
+      when: new Date(Date.now() + 36e5),
+    },
+    at(tr("Heute 18:00", "Today 18:00"), 0, 18),
+    at(tr("Morgen 9:00", "Tomorrow 9:00"), 1, 9),
+  ].filter((x) => x.when > new Date());
+}
+const anotherTime = () => tr("Andere Zeit …", "Another time…");
+function chooseReminder(tasks) {
+  const remind = async (when) => {
+    await edit(tasks, (old) => ({
+      alarm: +when,
+      due: old.due || local(when).slice(0, 10),
+      zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    }));
+    if (!native && window.Notification?.permission !== "granted")
+      message(L("Enable reminders"));
+  };
+  choose(L("Reminder"), () => [
+    ...reminderTimes().map(({ name, when }) => ({
+      name,
+      icon: "bell",
+      run: () => remind(when),
+    })),
+    ...(tasks.length === 1
+      ? [
+          {
+            name: anotherTime(),
+            icon: "alarm-clock",
+            run: () => task(tasks[0], { panel: "alarm" }),
+          },
+        ]
+      : []),
+    ...(tasks.some((t) => t.alarm)
+      ? [
+          {
+            name: tr("Keine Erinnerung", "No reminder"),
+            icon: "x",
+            run: () => edit(tasks, () => ({ alarm: 0 })),
+          },
+        ]
+      : []),
+  ]);
 }
 const setPriority = (priority) => edit(targets(), () => ({ priority }));
 function choosePriority(tasks) {
@@ -2266,11 +2317,15 @@ function chooseTarget(tasks) {
     ]),
   );
 }
-async function move(tasks, p, section) {
-  // Subtasks come along with their parent.
+// The given tasks without those whose parent is among them.
+function topmost(tasks) {
   const ids = new Set(tasks.map((t) => t.id));
   const inside = (t) => t && (ids.has(t.parent) || inside(byId(t.parent)));
-  const roots = tasks.filter((t) => !inside(t));
+  return tasks.filter((t) => !inside(t));
+}
+async function move(tasks, p, section) {
+  // Subtasks come along with their parent.
+  const roots = topmost(tasks);
   if (
     roots.some((t) => t.p !== p) &&
     !confirm(
@@ -2289,6 +2344,58 @@ async function move(tasks, p, section) {
     parent: 0,
     assigned: people.includes(old.assigned) ? old.assigned : 0,
   }));
+}
+// Copies tasks with their open subtasks. Comments, files and the star stay
+// with the original.
+async function duplicate(tasks) {
+  const roots = topmost(tasks),
+    made = [],
+    placed = [];
+  const copy = async (t, parent) => {
+    const children = state.tasks
+      .filter((x) => x.parent === t.id && !x.done)
+      .sort(byPosition);
+    const { id } = await api("save", {
+      ...fields(t),
+      id: undefined,
+      v: undefined,
+      parent,
+      anchor: t.anchor,
+      // A reminder in the past would go off at once.
+      alarm: t.alarm > Date.now() ? t.alarm : 0,
+    });
+    made.push(id);
+    const ids = [];
+    for (const child of children) ids.push(await copy(child, id));
+    if (ids.length > 1 && ids.every((x) => x > 0))
+      await api("order", { ids, accountId: state.me.id });
+    return id;
+  };
+  try {
+    for (const t of roots) placed.push([await copy(t, t.parent), t.id]);
+  } finally {
+    if (made.length)
+      undos.push(async () => {
+        // The list may not show the copies yet.
+        await refresh(true);
+        // Copies made offline got another id when they were synced.
+        if (made.some((id) => id < 0 && !byId(id)))
+          throw Error(
+            tr(
+              "Die Kopie ist schon synchronisiert. Bitte lösche sie von Hand.",
+              "The copy has synced already. Please delete it yourself.",
+            ),
+          );
+        for (const id of made.toReversed()) {
+          const t = byId(id);
+          if (t) await api("delete", { id, v: t.v });
+        }
+        return roots[0].id;
+      });
+    if (state) await refresh(false, true);
+  }
+  for (const [id, after] of placed) await arrange(id, { after });
+  message(tr("Dupliziert", "Duplicated"));
 }
 async function completeAll(tasks) {
   const open = tasks.filter((t) => !t.done);
@@ -2475,19 +2582,22 @@ function carryKey(press) {
 }
 document.addEventListener("pointerdown", () => carry && endCarry(), true);
 
+const copyText = (text, done) =>
+  navigator.clipboard.writeText(text).then(
+    () => message(done),
+    () => message(text),
+  );
 // Links to a view or a task: /#today, /#project-3, /#task-12.
-function copyLink() {
-  const t = byId(focusedRow()?.dataset.task);
+function copyLink(t = byId(focusedRow()?.dataset.task)) {
   const hash = t
     ? "task-" + t.id
     : typeof view === "number"
       ? "project-" + view
       : view.toLowerCase();
   if (t?.id < 0) return offlineHint();
-  const link = location.origin + location.pathname + "#" + hash;
-  return navigator.clipboard.writeText(link).then(
-    () => message(tr("Link kopiert", "Link copied")),
-    () => message(link),
+  return copyText(
+    location.origin + location.pathname + "#" + hash,
+    tr("Link kopiert", "Link copied"),
   );
 }
 function openLink() {
@@ -2504,6 +2614,149 @@ function openLink() {
   message(L(kind ? "Project unavailable" : "Invalid request"));
 }
 window.addEventListener("hashchange", openLink);
+
+// The menu behind the three dots, a right click and ".". On a selected row it
+// acts on the whole selection, with the entries that make sense for several.
+function taskMenu(t, row, at) {
+  const tasks = selected.has(t.id) ? targets() : [t],
+    one = tasks.length === 1,
+    open = tasks.every((x) => !x.done);
+  const badged = (name, badge) =>
+    `<span class="badged">${icon(name)}${icon(badge)}</span>`;
+  const day = (tone, name, due, i) => ({
+    tone,
+    name: name + " · " + formatDate(due),
+    icon: i,
+    run: () => edit(tasks, () => ({ due })),
+  });
+  const weekend = [0, 6].includes(new Date().getDay())
+    ? tr("Nächstes Wochenende", "Next weekend")
+    : tr("Dieses Wochenende", "This weekend");
+  openMenu(
+    one ? t.title : tasks.length + " " + tr("ausgewählt", "selected"),
+    [
+      one && [
+        {
+          name: tr("Bearbeiten", "Edit"),
+          icon: icon("pencil"),
+          command: "edit",
+          run: () => task(t),
+        },
+        // Projects list open tasks only.
+        open && {
+          name: tr("Zum Projekt", "Go to project"),
+          icon: badged("hash", "arrow-up-right"),
+          command: "showInProject",
+          run: () => showInProject(t),
+        },
+      ],
+      [
+        {
+          name: L("Date"),
+          command: "date",
+          run: () => chooseDate(tasks),
+          choices: [
+            day(
+              "today",
+              L("Today"),
+              today(),
+              `<span class="day">${new Date().getDate()}</span>`,
+            ),
+            day("tomorrow", L("Tomorrow"), inDays(1), icon("sun")),
+            day("weekend", weekend, nextWeekday(6), icon("sofa")),
+            day(
+              "next",
+              L("Next week"),
+              nextWeekday(1),
+              badged("calendar", "arrow-right"),
+            ),
+            {
+              name: L("No date"),
+              icon: icon("ban"),
+              command: "noDate",
+              run: () => edit(tasks, () => ({ due: "", repeat: "" })),
+            },
+            {
+              name: tr("Anderes Datum …", "Another date…"),
+              icon: icon("ellipsis"),
+              run: () => chooseDate(tasks),
+            },
+          ],
+        },
+        {
+          name: L("Priority"),
+          command: "priority",
+          run: () => choosePriority(tasks),
+          choices: ["Urgent", "High", "Medium", "Normal"].map((name, i) => ({
+            name: "P" + (i + 1) + " · " + L(name),
+            icon: `<span class="flagged pr${i + 1}">${icon("flag")}</span>`,
+            command: "p" + (i + 1),
+            checked: tasks.every((x) => x.priority === i + 1),
+            run: () => edit(tasks, () => ({ priority: i + 1 })),
+          })),
+        },
+      ],
+      open && [
+        {
+          name: tr("Erinnerungen", "Reminders"),
+          icon: icon("alarm-clock"),
+          run: () => chooseReminder(tasks),
+        },
+      ],
+      [
+        {
+          name: tr("In anderes Projekt …", "Move to…"),
+          icon: badged("hash", "arrow-right"),
+          command: "move",
+          run: () => chooseTarget(tasks),
+        },
+        {
+          name: tr("Duplizieren", "Duplicate"),
+          icon: icon("copy-plus"),
+          run: () => duplicate(tasks),
+        },
+        one && {
+          name: tr("Kopieren", "Copy"),
+          icon: icon("copy"),
+          items: [
+            {
+              name: tr("Link zur Aufgabe", "Link to task"),
+              icon: icon("hash"),
+              command: "copyLink",
+              run: () => copyLink(t),
+            },
+            {
+              name: L("Task name"),
+              icon: icon("align-left"),
+              run: () => copyText(t.title, tr("Name kopiert", "Name copied")),
+            },
+          ],
+        },
+      ],
+      [
+        {
+          name: L("Delete"),
+          icon: icon("trash-2"),
+          command: "remove",
+          danger: true,
+          run: () => removeAll(tasks),
+        },
+      ],
+    ]
+      .filter(Boolean)
+      .map((group) => group.filter(Boolean)),
+    row.querySelector(".dots"),
+    at,
+  );
+}
+document.addEventListener("contextmenu", (e) => {
+  const row = e.target.closest("article .row");
+  if (!row) return;
+  e.preventDefault();
+  // A long press on the handle drags.
+  if (!isDragging() && !carry)
+    taskMenu(byId(row.dataset.task), row, { x: e.clientX, y: e.clientY });
+});
 
 function help() {
   dialog(
@@ -2678,14 +2931,10 @@ const commands = {
   },
   remove: () => removeAll(targets()),
   more() {
-    if (!selected.size) focusOn(activeRow().querySelector(".body"));
-    choose(tr("Weitere Aktionen", "More actions"), () =>
-      taskActions(lang).map(({ command, name, keys }) => ({
-        name,
-        keys,
-        run: () => commands[command](),
-      })),
-    );
+    const [t] = targets(),
+      row = $(`article [data-task="${t.id}"]`);
+    focusOn(row.querySelector(".body"));
+    taskMenu(t, row);
   },
   pickUp,
 

@@ -132,7 +132,7 @@ export const groups = [
         "Collapse or expand subtasks",
         "task",
       ],
-      ["remove", "shift+Delete|mod+Backspace", "Löschen", "Delete", "task"],
+      ["remove", "mod+Backspace|shift+Delete", "Löschen", "Delete", "task"],
       ["more", ".|shift+.", "Weitere Aktionen", "More actions", "task"],
       [
         "",
@@ -325,18 +325,12 @@ export function overview(lang) {
     .join("");
 }
 
-// The actions behind "More actions" on a task, with their keys.
-export const taskActions = (lang) =>
-  groups
-    .flatMap(([, , rows]) => rows)
-    // The way to the project comes last, after everything that edits.
-    .toSorted((a, b) => (a[0] === "showInProject") - (b[0] === "showInProject"))
-    .filter(
-      ([command, , , , context]) =>
-        context === "task" && !/^(p\d|select|more|pickUp)$/.test(command),
-    )
-    .map(([command, keys, inGerman, inEnglish]) => ({
-      command,
-      name: lang === "de" ? inGerman : inEnglish,
-      keys: keys.split("|")[0],
-    }));
+// The first key of a command as plain text, for the menu of a task.
+export const shortcut = (command, lang, isMac = mac) =>
+  keyCaps(
+    groups.flatMap(([, , rows]) => rows).find(([name]) => name === command)[1],
+    lang,
+    isMac,
+  )[0]
+    .flat()
+    .join(" ");
