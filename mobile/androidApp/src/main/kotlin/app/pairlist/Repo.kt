@@ -280,21 +280,32 @@ object Repo {
 	// Without a loaded snapshot there is nothing to queue into; that is not an expired session.
 	private fun loaded() = record ?: throw ApiError(409, "Sync first")
 
-	suspend fun write(action: String, data: JsonObject): JsonObject = locked {
-		if (action !in setOf("save", "toggle", "delete")) throw ApiError(400, "Request failed")
+	suspend fun write(action: String, data: JsonObject): JsonObject = writeAll { _, add -> add(action, data) }.single()
+
+	// Writes that belong together. [build] sees the state they apply to, and no sync runs before all of them are queued,
+	// so a later one can build on the id or version an earlier one returned. Gives the replies in order.
+	suspend fun writeAll(build: (State, add: (String, JsonObject) -> JsonObject) -> Unit): List<JsonObject> = locked {
 		val previous = loaded()
 		val now = System.currentTimeMillis()
-		val (queued, local) = enqueue(previous, action, data, now) { UUID.randomUUID().toString() }
+		var queued = previous
+		val local = mutableListOf<JsonObject>()
+		build(preview(previous) ?: throw ApiError(409, "Sync first")) { action, data ->
+			if (action !in setOf("save", "toggle", "delete")) throw ApiError(400, "Request failed")
+			val (next, reply) = enqueue(queued, action, data, now) { UUID.randomUUID().toString() }
+			queued = next
+			reply.also { local += it }
+		}
+		if (local.isEmpty()) return@locked local
 		store.save(origin, queued)
 		publish(queued, sync.value.offline)
 		try {
 			if (previous.queue.isNotEmpty()) return@locked local
-			var reply = local
-			val (_, offline) = flush(queued, { a, d -> send(a, d).jsonObject.also { reply = it } }, now, true, ::persist)
-			if (offline) {
-				publish(queued, true)
-				local
-			} else reply
+			val replies = mutableListOf<JsonObject>()
+			val (updated, offline) = flush(queued, { a, d -> send(a, d).jsonObject.also { replies += it } }, now, true, ::persist)
+			if (offline) publish(updated, true)
+			// A reply flush could not use counts as not sent.
+			val sent = queued.queue.size - updated.queue.size
+			replies.take(sent) + local.drop(sent)
 		} finally {
 			// Background sync only when something is left to send, not after every direct write.
 			if (record?.queue?.isNotEmpty() == true) onWrite()

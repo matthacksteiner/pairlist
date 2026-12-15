@@ -45,18 +45,21 @@ internal fun Avatar(name: String, me: Boolean) {
 }
 
 @Composable
+internal fun priorityColor(priority: Int) = when (priority) {
+	1 -> Tokens.danger
+	2 -> Tokens.p2
+	3 -> Tokens.partner
+	else -> Tokens.check
+}
+
+@Composable
 internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, model: PairModel, open: (Task) -> Unit,
 	message: (String) -> Unit, sortable: List<Long>, drag: Drag, move: (List<Long>, Long, String?) -> Boolean, ghost: Boolean = false) {
 	val project = state.projects.find { it.id == t.p }
 	val context = LocalContext.current
 	val pending = t.id in model.toggling
 	val checked = t.done != 0 || pending
-	val color = when (t.priority) {
-		1 -> Tokens.danger
-		2 -> Tokens.p2
-		3 -> Tokens.partner
-		else -> Tokens.check
-	}
+	val color = priorityColor(t.priority)
 	val target = if (checked) Tokens.accent else Tokens.bg
 	// The fill animates only for the user's own tap, a remote change just appears.
 	val animated by animateColorAsState(target, tween(Tokens.fast, easing = Tokens.ease))

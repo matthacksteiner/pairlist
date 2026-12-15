@@ -3,17 +3,28 @@ package app.pairlist.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import app.pairlist.R
 import app.pairlist.Repo
 import app.pairlist.readDocument
 import app.pairlist.safeDocumentName
 import app.pairlist.saveDocument
 import app.pairlist.shared.Details
+import app.pairlist.shared.Task
 import app.pairlist.shared.json
 import java.text.DateFormat
 import java.util.Date
@@ -21,8 +32,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 
+// Comments and files below [above], with the field for a new comment fixed at the bottom like Todoist's.
 @Composable
-internal fun Discussion(id: Long, user: Long, message: (String) -> Unit) {
+internal fun Discussion(modifier: Modifier, task: Task, user: Long, message: (String) -> Unit, above: @Composable () -> Unit) {
+	val id = task.id
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
 	var details by remember { mutableStateOf<Details?>(null) }
@@ -91,64 +104,81 @@ internal fun Discussion(id: Long, user: Long, message: (String) -> Unit) {
 			offline = true
 		}
 	}
-	HorizontalDivider()
-	Text(tr("Kommentare und Dateien", "Comments and files"), style = MaterialTheme.typography.titleMedium)
 	val entries = details
-	if (entries == null) {
-		if (offline) Text(tr("Kommentare und Dateien benötigen eine Verbindung.", "Connect to view comments and attachments."))
-		else LinearProgressIndicator()
-		return
-	}
 	val remove = tr("Entfernen", "Remove")
-	for (comment in entries.comments) {
-		Row {
-			Column(Modifier.weight(1f)) {
-				Text(comment.author + " · " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-					.format(Date(comment.created)), style = MaterialTheme.typography.labelSmall, color = Tokens.muted)
-				Text(comment.body)
-			}
-			if (comment.u == user) TextButton({ removal = "removeComment" to comment.id }, enabled = !busy) {
-				Text(remove, color = Tokens.danger)
-			}
-		}
-	}
-	for (file in entries.files) {
-		Row {
-			TextButton({
-				runAction {
-					val result = request("download") { put("item", file.id) }.jsonObject
-					pending = result.getValue("data").jsonPrimitive.content
-					try {
-						create.launch(safeDocumentName(result["name"]?.jsonPrimitive?.content ?: file.name))
-					} catch (e: Exception) {
-						pending = null
-						throw e
+	Column(modifier, Arrangement.SpaceBetween) {
+		Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState())) {
+			above()
+			Column(Modifier.padding(horizontal = Tokens.s20)) {
+				if (entries == null) {
+					if (offline) Text(tr("Kommentare und Dateien benötigen eine Verbindung.", "Connect to view comments and attachments."),
+						color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
+					else if (task.commentCount + task.fileCount > 0) LinearProgressIndicator()
+				} else {
+					if (entries.comments.isNotEmpty() || entries.files.isNotEmpty())
+						Text(tr("Kommentare und Dateien", "Comments and files"), Modifier.padding(vertical = Tokens.s8), style = MaterialTheme.typography.titleMedium)
+					for (comment in entries.comments) {
+						Row {
+							Column(Modifier.weight(1f)) {
+								Text(comment.author + " · " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+									.format(Date(comment.created)), style = MaterialTheme.typography.labelSmall, color = Tokens.muted)
+								Text(comment.body)
+							}
+							if (comment.u == user) TextButton({ removal = "removeComment" to comment.id }, enabled = !busy) {
+								Text(remove, color = Tokens.danger)
+							}
+						}
+					}
+					for (file in entries.files) {
+						Row {
+							TextButton({
+								runAction {
+									val result = request("download") { put("item", file.id) }.jsonObject
+									pending = result.getValue("data").jsonPrimitive.content
+									try {
+										create.launch(safeDocumentName(result["name"]?.jsonPrimitive?.content ?: file.name))
+									} catch (e: Exception) {
+										pending = null
+										throw e
+									}
+								}
+							}, Modifier.weight(1f), enabled = !busy && pending == null) {
+								Text("↓ ${file.name} · ${(file.size + 1023) / 1024} KB")
+							}
+							if (file.u == user) TextButton({ removal = "removeFile" to file.id }, enabled = !busy) {
+								Text(remove, color = Tokens.danger)
+							}
+						}
 					}
 				}
-			}, Modifier.weight(1f), enabled = !busy && pending == null) {
-				Text("↓ ${file.name} · ${(file.size + 1023) / 1024} KB")
+				if (busy) LinearProgressIndicator()
 			}
-			if (file.u == user) TextButton({ removal = "removeFile" to file.id }, enabled = !busy) {
-				Text(remove, color = Tokens.danger)
+		}
+		if (entries != null) Row(Modifier.padding(Tokens.s8).fillMaxWidth().clip(RoundedCornerShape(Tokens.s28))
+			.background(Tokens.ink.copy(alpha = .1f)).heightIn(min = Tokens.s56).padding(start = Tokens.s20, end = Tokens.s4),
+			verticalAlignment = Alignment.CenterVertically) {
+			BasicTextField(draft, { draft = it.take(4000) }, Modifier.weight(1f).padding(vertical = Tokens.s12), maxLines = 5,
+				textStyle = MaterialTheme.typography.bodyLarge.copy(color = Tokens.ink), cursorBrush = SolidColor(Tokens.ink)) { field ->
+				Box {
+					if (draft.isEmpty()) Text(tr("Kommentar schreiben", "Write a comment"), color = Tokens.muted)
+					field()
+				}
+			}
+			IconButton({ runAction { open.launch(arrayOf("*/*")) } }, enabled = !busy) {
+				Icon(painterResource(R.drawable.ic_paperclip), tr("Datei anhängen", "Attach file") + " · 5 MiB", Modifier.size(Tokens.s22))
+			}
+			if (draft.isNotBlank()) IconButton({
+				val body = draft
+				runAction {
+					request("comment") { put("body", body.trim()) }
+					if (body == draft) draft = ""
+					reload()
+				}
+			}, enabled = !busy) {
+				Icon(painterResource(R.drawable.ic_arrow_up), tr("Kommentieren", "Comment"), Modifier.size(Tokens.s22))
 			}
 		}
 	}
-	OutlinedTextField(draft, { draft = it.take(4000) }, Modifier.fillMaxWidth(),
-		label = { Text(tr("Kommentar schreiben", "Write a comment")) })
-	FlowRow {
-		TextButton({
-			val body = draft
-			runAction {
-				request("comment") { put("body", body.trim()) }
-				if (body == draft) draft = ""
-				reload()
-			}
-		}, enabled = !busy && draft.isNotBlank()) { Text(tr("Kommentieren", "Comment")) }
-		TextButton({ runAction { open.launch(arrayOf("*/*")) } }, enabled = !busy) {
-			Text(tr("Datei anhängen", "Attach file") + " · 5 MiB")
-		}
-	}
-	if (busy) LinearProgressIndicator()
 	removal?.let { (action, item) ->
 		ConfirmEdit(tr("Wirklich entfernen?", "Remove this item?"), remove, { removal = null }) {
 			removal = null

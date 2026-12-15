@@ -123,10 +123,13 @@ private fun Routes(model: PairModel, state: State) {
 	val retrying = stringResource(R.string.could_not_sync_retrying)
 	LaunchedEffect(model.syncFailed) { if (model.syncFailed) message(retrying) }
 	val close: () -> Unit = { nav.popBackStack() }
-	// New tasks, subtasks and widget launches get the quick-add sheet, existing tasks the full editor.
+	// Existing tasks open as a sheet over the current screen, new ones (also subtasks and widget launches) as the quick-add sheet.
+	var sheet by rememberSaveable { mutableStateOf<Long?>(null) }
 	val open: (Task) -> Unit = {
-		model.draft = it
-		nav.navigate(if (it.id == 0L) "add" else "task/${it.id}")
+		if (it.id == 0L) {
+			model.draft = it
+			nav.navigate("add")
+		} else sheet = it.id
 	}
 	val addSubtask: (Task) -> Unit = { open(it.copy(due = model.newTask().due)) }
 	LaunchedEffect(model.launch) {
@@ -170,6 +173,14 @@ private fun Routes(model: PairModel, state: State) {
 			composable("todoist") { Box(Modifier.safeDrawingPadding()) { Todoist(state, close, message) } }
 		}
 		// Main shows the messages itself, above its bottom bar.
+		sheet?.let { id ->
+			key(id) {
+				TaskSheet(model, state, id, { if (sheet == id) sheet = null }, { nav.navigate("task/${it.id}") }, addSubtask, {
+					nav.popBackStack("main", false)
+					model.view = it
+				}, message)
+			}
+		}
 		if (nav.currentBackStackEntryAsState().value?.destination?.route !in listOf("main", "add"))
 			SnackbarHost(host, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
 	}

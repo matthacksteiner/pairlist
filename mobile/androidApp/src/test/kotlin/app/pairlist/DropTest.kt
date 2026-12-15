@@ -72,12 +72,4 @@ class DropTest {
 		assertNull(shift(listOf(1, 2, 3), 1, -1))
 		assertNull(shift(listOf(1, 2, 3), 3, 3))
 	}
-
-	@Test fun sectionPayloadKeepsTheTask() {
-		val payload = sectionPayload(Task(9, title = "Rollos ölen", p = 1, v = 4, section = "Wartung", zone = "Europe/Vienna"), "Küche")
-		assertEquals("\"Küche\"", payload["section"].toString())
-		assertEquals("4", payload["v"].toString())
-		assertEquals("\"Rollos ölen\"", payload["title"].toString())
-		assertEquals("\"Europe/Vienna\"", payload["zone"].toString())
-	}
 }

@@ -1,0 +1,325 @@
+package app.pairlist.ui
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.pairlist.*
+import app.pairlist.R
+import app.pairlist.shared.*
+import app.pairlist.shared.State
+import java.time.*
+import java.time.temporal.TemporalAdjusters
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.*
+
+// Like Todoist's, the sheet leaves the top of the list visible until its content needs more room.
+private const val sheetShare = .62f
+
+// One line of a page: icon, name, optionally a value at the end. [chosen] marks the current one of several choices.
+@Composable
+private fun Entry(icon: Int, name: String, modifier: Modifier = Modifier, tint: Color = Tokens.ink, color: Color = Tokens.ink, value: String = "",
+	chosen: Boolean? = null, click: () -> Unit) {
+	Row(modifier.fillMaxWidth().clickable(role = Role.Button, onClick = click).heightIn(min = Tokens.s60).padding(horizontal = Tokens.s18)
+		.semantics { if (chosen != null) selected = chosen }, verticalAlignment = Alignment.CenterVertically) {
+		Icon(painterResource(icon), null, Modifier.size(Tokens.s24), tint = tint)
+		Text(name, Modifier.weight(1f).padding(start = Tokens.s18, top = Tokens.s8, bottom = Tokens.s8), color = color)
+		if (value.isNotEmpty()) Text(value, color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
+		if (chosen == true) Icon(painterResource(R.drawable.ic_check), null, Modifier.padding(start = Tokens.s8).size(Tokens.s20))
+	}
+}
+
+// An existing task as a sheet from below. Every change is written at once; title, description and repetition open the full editor.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TaskSheet(model: PairModel, state: State, id: Long, onClose: () -> Unit, edit: (Task) -> Unit, addSubtask: (Task) -> Unit,
+	go: (View) -> Unit, message: (String) -> Unit) {
+	val found = state.tasks.find { it.id == id }
+	// A deleted task stays on the sheet while that slides out.
+	var kept by remember { mutableStateOf(found) }
+	SideEffect { if (found != null) kept = found }
+	val task = found ?: kept
+	if (task == null) {
+		LaunchedEffect(Unit) { onClose() }
+		return
+	}
+	val context = LocalContext.current
+	val locale = LocalConfiguration.current.locales[0]
+	val scope = rememberCoroutineScope()
+	val focus = LocalFocusManager.current
+	val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+	// "" is the task itself. The others slide over it.
+	var page by rememberSaveable { mutableStateOf("") }
+	var confirm by remember { mutableStateOf("") }
+	var target by remember { mutableStateOf<Pair<Project?, String>?>(null) }
+	var closing by remember { mutableStateOf(false) }
+	// The sheet is its own window, so its messages show on it, and behind it once it has closed.
+	val host = remember { SnackbarHostState() }
+	val notify: (String) -> Unit = { text ->
+		if (closing || !scope.isActive) message(text)
+		else {
+			host.currentSnackbarData?.dismiss()
+			scope.launch { host.showSnackbar(text) }
+		}
+	}
+	fun show(next: String) {
+		focus.clearFocus()
+		page = next
+	}
+	fun back() { page = if (page == "move") "menu" else "" }
+	// Once per sheet, so a second tap while it slides out cannot repeat the action.
+	fun leave(action: () -> Unit) {
+		if (closing) return
+		closing = true
+		scope.launch { sheet.hide() }.invokeOnCompletion { onClose() }
+		action()
+	}
+	LaunchedEffect(found == null) { if (found == null) leave {} }
+	fun change(next: Task.() -> Task) {
+		page = ""
+		model.change(notify) { changeTask(id, next) }
+	}
+	fun copy(text: String, done: String) = leave {
+		context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(task.title, text))
+		// Newer systems confirm it themselves.
+		if (Build.VERSION.SDK_INT < 33) message(done)
+	}
+
+	val today = LocalDate.now()
+	val project = state.projects.find { it.id == task.p }
+	val inbox = stringResource(R.string.inbox)
+	val priorities = listOf(R.string.urgent, R.string.high, R.string.medium, R.string.normal).mapIndexed { i, name -> "P${i + 1} · " + stringResource(name) }
+	val people = members(project).zip(listOf(project?.creator.orEmpty(), project?.guest.orEmpty()))
+	val alarm = if (task.alarm == 0L) null else Instant.ofEpochMilli(task.alarm).atZone(ZoneId.systemDefault())
+	val time: (ZonedDateTime) -> String = { it.format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT).withLocale(locale)) }
+	val dark = LocalDark.current
+	val ground = if (dark) Tokens.surface else Tokens.bg
+	val card = if (dark) Tokens.ink.copy(alpha = .05f).compositeOver(Tokens.surface) else Tokens.surface
+	val raised = Tokens.ink.copy(alpha = .08f).compositeOver(card)
+
+	@Composable fun check() {
+		val checked = task.done != 0
+		IconButton({
+			if (checked) model.toggle(task, context, notify) else leave { model.toggle(task, context, message) }
+		}, enabled = task.id !in model.toggling) {
+			Box(Modifier.size(Tokens.s26).background(if (checked) Tokens.accent else Color.Transparent, CircleShape)
+				.border(Tokens.s2, if (checked) Tokens.accent else priorityColor(task.priority), CircleShape), contentAlignment = Alignment.Center) {
+				Icon(painterResource(R.drawable.ic_check), stringResource(if (checked) R.string.reopen else R.string.complete),
+					Modifier.size(Tokens.s18), tint = if (checked) Tokens.onAccent else Color.Transparent)
+			}
+		}
+	}
+	@Composable fun chip(icon: Int, name: String, click: () -> Unit) =
+		Row(Modifier.clip(RoundedCornerShape(Tokens.s10)).background(raised).clickable(role = Role.Button, onClick = click)
+			.heightIn(min = Tokens.s40).padding(horizontal = Tokens.s12), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
+			Icon(painterResource(icon), null, Modifier.size(Tokens.s18), tint = Tokens.muted)
+			Text(name, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
+		}
+	@Composable fun details() {
+		Row(Modifier.fillMaxWidth().padding(start = Tokens.s8, end = Tokens.s8, bottom = Tokens.s4), verticalAlignment = Alignment.CenterVertically) {
+			Box(Modifier.weight(1f)) {
+				Row(Modifier.clip(RoundedCornerShape(Tokens.s12)).clickable(role = Role.Button) {
+					leave { go(if (project == null) View.Inbox else View.ProjectView(project.id)) }
+				}.heightIn(min = Tokens.s48).padding(horizontal = Tokens.s12), verticalAlignment = Alignment.CenterVertically) {
+					Icon(painterResource(if (project == null) R.drawable.ic_inbox else R.drawable.ic_hash), null, Modifier.size(Tokens.s20), tint = Tokens.partner)
+					Text(listOf(project?.name ?: inbox, task.section).filter(String::isNotBlank).joinToString(" / "),
+						Modifier.weight(1f, false).padding(horizontal = Tokens.s10), maxLines = 1, overflow = TextOverflow.Ellipsis)
+					Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(Tokens.s18), tint = Tokens.muted)
+				}
+			}
+			Glyph(R.drawable.ic_ellipsis, stringResource(R.string.more)) { show("menu") }
+		}
+		Column(Modifier.padding(horizontal = Tokens.s8).clip(RoundedCornerShape(Tokens.s20)), Arrangement.spacedBy(Tokens.s2)) {
+			val part = Modifier.clip(RoundedCornerShape(Tokens.s4)).background(card)
+			Row(part.fillMaxWidth().padding(start = Tokens.s8)) {
+				Box(Modifier.padding(top = Tokens.s6)) { check() }
+				Column(Modifier.weight(1f).clickable(onClickLabel = stringResource(R.string.edit_task)) { leave { edit(task) } }
+					.padding(start = Tokens.s8, end = Tokens.s16, top = Tokens.s16, bottom = Tokens.s16)) {
+					Text(task.title, style = MaterialTheme.typography.titleLarge, textDecoration = if (task.done != 0) TextDecoration.LineThrough else null)
+					if (task.notes.isNotEmpty()) Text(task.notes, Modifier.padding(top = Tokens.s6), color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
+				}
+			}
+			if (task.due.isNotEmpty()) Entry(R.drawable.ic_calendar, shortDate(task.due, today), part,
+				if (task.done == 0 && task.due < today.toString()) Tokens.danger else Tokens.ink, value = if (task.repeat.isEmpty()) "" else repeatText(task)) { show("date") }
+			people.find { it.first == task.assigned }?.let { (_, name) -> Entry(R.drawable.ic_user, name, part) { show("assign") } }
+			if (task.priority < 4) Entry(R.drawable.ic_flag, priorities[task.priority - 1], part, priorityColor(task.priority)) { show("priority") }
+			if (alarm != null) Entry(R.drawable.ic_alarm_clock, (if (alarm.toLocalDate().toString() == task.due) "" else shortDate(alarm.toLocalDate().toString(), today) + " ") + time(alarm),
+				part) { show("alarm") }
+			if (task.labels.isNotBlank()) Entry(R.drawable.ic_tag, task.labels, part) { leave { edit(task) } }
+			Row(part.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(Tokens.s14), Arrangement.spacedBy(Tokens.s8)) {
+				if (task.notes.isEmpty()) chip(R.drawable.ic_align_left, stringResource(R.string.description)) { leave { edit(task) } }
+				if (task.due.isEmpty()) chip(R.drawable.ic_calendar, stringResource(R.string.date)) { show("date") }
+				if (task.priority == 4) chip(R.drawable.ic_flag, stringResource(R.string.priority)) { show("priority") }
+				if (alarm == null && task.done == 0) chip(R.drawable.ic_alarm_clock, stringResource(R.string.reminder)) { show("alarm") }
+				if (people.isNotEmpty() && task.assigned == 0L) chip(R.drawable.ic_user, stringResource(R.string.assign)) { show("assign") }
+			}
+		}
+		Row(Modifier.padding(horizontal = Tokens.s8, vertical = Tokens.s12).fillMaxWidth().clip(RoundedCornerShape(Tokens.s12)).background(card)
+			.clickable(role = Role.Button) { addSubtask(Task(0, p = task.p, parent = task.id, section = task.section)) }.heightIn(min = Tokens.s48),
+			Arrangement.spacedBy(Tokens.s10, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+			Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(Tokens.s20))
+			Text(stringResource(R.string.add_subtask), style = MaterialTheme.typography.labelLarge)
+		}
+	}
+
+	@Composable fun line() = HorizontalDivider(Modifier.padding(vertical = Tokens.s8), color = if (dark) Tokens.field else Tokens.line)
+	@Composable fun menu() {
+		Entry(R.drawable.ic_pencil, stringResource(R.string.edit_task)) { leave { edit(task) } }
+		val duplicated = tr("Aufgabe dupliziert", "Task duplicated")
+		Entry(R.drawable.ic_copy_plus, tr("Aufgabe duplizieren", "Duplicate task")) {
+			leave { model.change(message) { duplicate(id); message(duplicated) } }
+		}
+		Entry(R.drawable.ic_folder_input, tr("In anderes Projekt …", "Move to another project…")) { show("move") }
+		if (task.repeat.isNotEmpty() && task.done == 0) {
+			line()
+			Text(tr("Optionen für wiederkehrende Aufgaben", "Recurring task options"), Modifier.padding(horizontal = Tokens.s18, vertical = Tokens.s12),
+				style = MaterialTheme.typography.titleMedium)
+			Entry(R.drawable.ic_circle_check, tr("Aufgabe erledigen", "Complete task")) { leave { model.toggle(task, context, message) } }
+			Entry(R.drawable.ic_check_check, tr("Dauerhaft erledigen", "Complete forever")) { leave { model.change(message) { completeForGood(id) } } }
+		}
+		line()
+		val copied = tr("Kopiert", "Copied")
+		// A task made offline has no address yet.
+		if (task.id > 0) Entry(R.drawable.ic_link, tr("Link zur Aufgabe kopieren", "Copy link to task")) { copy("${Repo.settings.value.server}/#task-${task.id}", copied) }
+		Entry(R.drawable.ic_copy, tr("Namen kopieren", "Copy name")) { copy(task.title, copied) }
+		line()
+		Entry(R.drawable.ic_trash2, tr("Aufgabe löschen", "Delete task"), tint = Tokens.danger, color = Tokens.danger) { confirm = "delete" }
+	}
+	@Composable fun dates() {
+		fun set(day: String) = change { copy(due = day, repeat = if (day.isEmpty()) "" else repeat) }
+		@Composable fun day(icon: Int, name: String, on: LocalDate) =
+			Entry(icon, name, value = on.format(datePattern(locale, "EEEdMMM")), chosen = task.due == on.toString()) { set(on.toString()) }
+		day(R.drawable.ic_calendar, stringResource(R.string.today), today)
+		day(R.drawable.ic_sun, stringResource(R.string.tomorrow), today.plusDays(1))
+		day(R.drawable.ic_sofa, if (today.dayOfWeek >= DayOfWeek.SATURDAY) tr("Nächstes Wochenende", "Next weekend") else tr("Dieses Wochenende", "This weekend"),
+			today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY)))
+		day(R.drawable.ic_calendar_days, stringResource(R.string.next_week), today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)))
+		if (task.due.isNotEmpty()) Entry(R.drawable.ic_ban, stringResource(R.string.no_date)) { set("") }
+		line()
+		Entry(R.drawable.ic_ellipsis, tr("Anderes Datum …", "Another date…")) { pickDate(context, task.due, ::set) }
+	}
+	@Composable fun alarms() {
+		val future = stringResource(R.string.choose_a_future_reminder)
+		fun set(at: Long, day: String) {
+			if (at <= System.currentTimeMillis()) notify(future)
+			else change { copy(alarm = at, due = due.ifEmpty { day }, zone = ZoneId.systemDefault().id) }
+		}
+		val names = listOf(tr("In einer Stunde", "In one hour"), stringResource(R.string.today), stringResource(R.string.tomorrow))
+		reminderTimes(ZonedDateTime.now()).forEachIndexed { i, at ->
+			if (at != null) Entry(R.drawable.ic_bell, names[i], value = time(at)) { set(at.toInstant().toEpochMilli(), at.toLocalDate().toString()) }
+		}
+		Entry(R.drawable.ic_alarm_clock, tr("Andere Zeit …", "Another time…")) {
+			pickAlarm(context, alarm?.toLocalDate()?.toString() ?: task.due, alarm?.toLocalTime() ?: LocalTime.of(9, 0), ::set)
+		}
+		if (alarm != null) Entry(R.drawable.ic_x, tr("Keine Erinnerung", "No reminder")) { change { copy(alarm = 0) } }
+		Box(Modifier.padding(horizontal = Tokens.s8)) { EnableReminders() }
+	}
+	@Composable fun places() {
+		fun move(to: Project?, section: String) {
+			if ((to?.id ?: 0) != task.p) target = to to section
+			else if (section == task.section) page = ""
+			else change { movedTo(this, to, section) }
+		}
+		for (p in listOf(null) + state.projects) {
+			val here = (p?.id ?: 0) == task.p
+			Entry(if (p == null) R.drawable.ic_inbox else if (p.partner == null) R.drawable.ic_hash else R.drawable.ic_users, p?.name ?: inbox,
+				chosen = here && task.section.isEmpty()) { move(p, "") }
+			if (p != null) for (section in state.sections.filter { it.p == p.id })
+				Entry(R.drawable.ic_gallery_vertical, section.name, Modifier.padding(start = Tokens.s24), Tokens.muted,
+					chosen = here && task.section == section.name) { move(p, section.name) }
+		}
+	}
+
+	ModalBottomSheet(onClose, sheetState = sheet, shape = RoundedCornerShape(topStart = Tokens.s28, topEnd = Tokens.s28), containerColor = ground,
+		contentColor = Tokens.ink, dragHandle = {
+			Box(Modifier.padding(vertical = Tokens.s10).size(Tokens.s24, Tokens.s4).background(Tokens.field, CircleShape))
+		}) {
+		BackHandler(page.isNotEmpty()) { back() }
+		Box {
+			val tall = Modifier.heightIn(min = (LocalConfiguration.current.screenHeightDp * sheetShare).dp)
+			// Covered, the task keeps its draft comment but is not read out.
+			Box(if (page.isEmpty()) Modifier else Modifier.clearAndSetSemantics {}) {
+				if (task.id > 0) Discussion(tall, task, state.me.id, notify) { details() }
+				else Column(tall.verticalScroll(rememberScrollState())) { details() }
+			}
+			AnimatedContent(page, Modifier.matchParentSize().clipToBounds(), {
+				val deeper = initialState.isEmpty() || targetState == "move"
+				val motion = tween<androidx.compose.ui.unit.IntOffset>(Tokens.normal, easing = Tokens.ease)
+				(if (deeper) slideInVertically(motion) { it } togetherWith ExitTransition.KeepUntilTransitionsFinished
+					else EnterTransition.None togetherWith slideOutVertically(motion) { it })
+					.apply { targetContentZIndex = if (deeper) 1f else -1f } using null
+			}) { shown ->
+				// The empty pointer input keeps taps from reaching the covered task.
+				if (shown.isNotEmpty()) Column(Modifier.fillMaxSize().background(ground).pointerInput(Unit) {}) {
+					Row(Modifier.padding(start = Tokens.s8, end = Tokens.s20), verticalAlignment = Alignment.CenterVertically) {
+						Glyph(R.drawable.ic_arrow_left, stringResource(R.string.back), ::back)
+						Text(when (shown) {
+							"date" -> stringResource(R.string.date)
+							"priority" -> stringResource(R.string.priority)
+							"alarm" -> stringResource(R.string.reminder)
+							"assign" -> stringResource(R.string.assign)
+							"move" -> tr("Verschieben", "Move")
+							else -> task.title
+						}, Modifier.padding(start = Tokens.s8), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+					}
+					Column(Modifier.verticalScroll(rememberScrollState())) {
+						when (shown) {
+							"menu" -> menu()
+							"date" -> dates()
+							"priority" -> priorities.forEachIndexed { i, name ->
+								Entry(R.drawable.ic_flag, name, tint = priorityColor(i + 1), chosen = task.priority == i + 1) { change { copy(priority = i + 1) } }
+							}
+							"alarm" -> alarms()
+							"assign" -> (listOf(0L to stringResource(R.string.both)) + people).forEach { (who, name) ->
+								Entry(if (who == 0L) R.drawable.ic_users else R.drawable.ic_user, name, chosen = task.assigned == who) { change { copy(assigned = who) } }
+							}
+							"move" -> places()
+						}
+					}
+				}
+			}
+			SnackbarHost(host, Modifier.align(Alignment.BottomCenter))
+		}
+	}
+	if (confirm == "delete") ConfirmEdit(stringResource(R.string.delete_task_permanently), stringResource(R.string.text_delete), { confirm = "" }) {
+		confirm = ""
+		// The sheet closes once the task is gone. With open subtasks it stays and shows why.
+		model.change(notify) { Repo.write("delete", buildJsonObject { put("id", task.id); put("v", task.v) }) }
+	}
+	target?.let { (to, section) ->
+		ConfirmEdit(stringResource(R.string.move_the_task_comments_and_files_and_change_who_can_see), tr("Verschieben", "Move"), { target = null }) {
+			target = null
+			change { movedTo(this, to, section) }
+		}
+	}
+}

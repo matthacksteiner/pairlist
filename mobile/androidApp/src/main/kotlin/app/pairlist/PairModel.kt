@@ -131,6 +131,17 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		}
 	}
 
+	// A change from the task sheet. It runs here, so closing the sheet cannot cut it off.
+	fun change(message: (String) -> Unit, action: suspend () -> Unit) {
+		viewModelScope.launch {
+			try { action() }
+			catch (e: CancellationException) { throw e }
+			catch (e: Exception) { message(errorText(getApplication(), e.message ?: "Request failed")) }
+			// Also after a failure, part of it may have gone through.
+			saved()
+		}
+	}
+
 	// Shown once by the UI after a failed poll, like the web's "Could not sync. Retrying…".
 	var syncFailed by mutableStateOf(false)
 

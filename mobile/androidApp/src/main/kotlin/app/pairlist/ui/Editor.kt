@@ -135,7 +135,7 @@ private fun Suggestions(options: List<Option>, modifier: Modifier, pick: (String
 }
 
 @Composable
-// An existing task opens as a full screen, a new one (also a subtask) as the quick-add sheet. Both share this state.
+// Editing an existing task takes the full screen, a new one (also a subtask) the quick-add sheet. Both share this state.
 fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: () -> Unit, onOpen: (Task) -> Unit, message: (String) -> Unit) =
 	key(state.me.id, task?.id, initial.parent) {
 		val context = LocalContext.current
@@ -371,7 +371,6 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 					}
 					TextButton({ confirm = "delete" }, enabled = !busy) { Text(delete, color = Tokens.danger) }
 				}
-				if (original.id > 0) Discussion(original.id, state.me.id, message)
 			}
 		}
 		LaunchedEffect(Unit) { if (task == null) focus.requestFocus() }

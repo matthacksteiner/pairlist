@@ -364,13 +364,13 @@ fun errorText(context: Context, message: String): String =
 	(errors[message] ?: labels[message])?.let { context.getString(it) } ?: message
 
 // Date text like the web: weekday and month in the UI language, locale-specific order.
-private fun pattern(locale: java.util.Locale, skeleton: String) =
+internal fun datePattern(locale: java.util.Locale, skeleton: String) =
 	java.time.format.DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton), locale)
 
-fun viewDate(day: java.time.LocalDate, locale: java.util.Locale): String = day.format(pattern(locale, "EEEEdMMMM"))
+fun viewDate(day: java.time.LocalDate, locale: java.util.Locale): String = day.format(datePattern(locale, "EEEEdMMMM"))
 
 fun formatDate(value: String, locale: java.util.Locale): String =
-	java.time.LocalDate.parse(value).format(pattern(locale, "EEEdMMMyyyy"))
+	java.time.LocalDate.parse(value).format(datePattern(locale, "EEEdMMMyyyy"))
 
 // Today, Tomorrow, otherwise weekday, day and month, with the year only outside the current one.
 @Composable
@@ -380,7 +380,7 @@ fun shortDate(value: String, today: java.time.LocalDate = java.time.LocalDate.no
 	return when (day) {
 		today -> tr("Heute", "Today")
 		today.plusDays(1) -> tr("Morgen", "Tomorrow")
-		else -> day.format(pattern(locale, if (day.year == today.year) "EEEdMMM" else "EEEdMMMyyyy"))
+		else -> day.format(datePattern(locale, if (day.year == today.year) "EEEdMMM" else "EEEdMMMyyyy"))
 	}
 }
 

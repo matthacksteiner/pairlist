@@ -1,0 +1,101 @@
+package app.pairlist
+
+import app.pairlist.shared.*
+import app.pairlist.shared.State
+import java.time.ZonedDateTime
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.*
+
+// What the task sheet does to a task, like taskMenu in public/app.js.
+
+// The server's "save" needs every field, so a change resends the whole task. Without an id it creates a new one.
+fun taskPayload(task: Task): JsonObject = buildJsonObject {
+	if (task.id != 0L) {
+		put("id", task.id)
+		put("v", task.v)
+	} else put("anchor", task.anchor)
+	put("title", task.title)
+	put("notes", task.notes)
+	put("labels", task.labels)
+	put("p", task.p)
+	put("section", task.section)
+	put("parent", task.parent)
+	put("assigned", task.assigned)
+	put("priority", task.priority)
+	put("due", task.due)
+	put("alarm", task.alarm)
+	put("repeat", task.repeat)
+	put("interval", task.interval)
+	put("fromDone", task.fromDone)
+	put("zone", task.zone)
+}
+
+// The two people of a shared project, nobody for a private one.
+fun members(project: Project?): List<Long> = project?.partner?.let { listOf(project.owner, it) }.orEmpty()
+
+// In the new place the task stands on its own, and only someone who can see it stays assigned.
+fun movedTo(task: Task, project: Project?, section: String): Task = task.copy(p = project?.id ?: 0, section = section, parent = 0,
+	assigned = if (task.assigned in members(project)) task.assigned else 0)
+
+// A reminder in the past would go off at once.
+fun copied(task: Task, parent: Long, now: Long): Task =
+	task.copy(id = 0, v = 0, parent = parent, alarm = if (task.alarm > now) task.alarm else 0)
+
+// The offered reminder times in order: in an hour, today at 18:00, tomorrow at 9:00. Null once it has passed.
+fun reminderTimes(now: ZonedDateTime): List<ZonedDateTime?> {
+	val day = now.toLocalDate()
+	return listOf(now.plusHours(1), day.atTime(18, 0).atZone(now.zone), day.plusDays(1).atTime(9, 0).atZone(now.zone))
+		.map { it.takeIf(now::isBefore) }
+}
+
+private fun State.task(id: Long) = tasks.find { it.id == id } ?: throw ApiError(404, "Task unavailable")
+
+// Changes fields of the task as it is when the write runs.
+suspend fun changeTask(id: Long, next: Task.() -> Task) {
+	Repo.writeAll { state, add ->
+		val task = state.task(id)
+		val changed = task.next()
+		if (changed != task) add("save", taskPayload(changed))
+	}
+}
+
+// Copies the task with its open subtasks and puts the copy right below it. Comments and files stay behind.
+suspend fun duplicate(id: Long) {
+	val now = System.currentTimeMillis()
+	// Copies with the same parent, as positions in the replies.
+	val groups = mutableListOf<List<Int>>()
+	var count = 0
+	val ids = Repo.writeAll { state, add ->
+		fun copy(t: Task, parent: Long): Int {
+			val at = count++
+			val made = add("save", taskPayload(copied(t, parent, now))).getValue("id").jsonPrimitive.long
+			groups += sorted(state.tasks.filter { it.parent == t.id && it.done == 0 }, true).map { copy(it, made) }
+			return at
+		}
+		state.task(id).let { copy(it, it.parent) }
+	}.map { it.getValue("id").jsonPrimitive.long }
+	if (ids.any { it <= 0 }) return
+	suspend fun order(next: List<Long>) {
+		if (next.size > 1 && next.all { it > 0 }) Repo.online("order", buildJsonObject {
+			put("accountId", Repo.state.value?.me?.id)
+			put("ids", JsonArray(next.map { JsonPrimitive(it) }))
+		})
+	}
+	// The copies exist already, so a failed order only leaves them further down.
+	try {
+		for (group in groups) order(group.map { ids[it] })
+		val state = Repo.refresh() ?: return
+		val task = state.task(id)
+		order(sorted(state.tasks.filter { it.p == task.p && it.parent == task.parent && it.section == task.section && (it.done == 0 || it.id == id) }, true)
+			.map { it.id }.filter { it != ids[0] }.flatMap { if (it == id) listOf(id, ids[0]) else listOf(it) })
+	} catch (e: CancellationException) { throw e }
+	catch (_: Exception) {}
+}
+
+// Ends the repetition first, otherwise completing only moves the task to its next date.
+suspend fun completeForGood(id: Long) {
+	Repo.writeAll { state, add ->
+		val saved = add("save", taskPayload(state.task(id).copy(repeat = "", interval = 1, fromDone = 0)))
+		add("toggle", saved)
+	}
+}

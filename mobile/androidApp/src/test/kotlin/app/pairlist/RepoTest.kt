@@ -89,6 +89,18 @@ class RepoTest {
 		assertEquals(0, Repo.status.value.pending)
 	}
 
+	@Test fun writeAllQueuesEverythingBeforeSending() = runBlocking {
+		val pending = mutableListOf<Int>()
+		before = { if (it == "save") pending += Repo.status.value.pending }
+		val replies = Repo.writeAll { _, add ->
+			val parent = add("save", edit)
+			add("save", buildJsonObject { put("title", "Child"); put("parent", parent.getValue("id")) })
+		}
+		assertEquals(listOf(2, 1), pending)
+		assertEquals(listOf("1", "2"), replies.map { it.getValue("id").toString() })
+		assertEquals(1, Repo.state.value?.tasks?.find { it.title == "Child" }?.parent)
+	}
+
 	@Test fun unauthorizedClearsButKeepsQueue() = runBlocking {
 		enqueueOffline()
 		var cleared = false

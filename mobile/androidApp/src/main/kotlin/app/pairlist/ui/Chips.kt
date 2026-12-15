@@ -33,6 +33,12 @@ internal fun pickDate(context: Context, current: String, onPick: (String) -> Uni
 		day.year, day.monthValue - 1, day.dayOfMonth).show()
 }
 
+// Day, then time. Gives the moment and its day.
+internal fun pickAlarm(context: Context, current: String, time: LocalTime, onPick: (Long, String) -> Unit) = pickDate(context, current) { day ->
+	TimePickerDialog(context, { _, h, m -> onPick(localAlarmMillis(day + "T" + LocalTime.of(h, m), TimeZone.currentSystemDefault()), day) },
+		time.hour, time.minute, android.text.format.DateFormat.is24HourFormat(context)).show()
+}
+
 @Composable
 internal fun <T> EditChoice(label: String, selected: T, options: List<Pair<T, String>>, change: (T) -> Unit) {
 	var expanded by remember { mutableStateOf(false) }
@@ -132,12 +138,9 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 		}
 		"alarm" -> FlowRow {
 			OutlinedButton({
-				pickDate(context, date) { day ->
-					TimePickerDialog(context, { _, h, m ->
-						val stamp = localAlarmMillis(day + "T" + LocalTime.of(h, m), TimeZone.currentSystemDefault())
-						edit(task.copy(alarm = stamp, due = task.due.ifEmpty { day }))
-						panel = ""
-					}, time.hour, time.minute, android.text.format.DateFormat.is24HourFormat(context)).show()
+				pickAlarm(context, date, time) { stamp, day ->
+					edit(task.copy(alarm = stamp, due = task.due.ifEmpty { day }))
+					panel = ""
 				}
 			}) { Text(tr("Erinnern am", "Remind at")) }
 			if (alarm != null) TextButton({ edit(task.copy(alarm = 0)); panel = "" }) { Text(tr("Entfernen", "Remove")) }

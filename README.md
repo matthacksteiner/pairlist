@@ -11,7 +11,7 @@ Self-hosted tasks for two. Node 24, SQLite, plain browser JavaScript and a nativ
 - A **project menu** behind the three dots next to each project (or a right click in the browser): add a project above or below, edit, favourite, share, copy the link (browser only), show its activity, delete.
 - Recurring tasks anchored to the original day across DST; German and English quick-input parsing.
 - **Todoist's keyboard shortcuts** in the browser: press `?` for the overview, or open it from the account menu. They act on the focused task, otherwise on the one under the mouse. `Z` undoes the last steps, except deleting.
-- **A menu on every task** with date, priority, reminder, move, duplicate, copy and delete: right-click it, use its three dots or press `.`. On selected tasks it changes all of them.
+- **A menu on every task** with date, priority, reminder, move, duplicate, copy and delete: right-click it, use its three dots or press `.`. On selected tasks it changes all of them. On Android a tap opens the task as a sheet from below, with the menu behind its three dots.
 - Web push for browsers; a two-person permission model (shared projects, private inbox).
 - One-command Docker/Compose deploy behind Caddy, online backups and a verified recovery flow.
 

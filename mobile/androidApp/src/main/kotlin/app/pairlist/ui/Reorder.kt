@@ -32,8 +32,8 @@ import app.pairlist.isAfter
 import app.pairlist.planDrop
 import app.pairlist.siblingOf
 import app.pairlist.subtreeIds
-import app.pairlist.sectionPayload
 import app.pairlist.shift
+import app.pairlist.taskPayload
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import kotlinx.coroutines.CancellationException
@@ -249,7 +249,7 @@ internal fun reorderer(drag: Drag, model: PairModel, message: (String) -> Unit):
 		// In the ViewModel scope: opening a task right after the drop must not cancel the request.
 		model.viewModelScope.launch {
 			try {
-				if (moved != null) Repo.write("save", sectionPayload(task, moved))
+				if (moved != null) Repo.write("save", taskPayload(task.copy(section = moved)))
 				Repo.online("order", buildJsonObject {
 					put("accountId", owner)
 					put("ids", JsonArray(next.map { JsonPrimitive(it) }))
