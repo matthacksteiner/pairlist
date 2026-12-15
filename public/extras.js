@@ -221,16 +221,42 @@ export function appearance() {
 }
 const dragCleanup = new WeakMap();
 
+// Where a dragged task lands. `target` is a task row or a section header
+// ({ p, section }), which puts the task at the top of that section. Top-level
+// project tasks may change section; subtasks stay with their parent.
+export function planDrop(items, source, target, after) {
+  const header = !("id" in target);
+  if (target === source || target.p !== source.p) return null;
+  const crossable = !source.parent && source.p;
+  if (header ? !crossable : target.parent !== source.parent) return null;
+  if (!header && target.section !== source.section && !crossable) return null;
+  const section = target.section;
+  const group = items.filter(
+    (t) =>
+      t.p === source.p && t.parent === source.parent && t.section === section,
+  );
+  const ids = group.filter((t) => t !== source).map((t) => t.id);
+  ids.splice(header ? 0 : ids.indexOf(target.id) + Number(after), 0, source.id);
+  if (section === source.section && ids.every((id, i) => id === group[i].id))
+    return null;
+  return { ids, section };
+}
+
 export function installDrag(container, items, save) {
   dragCleanup.get(container)?.();
   dragCleanup.set(container, cancel);
   const byId = new Map(items.map((task) => [task.id, task]));
   let drag, frame;
 
-  const sameGroup = (a, b) =>
-    a.parent === b.parent && a.p === b.p && a.section === b.section;
   const siblingIds = (source) =>
-    items.filter((task) => sameGroup(task, source)).map((task) => task.id);
+    items
+      .filter(
+        (task) =>
+          task.parent === source.parent &&
+          task.p === source.p &&
+          task.section === source.section,
+      )
+      .map((task) => task.id);
 
   function move(ids, from, to) {
     if (to < 0 || to >= ids.length || from === to) return;
@@ -242,16 +268,21 @@ export function installDrag(container, items, save) {
   function markTarget(x, y) {
     drag.targetRow?.classList.remove("drop-before", "drop-after");
     drag.targetRow = drag.target = null;
-    const row = document.elementFromPoint(x, y)?.closest(".row");
+    const hit = document.elementFromPoint(x, y);
+    const row = hit?.closest(".row, header.section");
     if (!row || !container.contains(row)) return;
-    const target = byId.get(+row.dataset.task);
-    if (!target || target === drag.source || !sameGroup(target, drag.source))
-      return;
+    const header = row.matches("header.section");
+    const target = header
+      ? { p: drag.source.p, section: row.dataset.section }
+      : byId.get(+row.dataset.task);
+    if (!target) return;
     const bounds = row.getBoundingClientRect();
+    const after = header || y > bounds.top + bounds.height / 2;
+    if (!planDrop(items, drag.source, target, after)) return;
     drag.targetRow = row;
     drag.target = target;
-    drag.after = y > bounds.top + bounds.height / 2;
-    row.classList.add(drag.after ? "drop-after" : "drop-before");
+    drag.after = after;
+    row.classList.add(after ? "drop-after" : "drop-before");
   }
 
   function autoscroll() {
@@ -313,10 +344,8 @@ export function installDrag(container, items, save) {
     const { source, target, after } = drag;
     cancel();
     if (!target) return;
-    const ids = siblingIds(source);
-    const from = ids.indexOf(source.id);
-    const targetIndex = ids.indexOf(target.id);
-    move(ids, from, targetIndex + Number(after) - Number(from < targetIndex));
+    const plan = planDrop(items, source, target, after);
+    if (plan) save(plan.ids, source.id, plan.section);
   };
   container.onpointercancel = container.onlostpointercapture = (e) => {
     if (drag?.pointerId === e.pointerId) cancel();

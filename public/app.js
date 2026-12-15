@@ -373,13 +373,34 @@ function list() {
   nameRows($("article"));
   viewMeta(items);
   if (sortable && !offlineStatus().offline)
-    installDrag($("article"), items, async (ids, moved) => {
+    installDrag($("article"), items, async (ids, moved, section) => {
       if (ids.some((id) => id < 0))
         return message(tr("Bitte zuerst synchronisieren", "Sync first"));
       // Discard any state request already in flight with the old order.
       revision++;
       const owner = state.me.id;
       const order = new Map(ids.map((id, i) => [id, i]));
+      const task = state.tasks.find((row) => row.id === moved);
+      // Requests run one after another, so the order sees the new section.
+      let sectioned = null;
+      if (section !== undefined && section !== task.section) {
+        const { id, v, title, notes, p, due, alarm, priority, assigned } = task;
+        const { repeat, zone, interval, fromDone, parent, labels } = task;
+        sectioned = api("save", {
+          ...{ id, v, title, notes, p, due, alarm, priority, assigned },
+          ...{ repeat, zone, interval, fromDone, parent, labels, section },
+        });
+        // Subtasks follow their parent into the new section.
+        const tree = new Set([moved]);
+        for (let grown = true; grown;) {
+          grown = false;
+          for (const row of state.tasks)
+            if (tree.has(row.parent) && !tree.has(row.id))
+              grown = !!tree.add(row.id);
+        }
+        for (const row of state.tasks)
+          if (tree.has(row.id)) row.section = section;
+      }
       for (const row of state.tasks)
         if (order.has(row.id)) row.pos = order.get(row.id);
       // Queue the order before anything waits, so a poll cannot undo it.
@@ -400,7 +421,10 @@ function list() {
           ids.length,
       );
       try {
+        await sectioned;
         await saved;
+        // Pull the versions the server bumped on the moved subtree.
+        if (sectioned) await refresh();
       } catch (err) {
         await refresh(true);
         throw err;
@@ -1043,7 +1067,9 @@ function renderRows(items) {
     state.sections.forEach((s, i) => {
       if (s.p !== view) return;
       html +=
-        '<header class="section"><strong>' +
+        '<header class="section" data-section="' +
+        esc(s.name) +
+        '"><strong>' +
         esc(s.name) +
         "</strong>" +
         btn("addSection:" + i, L("Add task"), "plus", "only") +
