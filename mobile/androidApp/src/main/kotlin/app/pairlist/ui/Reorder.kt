@@ -12,12 +12,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewModelScope
@@ -55,9 +58,17 @@ internal class Drag {
 	val grips = mutableMapOf<Long, Rect>()
 	var origin = Offset.Zero
 	var list: LazyListState? = null
+	var haptic: HapticFeedback? = null
 
 	// Row or section header under the pointer, if dropping there would move the dragged task.
 	fun mark(list: LazyListState) {
+		val before = Triple(target, header, after)
+		find(list)
+		// A tick each time the drop spot moves, like a detent under the finger.
+		if (drop != null && Triple(target, header, after) != before) haptic?.performHapticFeedback(HapticFeedbackType.SegmentTick)
+	}
+
+	private fun find(list: LazyListState) {
 		target = null
 		header = null
 		drop = null
@@ -144,6 +155,7 @@ internal fun reorderer(drag: Drag, model: PairModel, message: (String) -> Unit):
 @Composable
 internal fun Modifier.reorderable(drag: Drag, list: LazyListState, move: (List<Long>, Long, String?) -> Boolean): Modifier {
 	val latest by rememberUpdatedState(move)
+	drag.haptic = LocalHapticFeedback.current
 	return onGloballyPositioned { drag.origin = it.positionInWindow() }.pointerInput(Unit) {
 		awaitEachGesture {
 			val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -154,6 +166,7 @@ internal fun Modifier.reorderable(drag: Drag, list: LazyListState, move: (List<L
 			down.consume()
 			drag.source = id
 			drag.y = down.position.y
+			drag.haptic?.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
 			drag.mark(list)
 			var dropped = false
 			var drop: Drop? = null
@@ -180,7 +193,7 @@ internal fun Modifier.reorderable(drag: Drag, list: LazyListState, move: (List<L
 				drag.drop = null
 			}
 			val plan = drop ?: return@awaitEachGesture
-			latest(plan.ids, id, plan.section)
+			if (latest(plan.ids, id, plan.section)) drag.haptic?.performHapticFeedback(HapticFeedbackType.Confirm)
 		}
 	}
 }

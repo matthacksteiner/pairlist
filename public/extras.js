@@ -221,6 +221,9 @@ export function appearance() {
 }
 const dragCleanup = new WeakMap();
 
+// Short vibration pulse while dragging. Only Android browsers vibrate; elsewhere this does nothing.
+const buzz = (ms) => navigator.vibrate?.(ms);
+
 // Where a dragged task lands. `target` is a task row or a section header
 // ({ p, section }), which puts the task at the top of that section. Top-level
 // project tasks may change section; subtasks stay with their parent.
@@ -266,6 +269,8 @@ export function installDrag(container, items, save) {
   }
 
   function markTarget(x, y) {
+    const before = drag.targetRow;
+    const wasAfter = drag.after;
     drag.targetRow?.classList.remove("drop-before", "drop-after");
     drag.targetRow = drag.target = null;
     const hit = document.elementFromPoint(x, y);
@@ -283,6 +288,8 @@ export function installDrag(container, items, save) {
     drag.target = target;
     drag.after = after;
     row.classList.add(after ? "drop-after" : "drop-before");
+    // A tick each time the drop spot moves, like a detent under the finger.
+    if (row !== before || after !== wasAfter) buzz(8);
   }
 
   function autoscroll() {
@@ -330,6 +337,7 @@ export function installDrag(container, items, save) {
       y: e.clientY,
     };
     row.classList.add("dragging");
+    buzz(12);
     frame = requestAnimationFrame(autoscroll);
   };
   container.onpointermove = (e) => {
@@ -345,7 +353,9 @@ export function installDrag(container, items, save) {
     cancel();
     if (!target) return;
     const plan = planDrop(items, source, target, after);
-    if (plan) save(plan.ids, source.id, plan.section);
+    if (!plan) return;
+    buzz(20);
+    save(plan.ids, source.id, plan.section);
   };
   container.onpointercancel = container.onlostpointercapture = (e) => {
     if (drag?.pointerId === e.pointerId) cancel();
