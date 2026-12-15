@@ -57,6 +57,7 @@ Use the dev package and a disposable test account for acceptance checks.
 - Open each list with data and empty. Create a task with quick input, add a subtask, assign it, change sections, reorder siblings and complete a recurring task. Check the next date.
 - Tap a task: the sheet slides in over the list. Change date, priority, assignee and reminder, go back with the system's back, and open the three dots: edit, duplicate (with subtasks), move, complete a recurring task once or forever, copy link and name, delete.
 - Add a comment in the sheet with the keyboard open. Cancel each file picker, upload and download a 5 MiB file and check rejection above that size. The app uses the system document picker without broad storage access.
+- Open a project's three dots at the top right: add a section, edit, favorite, share, copy the link, show the activity, delete. Repeat in a project someone shares with you, where edit, share and delete are missing.
 - Preview a Todoist CSV, import it and undo within 15 minutes before any edits.
 - In airplane mode edit a task and restart the app. Reconnect and verify the change appears once on another client.
 - Add both widgets and pick a project for the list. Complete a task in the widget online and in airplane mode, open a task, add a task from both widgets, and reconfigure the list. Enable alerts and Live, then background the app. Assign a task from another account and check the alert and widget without reopening. Check a timed reminder, stop Live, and verify sign-out clears the widget and pending alarms.

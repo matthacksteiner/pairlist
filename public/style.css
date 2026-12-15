@@ -334,12 +334,23 @@ h2 {
 [data-theme="dark"] .progress i {
   background: var(--accent);
 }
-.view-top [data-a="editProject"] {
+.view-actions [data-a="editProject"] {
   background: var(--surface);
   font-weight: 600;
 }
+.view-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-left: auto;
+}
+.view-actions .dots,
 .favorite {
   color: var(--muted);
+}
+.view-actions .dots[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--ink);
 }
 .favorite[aria-pressed="true"] {
   color: var(--p2);
@@ -973,7 +984,15 @@ main > article {
     bottom: calc(var(--bar) + var(--inset) + 5.5rem);
   }
   h1 {
+    flex-basis: 6rem;
     font-size: 2.1rem;
+  }
+  .view-actions {
+    gap: 0;
+  }
+  /* The menu has an entry for it. */
+  .view-actions [data-a="editProject"] {
+    display: none;
   }
   .welcome header label:has(#language) {
     font-size: 0;

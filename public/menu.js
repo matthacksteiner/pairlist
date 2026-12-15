@@ -204,7 +204,7 @@ function onKey(e) {
   else if (press === "Escape" || press === "Tab" || press === "shift+Tab")
     closeMenu();
   else {
-    const command = press && findCommand(press, ["task"]),
+    const command = press && findCommand(press, ["task", "project"]),
       entry = command && all(entries).find((x) => x.command === command);
     if (!entry) return;
     run(entry);

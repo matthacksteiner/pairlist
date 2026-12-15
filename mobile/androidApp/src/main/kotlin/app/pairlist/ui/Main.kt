@@ -130,9 +130,8 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 					Icon(painterResource(R.drawable.ic_star), stringResource(R.string.favorite), Modifier.size(Tokens.s22),
 						tint = if (p.favorite != 0) Tokens.p2 else Tokens.muted)
 				}
-				if (p != null && (p.owner == state.me.id || !p.importNotes.isNullOrBlank()))
-					Glyph(R.drawable.ic_users, stringResource(R.string.project_settings)) { project("${p.id}") }
 				if (state.notices.isNotEmpty()) Glyph(R.drawable.ic_bell, stringResource(R.string.notifications)) { notices = true }
+				if (p != null) key(p.id) { ProjectMenu(p, state, project, open, run, message) { section = "" } }
 			}
 			Column(Modifier.padding(horizontal = Tokens.s20, vertical = Tokens.s8)) {
 				val progress = if (view == View.Today) todayProgress(state, model.today, TimeZone.currentSystemDefault()) else null
@@ -199,7 +198,6 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 						}
 						rows(nodes, 0)
 					}
-					if (p != null) item { TextButton({ section = "" }) { Text("+ " + stringResource(R.string.add_section)) } }
 					if (tasks.isEmpty()) item { Empty(view) }
 				}
 			}

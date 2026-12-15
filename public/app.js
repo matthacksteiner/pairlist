@@ -294,13 +294,15 @@ const nav = (v, label, i, extra = "") =>
     i,
     v === view ? "active" : "",
   );
+const projectDots = (p) =>
+  `<button type="button" class="only dots" data-a="projectMenu:${p.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${tr("Optionen für", "Options for")} ${esc(p.name)}">${icon("ellipsis")}</button>`;
 // Favorite projects come first in a group of their own and stay in the full list.
 function projectNav() {
   const links = (projects) =>
     `<nav>${projects
       .map(
         (x) =>
-          `<div class="project">${nav(x.id, x.name, "hash", x.partner ? icon("users") : "")}<button type="button" class="only dots" data-a="projectMenu:${x.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${tr("Optionen für", "Options for")} ${esc(x.name)}">${icon("ellipsis")}</button></div>`,
+          `<div class="project">${nav(x.id, x.name, "hash", x.partner ? icon("users") : "")}${projectDots(x)}</div>`,
       )
       .join("")}</nav>`;
   const favorites = state.projects.filter((x) => x.favorite);
@@ -309,11 +311,14 @@ function projectNav() {
  ${links(state.projects)}`;
 }
 // The menu of a project opens from its three dots or with a right click.
+// Above the open project it is about what is inside, so it adds sections
+// instead of projects, and shows the shortcuts that work there.
 function projectMenu(p, button, point) {
   const own = p.owner === state.me.id,
+    inside = button.closest(".view-top"),
     add = (spot) => () => project({}, { [spot]: p.id });
   const groups = [
-    [
+    !inside && [
       [
         tr("Projekt oben hinzufügen", "Add project above"),
         "arrow-up",
@@ -326,7 +331,12 @@ function projectMenu(p, button, point) {
       ],
     ],
     [
-      own && [tr("Bearbeiten", "Edit"), "pencil", () => editProject(p, "name")],
+      own && [
+        tr("Bearbeiten", "Edit"),
+        "pencil",
+        () => editProject(p, "name"),
+        "project",
+      ],
       p.favorite
         ? [
             tr("Aus Favoriten entfernen", "Remove from favorites"),
@@ -338,13 +348,20 @@ function projectMenu(p, button, point) {
             "star",
             () => act("favorite:" + p.id),
           ],
+      inside && [
+        L("Add section"),
+        "list-plus",
+        () => act("section"),
+        "section",
+      ],
     ],
-    [own && [L("Share"), "user-plus", () => editProject(p, "guest")]],
+    [own && [L("Share"), "user-plus", () => editProject(p, "guest"), "share"]],
     [
       [
         tr("Link zum Projekt kopieren", "Copy link to project"),
         "link",
         () => copyHash("project-" + p.id),
+        "copyLink",
       ],
       [
         tr("Verlauf anzeigen", "Show activity"),
@@ -352,21 +369,16 @@ function projectMenu(p, button, point) {
         () => projectActivity(p),
       ],
     ],
-    [
-      own && [
-        L("Delete"),
-        "trash-2",
-        () => act("removeProject:" + p.id),
-        "danger",
-      ],
-    ],
+    [own && [L("Delete"), "trash-2", () => act("removeProject:" + p.id)]],
   ]
+    .filter(Boolean)
     .map((group) =>
-      group.filter(Boolean).map(([name, i, run, danger]) => ({
+      group.filter(Boolean).map(([name, i, run, command]) => ({
         name,
         icon: icon(i),
         run,
-        danger,
+        command: inside && command,
+        danger: i === "trash-2",
       })),
     )
     .filter((group) => group.length);
@@ -429,8 +441,14 @@ function holdFocus() {
   const at = rows().indexOf(row),
     part = [".grip", ".check", ".dots"].find((x) => el.matches(x)),
     action = el.dataset.a,
-    // A favorite project has two links. Stay on the one in use.
-    twins = () => [...document.querySelectorAll(`[data-a="${action}"]`)],
+    // A favorite project has two links, the open one also has a menu in the
+    // header. Stay on the one in use.
+    inHeader = (x) => !!x.closest(".view-actions"),
+    header = inHeader(el),
+    twins = () =>
+      [...document.querySelectorAll(`[data-a="${action}"]`)].filter(
+        (x) => inHeader(x) === header,
+      ),
     twin = action ? twins().indexOf(el) : 0;
   return () => {
     if (root.contains(document.activeElement)) return;
@@ -478,12 +496,12 @@ function render() {
  ${projectNav()}
  ${btn("account", esc(state.me.name), "circle-user-round", "account")}</aside>
  <main><header class="view-head"><div class="view-top">${view in barViews ? "" : btn("go:Browse", L("Back"), "arrow-left", "only mobile")}<h1>${esc(p ? p.name : label(L(view)))}</h1>
- ${people}${p ? `<button type="button" class="only favorite" data-a="favorite:${p.id}" aria-pressed="${!!p.favorite}" aria-label="${tr("Favorit", "Favorite")}" title="${p.favorite ? tr("Aus Favoriten entfernen", "Remove from favorites") : tr("Zu Favoriten hinzufügen", "Add to favorites")}">${icon("star")}</button>` : ""}${p?.owner === state.me.id ? btn("editProject", p.partner ? L("Manage") : L("Share"), "users") : ""}</div><p class="view-meta"></p><button type="button" class="sorted" data-a="unsort" hidden></button><div class="progress" hidden><i></i></div></header>
+ ${p ? `<div class="view-actions">${people}<button type="button" class="only favorite" data-a="favorite:${p.id}" aria-pressed="${!!p.favorite}" aria-label="${tr("Favorit", "Favorite")}" title="${p.favorite ? tr("Aus Favoriten entfernen", "Remove from favorites") : tr("Zu Favoriten hinzufügen", "Add to favorites")}">${icon("star")}</button>${p.owner === state.me.id ? btn("editProject", p.partner ? L("Manage") : L("Share"), "users") : ""}${projectDots(p)}</div>` : ""}</div><p class="view-meta"></p><button type="button" class="sorted" data-a="unsort" hidden></button><div class="progress" hidden><i></i></div></header>
  ${view === "Search" ? '<input id="query" placeholder="' + L("Search tasks, notes and projects") + '"  type="search" value="' + esc(query) + '">' : ""}
  <button id="sync-status" data-a="sync" hidden></button>
  ${view === "Calendar" ? calendar(state.tasks, today()) : view === "Filters" ? filters(state) : ""}
  <button id="push-status" type="button" data-a="notify" hidden></button>
- ${p ? btn("section", L("Add section"), "list-plus", "inline") : ""}<article></article>${!["Search", "Completed", "Activity"].includes(view) ? btn("add", L("Add task"), "plus", "add") + btn("add", L("Add task"), "plus", "fab only") : ""}</main>${tabBar()}${selectionBar()}`;
+ <article></article>${!["Search", "Completed", "Activity"].includes(view) ? btn("add", L("Add task"), "plus", "add") + btn("add", L("Add task"), "plus", "fab only") : ""}</main>${tabBar()}${selectionBar()}`;
   showPushStatus();
   syncStatus();
   if ($("#query"))
