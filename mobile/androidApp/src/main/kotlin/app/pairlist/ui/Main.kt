@@ -43,7 +43,6 @@ private val tabs = listOf(
 	Triple(View.Upcoming, R.string.upcoming, R.drawable.ic_calendar_days),
 	Triple(View.Calendar, R.string.calendar, R.drawable.ic_calendar_range),
 	Triple(View.Filters, R.string.filters, R.drawable.ic_sliders_horizontal),
-	Triple(View.Favorites, R.string.favorites, R.drawable.ic_star),
 	Triple(View.Completed, R.string.completed, R.drawable.ic_circle_check),
 	Triple(View.Activity, R.string.activity, R.drawable.ic_history),
 )
@@ -72,7 +71,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (Long) -
 	val status by Repo.status.collectAsStateWithLifecycle()
 	val view = model.view
 	val p = state.projects.find { it.id == (view as? View.ProjectView)?.id }
-	val title = p?.name ?: stringResource(tabs.find { it.first == view }?.second ?: R.string.inbox)
+	val title = p?.name ?: stringResource(if (view == View.Favorites) R.string.favorites else tabs.find { it.first == view }?.second ?: R.string.inbox)
 	val manual = p != null || view == View.Inbox
 	val drag = remember { Drag() }
 	val reorder = reorderer(drag, model, message)
@@ -112,18 +111,19 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (Long) -
 	ModalNavigationDrawer(drawerState = drawer, drawerContent = {
 		ModalDrawerSheet(Modifier.width(Tokens.drawerWidth), drawerContainerColor = Tokens.bg) {
 			Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Tokens.s12)) {
-				// Account and notifications share the top row, like Todoist.
-				Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = Tokens.s12)) {
-					NavigationDrawerItem(label = { Text(state.me.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }, selected = false,
-						icon = { Icon(painterResource(R.drawable.ic_circle_user_round), null, Modifier.size(Tokens.s20)) },
-						modifier = Modifier.weight(1f).height(Tokens.navItemHeight),
-						onClick = { hide(); account() })
+				// Brand and notifications share the top row, the account stays at the bottom.
+				Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(Tokens.s12)) {
+					Image(painterResource(R.drawable.ic_logo), null, Modifier.size(Tokens.s34))
+					Text("Pairlist", Modifier.padding(start = Tokens.s10).weight(1f), style = MaterialTheme.typography.titleLarge)
 					BadgedBox(badge = { if (state.notices.isNotEmpty()) Badge { Text(state.notices.size.toString()) } }) {
 						Glyph(R.drawable.ic_bell, stringResource(R.string.notifications)) { hide(); notices = true }
 					}
 				}
 				AddPill(Modifier.fillMaxWidth().padding(bottom = Tokens.s16)) { hide(); open(model.newTask()) }
 				tabs.forEach { (v, name, icon) -> link(v, stringResource(name), icon) }
+				// Favorites stands apart, like Todoist's favorites.
+				Spacer(Modifier.height(Tokens.s16))
+				link(View.Favorites, stringResource(R.string.favorites), R.drawable.ic_star)
 				Spacer(Modifier.height(Tokens.s16))
 				Row(Modifier.padding(start = Tokens.s16), verticalAlignment = Alignment.CenterVertically) {
 					Text(stringResource(R.string.projects), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -131,6 +131,11 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (Long) -
 				}
 				state.projects.forEach { link(View.ProjectView(it.id), it.name,
 					if (it.partner == null) R.drawable.ic_hash else R.drawable.ic_users) }
+				HorizontalDivider(color = Tokens.line)
+				NavigationDrawerItem(label = { Text(state.me.name) }, selected = false,
+					icon = { Icon(painterResource(R.drawable.ic_circle_user_round), null, Modifier.size(Tokens.s20)) },
+					modifier = Modifier.height(Tokens.navItemHeight),
+					onClick = { hide(); account() })
 			}
 		}
 	}) {

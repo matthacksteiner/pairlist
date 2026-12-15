@@ -249,6 +249,7 @@ const local = (d) => new Date(d - d.getTimezoneOffset() * 60000).toISOString();
 const today = () => local(new Date()).slice(0, 10);
 const title = (p) => state.projects.find((x) => x.id === p)?.name || L("Inbox");
 // Sidebar views in Todoist's order: search first, then the task views, reports last.
+// Favorites gets its own group below, like Todoist's favorites.
 const tabs = {
   Search: "search",
   Inbox: "inbox",
@@ -256,7 +257,6 @@ const tabs = {
   Upcoming: "calendar-days",
   Calendar: "calendar-range",
   Filters: "sliders-horizontal",
-  Favorites: "star",
   Completed: "circle-check",
   Activity: "history",
 };
@@ -311,14 +311,15 @@ function render() {
       "</span>"
     : "";
   const unread = state.notices.length;
-  root.innerHTML = `<aside><div class="profile"><button type="button" class="account" data-a="account" aria-label="${esc(state.me.name)}">${avatar(state.me.name, "me")}${esc(state.me.name)}</button>
- ${btn("notices", L("Notifications") + (unread ? " · " + unread : ""), "bell", "only bell" + (unread ? " unread" : ""))}</div>
+  root.innerHTML = `<aside><div class="top">${brand}${btn("notices", L("Notifications") + (unread ? " · " + unread : ""), "bell", "only bell" + (unread ? " unread" : ""))}</div>
  ${btn("add", L("Add task"), "plus", "add")}
  <nav>${Object.entries(tabs)
    .map(([v, i]) => nav(v, label(L(v)), i))
    .join("")}</nav>
+ <nav>${nav("Favorites", label(L("Favorites")), "star")}</nav>
  <header>${L("Projects")}${btn("new", L("New"), "plus", "only")}</header>
- <nav>${state.projects.map((x) => nav(x.id, x.name, "hash", x.partner ? icon("users") : "")).join("")}</nav></aside>
+ <nav>${state.projects.map((x) => nav(x.id, x.name, "hash", x.partner ? icon("users") : "")).join("")}</nav>
+ ${btn("account", esc(state.me.name), "circle-user-round", "account")}</aside>
  <main><header class="view-head"><div class="view-top">${btn("menu", L("Menu"), "menu", "only mobile")}<h1>${esc(p ? p.name : label(L(view)))}</h1>
  ${people}${p?.owner === state.me.id ? btn("editProject", p.partner ? L("Manage") : L("Share"), "users") : ""}</div><p class="view-meta"></p><div class="progress" hidden><i></i></div></header>
  ${view === "Search" ? '<input id="query" placeholder="' + L("Search tasks, notes and projects") + '"  type="search" value="' + esc(query) + '">' : ""}
