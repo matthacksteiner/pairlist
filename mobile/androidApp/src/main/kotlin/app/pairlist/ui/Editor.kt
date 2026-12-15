@@ -188,7 +188,8 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			field = if (next.text.length > 300) next.copy(text = next.text.take(300)) else next
 			if (field.text != draft.title) preview(field.text)
 		}
-		val mark = if (LocalDark.current) Tokens.accent.copy(alpha = .28f) else Tokens.accent
+		// Text in ink is hard to read on a full accent in dark and on purple.
+		val mark = if (LocalDark.current || Tokens.onAccent == Color.White) Tokens.accent.copy(alpha = .28f) else Tokens.accent
 		val marks = VisualTransformation { text ->
 			TransformedText(buildAnnotatedString {
 				append(text)

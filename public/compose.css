@@ -61,7 +61,9 @@ dialog:has(.compose) {
   box-shadow: 0 0 0 0.125rem var(--mark);
   color: inherit;
 }
-[data-theme="dark"] .marks mark {
+/* Text in ink is hard to read on a full accent in dark and on purple */
+[data-theme="dark"] .marks mark,
+[data-palette="amethyst"] .marks mark {
   --mark: color-mix(in srgb, var(--accent) 28%, var(--bg));
 }
 .compose .description {
@@ -447,8 +449,8 @@ dialog:has(.compose) {
     width: 2.75rem;
     height: 2.75rem;
     padding: 0;
-    background: var(--on-accent);
-    color: var(--accent);
+    background: var(--brand);
+    color: var(--on-brand);
     border-radius: 50%;
     transition: opacity 0.15s;
   }

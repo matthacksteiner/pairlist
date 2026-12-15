@@ -41,7 +41,7 @@ import java.time.format.*
 internal fun Avatar(name: String, me: Boolean) {
 	Box(Modifier.size(Tokens.s28).background(if (me) Tokens.accent else Tokens.partner, CircleShape),
 		contentAlignment = Alignment.Center) {
-		Text(name.take(1).uppercase(), color = Tokens.onAccent, style = MaterialTheme.typography.labelLarge)
+		Text(name.take(1).uppercase(), color = if (me) Tokens.onAccent else Tokens.onPartner, style = MaterialTheme.typography.labelLarge)
 	}
 }
 
@@ -57,7 +57,7 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 	val color = when (t.priority) {
 		1 -> Tokens.danger
 		2 -> Tokens.p2
-		3 -> Tokens.partner
+		3 -> Tokens.p3
 		else -> Tokens.check
 	}
 	val target = if (checked) Tokens.accent else Tokens.bg

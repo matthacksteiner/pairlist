@@ -1,0 +1,200 @@
+/* Colors and font of each theme, as light-dark(light, dark). theme.js sets
+   data-palette on <html>. The account dialog also sets it on each choice, so
+   the choice shows its own theme. Android has the same values in Themes.kt. */
+@font-face {
+  font-family: Outfit;
+  src: url("/fonts/outfit.5.3.1.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Geist;
+  src: url("/fonts/geist.1.8.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Overused Grotesk";
+  src: url("/fonts/overused.0.6.woff2") format("woff2");
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Haskoy;
+  src: url("/fonts/haskoy.2.1.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("/fonts/instrument.1.0.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Uncut Sans";
+  src: url("/fonts/uncut.1.304.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inclusive Sans";
+  src: url("/fonts/inclusive.2.004.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+
+/* The original: white and navy with lemon yellow */
+:root,
+[data-palette="lemon"] {
+  --font: Outfit;
+  --bg: light-dark(#ffffff, #121726);
+  --surface: light-dark(#f4f5f7, #1c2235);
+  --ink: light-dark(#121726, #f4f5f8);
+  --muted: light-dark(#676c7a, #8c93a8);
+  --line: light-dark(#eeeef0, #232a3d);
+  --field: light-dark(#cfd2d9, #39415a);
+  --check: light-dark(#676c7a, #4b5470);
+  --accent: #fff46b;
+  --on-accent: #121726;
+  --partner: #5f8cf2;
+  --on-partner: #121726;
+  --p3: #5f8cf2;
+  --danger: light-dark(#cf3338, #ff7a7a);
+  --brand: #121726;
+  --on-brand: #fff46b;
+  --high: #2b334b;
+  --high-muted: #a3aabd;
+}
+
+/* Black and white with lime and violet */
+[data-palette="lime"] {
+  --font: Geist;
+  --bg: light-dark(#ffffff, #000000);
+  --surface: light-dark(#f4f2f9, #16141b);
+  --ink: light-dark(#000000, #f7f7f8);
+  --muted: light-dark(#66626f, #928e9f);
+  --line: light-dark(#ecebf1, #221f29);
+  --field: light-dark(#cdc9d8, #3a3645);
+  --check: light-dark(#66626f, #524d60);
+  --accent: #c6ff33;
+  --on-accent: #000000;
+  --partner: #7d39eb;
+  --on-partner: #ffffff;
+  --p3: light-dark(#7d39eb, #a47bff);
+  --danger: light-dark(#cc2f3a, #ff7482);
+  --brand: #000000;
+  --on-brand: #c6ff33;
+  --high: #26232e;
+  --high-muted: #aaa6b8;
+}
+
+/* Obsidian and electric yellow with hot pink */
+[data-palette="neon"] {
+  --font: "Overused Grotesk";
+  --bg: light-dark(#fffff7, #0c0e09);
+  --surface: light-dark(#fbfc86, #191c14);
+  --ink: light-dark(#0c0e09, #fdfee4);
+  --muted: light-dark(#5f624c, #999c85);
+  --line: light-dark(#efefbd, #262a1e);
+  --field: light-dark(#c9ca88, #3e4232);
+  --check: light-dark(#5f624c, #575b47);
+  --accent: #ff2070;
+  --on-accent: #0c0e09;
+  --partner: #fcff1a;
+  --on-partner: #0c0e09;
+  --p3: light-dark(#2463d1, #7aacff);
+  --danger: light-dark(#b81414, #ff8562);
+  --brand: #0c0e09;
+  --on-brand: #fcff1a;
+  --high: #2a2e22;
+  --high-muted: #b0b39c;
+}
+
+/* Steel grey and near-black with purple */
+[data-palette="amethyst"] {
+  --font: Haskoy;
+  --bg: light-dark(#ebebeb, #141414);
+  --surface: light-dark(#dedede, #1f1f1f);
+  --ink: light-dark(#141414, #e2e2e2);
+  --muted: light-dark(#595959, #989898);
+  --line: light-dark(#d8d8d8, #2a2a2a);
+  --field: light-dark(#b4b4b4, #424242);
+  --check: light-dark(#6a6a6a, #5a5a5a);
+  --accent: light-dark(#7e49b3, #8f58c7);
+  --on-accent: #ffffff;
+  --partner: #c9a7ee;
+  --on-partner: #141414;
+  --p3: light-dark(#3458b8, #8fb0ff);
+  --danger: light-dark(#b0222a, #ff8080);
+  --brand: #141414;
+  --on-brand: #c79bf0;
+  --high: #2e2e2e;
+  --high-muted: #b0b0b0;
+}
+
+/* Ivory and ash with antique brass */
+[data-palette="brass"] {
+  --font: "Instrument Sans";
+  --bg: light-dark(#fffeec, #222222);
+  --surface: light-dark(#f6f4d8, #2e2e2b);
+  --ink: light-dark(#222222, #fffeec);
+  --muted: light-dark(#66645a, #a5a394);
+  --line: light-dark(#edebce, #383834);
+  --field: light-dark(#cfcca9, #4e4d46);
+  --check: light-dark(#66645a, #69675d);
+  --accent: #cac426;
+  --on-accent: #222222;
+  --partner: #86aea6;
+  --on-partner: #222222;
+  --p3: light-dark(#3767ad, #8db4e8);
+  --danger: light-dark(#b5352a, #ff917e);
+  --brand: #222222;
+  --on-brand: #cac426;
+  --high: #3e3e39;
+  --high-muted: #b9b7a8;
+}
+
+/* Aqua silk and deep lagoon with teal */
+[data-palette="lagoon"] {
+  --font: "Uncut Sans";
+  --bg: light-dark(#effdfa, #0f2a2a);
+  --surface: light-dark(#d9faf4, #173737);
+  --ink: light-dark(#0f2a2a, #e6fbf7);
+  --muted: light-dark(#4c6765, #8fb0ac);
+  --line: light-dark(#cdeee7, #1f4343);
+  --field: light-dark(#9fcac2, #355959);
+  --check: light-dark(#4c6765, #4c7572);
+  --accent: #00bfa6;
+  --on-accent: #0f2a2a;
+  --partner: #8ec1ff;
+  --on-partner: #0f2a2a;
+  --p3: light-dark(#2768b8, #8ec1ff);
+  --danger: light-dark(#bf2f38, #ff938e);
+  --brand: #0f2a2a;
+  --on-brand: #00bfa6;
+  --high: #244949;
+  --high-muted: #a8c5c1;
+}
+
+/* Pearl and navy with coral and teal */
+[data-palette="coral"] {
+  --font: "Inclusive Sans";
+  --bg: light-dark(#f0f4f8, #0b1f3a);
+  --surface: light-dark(#e1e8f0, #142c4b);
+  --ink: light-dark(#0b1f3a, #f0f4f8);
+  --muted: light-dark(#526077, #8fa1b9);
+  --line: light-dark(#dae2eb, #1d3656);
+  --field: light-dark(#b5c2d1, #344b6c);
+  --check: light-dark(#526077, #4d6788);
+  --accent: #ff6b5b;
+  --on-accent: #0b1f3a;
+  --partner: #0fa3b1;
+  --on-partner: #0b1f3a;
+  --p3: light-dark(#0a6f7a, #3fc6d3);
+  --danger: light-dark(#b01030, #ff95a5);
+  --brand: #0b1f3a;
+  --on-brand: #ff6b5b;
+  --high: #213b60;
+  --high-muted: #a8b8cc;
+}

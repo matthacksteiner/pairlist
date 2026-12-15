@@ -106,7 +106,7 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 		chip("due", R.drawable.ic_calendar, calendar, if (task.due.isEmpty()) calendar else shortDate(task.due, today), task.due.isNotEmpty(),
 			if (task.due.isNotEmpty() && task.due < today.toString()) Tokens.danger else Color.Unspecified)
 		chip("priority", R.drawable.ic_flag, priority, if (task.priority < 4) "P${task.priority}" else priority, task.priority < 4,
-			when (task.priority) { 1 -> Tokens.danger; 2 -> Tokens.p2; 3 -> Tokens.partner; else -> Color.Unspecified })
+			when (task.priority) { 1 -> Tokens.danger; 2 -> Tokens.p2; 3 -> Tokens.p3; else -> Color.Unspecified })
 		chip("alarm", R.drawable.ic_alarm_clock, reminder, if (alarm == null) reminder else if (date == task.due) "$time" else shortDate(date, today) + " $time", alarm != null)
 		if (task.done == 0) chip("repeat", R.drawable.ic_repeat, repeat, if (task.repeat.isEmpty()) repeat else
 			repeatText(task.copy(interval = task.interval.coerceAtLeast(1), due = due)), task.repeat.isNotEmpty())

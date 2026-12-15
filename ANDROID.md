@@ -52,7 +52,7 @@ Android may suspend delivery in Doze, on restricted networks, after force-stop o
 
 Use the dev package and a disposable test account for acceptance checks.
 
-- Register, restart, sign out and back in. Check invalid credentials, server validation, language and theme changes.
+- Register, restart, sign out and back in. Check invalid credentials, server validation, language, appearance and theme changes. Widgets take the colors of the theme.
 - Check the bottom bar (Today, Inbox, Search, Browse) in every tab, that it hides while the keyboard is open, and that views opened from Browse show a back arrow (system back returns to Browse). The round plus opens the quick-add sheet; closing it with text asks before discarding. Drag a task and one with subtasks within and across sections: the row lifts, a slot follows, headers highlight, drop glides in.
 - Open each list with data and empty. Create a task with quick input, add a subtask, assign it, change sections, reorder siblings and complete a recurring task. Check the next date.
 - Add a comment. Cancel each file picker, upload and download a 5 MiB file and check rejection above that size. The app uses the system document picker without broad storage access.

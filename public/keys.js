@@ -74,7 +74,7 @@ export const groups = [
       ],
       ["notices", "o n", "Benachrichtigungen", "Notifications"],
       ["account", "o u|o s", "Konto und Einstellungen", "Account and settings"],
-      ["theme", "o t", "Darstellung", "Appearance"],
+      ["theme", "o t", "Design", "Theme"],
     ],
   ],
   [

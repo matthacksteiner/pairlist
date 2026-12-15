@@ -203,6 +203,7 @@ private val labels = mapOf(
 	"Mo Tu We Th Fr Sa Su" to R.string.mo_tu_we_th_fr_sa_su,
 	"No activity yet" to R.string.no_activity_yet,
 	"Appearance" to R.string.appearance,
+	"Theme" to R.string.theme,
 	"System" to R.string.system,
 	"Light" to R.string.light,
 	"Dark" to R.string.dark,

@@ -7,24 +7,28 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Palette, spacing and transition curve from public/style.css.
+// Spacing and transition curve from public/style.css. The colors come from the chosen theme, see Themes.kt.
 internal val LocalDark = staticCompositionLocalOf { false }
+internal val LocalTheme = staticCompositionLocalOf { themes.first() }
 
 object Tokens {
-	val bg @Composable get() = if (LocalDark.current) Color(0xff121726) else Color.White
-	val surface @Composable get() = if (LocalDark.current) Color(0xff1c2235) else Color(0xfff4f5f7)
-	val ink @Composable get() = if (LocalDark.current) Color(0xfff4f5f8) else Color(0xff121726)
-	val muted @Composable get() = if (LocalDark.current) Color(0xff8c93a8) else Color(0xff676c7a)
-	val line @Composable get() = if (LocalDark.current) Color(0xff232a3d) else Color(0xffeeeef0)
-	val danger @Composable get() = if (LocalDark.current) Color(0xffff7a7a) else Color(0xffcf3338)
-	val check @Composable get() = if (LocalDark.current) Color(0xff4b5470) else muted
-	val field @Composable get() = if (LocalDark.current) Color(0xff39415a) else Color(0xffcfd2d9)
-	val accent = Color(0xfffff46b)
-	val onAccent = Color(0xff121726)
-	val partner = Color(0xff5f8cf2)
-	// The brand mark: navy with a yellow glyph in light, yellow with a navy glyph in dark.
-	val brand @Composable get() = if (LocalDark.current) accent else onAccent
-	val onBrand @Composable get() = if (LocalDark.current) onAccent else accent
+	private val palette @Composable get() = if (LocalDark.current) LocalTheme.current.dark else LocalTheme.current.light
+	val bg @Composable get() = palette.bg
+	val surface @Composable get() = palette.surface
+	val ink @Composable get() = palette.ink
+	val muted @Composable get() = palette.muted
+	val line @Composable get() = palette.line
+	val danger @Composable get() = palette.danger
+	val check @Composable get() = palette.check
+	val field @Composable get() = palette.field
+	val accent @Composable get() = palette.accent
+	val onAccent @Composable get() = palette.onAccent
+	val partner @Composable get() = palette.partner
+	val onPartner @Composable get() = palette.onPartner
+	val p3 @Composable get() = palette.p3
+	// The send button: dark with a bright glyph in light, the accent color in dark.
+	val brand @Composable get() = if (LocalDark.current) accent else LocalTheme.current.brand
+	val onBrand @Composable get() = if (LocalDark.current) onAccent else LocalTheme.current.onBrand
 	val p2 = Color(0xfff5a524)
 	val ease = CubicBezierEasing(.2f, .8f, .2f, 1f)
 	const val fast = 150

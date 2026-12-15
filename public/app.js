@@ -8,7 +8,7 @@ import {
   filters,
   historyList,
   appearance,
-  setTheme,
+  themePicker,
   installDrag,
   isDragging,
   discussion,
@@ -18,20 +18,6 @@ import { offlineApi, offlineStatus, resolveOffline } from "./offline.js";
 import { transition, nameRows, todayProgress } from "./motion.js";
 if ("serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js").catch(() => {});
-function applyTheme() {
-  const mode = localStorage.getItem("appearance") || "system";
-  document.documentElement.dataset.theme =
-    mode === "system"
-      ? matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light"
-      : mode;
-}
-applyTheme();
-matchMedia("(prefers-color-scheme: dark)").addEventListener(
-  "change",
-  applyTheme,
-);
 import { reconcilePush } from "./push.js";
 import { parseTask } from "./input.js";
 import {
@@ -52,8 +38,8 @@ const language = () =>
   (lang === "en" ? "selected" : "") +
   ">English</option></select></label>";
 document.addEventListener("change", (e) => {
-  if (e.target.id === "theme") {
-    setTheme(e.target.value);
+  if (e.target.id === "appearance" || e.target.name === "palette") {
+    localStorage.setItem(e.target.id || e.target.name, e.target.value);
     applyTheme();
   }
   if (e.target.dataset.filter) {
@@ -90,7 +76,7 @@ const icon = (name) => '<i data-lucide="' + name + '"></i>';
 const btn = (a, label, i = "", c = "") =>
   `<button type="button" class="${c}" data-a="${a}" aria-label="${label.replace(/<[^>]*>/g, "").replaceAll('"', "&quot;")}">${i ? icon(i) : ""}${label}</button>`;
 const brand =
-  '<strong class="brand"><img src="/icon.svg" alt="">Pairlist</strong>';
+  '<strong class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12"/><path d="M9 25l6 6 12-15M21 25l6 6 12-15"/></svg>Pairlist</strong>';
 // The brand mark as one big check, used on sign-in and in empty views.
 const seal = `<svg class="seal" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24"/><path d="M14 24.5l7 7 13-15"/></svg>`;
 const tick =
@@ -740,6 +726,7 @@ function account() {
   dialog(
     esc(state.me.name),
     language() +
+      themePicker() +
       appearance() +
       (native?.live
         ? '<label class="literal"><input id="live" type="checkbox" ' +
@@ -2646,7 +2633,7 @@ const commands = {
   account,
   theme() {
     account();
-    $("#theme").focus();
+    $(".themes :checked")?.focus();
   },
 
   add: () => task(),

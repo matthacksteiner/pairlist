@@ -105,6 +105,7 @@ object Repo {
 
 	suspend fun setLanguage(value: String) = setting { it[languageKey] = value }
 	suspend fun setAppearance(value: String) = setting { it[appearanceKey] = value }
+	suspend fun setTheme(value: String) = setting { it[themeKey] = value }
 	// Turning Live off always sticks; turning it on is dropped when the session ended since the caller started.
 	suspend fun setLive(value: Boolean) {
 		val expected = generation

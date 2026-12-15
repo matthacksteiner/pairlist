@@ -40,9 +40,9 @@ class MainActivity : AppCompatActivity() {
 	private val model: PairModel by viewModels()
 
 	override fun onCreate(savedInstanceState: Bundle?) {
-		// The stored appearance is read before the first frame, so window, bars and content agree from the start.
-		val stored = runBlocking { preferences.data.first().settings().appearance }
-		AppCompatDelegate.setDefaultNightMode(nightMode(stored))
+		// The stored appearance and theme are read before the first frame, so window, bars and content agree from the start.
+		val stored = runBlocking { preferences.data.first().settings() }
+		AppCompatDelegate.setDefaultNightMode(nightMode(stored.appearance))
 		super.onCreate(savedInstanceState)
 		enableEdgeToEdge()
 		// A recreated activity must not replay the widget tap that first started it.
@@ -57,9 +57,9 @@ class MainActivity : AppCompatActivity() {
 }
 
 @Composable
-private fun PairApp(storedAppearance: String, model: PairModel = viewModel()) {
+private fun PairApp(stored: Settings, model: PairModel = viewModel()) {
 	val prefs by Repo.settings.collectAsStateWithLifecycle()
-	val appearance = if (model.ready) prefs.appearance else storedAppearance
+	val look = if (model.ready) prefs else stored
 	val status by Repo.status.collectAsStateWithLifecycle()
 	val snapshot by Repo.state.collectAsStateWithLifecycle()
 	val owner = LocalLifecycleOwner.current
@@ -80,7 +80,7 @@ private fun PairApp(storedAppearance: String, model: PairModel = viewModel()) {
 			if (status.signedIn) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { model.watch() }
 		}
 	}
-	PairTheme(appearance) {
+	PairTheme(look.appearance, look.theme) {
 		Surface(Modifier.fillMaxSize()) {
 			val data = snapshot
 			// The signed-in screens place themselves, so the bottom bar can reach the screen's edge.
