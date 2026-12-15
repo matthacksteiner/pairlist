@@ -7,7 +7,8 @@ Self-hosted tasks for two. Node 24, SQLite, plain browser JavaScript and a nativ
 - **Offline mode** with automatic re-sync, a UUID-keyed write queue and conflict detection.
 - **Instant Android push** via a foreground "Live" service, native alarms and two home-screen widgets (a task list and an add button).
 - **Comments and file attachments** on shared tasks (up to 5 MiB, stored in SQLite).
-- **Calendar view**, **filters and favourites**, **dark mode**, **drag-to-reorder**, and an **activity history**.
+- **Calendar view**, **filters**, **favourite projects**, **dark mode**, **drag-to-reorder**, and an **activity history**.
+- A **project menu** behind the three dots next to each project (or a right click in the browser): add a project above or below, edit, favourite, share, copy the link (browser only), show its activity, delete.
 - Recurring tasks anchored to the original day across DST; German and English quick-input parsing.
 - **Todoist's keyboard shortcuts** in the browser: press `?` for the overview, or open it from the account menu. They act on the focused task, otherwise on the one under the mouse. `Z` undoes the last steps, except deleting.
 - Web push for browsers; a two-person permission model (shared projects, private inbox).

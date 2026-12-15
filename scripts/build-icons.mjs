@@ -13,7 +13,7 @@ const names = `
   server list-plus x trash-2 key-round user-plus log-out check grip-vertical
   calendar repeat user align-left message-circle paperclip flag alarm-clock
   ellipsis arrow-left arrow-up tag gallery-vertical
-  keyboard chevron-down arrow-down-up
+  keyboard chevron-down arrow-down-up arrow-down pencil star-off link
 `.trim().split(/\s+/);
 const exportsList = names.map(name =>
   name.split("-").map(part => part[0].toUpperCase() + part.slice(1)).join("")

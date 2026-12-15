@@ -374,7 +374,6 @@ async function api(b, key, res, ip) {
   }
   if (
     [
-      "favorite",
       "order",
       "details",
       "comment",
@@ -387,7 +386,9 @@ async function api(b, key, res, ip) {
     return service.handle(me, b);
   const projects = () =>
     all(
-      "SELECT p.*,a.name creator,b.name guest FROM projects p JOIN users a ON owner=a.id LEFT JOIN users b ON partner=b.id WHERE owner=? OR partner=?",
+      "SELECT p.*,a.name creator,b.name guest,EXISTS(SELECT 1 FROM projectFavorites f WHERE f.p=p.id AND f.u=?) favorite FROM projects p JOIN users a ON owner=a.id LEFT JOIN users b ON partner=b.id LEFT JOIN projectPositions o ON o.p=p.id AND o.u=? WHERE owner=? OR partner=? ORDER BY o.pos IS NULL,o.pos,p.id",
+      u,
+      u,
       u,
       u,
     );
@@ -519,9 +520,38 @@ async function api(b, key, res, ip) {
       run("DELETE FROM sections WHERE p=? AND name=?", b.p, name);
     } else run("INSERT OR IGNORE INTO sections VALUES(?,?)", b.p, name);
   } else if (a === "project") {
-    if (!b.id)
-      run("INSERT INTO projects(name,owner) VALUES(?,?)", str(b.name), u);
-    else {
+    if (!b.id) {
+      const ids = projects().map((x) => x.id),
+        next = b.above ?? b.below;
+      if (next !== undefined) project(next);
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const { lastInsertRowid } = run(
+          "INSERT INTO projects(name,owner) VALUES(?,?)",
+          str(b.name),
+          u,
+        );
+        // The order is personal. Projects without a position come last.
+        if (next !== undefined) {
+          const at = ids.indexOf(next) + (b.above ? 0 : 1);
+          ids
+            .toSpliced(at, 0, lastInsertRowid)
+            .forEach((id, pos) =>
+              run(
+                "INSERT OR REPLACE INTO projectPositions VALUES(?,?,?)",
+                u,
+                id,
+                pos,
+              ),
+            );
+        }
+        db.exec("COMMIT");
+      } catch (e) {
+        db.exec("ROLLBACK");
+        throw e;
+      }
+      service.notify(u);
+    } else {
       const p = project(b.id);
       check(p.owner === u, "Owner only", 403);
       const guest = b.guest
@@ -545,14 +575,28 @@ async function api(b, key, res, ip) {
         guest?.id || 0,
       );
     }
+  } else if (a === "projectActivity") {
+    return all(
+      "SELECT * FROM history WHERE p=? ORDER BY id DESC LIMIT 150",
+      project(b.id).id,
+    );
+  } else if (a === "favoriteProject") {
+    // Personal, so the partner of a shared project is not affected.
+    const p = project(b.id);
+    if (b.enabled)
+      run("INSERT OR IGNORE INTO projectFavorites VALUES(?,?)", u, p.id);
+    else run("DELETE FROM projectFavorites WHERE u=? AND p=?", u, p.id);
+    service.notify(u);
   } else if (a === "deleteProject") {
-    check(project(b.id).owner === u, "Owner only", 403);
+    const p = project(b.id);
+    check(p.owner === u, "Owner only", 403);
     check(
       !one("SELECT id FROM tasks WHERE p=?", b.id),
       "Move or delete all tasks first, including completed tasks",
     );
     run("DELETE FROM sections WHERE p=?", b.id);
     run("DELETE FROM projects WHERE id=?", b.id);
+    service.notify(u, p.partner);
   } else {
     check(["save", "delete", "toggle"].includes(a));
     if (b.op !== undefined) {
@@ -751,12 +795,6 @@ async function api(b, key, res, ip) {
           );
         if (t && t.p !== b.p) {
           run("DELETE FROM positions WHERE task=?", t.id);
-          run(
-            "DELETE FROM favorites WHERE task=? AND u NOT IN(?,?)",
-            t.id,
-            p?.owner ?? u,
-            p?.partner ?? u,
-          );
           const old = one("SELECT owner,partner FROM projects WHERE id=?", t.p);
           service.notify(old?.owner, old?.partner);
         }
@@ -795,6 +833,7 @@ const files = {
   "/icons.1.2.0.js": ["public/icons.min.js", "text/javascript"],
   "/icons.1.3.0.js": ["public/icons.min.js", "text/javascript"],
   "/icons.1.5.0.js": ["public/icons.min.js", "text/javascript"],
+  "/icons.1.6.0.js": ["public/icons.min.js", "text/javascript"],
   "/icons-license.txt": ["public/icons-license.txt", "text/plain"],
 };
 const server = createServer(async (req, res) => {

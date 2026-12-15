@@ -173,9 +173,46 @@ test("collaboration API with two accounts", async (t) => {
     },
   );
 
-  await t.test("favorites and ordering stay personal", async () => {
-    await owner("favorite", { id: shared.id, enabled: true });
-    await owner("favorite", { id: shared.id, enabled: true });
+  await t.test("favorite projects stay personal", async () => {
+    const view = async (account) => (await account("state")).projects[0];
+    await owner("favoriteProject", { id: projectId, enabled: true });
+    await owner("favoriteProject", { id: projectId, enabled: true });
+    assert.equal((await view(owner)).favorite, 1);
+    assert.equal((await view(partner)).favorite, 0);
+    await owner("favoriteProject", { id: projectId, enabled: false });
+    assert.equal((await view(owner)).favorite, 0);
+    await owner("favoriteProject", { id: projectId + 99, enabled: true }, 403);
+  });
+
+  await t.test("new projects can go above or below another one", async () => {
+    const names = async (account) =>
+      (await account("state")).projects.map((x) => x.name);
+    const { cursor } = await owner("wait");
+    await owner("project", { name: "Last" });
+    // Other devices of the account are waiting for this.
+    assert.notEqual((await owner("wait")).cursor, cursor);
+    await owner("project", { name: "First", above: projectId });
+    await owner("project", { name: "Second", below: projectId });
+    assert.deepEqual(await names(owner), ["First", name, "Second", "Last"]);
+    assert.deepEqual(await names(partner), [name]);
+    const own = (await owner("state")).projects.find((x) => x.name === "First");
+    await partner("project", { name: "Nope", above: own.id }, 403);
+    assert.deepEqual(await names(partner), [name]);
+    // Leave only the shared project for the tests below.
+    const before = (await owner("wait")).cursor;
+    for (const x of (await owner("state")).projects)
+      if (x.id !== projectId) await owner("deleteProject", { id: x.id });
+    assert.notEqual((await owner("wait")).cursor, before);
+  });
+
+  await t.test("project activity covers one visible project", async () => {
+    const history = await partner("projectActivity", { id: projectId });
+    assert.ok(history.length);
+    assert.ok(history.every((h) => h.p === projectId));
+    await partner("projectActivity", { id: projectId + 99 }, 403);
+  });
+
+  await t.test("ordering stays personal", async () => {
     await owner("order", { ids: [assigned.id, shared.id] });
     await partner("order", { ids: [shared.id, assigned.id] });
     await owner("order", { ids: [shared.id, shared.id] }, 400);
@@ -183,20 +220,11 @@ test("collaboration API with two accounts", async (t) => {
     const view = async (account) => {
       const { tasks } = await account("state");
       return [shared.id, assigned.id].map((id) => {
-        const { starred, pos } = tasks.find((task) => task.id === id);
-        return { starred, pos };
+        return tasks.find((task) => task.id === id).pos;
       });
     };
-    assert.deepEqual(await view(owner), [
-      { starred: 1, pos: 1 },
-      { starred: 0, pos: 0 },
-    ]);
-    assert.deepEqual(await view(partner), [
-      { starred: 0, pos: 0 },
-      { starred: 0, pos: 1 },
-    ]);
-    await owner("favorite", { id: shared.id, enabled: false });
-    assert.equal((await view(owner))[0].starred, 0);
+    assert.deepEqual(await view(owner), [1, 0]);
+    assert.deepEqual(await view(partner), [0, 1]);
   });
 
   await t.test(
@@ -282,7 +310,7 @@ test("collaboration API with two accounts", async (t) => {
         { id: shared.id, body: "After revocation" },
         403,
       );
-      await partner("favorite", { id: shared.id, enabled: true }, 403);
+      await partner("favoriteProject", { id: projectId, enabled: true }, 403);
       await partner("order", { ids: [shared.id] }, 403);
       await partner(
         "save",

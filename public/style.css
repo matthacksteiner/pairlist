@@ -46,7 +46,7 @@
   --scrim: #000000a6;
 }
 /* A shadow does not show on navy: dialogs are one step lighter than the page */
-[data-theme="dark"] dialog {
+[data-theme="dark"] :is(dialog, #menu) {
   --bg: #1c2235;
   --surface: #2b334b;
   --muted: #a3aabd;
@@ -208,6 +208,71 @@ aside .active:hover {
 aside .active small {
   color: inherit;
 }
+aside .active + .dots {
+  color: var(--on-accent);
+}
+/* A project and its menu button share the row */
+.project {
+  position: relative;
+  display: grid;
+}
+.project > :first-child {
+  padding-right: 2.75rem;
+}
+.dots {
+  position: absolute;
+  inset: 0 0.25rem 0 auto;
+  justify-content: center;
+  width: 2.25rem;
+  padding: 0;
+  color: var(--muted);
+}
+.dots:is(:hover, [aria-expanded="true"]) {
+  background: transparent;
+}
+:not(.active) + .dots:is(:hover, [aria-expanded="true"]) {
+  color: var(--ink);
+}
+.dots svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+#menu {
+  position: fixed;
+  inset: var(--y, 0) auto auto var(--x, 0);
+  width: max-content;
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100dvh - 1rem);
+  margin: 0;
+  padding: 0.375rem;
+  overflow-y: auto;
+  border: 0.0625rem solid var(--line);
+  border-radius: 1rem;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 1rem 2.5rem -0.75rem #12172640;
+}
+#menu button {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.375rem 1rem 0.375rem 0.625rem;
+  border-radius: 0.6875rem;
+}
+#menu button:is(:hover, :focus) {
+  background: var(--surface);
+}
+#menu button:focus-visible {
+  outline-offset: -0.125rem;
+}
+#menu svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+#menu hr {
+  margin: 0.375rem -0.375rem;
+  border: 0;
+  border-top: 0.0625rem solid var(--line);
+}
 aside header,
 .browse header {
   margin: 1.25rem 0 0.25rem;
@@ -322,6 +387,15 @@ h2 {
 .view-top [data-a="editProject"] {
   background: var(--surface);
   font-weight: 600;
+}
+.favorite {
+  color: var(--muted);
+}
+.favorite[aria-pressed="true"] {
+  color: var(--p2);
+}
+.favorite[aria-pressed="true"] svg {
+  fill: currentColor;
 }
 .mobile {
   display: none;

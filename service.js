@@ -5,7 +5,8 @@ export function setup({ db, run, one, all, check, str }) {
   db.exec(`
  CREATE TABLE IF NOT EXISTS recoveries(u INTEGER PRIMARY KEY,digest TEXT,expires INTEGER);
  CREATE TABLE IF NOT EXISTS operations(u INTEGER,op TEXT,result TEXT,created INTEGER,PRIMARY KEY(u,op));
- CREATE TABLE IF NOT EXISTS favorites(u INTEGER,task INTEGER REFERENCES tasks(id) ON DELETE CASCADE,PRIMARY KEY(u,task));
+ CREATE TABLE IF NOT EXISTS projectFavorites(u INTEGER,p INTEGER REFERENCES projects(id) ON DELETE CASCADE,PRIMARY KEY(u,p));
+ CREATE TABLE IF NOT EXISTS projectPositions(u INTEGER,p INTEGER REFERENCES projects(id) ON DELETE CASCADE,pos INTEGER,PRIMARY KEY(u,p));
  CREATE TABLE IF NOT EXISTS positions(u INTEGER,task INTEGER REFERENCES tasks(id) ON DELETE CASCADE,pos INTEGER,PRIMARY KEY(u,task));
  CREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY AUTOINCREMENT,task INTEGER REFERENCES tasks(id) ON DELETE CASCADE,u INTEGER,body TEXT,created INTEGER);
  CREATE TABLE IF NOT EXISTS attachments(id INTEGER PRIMARY KEY AUTOINCREMENT,task INTEGER REFERENCES tasks(id) ON DELETE CASCADE,u INTEGER,name TEXT,data BLOB,created INTEGER);
@@ -48,13 +49,11 @@ export function setup({ db, run, one, all, check, str }) {
     "((t.p=0 AND t.u=?) OR t.p IN (SELECT id FROM projects WHERE owner=? OR partner=?))";
   function tasks(u) {
     return all(
-      `SELECT t.*,f.task IS NOT NULL AS starred,r.pos,
+      `SELECT t.*,r.pos,
  (SELECT count(*) FROM comments WHERE task=t.id) commentCount,
  (SELECT count(*) FROM attachments WHERE task=t.id) fileCount
- FROM tasks t LEFT JOIN favorites f ON f.task=t.id AND f.u=?
- LEFT JOIN positions r ON r.task=t.id AND r.u=?
+ FROM tasks t LEFT JOIN positions r ON r.task=t.id AND r.u=?
  WHERE ${visible} ORDER BY t.id DESC`,
-      u,
       u,
       u,
       u,
@@ -136,12 +135,6 @@ export function setup({ db, run, one, all, check, str }) {
       return {};
     }
     const t = get(b.id);
-    if (a === "favorite") {
-      if (b.enabled)
-        run("INSERT OR IGNORE INTO favorites VALUES(?,?)", u, t.id);
-      else run("DELETE FROM favorites WHERE u=? AND task=?", u, t.id);
-      return {};
-    }
     if (a === "details") {
       return {
         comments: all(
