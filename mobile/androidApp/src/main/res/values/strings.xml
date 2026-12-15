@@ -172,6 +172,7 @@
 	<string name="mo_tu_we_th_fr_sa_su">Mo Tu We Th Fr Sa Su</string>
 	<string name="no_activity_yet">No activity yet</string>
 	<string name="appearance">Appearance</string>
+	<string name="theme">Theme</string>
 	<string name="system">System</string>
 	<string name="light">Light</string>
 	<string name="dark">Dark</string>

@@ -129,7 +129,7 @@
   color: var(--p2);
 }
 .menu [role="group"] .weekend {
-  color: var(--partner);
+  color: var(--p3);
 }
 .menu [role="group"] .next {
   color: var(--next);

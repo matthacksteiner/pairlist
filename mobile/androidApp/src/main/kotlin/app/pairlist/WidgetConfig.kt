@@ -44,7 +44,7 @@ class WidgetConfig : AppCompatActivity() {
 		setContent {
 			val settings by Repo.settings.collectAsStateWithLifecycle()
 			val state by Repo.state.collectAsStateWithLifecycle()
-			PairTheme(settings.appearance) {
+			PairTheme(settings.appearance, settings.theme) {
 				Surface(Modifier.fillMaxSize()) {
 					if (!ready) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
 					else Choices(widgetChoices(state), state?.projects.orEmpty()) { view ->

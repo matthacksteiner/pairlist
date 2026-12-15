@@ -189,16 +189,45 @@ export function historyList(state) {
     "<p>" + tr("Noch keine Aktivitäten", "No activity yet") + "</p>"
   );
 }
-export function setTheme(mode) {
-  document.documentElement.dataset.theme = mode;
-  localStorage.setItem("appearance", mode);
+// The ids match the data-palette rules in themes.css.
+const themes = [
+  ["lemon", "Lemon"],
+  ["lime", "Lime"],
+  ["neon", "Neon"],
+  ["amethyst", "Amethyst"],
+  ["brass", "Brass"],
+  ["lagoon", "Lagoon"],
+  ["coral", "Coral"],
+];
+export function themePicker() {
+  const current = document.documentElement.dataset.palette;
+  return (
+    '<fieldset class="themes"><legend>' +
+    tr("Design", "Theme") +
+    "</legend>" +
+    themes
+      .map(
+        ([id, name]) =>
+          '<label data-palette="' +
+          id +
+          '"><input type="radio" name="palette" value="' +
+          id +
+          '" ' +
+          (current === id ? "checked" : "") +
+          '><span aria-hidden="true">Aa</span>' +
+          name +
+          "</label>",
+      )
+      .join("") +
+    "</fieldset>"
+  );
 }
 export function appearance() {
   const mode = localStorage.getItem("appearance") || "system";
   return (
     "<label>" +
     tr("Darstellung", "Appearance") +
-    '<select id="theme">' +
+    '<select id="appearance">' +
     [
       ["system", tr("System", "System")],
       ["light", tr("Hell", "Light")],

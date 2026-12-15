@@ -824,7 +824,21 @@ const files = {
   "/extras.js": ["public/extras.js", "text/javascript"],
   "/motion.js": ["public/motion.js", "text/javascript"],
   "/fonts/outfit.5.3.1.woff2": ["public/fonts/outfit.woff2", "font/woff2"],
+  "/fonts/geist.1.8.woff2": ["public/fonts/geist.woff2", "font/woff2"],
+  "/fonts/overused.0.6.woff2": ["public/fonts/overused.woff2", "font/woff2"],
+  "/fonts/haskoy.2.1.woff2": ["public/fonts/haskoy.woff2", "font/woff2"],
+  "/fonts/instrument.1.0.woff2": [
+    "public/fonts/instrument.woff2",
+    "font/woff2",
+  ],
+  "/fonts/uncut.1.304.woff2": ["public/fonts/uncut.woff2", "font/woff2"],
+  "/fonts/inclusive.2.004.woff2": [
+    "public/fonts/inclusive.woff2",
+    "font/woff2",
+  ],
   "/fonts/OFL.txt": ["public/fonts/OFL.txt", "text/plain"],
+  "/theme.js": ["public/theme.js", "text/javascript"],
+  "/themes.css": ["public/themes.css", "text/css"],
   "/extras.css": ["public/extras.css", "text/css"],
   "/compose.css": ["public/compose.css", "text/css"],
   "/keys.css": ["public/keys.css", "text/css"],
@@ -858,10 +872,7 @@ const server = createServer(async (req, res) => {
   );
   try {
     if (req.method === "GET" && Object.hasOwn(files, req.url)) {
-      if (
-        req.url.startsWith("/icons.") ||
-        req.url === "/fonts/outfit.5.3.1.woff2"
-      )
+      if (req.url.startsWith("/icons.") || req.url.endsWith(".woff2"))
         res.setHeader("Cache-Control", "public,max-age=31536000,immutable");
       const [file, type] = files[req.url];
       res.setHeader("Content-Type", type + "; charset=utf-8");

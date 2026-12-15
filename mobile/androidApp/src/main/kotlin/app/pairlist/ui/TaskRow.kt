@@ -40,7 +40,7 @@ import java.time.format.*
 internal fun Avatar(name: String, me: Boolean) {
 	Box(Modifier.size(Tokens.s28).background(if (me) Tokens.accent else Tokens.partner, CircleShape),
 		contentAlignment = Alignment.Center) {
-		Text(name.take(1).uppercase(), color = Tokens.onAccent, style = MaterialTheme.typography.labelLarge)
+		Text(name.take(1).uppercase(), color = if (me) Tokens.onAccent else Tokens.onPartner, style = MaterialTheme.typography.labelLarge)
 	}
 }
 
@@ -48,7 +48,7 @@ internal fun Avatar(name: String, me: Boolean) {
 internal fun priorityColor(priority: Int) = when (priority) {
 	1 -> Tokens.danger
 	2 -> Tokens.p2
-	3 -> Tokens.partner
+	3 -> Tokens.p3
 	else -> Tokens.check
 }
 

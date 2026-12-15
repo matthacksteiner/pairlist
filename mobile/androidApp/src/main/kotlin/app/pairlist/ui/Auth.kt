@@ -102,5 +102,5 @@ private fun Credentials(action: String) {
 		"reset" -> R.string.reset_password
 		else -> R.string.sign_in
 	}
-	YellowButton(stringResource(submitLabel), !busy && (action == "login" || code.isNotBlank())) { submit() }
+	AccentButton(stringResource(submitLabel), !busy && (action == "login" || code.isNotBlank())) { submit() }
 }

@@ -18,7 +18,7 @@ import kotlinx.serialization.json.*
 @Composable
 internal fun Empty(view: View) {
 	Column(Modifier.fillMaxWidth().padding(Tokens.s48), horizontalAlignment = Alignment.CenterHorizontally) {
-		Image(painterResource(R.drawable.ic_logo), null)
+		Logo(Tokens.s48)
 		Text(stringResource(when (view) {
 			View.Search -> R.string.no_matching_tasks
 			View.Completed -> R.string.no_completed_tasks_yet

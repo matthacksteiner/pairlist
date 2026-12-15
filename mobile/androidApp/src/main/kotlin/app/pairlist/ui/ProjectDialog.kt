@@ -67,7 +67,7 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 				TextButton({ confirm = "delete" }, enabled = !busy) { Text(stringResource(R.string.text_delete), color = Tokens.danger) }
 			}
 			if (error.isNotEmpty()) Text(error, color = Tokens.danger)
-			if (owner) YellowButton(stringResource(R.string.save), !busy && name.isNotBlank()) {
+			if (owner) AccentButton(stringResource(R.string.save), !busy && name.isNotBlank()) {
 				if (project != null && guest.trim() != project.guest.orEmpty()) confirm = "share" else save()
 			}
 			TextButton(close) { Text(stringResource(R.string.close)) }

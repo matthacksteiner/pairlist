@@ -3,6 +3,17 @@ Outfit variable font, latin subset, from @fontsource-variable/outfit 5.3.1
 
 Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
 
+Geist, Overused Grotesk, Hasköy, Instrument Sans, Uncut Sans and Inclusive Sans
+are variable fonts found through https://uncut.wtf, cut down to Latin characters
+and the weight axis.
+
+Copyright 2026 The Geist Project Authors (https://github.com/vercel/geist-font)
+Copyright (c) 2023-2026, Bao Nguyen/RandomMaerks (https://github.com/RandomMaerks/Overused-Grotesk)
+Copyright 2021 The Haskoy Project Authors (https://github.com/ertekinno/haskoy)
+Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)
+Copyright (c) 2022 Kasper Nordkvist (https://github.com/kaspernordkvist/uncut_sans). "Uncut Sans" is trademark of Kasper Nordkvist.
+Copyright 2022 The Inclusive Sans Project Authors (https://github.com/LivKing/Inclusive-Sans)
+
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 https://scripts.sil.org/OFL

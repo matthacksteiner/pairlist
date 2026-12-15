@@ -10,9 +10,10 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 
 @Composable
-fun PairTheme(appearance: String, content: @Composable () -> Unit) {
+fun PairTheme(appearance: String, id: String, content: @Composable () -> Unit) {
 	val dark = when (appearance) {
 		"light" -> false
 		"dark" -> true
@@ -27,7 +28,8 @@ fun PairTheme(appearance: String, content: @Composable () -> Unit) {
 			isAppearanceLightNavigationBars = !dark
 		}
 	}
-	CompositionLocalProvider(LocalDark provides dark) {
+	val theme = theme(id)
+	CompositionLocalProvider(LocalDark provides dark, LocalTheme provides theme) {
 		val base = if (dark) darkColorScheme() else lightColorScheme()
 		val colors = with(Tokens) {
 			base.copy(
@@ -40,6 +42,6 @@ fun PairTheme(appearance: String, content: @Composable () -> Unit) {
 				error = danger, outline = field, outlineVariant = line,
 			)
 		}
-		MaterialTheme(colorScheme = colors, typography = pairType, content = content)
+		MaterialTheme(colorScheme = colors, typography = remember(theme) { pairType(theme.font) }, content = content)
 	}
 }

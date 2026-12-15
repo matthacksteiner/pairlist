@@ -172,6 +172,7 @@
 	<string name="mo_tu_we_th_fr_sa_su">Mo Di Mi Do Fr Sa So</string>
 	<string name="no_activity_yet">Noch keine Aktivitäten</string>
 	<string name="appearance">Darstellung</string>
+	<string name="theme">Design</string>
 	<string name="system">System</string>
 	<string name="light">Hell</string>
 	<string name="dark">Dunkel</string>

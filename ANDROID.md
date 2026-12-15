@@ -52,7 +52,7 @@ Android may suspend delivery in Doze, on restricted networks, after force-stop o
 
 Use the dev package and a disposable test account for acceptance checks.
 
-- Register, restart, sign out and back in. Check invalid credentials, server validation, language and theme changes.
+- Register, restart, sign out and back in. Check invalid credentials, server validation, language, appearance and theme changes. Widgets take the colors of the theme.
 - Check the bottom bar (Today, Inbox, Search, Browse) in every tab, that it hides while the keyboard is open, and that views opened from Browse show a back arrow (system back returns to Browse). The round plus opens the quick-add sheet; closing it with text asks before discarding. Drag a task and one with subtasks within and across sections: the row lifts, a slot follows, headers highlight, drop glides in.
 - Open each list with data and empty. Create a task with quick input, add a subtask, assign it, change sections, reorder siblings and complete a recurring task. Check the next date.
 - Tap a task: the sheet slides in over the list. Change date, priority, assignee and reminder, go back with the system's back, and open the three dots: edit, duplicate (with subtasks), move, complete a recurring task once or forever, copy link and name, delete.

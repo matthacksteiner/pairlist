@@ -1,68 +1,44 @@
-@font-face {
-  font-family: Outfit;
-  src: url("/fonts/outfit.5.3.1.woff2") format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
-}
 * {
   box-sizing: border-box;
 }
-/* Light is the default; applyTheme() in app.js sets data-theme on <html>. */
+/* Colors and fonts come from themes.css. theme.js sets data-theme (light or
+   dark) and data-palette on <html>; without it the system decides. */
 :root {
-  color-scheme: light;
-  --bg: #ffffff;
-  --surface: #f4f5f7;
-  --ink: #121726;
-  --muted: #676c7a;
-  --line: #eeeef0;
-  --accent: #fff46b;
-  --on-accent: #121726;
-  --partner: #5f8cf2;
-  --danger: #cf3338;
+  color-scheme: light dark;
   --p2: #f5a524;
-  --check: var(--muted);
-  --hover: #f4f5f7;
-  --field: #cfd2d9;
-  --scrim: #12172659;
+  --hover: var(--surface);
+  --scrim: light-dark(#12172659, #000000a6);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Resolved here, so dialogs can build on the colors of the page */
+  --placeholder: var(--muted);
+  --raised: var(--surface);
+  --raised-line: var(--field);
+  --raised-field: var(--check);
   font:
-    0.9375rem Outfit,
+    0.9375rem var(--font),
     system-ui,
     sans-serif;
   color: var(--ink);
   background: var(--bg);
 }
+:root[data-theme="light"] {
+  color-scheme: light;
+}
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #121726;
-  --surface: #1c2235;
-  --ink: #f4f5f8;
-  --muted: #8c93a8;
-  --line: #232a3d;
-  --danger: #ff7a7a;
-  --check: #4b5470;
-  --hover: #1c2235;
-  --field: #39415a;
-  --scrim: #000000a6;
 }
-/* A shadow does not show on navy: dialogs are one step lighter than the page */
+/* A shadow does not show on a dark page: dialogs and menus are one
+   step lighter */
 [data-theme="dark"] :is(dialog, .menu) {
-  --bg: #1c2235;
-  --surface: #2b334b;
-  --muted: #a3aabd;
-  --line: #39415a;
-  --hover: #2b334b;
-  --field: #4b5470;
+  --bg: var(--raised);
+  --surface: var(--high);
+  --hover: var(--high);
+  --muted: var(--high-muted);
+  --line: var(--raised-line);
+  --field: var(--raised-field);
 }
 [data-theme="dark"] ::placeholder {
-  color: #8c93a8;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    color-scheme: dark;
-    --bg: #121726;
-    --ink: #f4f5f8;
-  }
+  color: var(--placeholder);
 }
 body {
   margin: 0;
@@ -148,19 +124,29 @@ svg {
   outline-offset: 2px;
 }
 
-/* Brand: navy square with two yellow checks, wordmark in Outfit 800 */
+/* Brand: dark square with two bright checks in the colors of the theme */
 .brand {
   font-size: 1.35rem;
   font-weight: 800;
   letter-spacing: -0.03em;
   gap: 0.6rem;
 }
-.brand img {
+.brand svg {
   width: 2rem;
   height: 2rem;
 }
+.brand rect {
+  fill: var(--brand);
+}
+.brand path {
+  fill: none;
+  stroke: var(--on-brand);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
-/* Sidebar: plain list, the active view is a yellow pill */
+/* Sidebar: plain list, the active view is an accent pill */
 aside {
   position: fixed;
   inset: 0 auto 0 0;
@@ -395,7 +381,7 @@ h2 {
   margin-top: 1.5rem;
 }
 
-/* Avatars: me in yellow, the partner in blue */
+/* Avatars: me in the accent color, the partner in the second one */
 .avatars {
   display: flex;
 }
@@ -418,7 +404,7 @@ h2 {
 }
 .avatar.partner {
   background: var(--partner);
-  color: var(--on-accent);
+  color: var(--on-partner);
 }
 .avatar.small {
   width: 1.4rem;
@@ -472,7 +458,7 @@ h2 {
   color: var(--muted);
 }
 
-/* The round check: instant yellow fill, pop, tick drawn in */
+/* The round check: instant accent fill, pop, tick drawn in */
 .check {
   display: grid;
   place-items: center;
@@ -561,7 +547,7 @@ em.late {
   --priority: var(--p2);
 }
 .pr3 {
-  --priority: var(--partner);
+  --priority: var(--p3);
 }
 .pr4 {
   --priority: var(--muted);
@@ -609,7 +595,7 @@ main > .add {
   border-left: 1px solid var(--line);
 }
 
-/* Empty state: one big yellow check */
+/* Empty state: one big check in the accent color */
 .empty {
   display: grid;
   justify-items: center;
@@ -955,7 +941,6 @@ main > article {
     background: var(--accent);
     color: var(--on-accent);
   }
-  /* Brand mark colours: navy with a yellow plus, swapped in dark */
   .fab {
     position: fixed;
     right: max(1rem, env(safe-area-inset-right));

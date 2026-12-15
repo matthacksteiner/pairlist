@@ -29,6 +29,7 @@ import app.pairlist.R
 import app.pairlist.Repo
 import app.pairlist.shared.normalizeServer
 import app.pairlist.setLiveService
+import app.pairlist.updateWidgetTheme
 import app.pairlist.shared.State
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -117,6 +118,12 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 		val system = tr("System", "System")
 		EditChoice(tr("Sprache", "Language"), settings.language, listOf("" to system, "de" to "Deutsch", "en" to "English")) {
 			perform { changeLanguage(it) }
+		}
+		ThemePicker(settings.theme) {
+			perform {
+				Repo.setTheme(it)
+				updateWidgetTheme(context)
+			}
 		}
 		EditChoice(tr("Darstellung", "Appearance"), settings.appearance,
 			listOf("system" to system, "light" to tr("Hell", "Light"), "dark" to tr("Dunkel", "Dark"))) {

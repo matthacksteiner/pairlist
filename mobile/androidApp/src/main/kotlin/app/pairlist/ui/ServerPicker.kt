@@ -26,14 +26,14 @@ internal fun Welcome(title: String, content: @Composable ColumnScope.() -> Unit)
 			}
 		}
 		Spacer(Modifier.height(Tokens.s24))
-		Image(painterResource(R.drawable.ic_logo), null, Modifier.size(Tokens.s56))
+		Logo(Tokens.s56)
 		Text(title, style = MaterialTheme.typography.headlineMedium)
 		content()
 	}
 }
 
 @Composable
-internal fun YellowButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun AccentButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
 	Button(onClick, Modifier.fillMaxWidth().heightIn(min = Tokens.s50), enabled,
 		colors = ButtonDefaults.buttonColors(containerColor = Tokens.accent, contentColor = Tokens.onAccent)) {
 		Text(label, style = MaterialTheme.typography.titleMedium)
@@ -51,7 +51,7 @@ fun ServerPicker() {
 			label = { Text(stringResource(R.string.server_address)) }, placeholder = { Text("https://") },
 			isError = invalid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
 		if (invalid) Text(stringResource(R.string.error_invalid_server), color = Tokens.danger)
-		YellowButton(stringResource(R.string.text_continue)) {
+		AccentButton(stringResource(R.string.text_continue)) {
 			val server = normalizeServer(input)
 			if (server == null) invalid = true
 			else scope.launch { runCatching { Repo.changeServer(server) }.onFailure { invalid = true } }
