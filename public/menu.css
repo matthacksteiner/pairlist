@@ -1,4 +1,4 @@
-/* The menu of a task: the button in the row, the menu and its submenu. */
+/* The menu of a task or a project and its submenu, and the button in a task. */
 .row .dots {
   order: 4;
   align-self: center;
@@ -37,12 +37,7 @@
   color: var(--ink);
   box-shadow: 0 1rem 2.5rem -0.75rem #12172666;
 }
-/* One step lighter than the page, like the dialogs */
 [data-theme="dark"] .menu {
-  --bg: #1c2235;
-  --muted: #a3aabd;
-  --line: #39415a;
-  --hover: #2b334b;
   --today: #4fb96a;
   --next: #a98bff;
 }

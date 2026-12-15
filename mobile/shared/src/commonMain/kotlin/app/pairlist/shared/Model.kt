@@ -29,6 +29,7 @@ data class Project(
 	val importNotes: String? = null,
 	val creator: String = "",
 	val guest: String? = null,
+	val favorite: Int = 0,
 )
 
 @Serializable
@@ -56,7 +57,6 @@ data class Task(
 	val parent: Long = 0,
 	val section: String = "",
 	val labels: String = "",
-	val starred: Int = 0,
 	val pos: Int? = null,
 	val commentCount: Int = 0,
 	val fileCount: Int = 0,

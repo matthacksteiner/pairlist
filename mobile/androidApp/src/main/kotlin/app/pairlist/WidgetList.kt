@@ -4,7 +4,7 @@ import app.pairlist.shared.*
 import kotlinx.datetime.LocalDate
 
 // Lists a widget can show, in sidebar order.
-private val fixed = listOf("inbox" to View.Inbox, "today" to View.Today, "upcoming" to View.Upcoming, "favorites" to View.Favorites)
+private val fixed = listOf("inbox" to View.Inbox, "today" to View.Today, "upcoming" to View.Upcoming)
 
 fun widgetKey(view: View): String =
 	if (view is View.ProjectView) "project:${view.id}" else fixed.first { it.second == view }.first

@@ -21,6 +21,7 @@ class ModelTest {
 		assertEquals("bob", project.guest)
 		assertEquals(state.me.id, project.partner)
 		assertNull(project.todoistKey)
+		assertEquals(1, project.favorite)
 
 		val weekly = state.tasks.single { it.title == "Water plants" }
 		assertEquals("weekly", weekly.repeat)
@@ -30,7 +31,6 @@ class ModelTest {
 		assertNull(weekly.pos)
 
 		val milk = state.tasks.single { it.title == "Buy milk" }
-		assertEquals(1, milk.starred)
 		assertEquals(1, milk.commentCount)
 		assertEquals(1, milk.fileCount)
 		assertEquals("Kitchen", milk.section)

@@ -1,4 +1,4 @@
-// The popup menu of a task. app.js says what is in it, this file draws it,
+// The popup menu of a task or a project. app.js says what is in it, this file draws it,
 // places it and handles keys, pointer and focus.
 //
 // `groups` are separated by lines. An entry is either an item
@@ -93,7 +93,12 @@ export function openMenu(label, groups, from, at) {
       { offsetWidth: w, offsetHeight: h } = menu;
     // Too tall for above and below: beside the button, which stays visible.
     if (bottom + 4 + h <= innerHeight - edge || top - 4 - h >= edge)
-      place(menu, [right - w, left + w], [bottom + 4, top - 4]);
+      place(
+        menu,
+        // To the left of the dots' right edge, in the sidebar to the right.
+        [right - w >= edge ? right - w : left, left + w],
+        [bottom + 4, top - 4],
+      );
     else place(menu, [left - 4 - w, left - 4], [top, bottom]);
   }
   button.ariaExpanded = "true";

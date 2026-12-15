@@ -202,6 +202,7 @@ function resetAccount() {
     prefs[key] = key === "date" ? day(new Date()) : "";
   pushWarning = "";
   if (modal.open) modal.close();
+  closeMenu();
   modal.replaceChildren();
   if (native?.invalidate) native.invalidate();
   else {
@@ -270,7 +271,6 @@ const local = (d) => new Date(d - d.getTimezoneOffset() * 60000).toISOString();
 const today = () => local(new Date()).slice(0, 10);
 const title = (p) => state.projects.find((x) => x.id === p)?.name || L("Inbox");
 // Sidebar views in Todoist's order: search first, then the task views, reports last.
-// Favorites gets its own group below, like Todoist's favorites.
 const tabs = {
   Search: "search",
   Inbox: "inbox",
@@ -290,7 +290,6 @@ function matches(t, v) {
       .includes(query.toLowerCase());
   if (t.done) return false;
   if (v === "Calendar") return t.due === prefs.date;
-  if (v === "Favorites") return !!t.starred;
   if (v === "Filters") return filterTask(t, state.me.id, today());
   if (v === "Today") return t.due && t.due <= today();
   if (v === "Upcoming") return t.due >= today();
@@ -309,6 +308,100 @@ const nav = (v, label, i, extra = "") =>
     i,
     v === view ? "active" : "",
   );
+// Favorite projects come first in a group of their own and stay in the full list.
+function projectNav() {
+  const links = (projects) =>
+    `<nav>${projects
+      .map(
+        (x) =>
+          `<div class="project">${nav(x.id, x.name, "hash", x.partner ? icon("users") : "")}<button type="button" class="only dots" data-a="projectMenu:${x.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${tr("Optionen für", "Options for")} ${esc(x.name)}">${icon("ellipsis")}</button></div>`,
+      )
+      .join("")}</nav>`;
+  const favorites = state.projects.filter((x) => x.favorite);
+  return `${favorites.length ? `<header>${tr("Favoriten", "Favorites")}</header>` + links(favorites) : ""}
+ <header>${L("Projects")}${btn("new", L("New"), "plus", "only")}</header>
+ ${links(state.projects)}`;
+}
+// The menu of a project opens from its three dots or with a right click.
+function projectMenu(p, button, point) {
+  const own = p.owner === state.me.id,
+    add = (spot) => () => project({}, { [spot]: p.id });
+  const groups = [
+    [
+      [
+        tr("Projekt oben hinzufügen", "Add project above"),
+        "arrow-up",
+        add("above"),
+      ],
+      [
+        tr("Projekt unten hinzufügen", "Add project below"),
+        "arrow-down",
+        add("below"),
+      ],
+    ],
+    [
+      own && [tr("Bearbeiten", "Edit"), "pencil", () => editProject(p, "name")],
+      p.favorite
+        ? [
+            tr("Aus Favoriten entfernen", "Remove from favorites"),
+            "star-off",
+            () => act("favorite:" + p.id),
+          ]
+        : [
+            tr("Zu Favoriten hinzufügen", "Add to favorites"),
+            "star",
+            () => act("favorite:" + p.id),
+          ],
+    ],
+    [own && [L("Share"), "user-plus", () => editProject(p, "guest")]],
+    [
+      [
+        tr("Link zum Projekt kopieren", "Copy link to project"),
+        "link",
+        () => copyHash("project-" + p.id),
+      ],
+      [
+        tr("Verlauf anzeigen", "Show activity"),
+        "history",
+        () => projectActivity(p),
+      ],
+    ],
+    [
+      own && [
+        L("Delete"),
+        "trash-2",
+        () => act("removeProject:" + p.id),
+        "danger",
+      ],
+    ],
+  ]
+    .map((group) =>
+      group.filter(Boolean).map(([name, i, run, danger]) => ({
+        name,
+        icon: icon(i),
+        run,
+        danger,
+      })),
+    )
+    .filter((group) => group.length);
+  openMenu(p.name, groups, button, point);
+}
+document.addEventListener("contextmenu", (e) => {
+  const row = e.target.closest(".project"),
+    dots = row?.querySelector(".dots"),
+    p = dots && projectOf(dots);
+  if (!p) return;
+  e.preventDefault();
+  projectMenu(p, dots, { x: e.clientX, y: e.clientY });
+});
+const projectOf = (dots) =>
+  state.projects.find((x) => "projectMenu:" + x.id === dots.dataset.a);
+async function projectActivity(p) {
+  const history = await api("projectActivity", { id: p.id });
+  // Never replace a dialog opened while waiting.
+  if (modal.open) return;
+  dialog(esc(p.name), historyList({ ...state, history }));
+}
 // Phones show these four in the bottom bar. Every other view belongs to
 // "Browse": it keeps that item active and gets a back arrow.
 const barViews = {
@@ -333,18 +426,10 @@ function tabBar() {
 function browse() {
   const unread = state.notices.length;
   return `<div class="browse"><div class="browse-top"><button type="button" class="browse-account" data-a="account" aria-label="${esc(state.me.name)}">${avatar(state.me.name, "me")}<strong>${esc(state.me.name)}</strong></button>${btn("notices", L("Notifications") + (unread ? " · " + unread : ""), "bell", "only bell" + (unread ? " unread" : ""))}</div>
- <nav>${[
-   "Upcoming",
-   "Calendar",
-   "Filters",
-   "Favorites",
-   "Completed",
-   "Activity",
- ]
-   .map((v) => nav(v, label(L(v)), v === "Favorites" ? "star" : tabs[v]))
+ <nav>${["Upcoming", "Calendar", "Filters", "Completed", "Activity"]
+   .map((v) => nav(v, label(L(v)), tabs[v]))
    .join("")}</nav>
- <header>${L("Projects")}${btn("new", L("New"), "plus", "only")}</header>
- <nav>${state.projects.map((x) => nav(x.id, x.name, "hash", x.partner ? icon("users") : "")).join("")}</nav></div>`;
+ ${projectNav()}</div>`;
 }
 // Redrawing drops the focus. Returns a function that puts it back: on the
 // same control, or on the row that moved up into its place.
@@ -356,8 +441,11 @@ function holdFocus() {
   if (!root.contains(el) || !el.matches(".grip, :focus-visible"))
     return () => {};
   const at = rows().indexOf(row),
-    part = [".grip", ".check", ".favorite", ".dots"].find((x) => el.matches(x)),
-    action = el.dataset.a;
+    part = [".grip", ".check", ".dots"].find((x) => el.matches(x)),
+    action = el.dataset.a,
+    // A favorite project has two links. Stay on the one in use.
+    twins = () => [...document.querySelectorAll(`[data-a="${action}"]`)],
+    twin = action ? twins().indexOf(el) : 0;
   return () => {
     if (root.contains(document.activeElement)) return;
     const same = row && $(`article [data-task="${row.dataset.task}"]`),
@@ -367,7 +455,7 @@ function holdFocus() {
           ? rows()
               .at(Math.min(at, rows().length - 1))
               ?.querySelector(".body")
-          : action && $(`[data-a="${action}"]`));
+          : action && (twins()[twin] || twins().at(-1)));
     next?.focus({ preventScroll: true });
   };
 }
@@ -401,12 +489,10 @@ function render() {
  <nav>${Object.entries(tabs)
    .map(([v, i]) => nav(v, label(L(v)), i))
    .join("")}</nav>
- <nav>${nav("Favorites", label(L("Favorites")), "star")}</nav>
- <header>${L("Projects")}${btn("new", L("New"), "plus", "only")}</header>
- <nav>${state.projects.map((x) => nav(x.id, x.name, "hash", x.partner ? icon("users") : "")).join("")}</nav>
+ ${projectNav()}
  ${btn("account", esc(state.me.name), "circle-user-round", "account")}</aside>
  <main><header class="view-head"><div class="view-top">${view in barViews ? "" : btn("go:Browse", L("Back"), "arrow-left", "only mobile")}<h1>${esc(p ? p.name : label(L(view)))}</h1>
- ${people}${p?.owner === state.me.id ? btn("editProject", p.partner ? L("Manage") : L("Share"), "users") : ""}</div><p class="view-meta"></p><button type="button" class="sorted" data-a="unsort" hidden></button><div class="progress" hidden><i></i></div></header>
+ ${people}${p ? `<button type="button" class="only favorite" data-a="favorite:${p.id}" aria-pressed="${!!p.favorite}" aria-label="${tr("Favorit", "Favorite")}" title="${p.favorite ? tr("Aus Favoriten entfernen", "Remove from favorites") : tr("Zu Favoriten hinzufügen", "Add to favorites")}">${icon("star")}</button>` : ""}${p?.owner === state.me.id ? btn("editProject", p.partner ? L("Manage") : L("Share"), "users") : ""}</div><p class="view-meta"></p><button type="button" class="sorted" data-a="unsort" hidden></button><div class="progress" hidden><i></i></div></header>
  ${view === "Search" ? '<input id="query" placeholder="' + L("Search tasks, notes and projects") + '"  type="search" value="' + esc(query) + '">' : ""}
  <button id="sync-status" data-a="sync" hidden></button>
  ${view === "Calendar" ? calendar(state.tasks, today()) : view === "Filters" ? filters(state) : ""}
@@ -714,7 +800,8 @@ function dialog(title, html, save, extra = "") {
     }
   };
 }
-function project(p = {}) {
+// `spot` puts a new project { above: id } or { below: id } another one.
+function project(p = {}, spot = {}) {
   dialog(
     p.id ? L("Project settings") : L("New project"),
     `<label>${L("Project name")}<input name="name" required maxlength="100" value="${esc(p.name)}" autofocus></label>
@@ -722,8 +809,8 @@ function project(p = {}) {
  ${p.id ? "<label>" + L("Share with") + '<input name="guest" placeholder="' + L("Partner’s username") + '"  value="' + esc(p.guest) + '"></label><small>' + L("They can edit all tasks. Clear the username to revoke access.") + "</small>" : ""}`,
     async (data) => {
       if (
-        data.guest !== p.guest &&
         p.id &&
+        data.guest !== (p.guest ?? "") &&
         !confirm(
           data.guest
             ? L("Share all project tasks with ") + data.guest + "?"
@@ -731,7 +818,7 @@ function project(p = {}) {
         )
       )
         throw Error("No changes made");
-      await api("project", { id: p.id, ...data });
+      await api("project", { id: p.id, ...data, ...spot });
     },
     p.id ? btn("removeProject:" + p.id, L("Delete"), "trash-2", "danger") : "",
   );
@@ -872,9 +959,17 @@ async function act(action, button) {
       break;
     }
     case "favorite":
-      if (id < 0 || offlineStatus().offline)
-        return message(tr("Bitte zuerst synchronisieren", "Sync first"));
-      await api("favorite", { id, enabled: !t.starred });
+      if (offlineStatus().offline)
+        return message(
+          tr(
+            "Für diese Aktion brauchst du eine Verbindung.",
+            "This action requires a connection.",
+          ),
+        );
+      await api("favoriteProject", {
+        id,
+        enabled: !state.projects.find((x) => x.id === id).favorite,
+      });
       await refresh();
       break;
     case "month": {
@@ -914,6 +1009,9 @@ async function act(action, button) {
       break;
     case "menu":
       taskMenu(t, button.closest(".row"));
+      break;
+    case "projectMenu":
+      projectMenu(projectOf(button), button);
       break;
     case "notices":
       dialog(
@@ -1101,8 +1199,8 @@ setInterval(() => {
     polling ||
     toggling.size ||
     isDragging() ||
-    menuOpen() ||
-    carry
+    carry ||
+    menuOpen()
   )
     return;
   polling = true;
@@ -1220,7 +1318,6 @@ function renderRows(items) {
         })
       : "";
     return `<section data-task="${t.id}" class="row pr${t.priority} ${t.done ? "done" : toggling.has(t.id) ? "ticked" : ""} ${carry?.id === t.id ? "carried" : ""}">${movable() && t.id > 0 ? '<button class="grip" aria-label="' + tr("Verschieben", "Reorder") + '">' + icon("grip-vertical") + "</button>" : ""}<button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}">${tick}</button>
- ${btn("favorite:" + t.id, tr("Favorit", "Favorite"), "star", "only favorite " + (t.starred ? "starred" : ""))}
  <button type="button" class="dots" data-a="menu:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${tr("Weitere Aktionen", "More actions")}: ${esc(t.title)}">${icon("ellipsis")}</button>
  ${children.length ? `<button type="button" class="fold" data-a="fold:${t.id}" aria-expanded="${!folded.has(t.id)}" aria-label="${tr("Unteraufgaben", "Subtasks")}">${children.length}${icon("chevron-down")}</button>` : ""}
  <button class="body" data-a="task:${t.id}"><span>${esc(t.title)}</span><small>
@@ -1962,12 +2059,16 @@ function step(by) {
     bar = active.closest("aside, .bulk"),
     all = [
       ...(bar
-        ? bar.querySelectorAll("button")
+        ? bar.querySelectorAll("button:not(.dots)")
         : document.querySelectorAll(
-            "article .row .body, article .event:enabled, article .browse button",
+            "article .row .body, article .event:enabled, article .browse button:not(.dots)",
           )),
     ],
-    at = all.indexOf(active.closest(".row")?.querySelector(".body") || active);
+    at = all.indexOf(
+      active.closest(".row")?.querySelector(".body") ||
+        active.closest(".project")?.querySelector("button") ||
+        active,
+    );
   const next =
     at < 0
       ? all.find((el) => +el.closest(".row")?.dataset.task === cursor) || all[0]
@@ -2345,8 +2446,8 @@ async function move(tasks, p, section) {
     assigned: people.includes(old.assigned) ? old.assigned : 0,
   }));
 }
-// Copies tasks with their open subtasks. Comments, files and the star stay
-// with the original.
+// Copies tasks with their open subtasks. Comments and files stay with
+// the original.
 async function duplicate(tasks) {
   const roots = topmost(tasks),
     made = [],
@@ -2595,6 +2696,9 @@ function copyLink(t = byId(focusedRow()?.dataset.task)) {
       ? "project-" + view
       : view.toLowerCase();
   if (t?.id < 0) return offlineHint();
+  return copyHash(hash);
+}
+function copyHash(hash) {
   return copyText(
     location.origin + location.pathname + "#" + hash,
     tr("Link kopiert", "Link copied"),
@@ -2606,9 +2710,7 @@ function openLink() {
   history.replaceState(null, "", location.pathname);
   const [, kind, id] = /^(task|project)-(\d+)$/.exec(hash) || [];
   if (kind === "task") return act("task:" + id);
-  const name = Object.keys({ ...tabs, Favorites: 1 }).find(
-    (v) => v.toLowerCase() === hash,
-  );
+  const name = Object.keys(tabs).find((v) => v.toLowerCase() === hash);
   if (kind ? state.projects.some((p) => p.id === +id) : name)
     return go(kind ? +id : name);
   message(L(kind ? "Project unavailable" : "Invalid request"));
@@ -2784,6 +2886,9 @@ function sortBy(key) {
 function manageProject(field) {
   const p = state.projects.find((x) => x.id === view);
   if (p.owner !== state.me.id) return message(L("Owner only"));
+  editProject(p, field);
+}
+function editProject(p, field) {
   project(p);
   modal.querySelector("[name=" + field + "]").focus();
 }

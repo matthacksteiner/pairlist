@@ -16,7 +16,6 @@ import app.pairlist.R
 import app.pairlist.shared.*
 import app.pairlist.shared.State
 import kotlinx.coroutines.*
-import kotlinx.serialization.json.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.*
@@ -47,7 +46,6 @@ internal val tabs = listOf(
 	Triple(View.Upcoming, R.string.upcoming, R.drawable.ic_calendar_days),
 	Triple(View.Calendar, R.string.calendar, R.drawable.ic_calendar_range),
 	Triple(View.Filters, R.string.filters, R.drawable.ic_sliders_horizontal),
-	Triple(View.Favorites, R.string.favorites, R.drawable.ic_star),
 	Triple(View.Completed, R.string.completed, R.drawable.ic_circle_check),
 	Triple(View.Activity, R.string.activity, R.drawable.ic_history),
 )
@@ -59,7 +57,7 @@ internal fun Glyph(id: Int, label: String?, click: () -> Unit) {
 }
 
 @Composable
-fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (Long) -> Unit,
+fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String) -> Unit,
 	account: () -> Unit, host: SnackbarHostState, message: (String) -> Unit) {
 	val status by Repo.status.collectAsStateWithLifecycle()
 	val view = model.view
@@ -69,6 +67,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (Long) -
 	val tab = view == View.Today || view == View.Inbox || view == View.Search
 	BackHandler(!tab && view != View.Browse) { model.view = View.Browse }
 	val manual = p != null || view == View.Inbox
+	val run = actionRunner(message)
 	val drag = remember { Drag() }
 	val reorder = reorderer(drag, model, message)
 	// The dragged order shows at once, like the web, until the server answer replaces it.
@@ -127,8 +126,12 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (Long) -
 					Avatar(state.me.name, true)
 					Avatar(if (p.owner == state.me.id) p.guest.orEmpty() else p.creator, false)
 				}
+				if (p != null) IconToggleButton(p.favorite != 0, { on -> run { favorite(p, on) } }) {
+					Icon(painterResource(R.drawable.ic_star), stringResource(R.string.favorite), Modifier.size(Tokens.s22),
+						tint = if (p.favorite != 0) Tokens.p2 else Tokens.muted)
+				}
 				if (p != null && (p.owner == state.me.id || !p.importNotes.isNullOrBlank()))
-					Glyph(R.drawable.ic_users, stringResource(R.string.project_settings)) { project(p.id) }
+					Glyph(R.drawable.ic_users, stringResource(R.string.project_settings)) { project("${p.id}") }
 				if (state.notices.isNotEmpty()) Glyph(R.drawable.ic_bell, stringResource(R.string.notifications)) { notices = true }
 			}
 			Column(Modifier.padding(horizontal = Tokens.s20, vertical = Tokens.s8)) {
@@ -152,7 +155,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (Long) -
 			HorizontalDivider(color = Tokens.line)
 		}
 	}) { padding ->
-		if (view == View.Browse) Browse(model, state, Modifier.padding(padding), account, { notices = true }, project)
+		if (view == View.Browse) Browse(model, state, Modifier.padding(padding), account, { notices = true }, project, open, message)
 		else Box(Modifier.fillMaxSize().padding(padding).clipToBounds()) { key(view) {
 			val list = rememberLazyListState()
 			// A view switch is always the user's own action, so the new list fades in.
