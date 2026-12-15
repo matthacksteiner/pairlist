@@ -160,8 +160,17 @@ aside {
   background: var(--bg);
   border-right: 1px solid var(--line);
 }
-aside .brand {
-  margin: 0 0.75rem 1.5rem;
+aside nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+/* Account and notifications share the top row, like Todoist */
+aside .profile {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
 }
 aside button {
   flex-shrink: 0;
@@ -213,14 +222,24 @@ aside header button {
   stroke-width: 2.4;
 }
 .account {
-  position: sticky;
-  bottom: 0;
-  margin: auto -1rem 0;
-  padding: 1.1rem 1.9rem;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  background: var(--bg);
+  flex: 1;
+  min-width: 0;
+  gap: 0.6rem;
   font-weight: 600;
+}
+.bell {
+  position: relative;
+}
+/* A dot on the bell, the count stays in the label for screen readers */
+.bell.unread::after {
+  content: "";
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--danger);
 }
 
 /* Main column and view header */
