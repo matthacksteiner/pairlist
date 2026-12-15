@@ -75,7 +75,6 @@ private fun Choices(choices: List<View>, projects: List<app.pairlist.shared.Proj
 				project != null -> project.name to if (project.partner == null) R.drawable.ic_hash else R.drawable.ic_users
 				view == View.Inbox -> stringResource(R.string.inbox) to R.drawable.ic_inbox
 				view == View.Upcoming -> stringResource(R.string.upcoming) to R.drawable.ic_calendar_days
-				view == View.Favorites -> stringResource(R.string.favorites) to R.drawable.ic_star
 				else -> stringResource(R.string.today) to R.drawable.ic_calendar_check
 			}
 			Row(

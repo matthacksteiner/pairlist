@@ -61,17 +61,16 @@ class ViewsTest {
 	}
 
 	@Test
-	fun calendarFavoritesCompleted() {
+	fun calendarCompleted() {
 		val s = state(
 			listOf(
 				Task(1, due = "2026-12-20"),
-				Task(2, starred = 1),
-				Task(3, done = 1, starred = 1),
+				Task(2),
+				Task(3, done = 1),
 				Task(4, due = "2026-12-20", done = 1),
 			),
 		)
 		assertEquals(listOf(1L), ids(s, View.Calendar, date = LocalDate(2026, 12, 20)))
-		assertEquals(listOf(2L), ids(s, View.Favorites))
 		assertEquals(listOf(3L, 4L), ids(s, View.Completed))
 		assertEquals(emptyList(), ids(s, View.Activity))
 	}
@@ -174,13 +173,12 @@ class ViewsTest {
 			listOf(
 				Task(1, due = "2026-12-01"),
 				Task(2, due = "2026-12-14", p = 10),
-				Task(3, due = "2026-12-20", starred = 1),
+				Task(3, due = "2026-12-20"),
 				Task(4, done = 1),
 			),
 		)
 		assertEquals(2, count(s, View.Today, today))
 		assertEquals(2, count(s, View.Upcoming, today))
-		assertEquals(1, count(s, View.Favorites, today))
 		assertEquals(1, count(s, View.Completed, today))
 		assertEquals(2, count(s, View.Inbox, today))
 		assertEquals(1, count(s, View.ProjectView(10), today))

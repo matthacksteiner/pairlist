@@ -259,7 +259,7 @@ function snapshot(all, ids) {
       ),
       all("SELECT * FROM tasks WHERE " + scope + " ORDER BY id", params),
       all("SELECT * FROM sections WHERE " + scope + " ORDER BY rowid", params),
-      ...["comments", "attachments", "favorites"].map((table) =>
+      ...["comments", "attachments"].map((table) =>
         all(
           "SELECT rowid FROM " + table + " WHERE " + link + " ORDER BY rowid",
           params,

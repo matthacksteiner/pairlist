@@ -48,12 +48,13 @@ self.addEventListener("pushsubscriptionchange", (event) => {
 });
 
 // Cache only the public shell. /api and downloads must never enter Cache Storage.
-const shellName = "pairlist-shell-v1.6.0";
+const shellName = "pairlist-shell-v1.8.0";
 const shell = new Set([
   "/",
   "/app.js",
   "/input.js",
   "/keys.js",
+  "/menu.js",
   "/todoist.js",
   "/language.js",
   "/offline.js",
@@ -73,7 +74,8 @@ const shell = new Set([
   "/extras.css",
   "/compose.css",
   "/keys.css",
-  "/icons.1.5.0.js",
+  "/menu.css",
+  "/icons.1.7.0.js",
   "/manifest.webmanifest",
   "/icon.svg",
 ]);

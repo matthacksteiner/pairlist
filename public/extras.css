@@ -1,4 +1,4 @@
-/* Reordering, favorites, calendar, filters, activity and comments. */
+/* Reordering, calendar, filters, activity and comments. */
 .row .grip {
   touch-action: none;
   cursor: grab;
@@ -8,18 +8,6 @@
 }
 .grip svg {
   width: 1rem;
-}
-.row .favorite {
-  order: 3;
-  align-self: center;
-  padding: 0.75rem 0.4rem;
-  color: var(--muted);
-}
-.row .favorite.starred {
-  color: var(--p2);
-}
-.starred svg {
-  fill: var(--p2);
 }
 
 /* Drag: the held block lifts, the rest moves aside and a tinted slot shows
@@ -80,8 +68,7 @@
   color: var(--p3);
 }
 @media (hover: hover) and (pointer: fine) {
-  .row:not(:hover, :focus-within, .dragging)
-    :is(.grip, .favorite:not(.starred)) {
+  .row:not(:hover, :focus-within, .dragging) .grip {
     opacity: 0;
   }
 }

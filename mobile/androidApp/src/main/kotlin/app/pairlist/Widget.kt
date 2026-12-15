@@ -109,7 +109,6 @@ private fun ListContent(context: Context, colors: WidgetColors, state: State?, s
 		is View.ProjectView -> state?.projects?.find { it.id == view.id }?.name.orEmpty()
 		View.Inbox -> context.getString(R.string.inbox)
 		View.Upcoming -> context.getString(R.string.upcoming)
-		View.Favorites -> context.getString(R.string.favorites)
 		else -> context.getString(R.string.today)
 	}
 	val key = widgetKey(view)

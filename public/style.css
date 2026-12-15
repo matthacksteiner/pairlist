@@ -27,8 +27,9 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 }
-/* A shadow does not show on a dark page: dialogs are one step lighter */
-[data-theme="dark"] dialog {
+/* A shadow does not show on a dark page: dialogs and menus are one
+   step lighter */
+[data-theme="dark"] :is(dialog, .menu) {
   --bg: var(--raised);
   --surface: var(--high);
   --hover: var(--high);
@@ -193,6 +194,35 @@ aside .active:hover {
 aside .active small {
   color: inherit;
 }
+aside .active + .dots {
+  color: var(--on-accent);
+}
+/* A project and its menu button share the row */
+.project {
+  position: relative;
+  display: grid;
+}
+.project > :first-child {
+  padding-right: 2.75rem;
+}
+.project .dots {
+  position: absolute;
+  inset: 0 0.25rem 0 auto;
+  justify-content: center;
+  width: 2.25rem;
+  padding: 0;
+  color: var(--muted);
+}
+.project .dots:is(:hover, [aria-expanded="true"]) {
+  background: transparent;
+}
+.project :not(.active) + .dots:is(:hover, [aria-expanded="true"]) {
+  color: var(--ink);
+}
+.project .dots svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
 aside header,
 .browse header {
   margin: 1.25rem 0 0.25rem;
@@ -307,6 +337,15 @@ h2 {
 .view-top [data-a="editProject"] {
   background: var(--surface);
   font-weight: 600;
+}
+.favorite {
+  color: var(--muted);
+}
+.favorite[aria-pressed="true"] {
+  color: var(--p2);
+}
+.favorite[aria-pressed="true"] svg {
+  fill: currentColor;
 }
 .mobile {
   display: none;

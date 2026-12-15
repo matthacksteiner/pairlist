@@ -6,6 +6,7 @@ import {
   findCommand,
   groups,
   keyCaps,
+  shortcut,
   startsSequence,
 } from "./public/keys.js";
 import { parseTask } from "./public/input.js";
@@ -42,6 +43,11 @@ test("The same key means different things depending on the context", () => {
     [["G"], ["H"]],
     [["Strg", "["]],
   ]);
+});
+test("The task menu shows the first key of a command", () => {
+  assert.equal(shortcut("edit", "de", true), "⌘ E");
+  assert.equal(shortcut("remove", "de", true), "⌘ ⌫");
+  assert.equal(shortcut("showInProject", "en", false), "⇧ G");
 });
 test("Every shortcut is unique in its context and has an action", () => {
   const app = readFileSync("public/app.js", "utf8");

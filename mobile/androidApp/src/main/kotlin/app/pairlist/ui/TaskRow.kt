@@ -14,7 +14,6 @@ import app.pairlist.R
 import app.pairlist.shared.*
 import app.pairlist.shared.State
 import kotlinx.coroutines.*
-import kotlinx.serialization.json.*
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.drawBehind
@@ -50,8 +49,6 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 	message: (String) -> Unit, sortable: List<Long>, drag: Drag, move: (List<Long>, Long, String?) -> Boolean, ghost: Boolean = false) {
 	val project = state.projects.find { it.id == t.p }
 	val context = LocalContext.current
-	val syncFirst = stringResource(R.string.error_sync_first)
-	val run = actionRunner(message)
 	val pending = t.id in model.toggling
 	val checked = t.done != 0 || pending
 	val color = when (t.priority) {
@@ -122,16 +119,6 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 				if (t.assigned != 0L) {
 					val me = t.assigned == state.me.id
 					Avatar(if (me) state.me.name else if (t.assigned == project?.owner) project.creator else project?.guest.orEmpty(), me)
-				}
-				IconButton({
-					if (t.id <= 0 || Repo.status.value.offline) message(syncFirst)
-					else run {
-						Repo.online("favorite", buildJsonObject { put("id", t.id); put("enabled", t.starred == 0) })
-						Repo.refresh()
-					}
-				}) {
-					Icon(painterResource(R.drawable.ic_star), stringResource(R.string.favorite), Modifier.size(Tokens.s19),
-						tint = if (t.starred == 1) Tokens.p2 else Tokens.field)
 				}
 			}
 			if (!dark) HorizontalDivider(Modifier.graphicsLayer { alpha = if (ghost) 1f - drag.lift else 1f }, color = Tokens.line)

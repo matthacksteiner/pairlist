@@ -7,6 +7,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.*
 import app.pairlist.*
@@ -17,7 +19,9 @@ import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
 @Composable
-internal fun ProjectDialog(project: Project?, close: () -> Unit, select: (Long) -> Unit) {
+internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean, spot: Pair<String, Long>?, select: (Long) -> Unit) {
+	val focus = remember { FocusRequester() }
+	if (share) LaunchedEffect(Unit) { focus.requestFocus() }
 	val scope = rememberCoroutineScope()
 	val context = LocalContext.current
 	var name by rememberSaveable { mutableStateOf(project?.name.orEmpty()) }
@@ -36,6 +40,7 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, select: (Long) 
 				val ids = Repo.state.value?.projects.orEmpty().map { it.id }
 				Repo.online(if (delete) "deleteProject" else "project", buildJsonObject {
 					project?.let { put("id", it.id) }
+					if (project == null) spot?.let { (key, id) -> put(key, id) }
 					if (!delete) { put("name", name.trim()); put("guest", guest.trim()) }
 				})
 				val fresh = Repo.refresh()
@@ -56,7 +61,7 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, select: (Long) 
 				if (notes) Text(project?.importNotes.orEmpty())
 			}
 			if (owner && project != null) {
-				OutlinedTextField(guest, { guest = it.take(32) }, singleLine = true,
+				OutlinedTextField(guest, { guest = it.take(32) }, Modifier.focusRequester(focus), singleLine = true,
 					label = { Text(stringResource(R.string.share_with)) }, placeholder = { Text(stringResource(R.string.partner_s_username)) })
 				Text(stringResource(R.string.they_can_edit_all_tasks_clear_the_username_to_revoke_ac), style = MaterialTheme.typography.bodySmall)
 				TextButton({ confirm = "delete" }, enabled = !busy) { Text(stringResource(R.string.text_delete), color = Tokens.danger) }

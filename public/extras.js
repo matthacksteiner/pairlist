@@ -8,7 +8,6 @@ export const esc = (v) =>
     .replaceAll('"', "&quot;");
 export const names = {
   Calendar: ["Kalender", "Calendar"],
-  Favorites: ["Favoriten", "Favorites"],
   Activity: ["Verlauf", "Activity"],
   Filters: ["Filter", "Filters"],
 };
