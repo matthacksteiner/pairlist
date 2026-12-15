@@ -10,7 +10,6 @@ sealed interface View {
 	data object Today : View
 	data object Upcoming : View
 	data object Calendar : View
-	data object Favorites : View
 	data object Filters : View
 	data object Search : View
 	data object Completed : View
@@ -67,7 +66,6 @@ private fun matches(
 	if (t.done != 0) return false
 	return when (view) {
 		is View.Calendar -> t.due == date
-		is View.Favorites -> t.starred != 0
 		is View.Filters -> filterTask(t, state.me.id, today, filter)
 		is View.Today -> t.due.isNotEmpty() && t.due <= today
 		// JS compares strings, so "" >= today is false: undated tasks drop out.

@@ -14,6 +14,8 @@ class WidgetListTest {
 		val s = state()
 		assertEquals(View.Today, widgetView(null, s))
 		assertEquals(View.Today, widgetView("nonsense", s))
+		// Placed before favorites became projects.
+		assertEquals(View.Today, widgetView("favorites", s))
 		assertEquals(View.Today, widgetView("project:99", s))
 		assertEquals(View.Today, widgetView("project:7", null))
 		assertEquals(View.ProjectView(7), widgetView("project:7", s))
@@ -21,7 +23,7 @@ class WidgetListTest {
 
 	@Test fun keysRoundTrip() {
 		val s = state()
-		for (v in listOf(View.Inbox, View.Today, View.Upcoming, View.Favorites, View.ProjectView(7)))
+		for (v in listOf(View.Inbox, View.Today, View.Upcoming, View.ProjectView(7)))
 			assertEquals(v, widgetView(widgetKey(v), s))
 	}
 
@@ -53,9 +55,9 @@ class WidgetListTest {
 	}
 
 	@Test fun choicesListFixedViewsThenProjects() {
-		assertEquals(listOf(View.Inbox, View.Today, View.Upcoming, View.Favorites), widgetChoices(null))
+		assertEquals(listOf(View.Inbox, View.Today, View.Upcoming), widgetChoices(null))
 		assertEquals(
-			listOf(View.Inbox, View.Today, View.Upcoming, View.Favorites, View.ProjectView(5), View.ProjectView(3)),
+			listOf(View.Inbox, View.Today, View.Upcoming, View.ProjectView(5), View.ProjectView(3)),
 			widgetChoices(state(projects = listOf(5, 3))),
 		)
 	}

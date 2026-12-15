@@ -12,7 +12,7 @@ sealed interface Launch {
 }
 
 private const val scheme = "pairlist://"
-private val fixedKeys = setOf("inbox", "today", "upcoming", "favorites")
+private val fixedKeys = setOf("inbox", "today", "upcoming")
 
 private fun positive(value: String) = value.takeIf { it.all(Char::isDigit) }?.toLongOrNull()?.takeIf { it > 0 }
 
