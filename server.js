@@ -772,6 +772,7 @@ const files = {
   "/": ["public/index.html", "text/html"],
   "/todoist.js": ["public/todoist.js", "text/javascript"],
   "/input.js": ["public/input.js", "text/javascript"],
+  "/keys.js": ["public/keys.js", "text/javascript"],
   "/language.js": ["public/language.js", "text/javascript"],
   "/push.js": ["public/push.js", "text/javascript"],
   "/offline.js": ["public/offline.js", "text/javascript"],
@@ -781,6 +782,7 @@ const files = {
   "/fonts/OFL.txt": ["public/fonts/OFL.txt", "text/plain"],
   "/extras.css": ["public/extras.css", "text/css"],
   "/compose.css": ["public/compose.css", "text/css"],
+  "/keys.css": ["public/keys.css", "text/css"],
   "/app.js": ["public/app.js", "text/javascript"],
   "/manifest.webmanifest": [
     "public/manifest.webmanifest",
@@ -792,6 +794,7 @@ const files = {
   "/icons.1.91.0.js": ["public/icons.min.js", "text/javascript"],
   "/icons.1.2.0.js": ["public/icons.min.js", "text/javascript"],
   "/icons.1.3.0.js": ["public/icons.min.js", "text/javascript"],
+  "/icons.1.5.0.js": ["public/icons.min.js", "text/javascript"],
   "/icons-license.txt": ["public/icons-license.txt", "text/plain"],
 };
 const server = createServer(async (req, res) => {

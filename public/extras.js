@@ -245,10 +245,45 @@ export function planDrop(items, source, target, after) {
   return { ids, section };
 }
 
+// Layout maths for the drag. `blocks` are the list entries sharing the
+// dragged row's parent: { top, bottom, mb } from layout (offset) values, so
+// transforms never feed back. `s` is the dragged block, `j` the block the
+// slot sits in front of (j === s or s + 1 means "unchanged").
+
+// The block under y; gaps between blocks belong to the nearer one.
+export function blockAt(blocks, y) {
+  let found = 0;
+  for (let i = 1; i < blocks.length; i++)
+    if (y >= (blocks[i - 1].bottom + blocks[i].top) / 2) found = i;
+  return found;
+}
+
+// Where the slot goes and how far every other block moves aside.
+export function slotLayout(blocks, s, j) {
+  const { top, bottom, mb } = blocks[s];
+  const size = bottom - top + mb;
+  const shifts = blocks.map((_, i) =>
+    j < s && i >= j && i < s ? size : j > s + 1 && i > s && i < j ? -size : 0,
+  );
+  const prev = blocks[j - 1];
+  const slot =
+    j === s || j === s + 1
+      ? top
+      : !prev
+        ? blocks[0].top
+        : prev.bottom + prev.mb + shifts[j - 1];
+  return { shifts, slot, height: bottom - top };
+}
+
+let dragActive = null;
+// True while a row is held, so polling can leave the list alone.
+export const isDragging = () => dragActive !== null;
+
 export function installDrag(container, items, save) {
   dragCleanup.get(container)?.();
-  dragCleanup.set(container, cancel);
+  dragCleanup.set(container, () => clear());
   const byId = new Map(items.map((task) => [task.id, task]));
+  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   let drag, frame;
 
   const siblingIds = (source) =>
@@ -268,56 +303,142 @@ export function installDrag(container, items, save) {
     save(ids, movedId);
   }
 
-  function markTarget(x, y) {
-    const before = drag.targetRow;
-    const wasAfter = drag.after;
-    drag.targetRow?.classList.remove("drop-before", "drop-after");
-    drag.targetRow = drag.target = null;
-    const hit = document.elementFromPoint(x, y);
-    const row = hit?.closest(".row, header.section");
-    if (!row || !container.contains(row)) return;
-    const header = row.matches("header.section");
-    const target = header
-      ? { p: drag.source.p, section: row.dataset.section }
-      : byId.get(+row.dataset.task);
-    if (!target) return;
-    const bounds = row.getBoundingClientRect();
-    const after = header || y > bounds.top + bounds.height / 2;
-    if (!planDrop(items, drag.source, target, after)) return;
-    drag.targetRow = row;
+  const shift = (block, dy) => {
+    block.el.style.translate = dy ? "0 " + dy + "px" : "";
+    if (block.kids) block.kids.style.translate = block.el.style.translate;
+  };
+
+  // The source follows the pointer; page scroll counts as pointer movement.
+  function follow() {
+    const { blocks, s } = drag;
+    const lift = drag.y - drag.startY + (window.scrollY - drag.scrollY);
+    const low = blocks[0].top - blocks[s].top;
+    const high = blocks.at(-1).bottom - blocks[s].bottom;
+    shift(blocks[s], Math.min(high, Math.max(low, lift)));
+  }
+
+  // Which slot the pointer asks for. "Unchanged" (back over the original
+  // spot) is a valid answer, a spot planDrop refuses keeps the last one.
+  function retarget() {
+    const { blocks, s, area, source } = drag;
+    const y = drag.y - area.getBoundingClientRect().top;
+    const i = blockAt(blocks, y);
+    let j = s,
+      target = null,
+      after = false;
+    if (i !== s) {
+      const block = blocks[i];
+      const header = !block.task;
+      after = header || y > (block.top + block.bottom) / 2;
+      j = i + Number(after);
+      target = header
+        ? { p: source.p, section: block.el.dataset.section }
+        : block.task;
+    }
+    if (j === s + 1) j = s;
+    if (j === s) target = null;
+    else if (!planDrop(items, source, target, after)) return;
+    if (j === drag.j) return;
+    drag.j = j;
     drag.target = target;
     drag.after = after;
-    row.classList.add(after ? "drop-after" : "drop-before");
-    // A tick each time the drop spot moves, like a detent under the finger.
-    if (row !== before || after !== wasAfter) buzz(8);
+    const layout = slotLayout(blocks, s, j);
+    blocks.forEach((block, n) => n !== s && shift(block, layout.shifts[n]));
+    drag.slot.style.translate = "0 " + layout.slot + "px";
+    drag.sectionHeader?.classList.remove("drop-section");
+    drag.sectionHeader = null;
+    if (target && target.section !== source.section)
+      drag.sectionHeader = blocks.find(
+        (block) => !block.task && block.el.dataset.section === target.section,
+      )?.el;
+    drag.sectionHeader?.classList.add("drop-section");
+    // A tick each time the slot moves, like a detent under the finger.
+    buzz(8);
   }
 
   function autoscroll() {
-    if (!drag.row.isConnected) return cancel();
-    const height = document.documentElement.clientHeight;
-    const edge = Math.min(64, height / 4);
-    const distance = Math.min(drag.y, height - drag.y);
+    if (!drag.row.isConnected) return clear();
+    const bar = document.querySelector(".tabbar");
+    const bottom = bar?.offsetHeight
+      ? bar.getBoundingClientRect().top
+      : document.documentElement.clientHeight;
+    const edge = Math.min(64, bottom / 4);
+    const distance = Math.min(drag.y, bottom - drag.y);
     if (distance < edge) {
       const speed = Math.min(20, Math.ceil((edge - distance) / 3));
       const before = window.scrollY;
       window.scrollBy({
-        top: drag.y < height / 2 ? -speed : speed,
+        top: drag.y < bottom / 2 ? -speed : speed,
         behavior: "instant",
       });
-      if (window.scrollY !== before) markTarget(drag.x, drag.y);
+      if (window.scrollY !== before) {
+        follow();
+        retarget();
+      }
     }
     frame = requestAnimationFrame(autoscroll);
   }
 
-  function cancel() {
+  function clear() {
     if (!drag) return;
-    const { handle, pointerId, row, targetRow } = drag;
+    const { row, handle, pointerId, area, slot, blocks, sectionHeader } = drag;
+    // A late cleanup must not end a drag that started in another list since.
+    if (dragActive === drag) dragActive = null;
     drag = null;
     cancelAnimationFrame(frame);
-    row.classList.remove("dragging");
-    targetRow?.classList.remove("drop-before", "drop-after");
-    if (handle.hasPointerCapture(pointerId))
+    document.removeEventListener("keydown", escape);
+    if (handle.hasPointerCapture?.(pointerId))
       handle.releasePointerCapture(pointerId);
+    slot.remove();
+    sectionHeader?.classList.remove("drop-section");
+    for (const block of blocks) {
+      shift(block, 0);
+      for (const el of [block.el, block.kids])
+        el?.classList.remove("lifted", "settling");
+    }
+    area.classList.remove("drag-area");
+    row.classList.remove("dragging");
+  }
+
+  // Glide to `dy`, then run done(). Without motion it happens at once.
+  function settle(dy, done) {
+    const { blocks, s, row } = drag;
+    drag.settling = true;
+    for (const el of [blocks[s].el, blocks[s].kids])
+      el?.classList.add("settling");
+    shift(blocks[s], dy);
+    cancelAnimationFrame(frame);
+    const wait = reduced() ? 0 : 200;
+    setTimeout(() => drag?.row === row && done(), wait);
+  }
+
+  function escape(e) {
+    if (e.key === "Escape" && drag && !drag.settling) {
+      e.preventDefault();
+      back();
+    }
+  }
+  // Cancel: the row glides back to where it came from.
+  function back() {
+    if (!drag || drag.settling) return;
+    drag.slot.style.opacity = 0;
+    const blocks = drag.blocks;
+    blocks.forEach((block, n) => n !== drag.s && shift(block, 0));
+    settle(0, clear);
+  }
+
+  function drop() {
+    const { row, source, target, after, blocks, s, j } = drag;
+    const plan = target && planDrop(items, source, target, after);
+    if (!plan) return back();
+    const layout = slotLayout(blocks, s, j);
+    settle(layout.slot - blocks[s].top, () => {
+      buzz(20);
+      save(plan.ids, source.id, plan.section);
+      // The save redraws the list. If it did not (refused, or the view
+      // changed during the glide), clean up here.
+      setTimeout(() => drag?.row === row && clear(), 300);
+    });
   }
 
   container.onpointerdown = (e) => {
@@ -327,38 +448,73 @@ export function installDrag(container, items, save) {
     const row = handle.closest(".row");
     const source = byId.get(+row.dataset.task);
     if (!source) return;
+    const area = row.parentElement;
+    // Everything that can be a target sits in this one parent. A row and its
+    // subtasks (.children) travel as one block.
+    area.classList.add("drag-area");
+    const blocks = [];
+    for (const el of area.children) {
+      if (el.classList.contains("children")) blocks.at(-1).kids = el;
+      else
+        blocks.push({
+          el,
+          kids: null,
+          task: el.matches(".row") ? byId.get(+el.dataset.task) : null,
+        });
+    }
+    for (const block of blocks) {
+      const last = block.kids || block.el;
+      block.top = block.el.offsetTop;
+      block.bottom = last.offsetTop + last.offsetHeight;
+      block.mb = parseFloat(getComputedStyle(last).marginBottom) || 0;
+    }
+    const s = blocks.findIndex((block) => block.el === row);
+    const slot = document.createElement("div");
+    slot.className = "drag-slot";
+    slot.style.left = row.offsetLeft + "px";
+    slot.style.width = row.offsetWidth + "px";
+    slot.style.height = blocks[s].bottom - blocks[s].top + "px";
+    slot.style.translate = "0 " + blocks[s].top + "px";
+    area.append(slot);
     handle.setPointerCapture(e.pointerId);
     drag = {
       handle,
       row,
       source,
+      area,
+      blocks,
+      s,
+      slot,
+      j: s,
+      target: null,
+      after: false,
       pointerId: e.pointerId,
-      x: e.clientX,
       y: e.clientY,
+      startY: e.clientY,
+      scrollY: window.scrollY,
     };
+    dragActive = drag;
     row.classList.add("dragging");
+    for (const el of [row, blocks[s].kids]) el?.classList.add("lifted");
+    document.addEventListener("keydown", escape);
     buzz(12);
     frame = requestAnimationFrame(autoscroll);
   };
   container.onpointermove = (e) => {
-    if (drag?.pointerId !== e.pointerId) return;
-    drag.x = e.clientX;
+    if (drag?.pointerId !== e.pointerId || drag.settling) return;
     drag.y = e.clientY;
-    markTarget(drag.x, drag.y);
+    follow();
+    retarget();
   };
   container.onpointerup = (e) => {
-    if (drag?.pointerId !== e.pointerId) return;
-    markTarget(e.clientX, e.clientY);
-    const { source, target, after } = drag;
-    cancel();
-    if (!target) return;
-    const plan = planDrop(items, source, target, after);
-    if (!plan) return;
-    buzz(20);
-    save(plan.ids, source.id, plan.section);
+    if (drag?.pointerId !== e.pointerId || drag.settling) return;
+    drag.y = e.clientY;
+    follow();
+    retarget();
+    drop();
   };
   container.onpointercancel = container.onlostpointercapture = (e) => {
-    if (drag?.pointerId === e.pointerId) cancel();
+    if (drag?.pointerId === e.pointerId) back();
   };
   container.onkeydown = (e) => {
     if (!["ArrowUp", "ArrowDown"].includes(e.key) || !e.target.closest(".grip"))

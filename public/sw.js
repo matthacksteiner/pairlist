@@ -53,6 +53,7 @@ const shell = new Set([
   "/",
   "/app.js",
   "/input.js",
+  "/keys.js",
   "/todoist.js",
   "/language.js",
   "/offline.js",
@@ -63,7 +64,8 @@ const shell = new Set([
   "/style.css",
   "/extras.css",
   "/compose.css",
-  "/icons.1.3.0.js",
+  "/keys.css",
+  "/icons.1.5.0.js",
   "/manifest.webmanifest",
   "/icon.svg",
 ]);

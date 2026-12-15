@@ -10,6 +10,7 @@ import {
   appearance,
   setTheme,
   installDrag,
+  isDragging,
   discussion,
 } from "./extras.js";
 import { importTodoist } from "./todoist.js";
@@ -33,6 +34,14 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener(
 );
 import { reconcilePush } from "./push.js";
 import { parseTask } from "./input.js";
+import {
+  combo,
+  findCommand,
+  keysHtml,
+  overview,
+  startsSequence,
+  taskActions,
+} from "./keys.js";
 import { lang, L, setLanguage } from "./language.js";
 const language = () =>
   "<label>" +
@@ -95,6 +104,14 @@ let renderedOffline,
   query = "",
   timer,
   revision = 0;
+// Keyboard: the selected tasks, the row focused last, steps to undo, the sort
+// order per view, tasks with hidden subtasks and the task being moved.
+const selected = new Set(),
+  undos = [],
+  sorts = new Map(),
+  folded = new Set(JSON.parse(localStorage.getItem("folded") || "[]"));
+let cursor = 0,
+  carry = null;
 const native = window.PairAndroid;
 native?.language?.(lang);
 let pushWarning = "",
@@ -177,6 +194,10 @@ function resetAccount() {
   state = null;
   query = "";
   view = "Inbox";
+  selected.clear();
+  sorts.clear();
+  undos.length = 0;
+  carry = null;
   for (const key of Object.keys(prefs))
     prefs[key] = key === "date" ? day(new Date()) : "";
   pushWarning = "";
@@ -275,7 +296,82 @@ function matches(t, v) {
   if (v === "Upcoming") return t.due >= today();
   return t.p === (v === "Inbox" ? 0 : v);
 }
+const nav = (v, label, i, extra = "") =>
+  btn(
+    "go:" + v,
+    esc(label) +
+      extra +
+      "<small>" +
+      (["Activity", "Filters", "Search"].includes(v)
+        ? ""
+        : state.tasks.filter((t) => matches(t, v)).length || "") +
+      "</small>",
+    i,
+    v === view ? "active" : "",
+  );
+// Phones show these four in the bottom bar. Every other view belongs to
+// "Browse": it keeps that item active and gets a back arrow.
+const barViews = {
+  Today: ["calendar-check", () => tr("Heute", "Today")],
+  Inbox: ["inbox", () => L("Inbox")],
+  Search: ["search", () => tr("Suchen", "Search")],
+  Browse: ["menu", () => tr("Browsen", "Browse")],
+};
+function tabBar() {
+  const current = view in barViews ? view : "Browse";
+  return (
+    '<nav class="tabbar">' +
+    Object.entries(barViews)
+      .map(
+        ([v, [i, name]]) =>
+          `<button type="button" data-a="go:${v}" ${v === current ? 'aria-current="page"' : ""}><span class="pill">${icon(i)}</span><span>${name()}</span></button>`,
+      )
+      .join("") +
+    "</nav>"
+  );
+}
+function browse() {
+  const unread = state.notices.length;
+  return `<div class="browse"><div class="browse-top"><button type="button" class="browse-account" data-a="account" aria-label="${esc(state.me.name)}">${avatar(state.me.name, "me")}<strong>${esc(state.me.name)}</strong></button>${btn("notices", L("Notifications") + (unread ? " · " + unread : ""), "bell", "only bell" + (unread ? " unread" : ""))}</div>
+ <nav>${[
+   "Upcoming",
+   "Calendar",
+   "Filters",
+   "Favorites",
+   "Completed",
+   "Activity",
+ ]
+   .map((v) => nav(v, label(L(v)), v === "Favorites" ? "star" : tabs[v]))
+   .join("")}</nav>
+ <header>${L("Projects")}${btn("new", L("New"), "plus", "only")}</header>
+ <nav>${state.projects.map((x) => nav(x.id, x.name, "hash", x.partner ? icon("users") : "")).join("")}</nav></div>`;
+}
+// Redrawing drops the focus. Returns a function that puts it back: on the
+// same control, or on the row that moved up into its place.
+function holdFocus() {
+  const el = document.activeElement,
+    row = el.closest(".row");
+  if (!root.contains(el) || !el.matches(".grip, :focus-visible"))
+    return () => {};
+  const at = rows().indexOf(row),
+    part = [".grip", ".check", ".favorite"].find((x) => el.matches(x)),
+    action = el.dataset.a;
+  return () => {
+    if (root.contains(document.activeElement)) return;
+    const same = row && $(`article [data-task="${row.dataset.task}"]`),
+      next =
+        same?.querySelector(part || ".body") ||
+        (row
+          ? rows()
+              .at(Math.min(at, rows().length - 1))
+              ?.querySelector(".body")
+          : action && $(`[data-a="${action}"]`));
+    next?.focus({ preventScroll: true });
+  };
+}
+const rows = () => [...document.querySelectorAll("article .row")];
 function render() {
+  const restoreFocus = holdFocus();
   renderedOffline = offlineStatus().offline;
   if (
     prefs.scope &&
@@ -290,19 +386,6 @@ function render() {
     prefs.tag = "";
   if (typeof view === "number" && !state.projects.some((p) => p.id === view))
     view = "Inbox";
-  const nav = (v, label, i, extra = "") =>
-    btn(
-      "go:" + v,
-      esc(label) +
-        extra +
-        "<small>" +
-        (["Activity", "Filters", "Search"].includes(v)
-          ? ""
-          : state.tasks.filter((t) => matches(t, v)).length || "") +
-        "</small>",
-      i,
-      v === view ? "active" : "",
-    );
   const p = state.projects.find((x) => x.id === view);
   const people = p?.partner
     ? '<span class="avatars">' +
@@ -320,13 +403,13 @@ function render() {
  <header>${L("Projects")}${btn("new", L("New"), "plus", "only")}</header>
  <nav>${state.projects.map((x) => nav(x.id, x.name, "hash", x.partner ? icon("users") : "")).join("")}</nav>
  ${btn("account", esc(state.me.name), "circle-user-round", "account")}</aside>
- <main><header class="view-head"><div class="view-top">${btn("menu", L("Menu"), "menu", "only mobile")}<h1>${esc(p ? p.name : label(L(view)))}</h1>
- ${people}${p?.owner === state.me.id ? btn("editProject", p.partner ? L("Manage") : L("Share"), "users") : ""}</div><p class="view-meta"></p><div class="progress" hidden><i></i></div></header>
+ <main><header class="view-head"><div class="view-top">${view in barViews ? "" : btn("go:Browse", L("Back"), "arrow-left", "only mobile")}<h1>${esc(p ? p.name : label(L(view)))}</h1>
+ ${people}${p?.owner === state.me.id ? btn("editProject", p.partner ? L("Manage") : L("Share"), "users") : ""}</div><p class="view-meta"></p><button type="button" class="sorted" data-a="unsort" hidden></button><div class="progress" hidden><i></i></div></header>
  ${view === "Search" ? '<input id="query" placeholder="' + L("Search tasks, notes and projects") + '"  type="search" value="' + esc(query) + '">' : ""}
  <button id="sync-status" data-a="sync" hidden></button>
  ${view === "Calendar" ? calendar(state.tasks, today()) : view === "Filters" ? filters(state) : ""}
  <button id="push-status" type="button" data-a="notify" hidden></button>
- ${p ? btn("section", L("Add section"), "list-plus", "inline") : ""}<article></article>${!["Search", "Completed", "Activity"].includes(view) ? btn("add", L("Add task"), "plus", "add") : ""}</main>`;
+ ${p ? btn("section", L("Add section"), "list-plus", "inline") : ""}<article></article>${!["Search", "Completed", "Activity"].includes(view) ? btn("add", L("Add task"), "plus", "add") + btn("add", L("Add task"), "plus", "fab only") : ""}</main>${tabBar()}${selectionBar()}`;
   showPushStatus();
   syncStatus();
   if ($("#query"))
@@ -335,6 +418,7 @@ function render() {
       list();
     };
   list();
+  restoreFocus();
 }
 function syncStatus() {
   const banner = $("#sync-status");
@@ -349,26 +433,61 @@ function syncStatus() {
       " " +
       tr("ausstehend", "pending");
 }
+// Inbox and projects have an order of their own.
+const sortable = () => view === "Inbox" || typeof view === "number";
+const movable = () =>
+  sortable() && !sorts.has(view) && !offlineStatus().offline;
+const byPosition = (a, b) =>
+  (a.pos ?? Number.MAX_SAFE_INTEGER) - (b.pos ?? Number.MAX_SAFE_INTEGER) ||
+  byUrgency(a, b);
+const byUrgency = (a, b) =>
+  (a.due || "z").localeCompare(b.due || "z") || a.priority - b.priority;
+const personName = (t) => {
+  const p = state.projects.find((x) => x.id === t.p);
+  return !t.assigned
+    ? "\uffff"
+    : p?.owner === t.assigned
+      ? p.creator
+      : p?.guest || state.me.name;
+};
+const sortings = {
+  due: ["Datum", "date", byUrgency],
+  priority: ["Priorität", "priority", (a, b) => a.priority - b.priority],
+  name: ["Name", "name", (a, b) => a.title.localeCompare(b.title, lang)],
+  person: [
+    "Person",
+    "assignee",
+    (a, b) => personName(a).localeCompare(personName(b), lang),
+  ],
+};
 function list() {
+  const restoreFocus = holdFocus();
+  if (view === "Browse") {
+    $("article").innerHTML = browse();
+    viewMeta();
+    $(".view-meta").textContent = "";
+    lucide.createIcons();
+    return;
+  }
   if (view === "Activity") {
     $("article").innerHTML = historyList(state);
     viewMeta();
     lucide.createIcons();
     return;
   }
-  const sortable = view === "Inbox" || typeof view === "number";
+  const sorting = sortable() && sortings[sorts.get(view)];
+  const order = sorting?.[2] || (sortable() ? byPosition : byUrgency);
   const items = state.tasks
     .filter((t) => matches(t, view))
-    .sort(
-      (a, b) =>
-        a.done - b.done ||
-        (sortable
-          ? (a.pos ?? Number.MAX_SAFE_INTEGER) -
-            (b.pos ?? Number.MAX_SAFE_INTEGER)
-          : 0) ||
-        (a.due || "z").localeCompare(b.due || "z") ||
-        a.priority - b.priority,
-    );
+    .sort((a, b) => a.done - b.done || order(a, b) || byPosition(a, b));
+  const sorted = $(".sorted");
+  sorted.hidden = !sorting;
+  if (sorting)
+    sorted.innerHTML =
+      icon("arrow-down-up") +
+      tr("Sortiert nach ", "Sorted by ") +
+      tr(sorting[0], sorting[1]) +
+      icon("x");
   if (view === "Filters" || view === "Search") {
     const count = $('[data-a="go:' + view + '"] small');
     if (count) count.textContent = items.length || "";
@@ -376,65 +495,92 @@ function list() {
   renderRows(items);
   nameRows($("article"));
   viewMeta(items);
-  if (sortable && !offlineStatus().offline)
+  if (movable())
     installDrag($("article"), items, async (ids, moved, section) => {
-      if (ids.some((id) => id < 0))
-        return message(tr("Bitte zuerst synchronisieren", "Sync first"));
-      // Discard any state request already in flight with the old order.
-      revision++;
-      const owner = state.me.id;
-      const order = new Map(ids.map((id, i) => [id, i]));
-      const task = state.tasks.find((row) => row.id === moved);
-      // Requests run one after another, so the order sees the new section.
-      let sectioned = null;
-      if (section !== undefined && section !== task.section) {
-        const { id, v, title, notes, p, due, alarm, priority, assigned } = task;
-        const { repeat, zone, interval, fromDone, parent, labels } = task;
-        sectioned = api("save", {
-          ...{ id, v, title, notes, p, due, alarm, priority, assigned },
-          ...{ repeat, zone, interval, fromDone, parent, labels, section },
-        });
-        // Subtasks follow their parent into the new section.
-        const tree = new Set([moved]);
-        for (let grown = true; grown;) {
-          grown = false;
-          for (const row of state.tasks)
-            if (tree.has(row.parent) && !tree.has(row.id))
-              grown = !!tree.add(row.id);
-        }
-        for (const row of state.tasks)
-          if (tree.has(row.id)) row.section = section;
-      }
-      for (const row of state.tasks)
-        if (order.has(row.id)) row.pos = order.get(row.id);
-      // Queue the order before anything waits, so a poll cannot undo it.
-      const saved = api("order", { ids, accountId: owner });
-      void transition(
-        () => {
-          // A failed request may have signed the user out meanwhile.
-          if (!state) return;
-          list();
-          focusGrip(moved);
-        },
-        { animate: true },
-      );
-      message(
-        tr("Position ", "Position ") +
-          (order.get(moved) + 1) +
-          " / " +
-          ids.length,
-      );
-      try {
-        await sectioned;
-        await saved;
-        // Pull the versions the server bumped on the moved subtree.
-        if (sectioned) await refresh();
-      } catch (err) {
-        await refresh(true);
-        throw err;
-      }
+      await place(ids, moved, section, () => focusGrip(moved));
     });
+  paintSelection();
   lucide.createIcons();
+  restoreFocus();
+}
+// Everything the server expects when a task is saved.
+function fields(t) {
+  const { id, v, title, notes, p, due, alarm, priority, assigned } = t;
+  const { repeat, zone, interval, fromDone, parent, labels, section } = t;
+  return {
+    ...{ id, v, title, notes, p, due, alarm, priority, assigned },
+    ...{ repeat, zone, interval, fromDone, parent, labels, section },
+  };
+}
+// The open tasks next to `t`, in their own order.
+const siblings = (t) =>
+  state.tasks
+    .filter(
+      (x) =>
+        !x.done &&
+        x.p === t.p &&
+        x.parent === t.parent &&
+        x.section === t.section,
+    )
+    .sort(byPosition)
+    .map((x) => x.id);
+// Puts `moved` where `ids` says, after dragging or moving it with the keys.
+async function place(ids, moved, section, focus) {
+  if (ids.some((id) => id < 0))
+    return message(tr("Bitte zuerst synchronisieren", "Sync first"));
+  // Discard any state request already in flight with the old order.
+  revision++;
+  const owner = state.me.id;
+  const order = new Map(ids.map((id, i) => [id, i]));
+  const task = state.tasks.find((row) => row.id === moved);
+  const before = { section: task.section, ids: siblings(task) };
+  // Requests run one after another, so the order sees the new section.
+  let sectioned = null;
+  if (section !== undefined && section !== task.section) {
+    sectioned = api("save", { ...fields(task), section });
+    // Subtasks follow their parent into the new section.
+    const tree = new Set([moved]);
+    for (let grown = true; grown;) {
+      grown = false;
+      for (const row of state.tasks)
+        if (tree.has(row.parent) && !tree.has(row.id))
+          grown = !!tree.add(row.id);
+    }
+    for (const row of state.tasks) if (tree.has(row.id)) row.section = section;
+  }
+  for (const row of state.tasks)
+    if (order.has(row.id)) row.pos = order.get(row.id);
+  // Queue the order before anything waits, so a poll cannot undo it.
+  const saved = api("order", { ids, accountId: owner });
+  void transition(
+    () => {
+      // A failed request may have signed the user out meanwhile.
+      if (!state) return;
+      list();
+      focus?.();
+    },
+    { animate: true },
+  );
+  message(
+    tr("Position ", "Position ") + (order.get(moved) + 1) + " / " + ids.length,
+  );
+  try {
+    await sectioned;
+    await saved;
+    // Pull the versions the server bumped on the moved subtree.
+    if (sectioned) await refresh();
+  } catch (err) {
+    await refresh(true);
+    throw err;
+  }
+  undos.push(async () => {
+    const now = state.tasks.find((x) => x.id === moved);
+    if (!now) return;
+    if (now.section !== before.section)
+      await api("save", { ...fields(now), section: before.section });
+    await api("order", { ids: before.ids, accountId: state.me.id });
+    return moved;
+  });
 }
 let lastRatio = null,
   growBar = false;
@@ -504,8 +650,6 @@ async function refresh(force = false, animate = false) {
     if (state && state.me.id !== next.me.id) resetAccount();
     lastDay = today();
     const focus = document.activeElement.id === "query";
-    const grip = document.activeElement.closest(".grip")?.closest(".row")
-      ?.dataset.task;
     const verifyPush =
       force ||
       state?.me.id !== next.me.id ||
@@ -537,14 +681,17 @@ async function refresh(force = false, animate = false) {
         render();
         growBar = false;
         if (focus) $("#query")?.focus();
-        if (grip) focusGrip(grip);
       },
       { animate },
     );
     if (verifyPush) void checkPush();
+    openLink();
   } else syncStatus();
 }
 function dialog(title, html, save, extra = "") {
+  // The quick-add sheet sets these for its own session only.
+  modal.oncancel = modal.onclick = modal.onpointerdown = null;
+  modal.removeAttribute("aria-label");
   modal.innerHTML = `<form><header><h2>${title}</h2>${btn("close", L("Close"), "x", "only")}</header>${html}<footer>${extra}${save ? '<button class="primary">' + L("Save") + "</button>" : ""}</footer></form>`;
   modal.showModal();
   modal.scrollTop = 0;
@@ -555,9 +702,11 @@ function dialog(title, html, save, extra = "") {
     const submit = modal.querySelector(".primary");
     submit.disabled = true;
     try {
-      await save(Object.fromEntries(new FormData(e.target)));
+      // A save may return what to do once the list is up to date.
+      const after = await save(Object.fromEntries(new FormData(e.target)));
       if (modal.open) modal.close();
       await refresh();
+      if (typeof after === "function") await after();
     } finally {
       submit.disabled = false;
     }
@@ -608,6 +757,7 @@ function account() {
         "key-round",
       ) +
       btn("notify", L("Enable reminders"), "bell") +
+      btn("help", tr("Kurzbefehle", "Keyboard shortcuts"), "keyboard", "wide") +
       btn(
         "todoist",
         tr("Aus Todoist importieren", "Import from Todoist"),
@@ -620,24 +770,26 @@ function account() {
       btn("logout", L("Sign out"), "log-out"),
   );
 }
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !modal.open && $("aside.open")) {
-    $("aside").classList.remove("open");
-    $('[data-a="menu"]').focus();
-  }
-});
-document.onclick = async (e) => {
-  if (
-    $("aside.open") &&
-    e.target.closest("main") &&
-    matchMedia("(max-width: 46.25rem)").matches
-  ) {
-    $("aside").classList.remove("open");
-    return;
-  }
+document.onclick = (e) => {
   const button = e.target.closest("[data-a]");
-  if (!button) return;
-  const [a, s, version] = button.dataset.a.split(":"),
+  if (button) return act(button.dataset.a, button);
+};
+async function go(next) {
+  selected.clear();
+  // The new list starts at its top. Focus in the sidebar stays there.
+  cursor = 0;
+  if (document.activeElement.closest("article")) document.activeElement.blur();
+  await transition(
+    () => {
+      view = next;
+      render();
+    },
+    { animate: true, type: "switch" },
+  );
+  $("#query")?.focus();
+}
+async function act(action, button) {
+  const [a, s, version] = action.split(":"),
     id = Number(s),
     t = state?.tasks.find((x) => x.id === id);
   switch (a) {
@@ -742,19 +894,21 @@ document.onclick = async (e) => {
       for (const k of Object.keys(prefs)) if (k !== "date") prefs[k] = "";
       render();
       break;
-    case "menu":
-      $("aside").classList.add("open");
-      $("aside .active")?.focus();
-      break;
     case "go":
-      await transition(
-        () => {
-          view = id || s;
-          render();
-        },
-        { animate: true, type: "switch" },
-      );
-      $("#query")?.focus();
+      await go(id || s);
+      break;
+    case "command":
+      await commands[s]();
+      break;
+    case "help":
+      help();
+      break;
+    case "unsort":
+      sorts.delete(view);
+      list();
+      break;
+    case "fold":
+      fold(id);
       break;
     case "notices":
       dialog(
@@ -825,13 +979,15 @@ document.onclick = async (e) => {
       if (toggling.has(id)) return;
       toggling.add(id);
       // Completing fills the check at once; the list moves after the tick.
-      const row = button.closest(".row"),
+      const row = button?.closest(".row"),
+        before = t && fields(t),
+        known = new Set(state.tasks.map((x) => x.id)),
         tick =
           row &&
           !t?.done &&
           !matchMedia("(prefers-reduced-motion: reduce)").matches,
         started = Date.now();
-      button.disabled = true;
+      if (button) button.disabled = true;
       if (tick) row.classList.add("ticked");
       try {
         let result;
@@ -839,12 +995,13 @@ document.onclick = async (e) => {
           result = await api("toggle", { id, v: t?.v });
         } catch (err) {
           row?.classList.remove("ticked");
-          button.disabled = false;
+          if (button) button.disabled = false;
           // The row may have been redrawn meanwhile; redraw it unticked.
           toggling.delete(id);
           if (state) list();
           throw err;
         }
+        if (before) undos.push(() => untoggle(before, result.next, known));
         if (result.next) message(L("Next") + " · " + formatDate(result.next));
         if (modal.open) modal.close();
         if (tick)
@@ -925,7 +1082,7 @@ document.onclick = async (e) => {
       await checkPush(true);
       break;
   }
-};
+}
 refresh().catch((e) => {
   if (e.message !== "Sign in again") message(e.message);
 });
@@ -933,7 +1090,15 @@ refresh().catch((e) => {
 let polling = false;
 setInterval(() => {
   // A poll would redraw a check that is still being ticked.
-  if (!state || document.hidden || polling || toggling.size) return;
+  if (
+    !state ||
+    document.hidden ||
+    polling ||
+    toggling.size ||
+    isDragging() ||
+    carry
+  )
+    return;
   polling = true;
   refresh()
     .catch(() => {
@@ -953,6 +1118,7 @@ function onReturn() {
   clearTimeout(focusTimer);
   if (!state || document.hidden) return;
   focusTimer = setTimeout(async () => {
+    if (carry) return;
     try {
       await refresh();
       await checkPush();
@@ -1020,7 +1186,6 @@ function repeatText(t) {
   return base + (t.fromDone ? " · " + L("From completion") : "");
 }
 function renderRows(items) {
-  const offline = offlineStatus().offline;
   const groups = new Map(),
     byId = new Map(items.map((t) => [t.id, t]));
   for (const t of items) {
@@ -1048,8 +1213,9 @@ function renderRows(items) {
           timeStyle: "short",
         })
       : "";
-    return `<section data-task="${t.id}" class="row pr${t.priority} ${t.done ? "done" : toggling.has(t.id) ? "ticked" : ""}">${(view === "Inbox" || typeof view === "number") && t.id > 0 && !offline ? '<button class="grip" aria-label="' + tr("Verschieben", "Reorder") + '">' + icon("grip-vertical") + "</button>" : ""}<button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}">${tick}</button>
+    return `<section data-task="${t.id}" class="row pr${t.priority} ${t.done ? "done" : toggling.has(t.id) ? "ticked" : ""} ${carry?.id === t.id ? "carried" : ""}">${movable() && t.id > 0 ? '<button class="grip" aria-label="' + tr("Verschieben", "Reorder") + '">' + icon("grip-vertical") + "</button>" : ""}<button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}">${tick}</button>
  ${btn("favorite:" + t.id, tr("Favorit", "Favorite"), "star", "only favorite " + (t.starred ? "starred" : ""))}
+ ${children.length ? `<button type="button" class="fold" data-a="fold:${t.id}" aria-expanded="${!folded.has(t.id)}" aria-label="${tr("Unteraufgaben", "Subtasks")}">${children.length}${icon("chevron-down")}</button>` : ""}
  <button class="body" data-a="task:${t.id}"><span>${esc(t.title)}</span><small>
  ${t.priority < 4 ? '<b class="flag">P' + t.priority + "</b>" : ""}
  ${date ? '<em class="' + (t.due < today() ? "late" : "") + '">' + icon("calendar") + date + "</em>" : ""}
@@ -1059,7 +1225,7 @@ function renderRows(items) {
  ${view !== t.p && t.p ? " #" + esc(title(t.p)) + (t.section ? " /" + esc(t.section) : "") : ""}
  ${t.commentCount ? icon("message-circle") + t.commentCount : ""}${t.fileCount ? icon("paperclip") + t.fileCount : ""}
  ${esc(t.labels)}</small></button>${t.assigned ? (t.assigned === state.me.id ? avatar(state.me.name, "me", "small") : avatar(owner, "partner", "small")) : ""}</section>
- ${children.length ? '<div class="children">' + children.map(row).join("") + "</div>" : ""}`;
+ ${children.length && !folded.has(t.id) ? '<div class="children">' + children.map(row).join("") + "</div>" : ""}`;
   }
   const roots = groups.get(0) || [];
   let html = "";
@@ -1089,7 +1255,185 @@ function renderRows(items) {
     html.replace(/<small>\s*<\/small>/g, "") ||
     `<div class="empty">${seal}<h3>${L(view === "Search" ? "No matching tasks" : view === "Completed" ? "No completed tasks yet" : "All clear")}</h3></div>`;
 }
-function task(t = {}) {
+// Phones get a compact bottom sheet for new tasks (CSS does the layout).
+// Here: the send button, and closing safely: Escape, the Android back
+// gesture and a tap on the scrim all end up in the cancel event.
+function quickAdd(form) {
+  const send = form.querySelector(".primary"),
+    phone = matchMedia("(max-width: 46.25rem)"),
+    typed = () =>
+      form.elements.title.value.trim() || form.elements.notes.value.trim();
+  form.classList.add("sheet");
+  form.elements.title.enterKeyHint = "send";
+  modal.ariaLabel = form.querySelector("h2").textContent;
+  send.ariaLabel = send.textContent;
+  send.innerHTML = "<span>" + send.textContent + "</span>" + icon("arrow-up");
+  lucide.createIcons();
+  modal.oncancel = (e) => {
+    if (phone.matches && typed() && !confirm(L("Discard this task?")))
+      e.preventDefault();
+  };
+  // A drag that starts in a field and ends on the scrim must not close it.
+  let pressed;
+  modal.onpointerdown = (e) => (pressed = e.target);
+  modal.onclick = (e) => {
+    if (phone.matches && e.target === modal && pressed === modal)
+      modal.requestClose ? modal.requestClose() : modal.close();
+  };
+  // Browsers that do not resize the page for the keyboard: lift the sheet.
+  const view = window.visualViewport;
+  if (!view) return;
+  const lift = () =>
+    modal.style.setProperty(
+      "--keyboard",
+      Math.max(0, innerHeight - view.height - view.offsetTop) + "px",
+    );
+  view.addEventListener("resize", lift);
+  view.addEventListener("scroll", lift);
+  modal.addEventListener(
+    "close",
+    () => {
+      view.removeEventListener("resize", lift);
+      view.removeEventListener("scroll", lift);
+      modal.style.removeProperty("--keyboard");
+    },
+    { once: true },
+  );
+}
+// An input cannot style parts of its text, so the marks sit on a copy of it
+// right behind. Without `marks` only the scroll position is followed.
+function paintMarks(input, marks) {
+  const copy = input.parentElement.querySelector(".marks span"),
+    raw = input.value;
+  if (marks) {
+    let html = "",
+      from = 0;
+    for (const { start, end } of marks) {
+      html +=
+        esc(raw.slice(from, start)) +
+        "<mark>" +
+        esc(raw.slice(start, end)) +
+        "</mark>";
+      from = end;
+    }
+    copy.innerHTML = html + esc(raw.slice(from));
+  }
+  copy.style.translate = -input.scrollLeft + "px";
+}
+// The list for # / @ + ! in the title. `options(symbol)` returns the choices.
+// A choice with `run` sets a field instead of completing the title.
+// Returns the function to call after typing.
+function suggestions(input, options) {
+  const list = $("#suggestions");
+  let active = 0,
+    query = "";
+  const isOpen = () => list.matches(":popover-open");
+  function close() {
+    if (!isOpen()) return;
+    list.hidePopover();
+    input.ariaExpanded = "false";
+    input.removeAttribute("aria-activedescendant");
+    window.visualViewport?.removeEventListener("resize", place);
+  }
+  // Below the title, or above it where the keyboard leaves more room there.
+  function place() {
+    const view = window.visualViewport,
+      box = input.getBoundingClientRect(),
+      top = view?.offsetTop || 0,
+      below = top + (view?.height || innerHeight) - box.bottom,
+      above = box.top - top,
+      up = below < list.scrollHeight + 16 && above > below;
+    list.classList.toggle("up", up);
+    list.style.setProperty("--x", box.left + "px");
+    list.style.setProperty(
+      "--y",
+      (up ? innerHeight - box.top : box.bottom) + "px",
+    );
+    list.style.setProperty("--w", box.width + "px");
+    list.style.setProperty("--room", (up ? above : below) - 16 + "px");
+  }
+  function mark(i) {
+    active = (i + list.children.length) % list.children.length;
+    for (const [n, el] of [...list.children].entries())
+      el.ariaSelected = String(n === active);
+    list.children[active].scrollIntoView({ block: "nearest" });
+    input.setAttribute("aria-activedescendant", list.children[active].id);
+  }
+  function pick({ name, run }) {
+    const caret = input.selectionStart,
+      rest = /^\S*\s?/.exec(input.value.slice(caret))[0].length;
+    input.setRangeText(
+      run ? "" : name + " ",
+      caret - query.length - (run ? 1 : 0),
+      caret + rest,
+      "end",
+    );
+    close();
+    input.focus();
+    input.dispatchEvent(new Event("input"));
+    run?.();
+  }
+  function show() {
+    const token = /(?:^|\s)([#/@+!])((?:[^#/@+!\s][^#/@+!]*)?)$/.exec(
+      input.value.slice(0, input.selectionStart),
+    );
+    query = token?.[2] || "";
+    const q = query.toLowerCase();
+    // Exact name first, then names starting with the query, then the rest.
+    const rank = ({ name }) => {
+      const at = name.toLowerCase().indexOf(q);
+      return at < 0 ? -1 : name.length === q.length ? 0 : at ? 2 : 1;
+    };
+    const found = token
+      ? options(token[1])
+          .filter((x) => rank(x) >= 0)
+          .sort((a, b) => (q ? rank(a) - rank(b) : 0))
+      : [];
+    // Nothing left to complete once the only match is typed out.
+    if (!found.length || (found.length === 1 && q && !rank(found[0])))
+      return close();
+    list.innerHTML = found
+      .map(
+        (x, i) =>
+          `<div role="option" id="suggestion-${i}">${icon(x.icon)}<span>${esc(x.name)}</span>${x.shared ? icon("users") : ""}</div>`,
+      )
+      .join("");
+    lucide.createIcons();
+    for (const [i, el] of [...list.children].entries())
+      el.onclick = () => pick(found[i]);
+    if (!isOpen()) {
+      list.showPopover();
+      input.ariaExpanded = "true";
+      window.visualViewport?.addEventListener("resize", place);
+    }
+    place();
+    mark(0);
+  }
+  // Keep the focus, and with it the keyboard, in the title.
+  list.onpointerdown = list.onmousedown = (e) => e.preventDefault();
+  input.onblur = input.onpointerdown = close;
+  input.onkeydown = (e) => {
+    if (!isOpen() || e.isComposing) return;
+    if (e.key === "ArrowDown") mark(active + 1);
+    else if (e.key === "ArrowUp") mark(active - 1);
+    else if (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey))
+      list.children[active].click();
+    else if (e.key === "Escape") close();
+    else {
+      if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) close();
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  return show;
+}
+// `spot` places a new task: { after: id }, { before: id },
+// { first: true } or { last: true }.
+// With `chain`, Enter saves and opens the next one. `comment` starts there.
+function task(t = {}, { spot, chain, comment } = {}) {
+  let then = "";
+  const open = rows().map((row) => row.dataset.task);
   const p = t.p ?? (typeof view === "number" ? view : 0);
   const due =
     t.due ??
@@ -1114,11 +1458,11 @@ function task(t = {}) {
   dialog(
     L(t.id ? "Edit task" : t.parent ? "Add subtask" : "New task"),
     `
- <input class="title" aria-label="${L("Task name")}" name="title" placeholder="${L("Tomorrow 8am Make tea")}" value="${esc(t.title)}" maxlength="300" required autofocus autocomplete="off">
+ <div class="title-field"><div class="marks" aria-hidden="true"><span></span></div><input class="title" aria-label="${L("Task name")}" name="title" placeholder="${L("Tomorrow 8am Make tea")}" value="${esc(t.title)}" maxlength="300" required autofocus autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions"></div>
+ <div id="suggestions" role="listbox" popover="manual" aria-label="${L("Suggestions")}"></div>
  <textarea class="description" name="notes" rows="1" aria-label="${L("Notes")}" placeholder="${L("Description")}" maxlength="4000">${esc(t.notes)}</textarea>
  <div id="preview" hidden></div>
  <label class="literal" hidden><input type="checkbox" id="literal" ${t.id ? "checked" : ""}>${L("Use exact title")}</label>
- <div id="suggestions"></div>
  <div class="chips">
  ${chip("due", "calendar", L("Due date"))}
  ${chip("priority", "flag", L("Priority"))}
@@ -1192,7 +1536,8 @@ function task(t = {}) {
             .map((s) => "@" + s.replace(/^@+/, "")),
         ),
       ].join(" ");
-      await api("save", {
+      const before = t.id && fields(t);
+      const saved = await api("save", {
         ...d,
         title: name,
         labels,
@@ -1209,6 +1554,22 @@ function task(t = {}) {
       });
       if (alarm && !native && window.Notification?.permission !== "granted")
         message(L("Enable reminders"));
+      if (before) undos.push(() => restore([before]));
+      const next = then;
+      then = "";
+      return async () => {
+        if (t.id) return next && act(next);
+        if (next)
+          task(
+            { p: +d.p, section: d.section, parent: +d.parent },
+            {
+              chain: true,
+              spot:
+                next === "above" ? { before: saved.id } : { after: saved.id },
+            },
+          );
+        if (spot) await arrange(saved.id, spot);
+      };
     },
     `<div class="where">${icon("hash")}<select name="p" aria-label="${L("Project")}">${opt(0, L("Inbox"), p) + state.projects.map((x) => opt(x.id, x.name, p)).join("")}</select>
  <input name="section" list="sections" maxlength="80" aria-label="${L("Section")}" placeholder="/${L("Section")}" value="${esc(t.section)}"><datalist id="sections"></datalist></div>` +
@@ -1221,10 +1582,14 @@ function task(t = {}) {
           )
         : ""),
   );
-  if (t.id > 0) void discussion(t, state.me.id, api, refresh, native);
+  if (t.id > 0)
+    void discussion(t, state.me.id, api, refresh, native).then(() => {
+      if (comment) $("#discussion textarea")?.focus();
+    });
   const form = modal.querySelector("form"),
     f = form.elements;
   form.classList.add("compose");
+  if (!t.id) quickAdd(form);
   const chips = Object.fromEntries(
     [...form.querySelectorAll("[data-panel]")].map((el) => [
       el.dataset.panel,
@@ -1322,16 +1687,25 @@ function task(t = {}) {
     basis: t.fromDone || 0,
     due,
     alarm: initialAlarm,
+    assigned: t.assigned || 0,
   };
   let previous = {};
   function preview() {
     const raw = f.title.value;
     const candidate = parseTask(
       raw,
-      state.projects,
+      [...state.projects, { id: 0, name: L("Inbox") }],
       new Date(),
       state.sections,
       defaults.p,
+      state.projects.flatMap((x) =>
+        x.partner
+          ? [
+              { p: x.id, id: x.owner, name: x.creator },
+              { p: x.id, id: x.partner, name: x.guest },
+            ]
+          : [],
+      ),
     );
     parsed = $("#literal").checked ? null : candidate;
     // The literal switch only matters once the title contains something the
@@ -1351,6 +1725,7 @@ function task(t = {}) {
         "repeat",
         "due",
         "alarm",
+        "assigned",
       ])
         if (parsed[key]) values[key] = parsed[key];
       if (parsed.repeat) {
@@ -1369,46 +1744,9 @@ function task(t = {}) {
     previous = values;
     parentChanged();
     const box = $("#preview");
-    box.hidden = !(parsed && detected);
-    box.innerHTML = box.hidden
-      ? ""
-      : parsed.invalid
-        ? `<span class="late">${L("Check date, time or interval")}</span>`
-        : `${L("Title")}: <strong>${esc(parsed.title)}</strong>`;
-    const tag = /(?:^|\s)([#/@])([^#/@]*)$/.exec(raw);
-    const options =
-      tag?.[1] === "#"
-        ? state.projects.map((x) => x.name)
-        : tag?.[1] === "/"
-          ? state.sections.filter((x) => x.p === +f.p.value).map((x) => x.name)
-          : [
-              ...new Set(
-                state.tasks.flatMap((x) =>
-                  x.labels.split(" ").map((y) => y.slice(1)),
-                ),
-              ),
-            ];
-    const suggestions = $("#suggestions");
-    suggestions.replaceChildren();
-    if (tag && parsed)
-      for (const name of options
-        .filter(
-          (x) =>
-            x &&
-            x.toLowerCase().startsWith(tag[2].toLowerCase()) &&
-            x !== tag[2],
-        )
-        .slice(0, 5)) {
-        const el = document.createElement("button");
-        el.type = "button";
-        el.textContent = tag[1] + name;
-        el.onclick = () => {
-          f.title.value = raw.slice(0, raw.length - tag[2].length) + name + " ";
-          preview();
-          f.title.focus();
-        };
-        suggestions.append(el);
-      }
+    box.hidden = !parsed?.invalid;
+    box.textContent = box.hidden ? "" : L("Check date, time or interval");
+    paintMarks(f.title, parsed?.marks || []);
     update();
   }
   function shortDate(value) {
@@ -1475,13 +1813,71 @@ function task(t = {}) {
       "set",
       !!(f.labels.value.trim() || +f.parent.value),
     );
+    form.classList.toggle("untitled", !f.title.value.trim());
     form.querySelector('[data-a="notify"]').hidden = !(
       alarm &&
       (native || window.Notification?.permission !== "granted")
     );
     for (const el of form.querySelectorAll("[data-due='']")) el.hidden = !due;
   }
-  f.title.oninput = preview;
+  f.title.onscroll = () => paintMarks(f.title);
+  const suggest = suggestions(f.title, (symbol) => {
+    if (!parsed) return [];
+    if (symbol === "#")
+      return [
+        { name: L("Inbox"), icon: "inbox" },
+        ...state.projects.map((x) => ({
+          name: x.name,
+          icon: "hash",
+          shared: x.partner,
+        })),
+      ];
+    if (symbol === "/")
+      return state.sections
+        .filter((x) => x.p === +f.p.value)
+        .map((x) => ({ name: x.name, icon: "gallery-vertical" }));
+    if (symbol === "+") {
+      const x = state.projects.find((x) => x.id === +f.p.value);
+      return x?.partner
+        ? [x.creator, x.guest].map((name) => ({ name, icon: "user" }))
+        : [];
+    }
+    if (symbol === "!") return reminders();
+    return allLabels().map((x) => ({ name: x.slice(1), icon: "tag" }));
+  });
+  function reminders() {
+    const at = (name, days, hour) => {
+      const when = new Date();
+      if (days === null) when.setTime(when.getTime() + 36e5);
+      else {
+        when.setDate(when.getDate() + days);
+        when.setHours(hour, 0, 0, 0);
+      }
+      return {
+        name,
+        icon: "bell",
+        when,
+        run() {
+          f.alarm.value = local(when).slice(0, 16);
+          f.alarm.onchange();
+        },
+      };
+    };
+    return [
+      at(tr("In einer Stunde", "In one hour"), null),
+      at(tr("Heute 18:00", "Today 18:00"), 0, 18),
+      at(tr("Morgen 9:00", "Tomorrow 9:00"), 1, 9),
+      {
+        name: tr("Andere Zeit …", "Another time…"),
+        icon: "alarm-clock",
+        run: () => toggle("alarm", true),
+      },
+    ].filter((x) => !x.when || x.when > new Date());
+  }
+  f.title.oninput = () => {
+    preview();
+    suggest();
+  };
   $("#literal").onchange = preview;
   f.repeat.onchange = () => {
     if (f.repeat.value && !f.due.value) f.due.value = today();
@@ -1499,4 +1895,856 @@ function task(t = {}) {
     update();
   };
   update();
+  const values = () => JSON.stringify([...new FormData(form)]);
+  const untouched = values();
+  form.onkeydown = (e) => {
+    if (e.defaultPrevented || e.isComposing) return;
+    const press = combo(e),
+      inTitle = e.target === f.title,
+      step = { "mod+ArrowDown": 1, "mod+ArrowUp": -1 }[press];
+    then = "";
+    if (inTitle && press === "ArrowDown") f.notes.focus();
+    else if (inTitle && press === "shift+ArrowDown") toggle("more", true);
+    else if (press === "mod+Enter") {
+      if (chain) then = "above";
+      form.requestSubmit();
+    } else if (!t.id && inTitle && press === "shift+Enter") {
+      then = "below";
+      form.requestSubmit();
+    } else if (chain && inTitle && press === "Enter") {
+      // The browser submits the form itself.
+      then = "below";
+      return;
+    } else if (t.id && step) {
+      const next = open[open.indexOf(String(t.id)) + step];
+      if (!next || !open.includes(String(t.id))) return;
+      if (values() === untouched) {
+        modal.close();
+        void act("task:" + next);
+      } else {
+        then = "task:" + next;
+        form.requestSubmit();
+      }
+    } else return;
+    e.preventDefault();
+  };
 }
+
+// Keyboard shortcuts. keys.js lists them, `commands` below runs them.
+const offlineHint = () =>
+  message(tr("Bitte zuerst synchronisieren", "Sync first"));
+const byId = (id) => state.tasks.find((t) => t.id === Number(id));
+const allLabels = () =>
+  [...new Set(state.tasks.flatMap((t) => t.labels.split(" ")))]
+    .filter(Boolean)
+    .sort();
+// The row with the focus, otherwise the one under the mouse, as in Todoist.
+const focusedRow = () => document.activeElement.closest("article .row");
+const activeRow = () => focusedRow() || $("article .row:hover");
+const activeTask = () => byId(activeRow()?.dataset.task);
+const targets = () =>
+  selected.size
+    ? rows()
+        .map((row) => byId(row.dataset.task))
+        .filter((t) => selected.has(t?.id))
+    : [activeTask()].filter(Boolean);
+
+function focusOn(el) {
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  el.scrollIntoView({ block: "nearest" });
+}
+const focusTask = (id) =>
+  focusOn($('article [data-task="' + Number(id) + '"] .body'));
+document.addEventListener("focusin", (e) => {
+  const row = e.target.closest("article .row");
+  if (row) cursor = +row.dataset.task;
+});
+// Moves within the sidebar, the selection bar or the list. Returns false at
+// the end, so the arrow key scrolls the page there.
+function step(by) {
+  const active = document.activeElement,
+    bar = active.closest("aside, .bulk"),
+    all = [
+      ...(bar
+        ? bar.querySelectorAll("button")
+        : document.querySelectorAll(
+            "article .row .body, article .event:enabled, article .browse button",
+          )),
+    ],
+    at = all.indexOf(active.closest(".row")?.querySelector(".body") || active);
+  const next =
+    at < 0
+      ? all.find((el) => +el.closest(".row")?.dataset.task === cursor) || all[0]
+      : all[at + by];
+  if (!next) return false;
+  focusOn(next);
+}
+function focusSidebar() {
+  document.body.classList.remove("no-sidebar");
+  focusOn($("aside .active") || $("aside nav button"));
+}
+function focusList() {
+  document.activeElement.blur();
+  return step(1);
+}
+
+function selectionBar() {
+  const tool = (name, label, i) => btn("command:" + name, label, i);
+  return `<div class="bulk" role="toolbar" aria-label="${tr("Auswahl", "Selection")}" hidden><strong></strong>${
+    tool("complete", L("Complete"), "check") +
+    tool("date", L("Date"), "calendar") +
+    tool("priority", L("Priority"), "flag") +
+    tool("labels", L("Labels"), "tag") +
+    tool("move", tr("Verschieben", "Move"), "hash") +
+    tool("remove", L("Delete"), "trash-2") +
+    btn("command:cancel", tr("Auswahl aufheben", "Clear"), "x", "only")
+  }</div>`;
+}
+function paintSelection() {
+  const bar = $(".bulk");
+  if (!bar) return;
+  const shown = new Set(rows().map((row) => +row.dataset.task));
+  for (const id of selected) if (!shown.has(id)) selected.delete(id);
+  for (const row of rows()) {
+    const on = selected.has(+row.dataset.task);
+    row.classList.toggle("selected", on);
+    row.querySelector(".body").ariaPressed = on ? "true" : null;
+  }
+  if (!selected.size && bar.contains(document.activeElement)) focusTask(cursor);
+  bar.hidden = !selected.size;
+  bar.firstElementChild.textContent =
+    selected.size + " " + tr("ausgewählt", "selected");
+}
+function extend(by) {
+  const all = rows(),
+    row = focusedRow();
+  if (!row) return step(by);
+  const id = +row.dataset.task,
+    next = all[all.indexOf(row) + by],
+    nextId = +next?.dataset.task;
+  // Going back over selected rows takes the last one out again.
+  if (selected.has(id) && selected.has(nextId)) selected.delete(id);
+  else {
+    selected.add(id);
+    if (next) selected.add(nextId);
+  }
+  focusOn(next?.querySelector(".body"));
+  paintSelection();
+}
+
+// Saves the same change on several tasks, as one step for undo.
+async function edit(tasks, change) {
+  const before = tasks.map(fields),
+    saved = [];
+  try {
+    for (const old of before) {
+      await api("save", { ...old, ...change(old) });
+      saved.push(old);
+    }
+  } finally {
+    if (saved.length) undos.push(() => restore(saved));
+    if (state) await refresh(false, true);
+  }
+}
+async function restore(before) {
+  for (const old of before) {
+    const now = byId(old.id);
+    if (now) await api("save", { ...old, v: now.v });
+  }
+  return before[0].id;
+}
+async function untoggle(before, repeated, known) {
+  const now = byId(before.id);
+  if (!now) return;
+  if (!repeated) {
+    await api("toggle", { id: now.id, v: now.v });
+    return now.id;
+  }
+  await api("save", { ...before, v: now.v });
+  // Completing a recurring task leaves a finished copy behind.
+  const copy = state.tasks.find(
+    (t) => t.done && !known.has(t.id) && t.title === before.title,
+  );
+  if (copy) await api("delete", { id: copy.id, v: copy.v });
+  return now.id;
+}
+async function undo() {
+  const last = undos.pop();
+  if (!last)
+    return message(tr("Nichts zum Rückgängigmachen", "Nothing to undo"));
+  let id;
+  try {
+    id = await last();
+  } finally {
+    if (state) await refresh(true, true);
+  }
+  focusTask(id);
+  message(tr("Rückgängig gemacht", "Undone"));
+}
+async function arrange(id, { after, before, first }) {
+  const t = byId(id);
+  if (!t || offlineStatus().offline) return;
+  const ids = siblings(t).filter((x) => x !== id),
+    at = after
+      ? ids.indexOf(after) + 1
+      : before
+        ? ids.indexOf(before)
+        : first
+          ? 0
+          : ids.length;
+  ids.splice(Math.max(at, 0), 0, id);
+  if (ids.some((x) => x < 0)) return;
+  revision++;
+  await api("order", { ids, accountId: state.me.id });
+  await refresh();
+}
+
+// A searchable list for one choice. `options(query)` returns the choices;
+// those made from the query itself are marked with `typed`.
+function choose(title, options) {
+  dialog(
+    title,
+    `<input role="combobox" aria-label="${title}" aria-autocomplete="list" aria-expanded="true" aria-controls="choices" autocomplete="off" autofocus><div id="choices" role="listbox" aria-label="${title}"></div>`,
+  );
+  const form = modal.querySelector("form"),
+    input = form.querySelector("input"),
+    list = $("#choices");
+  form.classList.add("chooser");
+  let active = 0,
+    found = [];
+  function mark(i) {
+    if (!found.length) return input.removeAttribute("aria-activedescendant");
+    active = (i + found.length) % found.length;
+    for (const [n, el] of [...list.children].entries())
+      el.ariaSelected = String(n === active);
+    list.children[active].scrollIntoView({ block: "nearest" });
+    input.setAttribute("aria-activedescendant", "choice-" + active);
+  }
+  function pick(choice) {
+    if (!choice) return;
+    modal.close();
+    return choice.run();
+  }
+  function show() {
+    const q = input.value.trim().toLowerCase();
+    found = options(input.value.trim()).filter(
+      (x) => x.typed || x.name.toLowerCase().includes(q),
+    );
+    list.innerHTML =
+      found
+        .map(
+          (x, i) =>
+            `<div role="option" id="choice-${i}">${x.icon ? icon(x.icon) : ""}<span>${esc(x.name)}</span>${x.on ? icon("check") : ""}${x.keys ? "<small>" + keysHtml(x.keys, lang) + "</small>" : ""}</div>`,
+        )
+        .join("") || `<p>${tr("Nichts gefunden", "Nothing found")}</p>`;
+    lucide.createIcons();
+    for (const [i, x] of found.entries())
+      list.children[i].onclick = () => pick(x);
+    mark(0);
+  }
+  input.oninput = show;
+  input.onkeydown = (e) => {
+    const by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (!by || e.isComposing) return;
+    e.preventDefault();
+    mark(active + by);
+  };
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    return pick(found[active]);
+  };
+  show();
+}
+
+function chooseDate(tasks) {
+  const on = (days) => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return local(d).slice(0, 10);
+  };
+  const set = (name, due, more) => ({
+    name: name + (due ? " · " + formatDate(due) : ""),
+    icon: due ? "calendar" : "x",
+    run: () => edit(tasks, () => ({ due, ...more })),
+  });
+  choose(tr("Datum", "Date"), (q) => {
+    const typed = q && parseTask(q, []),
+      alarm = typed?.alarm ? Date.parse(typed.alarm) : 0,
+      rest = [
+        set(L("Today"), today()),
+        set(L("Tomorrow"), on(1)),
+        set(L("Next week"), on((8 - new Date().getDay()) % 7 || 7)),
+        set(L("No date"), "", { repeat: "" }),
+      ];
+    if (!typed?.due || typed.invalid || typed.title) return rest;
+    const { repeat, interval, fromDone, due } = typed;
+    const choice = set(q, due, {
+      ...(alarm > Date.now() && { alarm }),
+      ...(repeat && { repeat, interval, fromDone: +fromDone }),
+      zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
+    return [{ ...choice, typed: true }];
+  });
+}
+const setPriority = (priority) => edit(targets(), () => ({ priority }));
+function choosePriority(tasks) {
+  choose(L("Priority"), () =>
+    ["Urgent", "High", "Medium", "Normal"].map((name, i) => ({
+      name: "P" + (i + 1) + " · " + L(name),
+      icon: "flag",
+      keys: String(i + 1),
+      on: tasks.every((t) => t.priority === i + 1),
+      run: () => edit(tasks, () => ({ priority: i + 1 })),
+    })),
+  );
+}
+function chooseLabels(tasks) {
+  const has = (t, name) => t.labels.split(" ").includes(name);
+  choose(L("Labels"), (q) => {
+    const name = "@" + q.replace(/^@/, ""),
+      known = allLabels(),
+      option = (x) => {
+        const on = tasks.every((t) => has(t, x));
+        return {
+          name: x,
+          icon: "tag",
+          on,
+          run: () =>
+            edit(tasks, ({ labels }) => ({
+              labels: [
+                ...labels.split(" ").filter((y) => y && y !== x),
+                ...(on ? [] : [x]),
+              ].join(" "),
+            })),
+        };
+      };
+    const fresh = /^@[\p{L}\p{M}\d_-]+$/u.test(name) && !known.includes(name);
+    return [
+      ...known.map(option),
+      ...(fresh ? [{ ...option(name), icon: "plus", typed: true }] : []),
+    ];
+  });
+}
+function choosePerson(tasks) {
+  const p = state.projects.find((x) => x.id === tasks[0].p);
+  if (!p?.partner || tasks.some((t) => t.p !== p.id))
+    return message(
+      tr(
+        "Zuweisen geht nur in einem geteilten Projekt",
+        "Assigning needs a shared project",
+      ),
+    );
+  choose(L("Assign"), () =>
+    [
+      [0, L("Both"), "users"],
+      [p.owner, p.creator, "user"],
+      [p.partner, p.guest, "user"],
+    ].map(([assigned, name, i]) => ({
+      name,
+      icon: i,
+      on: tasks.every((t) => t.assigned === assigned),
+      run: () => edit(tasks, () => ({ assigned })),
+    })),
+  );
+}
+function chooseTarget(tasks) {
+  choose(tr("Verschieben", "Move to"), () =>
+    [{ id: 0, name: L("Inbox") }, ...state.projects].flatMap((p) => [
+      {
+        name: p.name,
+        icon: p.id ? "hash" : "inbox",
+        run: () => move(tasks, p.id, ""),
+      },
+      ...state.sections
+        .filter((s) => s.p === p.id)
+        .map((s) => ({
+          name: p.name + " / " + s.name,
+          icon: "gallery-vertical",
+          run: () => move(tasks, p.id, s.name),
+        })),
+    ]),
+  );
+}
+async function move(tasks, p, section) {
+  // Subtasks come along with their parent.
+  const ids = new Set(tasks.map((t) => t.id));
+  const inside = (t) => t && (ids.has(t.parent) || inside(byId(t.parent)));
+  const roots = tasks.filter((t) => !inside(t));
+  if (
+    roots.some((t) => t.p !== p) &&
+    !confirm(
+      tr(
+        "Aufgabe inklusive Kommentaren und Dateien verschieben und Sichtbarkeit ändern?",
+        "Move the task, comments and files and change who can see them?",
+      ),
+    )
+  )
+    return;
+  const project = state.projects.find((x) => x.id === p),
+    people = [project?.owner, project?.partner];
+  await edit(roots, (old) => ({
+    p,
+    section,
+    parent: 0,
+    assigned: people.includes(old.assigned) ? old.assigned : 0,
+  }));
+}
+async function completeAll(tasks) {
+  const open = tasks.filter((t) => !t.done);
+  if (tasks.length === 1) {
+    const [{ id }] = tasks;
+    return act(
+      "toggle:" + id,
+      $('article [data-task="' + id + '"] .check') || undefined,
+    );
+  }
+  const known = new Set(state.tasks.map((t) => t.id)),
+    steps = [];
+  try {
+    for (const t of open) {
+      const before = fields(t),
+        { next } = await api("toggle", { id: t.id, v: t.v });
+      steps.push(() => untoggle(before, next, known));
+    }
+  } finally {
+    if (steps.length)
+      undos.push(async () => {
+        let id;
+        for (const back of steps) id = await back();
+        return id;
+      });
+    selected.clear();
+    if (state) await refresh(true, true);
+  }
+}
+async function removeAll(tasks) {
+  if (tasks.length === 1)
+    return act("delete:" + tasks[0].id + ":" + tasks[0].v);
+  if (
+    !confirm(
+      tasks.length +
+        tr(" Aufgaben endgültig löschen?", " tasks: delete permanently?"),
+    )
+  )
+    return;
+  const depth = (t) => (t ? 1 + depth(byId(t.parent)) : 0);
+  try {
+    // Subtasks first, the server keeps a parent that still has some.
+    for (const t of tasks.toSorted((a, b) => depth(b) - depth(a)))
+      await api("delete", { id: t.id, v: t.v });
+  } finally {
+    if (state) await refresh(true, true);
+  }
+}
+
+function saveFolded() {
+  localStorage.setItem("folded", JSON.stringify([...folded]));
+  list();
+}
+function fold(id) {
+  folded.delete(id) || folded.add(id);
+  saveFolded();
+}
+async function indent() {
+  const t = activeTask(),
+    row = activeRow();
+  let above = row.previousElementSibling;
+  if (above?.matches(".children")) above = above.previousElementSibling;
+  const parent = above?.matches(".row") && byId(above.dataset.task);
+  if (!parent || parent.p !== t.p)
+    return message(
+      tr(
+        "Darüber steht keine Aufgabe zum Einrücken",
+        "There is no task above to indent under",
+      ),
+    );
+  folded.delete(parent.id);
+  await edit([t], () => ({ parent: parent.id, section: parent.section }));
+}
+async function outdent() {
+  const t = activeTask(),
+    parent = byId(t.parent);
+  if (!parent)
+    return message(tr("Das ist keine Unteraufgabe", "This is not a subtask"));
+  await edit([t], () => ({ parent: parent.parent, section: parent.section }));
+  if (sortable()) await arrange(t.id, { after: parent.id });
+}
+
+// Moving a task with the arrow keys. The list shows every step, nothing is
+// saved before it is dropped.
+function pickUp() {
+  const t = activeTask();
+  if (!movable() || t.id < 0)
+    return message(
+      tr(
+        "Verschieben geht im Eingang und in Projekten, solange nichts sortiert ist",
+        "Moving works in the inbox and in projects while nothing is sorted",
+      ),
+    );
+  selected.clear();
+  // A state request in flight must not replace the list meanwhile.
+  revision++;
+  const names =
+    t.parent || !t.p
+      ? [t.section]
+      : ["", ...state.sections.filter((s) => s.p === t.p).map((s) => s.name)];
+  carry = {
+    id: t.id,
+    before: new Map(
+      state.tasks.map((x) => [x.id, { pos: x.pos, section: x.section }]),
+    ),
+    groups: names.map((section) => ({
+      section,
+      ids: siblings({ ...t, section }),
+    })),
+  };
+  carry.start = carryIndex().join();
+  showCarry();
+  message(
+    tr(
+      "Pfeiltasten verschieben, Leertaste legt ab, Esc bricht ab",
+      "Arrow keys move, Space drops, Esc cancels",
+    ),
+  );
+}
+function carryIndex() {
+  const g = carry.groups.findIndex((x) => x.ids.includes(carry.id));
+  return [g, carry.groups[g].ids.indexOf(carry.id)];
+}
+function showCarry() {
+  for (const { section, ids } of carry.groups)
+    for (const [pos, id] of ids.entries())
+      Object.assign(byId(id), { pos, section });
+  list();
+  focusTask(carry.id);
+}
+function moveCarry(by) {
+  const [g, i] = carryIndex(),
+    { ids } = carry.groups[g],
+    next = carry.groups[g + by];
+  if (ids[i + by] !== undefined) [ids[i], ids[i + by]] = [ids[i + by], ids[i]];
+  else if (next) {
+    ids.splice(i, 1);
+    if (by > 0) next.ids.unshift(carry.id);
+    else next.ids.push(carry.id);
+  } else return;
+  showCarry();
+  const [now, at] = carryIndex(),
+    { section, ids: all } = carry.groups[now];
+  message(
+    (section ? section + " · " : "") +
+      "Position " +
+      (at + 1) +
+      " / " +
+      all.length,
+  );
+}
+// Ends the move. Returns where the task was headed, or null if unchanged.
+function endCarry() {
+  const { id, before, groups, start } = carry,
+    moved = carryIndex().join() !== start,
+    [g] = carryIndex();
+  for (const t of state.tasks) Object.assign(t, before.get(t.id));
+  carry = null;
+  toast.hidden = true;
+  list();
+  focusTask(id);
+  return moved ? { id, ...groups[g] } : null;
+}
+function carryKey(press) {
+  const button = document.activeElement.closest("aside [data-a]");
+  if (press === "F6") return button ? focusTask(carry.id) : focusSidebar();
+  if (press === "ArrowUp" || press === "ArrowDown") {
+    const by = press === "ArrowUp" ? -1 : 1;
+    return button ? step(by) : moveCarry(by);
+  }
+  if (press === "Escape") return void endCarry();
+  if (press !== "Space" && press !== "Enter") return;
+  if (!button) {
+    const target = endCarry();
+    if (target) return place(target.ids, target.id, target.section);
+    return;
+  }
+  const to = button.dataset.a.replace("go:", "");
+  if (to !== "Inbox" && !Number(to))
+    return message(tr("Wähle ein Projekt", "Choose a project"));
+  const t = byId(carry.id);
+  endCarry();
+  return move([t], Number(to) || 0, "");
+}
+document.addEventListener("pointerdown", () => carry && endCarry(), true);
+
+// Links to a view or a task: /#today, /#project-3, /#task-12.
+function copyLink() {
+  const t = byId(focusedRow()?.dataset.task);
+  const hash = t
+    ? "task-" + t.id
+    : typeof view === "number"
+      ? "project-" + view
+      : view.toLowerCase();
+  if (t?.id < 0) return offlineHint();
+  const link = location.origin + location.pathname + "#" + hash;
+  return navigator.clipboard.writeText(link).then(
+    () => message(tr("Link kopiert", "Link copied")),
+    () => message(link),
+  );
+}
+function openLink() {
+  const hash = decodeURIComponent(location.hash.slice(1));
+  if (!hash || !state) return;
+  history.replaceState(null, "", location.pathname);
+  const [, kind, id] = /^(task|project)-(\d+)$/.exec(hash) || [];
+  if (kind === "task") return act("task:" + id);
+  const name = Object.keys({ ...tabs, Favorites: 1 }).find(
+    (v) => v.toLowerCase() === hash,
+  );
+  if (kind ? state.projects.some((p) => p.id === +id) : name)
+    return go(kind ? +id : name);
+  message(L(kind ? "Project unavailable" : "Invalid request"));
+}
+window.addEventListener("hashchange", openLink);
+
+function help() {
+  dialog(
+    tr("Kurzbefehle", "Keyboard shortcuts"),
+    '<div class="keys">' + overview(lang) + "</div>",
+  );
+}
+async function showInProject(t) {
+  for (let up = byId(t.parent); up; up = byId(up.parent)) folded.delete(up.id);
+  await go(t.p || "Inbox");
+  focusTask(t.id);
+}
+function addHere(spot) {
+  const t = byId(focusedRow()?.dataset.task);
+  task(sortable() ? { section: t?.section } : {}, {
+    chain: true,
+    spot: sortable() ? spot : undefined,
+  });
+}
+function sortBy(key) {
+  if (sorts.get(view) === key) sorts.delete(view);
+  else sorts.set(view, key);
+  list();
+}
+function manageProject(field) {
+  const p = state.projects.find((x) => x.id === view);
+  if (p.owner !== state.me.id) return message(L("Owner only"));
+  project(p);
+  modal.querySelector("[name=" + field + "]").focus();
+}
+const commands = {
+  up: () => step(-1),
+  down: () => step(1),
+  left: () =>
+    document.activeElement.closest(".bulk")
+      ? step(-1)
+      : document.activeElement.closest("aside, .calendar")
+        ? false
+        : focusSidebar(),
+  right: () =>
+    document.activeElement.closest(".bulk")
+      ? step(1)
+      : document.activeElement.closest("aside")
+        ? focusList()
+        : false,
+  swap: () =>
+    document.activeElement.closest("aside") ? focusList() : focusSidebar(),
+  select() {
+    const { id } = activeTask() || {};
+    if (!id) return;
+    selected.delete(id) || selected.add(id);
+    paintSelection();
+  },
+  extendUp: () => extend(-1),
+  extendDown: () => extend(1),
+  selectAll() {
+    for (const row of rows()) selected.add(+row.dataset.task);
+    paintSelection();
+  },
+  bulk: () => focusOn($(".bulk:not([hidden]) button")),
+  cancel() {
+    if (!selected.size) return false;
+    selected.clear();
+    paintSelection();
+  },
+  undo,
+  search: () => go("Search"),
+  help,
+  sidebar() {
+    const hidden = document.body.classList.toggle("no-sidebar");
+    toast.hidden = true;
+    if (hidden)
+      message(
+        tr(
+          "Seitenleiste ausgeblendet. M blendet sie wieder ein.",
+          "Sidebar hidden. Press M to show it again.",
+        ),
+      );
+  },
+  foldAll() {
+    const parents = state.tasks
+      .filter((t) => byId(t.parent))
+      .map((t) => t.parent);
+    const open = parents.some((id) => !folded.has(id));
+    folded.clear();
+    if (open) for (const id of parents) folded.add(id);
+    saveFolded();
+  },
+  copyLink,
+
+  home: () => go("Inbox"),
+  inbox: () => go("Inbox"),
+  today: () => go("Today"),
+  upcoming: () => go("Upcoming"),
+  filters: () => go("Filters"),
+  activity: () => go("Activity"),
+  openProject: () =>
+    choose(tr("Projekt öffnen", "Open project"), () =>
+      state.projects.map((p) => ({
+        name: p.name,
+        icon: "hash",
+        run: () => go(p.id),
+      })),
+    ),
+  openSection: () =>
+    choose(tr("Abschnitt öffnen", "Open section"), () =>
+      state.sections
+        .toSorted((a, b) => (b.p === view) - (a.p === view))
+        .map((s) => ({
+          name: title(s.p) + " / " + s.name,
+          icon: "gallery-vertical",
+          async run() {
+            await go(s.p);
+            const header = [
+              ...document.querySelectorAll("header.section"),
+            ].find((el) => el.dataset.section === s.name);
+            const first = header?.nextElementSibling;
+            header?.scrollIntoView({ block: "start" });
+            (first?.matches(".row")
+              ? first.querySelector(".body")
+              : header?.querySelector("button")
+            )?.focus({ preventScroll: true });
+          },
+        })),
+    ),
+  openLabel: () =>
+    choose(tr("Etikett öffnen", "Open label"), () =>
+      allLabels().map((name) => ({
+        name,
+        icon: "tag",
+        run() {
+          for (const k of Object.keys(prefs)) if (k !== "date") prefs[k] = "";
+          prefs.tag = name;
+          return go("Filters");
+        },
+      })),
+    ),
+  showInProject: () => showInProject(targets()[0]),
+  notices: () => act("notices"),
+  account,
+  theme() {
+    account();
+    $("#theme").focus();
+  },
+
+  add: () => task(),
+  addLast: () => addHere({ last: true }),
+  addFirst: () => addHere({ first: true }),
+
+  edit: () => task(targets()[0]),
+  complete: () => completeAll(targets()),
+  comment: () => task(targets()[0], { comment: true }),
+  date: () => chooseDate(targets()),
+  noDate: () => edit(targets(), () => ({ due: "", repeat: "" })),
+  priority: () => choosePriority(targets()),
+  p1: () => setPriority(1),
+  p2: () => setPriority(2),
+  p3: () => setPriority(3),
+  p4: () => setPriority(4),
+  assign: () => choosePerson(targets()),
+  labels: () => chooseLabels(targets()),
+  move: () => chooseTarget(targets()),
+  indent,
+  outdent,
+  fold() {
+    const t = activeTask();
+    if (!t) return;
+    const has = activeRow().querySelector(".fold");
+    if (!has && !byId(t.parent)) return;
+    fold(has ? t.id : t.parent);
+    if (!has) focusTask(t.parent);
+  },
+  remove: () => removeAll(targets()),
+  more() {
+    if (!selected.size) focusOn(activeRow().querySelector(".body"));
+    choose(tr("Weitere Aktionen", "More actions"), () =>
+      taskActions(lang).map(({ command, name, keys }) => ({
+        name,
+        keys,
+        run: () => commands[command](),
+      })),
+    );
+  },
+  pickUp,
+
+  newProject: () => project(),
+  section: () => act("section"),
+  share: () => manageProject("guest"),
+  project: () => manageProject("name"),
+  sortDue: () => sortBy("due"),
+  sortPriority: () => sortBy("priority"),
+  sortName: () => sortBy("name"),
+  sortPerson: () => sortBy("person"),
+
+  calendarToday: () => act("date:" + today()),
+  nextMonth: () => act("month:1"),
+  previousMonth: () => act("month:-1"),
+};
+
+let sequence = "",
+  sequenceTimer;
+document.addEventListener("keydown", (e) => {
+  if (!state || e.defaultPrevented || e.isComposing || isDragging()) return;
+  const press = combo(e);
+  if (!press) return;
+  if (modal.open) {
+    if (press === "?" && modal.querySelector(".keys")) modal.close();
+    return;
+  }
+  if (carry) {
+    e.preventDefault();
+    return carryKey(press);
+  }
+  if (e.target.closest("input, textarea, select")) {
+    // From the search field down into the results.
+    if (e.target.id !== "query" || !["ArrowDown", "Escape"].includes(press))
+      return;
+    e.target.blur();
+    cursor = 0;
+    if (press === "ArrowDown") step(1);
+    return e.preventDefault();
+  }
+  const contexts = [
+    targets().length && "task",
+    view === "Calendar" && "calendar",
+    typeof view === "number" && "project",
+    sortable() && "list",
+  ].filter(Boolean);
+  const started = sequence;
+  sequence = "";
+  clearTimeout(sequenceTimer);
+  if (!started && startsSequence(press)) {
+    sequence = press;
+    sequenceTimer = setTimeout(() => (sequence = ""), 1500);
+    return;
+  }
+  const command = findCommand(
+    started ? started + " " + press : press,
+    contexts,
+  );
+  // Holding a key down repeats moving, nothing else.
+  if (!command || (e.repeat && !/^(up|down|extend)/.test(command))) return;
+  if (commands[command]() !== false) e.preventDefault();
+});

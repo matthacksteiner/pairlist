@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.document = { documentElement: {} };
-const { planDrop } = await import("./public/extras.js");
+const { planDrop, blockAt, slotLayout } = await import("./public/extras.js");
 
 const task = (id, section = "", parent = 0, p = 1) => ({
   id,
@@ -56,4 +56,34 @@ test("subtasks and inbox tasks stay in their group", () => {
     planDrop([...items, task(8, "", 0, 2)], a, task(8, "", 0, 2), true),
     null,
   );
+});
+
+// Three 50px blocks with a 10px bottom margin each.
+const blocks = [0, 60, 120].map((top) => ({ top, bottom: top + 50, mb: 10 }));
+
+test("finds the block under a point, gaps go to the nearer one", () => {
+  assert.equal(blockAt(blocks, -20), 0);
+  assert.equal(blockAt(blocks, 52), 0);
+  assert.equal(blockAt(blocks, 58), 1);
+  assert.equal(blockAt(blocks, 400), 2);
+});
+
+test("slot layout opens a gap of the block's height", () => {
+  assert.deepEqual(slotLayout(blocks, 2, 0), {
+    shifts: [60, 60, 0],
+    slot: 0,
+    height: 50,
+  });
+  assert.deepEqual(slotLayout(blocks, 0, 3), {
+    shifts: [0, -60, -60],
+    slot: 120,
+    height: 50,
+  });
+  // Neighbouring slots mean "unchanged": nothing moves, slot stays put.
+  for (const j of [1, 2])
+    assert.deepEqual(slotLayout(blocks, 1, j), {
+      shifts: [0, 0, 0],
+      slot: 60,
+      height: 50,
+    });
 });

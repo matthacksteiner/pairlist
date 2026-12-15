@@ -1,0 +1,216 @@
+/* Keyboard use: selection, moving a row, folded subtasks, choosers and the
+   overview of all shortcuts. */
+.row .body,
+.event,
+.browse button {
+  scroll-margin-block: 5rem;
+}
+.row.selected {
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg));
+}
+[data-theme="dark"] .row.selected {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  box-shadow: inset 0 0 0 0.1rem var(--accent);
+}
+.row.carried {
+  position: relative;
+  z-index: 1;
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--partner) 22%, var(--bg));
+  box-shadow: 0 0.75rem 1.75rem -0.5rem #12172666;
+}
+.fold {
+  order: 3;
+  align-self: center;
+  gap: 0.15rem;
+  padding: 0.5rem 0.4rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.fold svg {
+  width: 1rem;
+  height: 1rem;
+  transition: rotate 200ms var(--ease);
+}
+.fold[aria-expanded="false"] svg {
+  rotate: -90deg;
+}
+.sorted {
+  margin-top: 0.75rem;
+  padding: 0.35rem 0.75rem;
+  background: var(--surface);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.sorted svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.bulk {
+  position: fixed;
+  bottom: 1.5rem;
+  left: calc(50% + 8.5rem);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  max-width: calc(100vw - 19rem);
+  padding: 0.35rem 0.35rem 0.35rem 1.1rem;
+  overflow-x: auto;
+  border-radius: 99rem;
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: 0 0.75rem 2rem -0.75rem #12172666;
+  translate: -50% 0;
+}
+.bulk strong {
+  flex: none;
+  margin-right: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.bulk button {
+  flex: none;
+  gap: 0.4rem;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.bulk button:hover {
+  background: color-mix(in srgb, var(--bg) 16%, transparent);
+}
+.bulk button.only {
+  font-size: 0;
+}
+.bulk button:focus-visible {
+  outline-color: var(--bg);
+  outline-offset: -0.125rem;
+}
+.bulk svg {
+  width: 1rem;
+  height: 1rem;
+}
+body:has(.bulk:not([hidden])) > [role="alert"] {
+  bottom: 5.5rem;
+}
+.no-sidebar aside {
+  display: none;
+}
+.no-sidebar main {
+  margin-left: 0;
+  padding-inline: max(5vw, (100vw - 46rem) / 2);
+}
+.no-sidebar .bulk {
+  left: 50%;
+  max-width: 94vw;
+}
+
+/* Chooser: one field, one list */
+.chooser > input {
+  margin: 0.75rem 0 0.5rem;
+}
+.chooser > footer {
+  display: none;
+}
+#choices {
+  max-height: min(22rem, 50dvh);
+  margin-inline: -0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#choices [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.5rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.6875rem;
+  cursor: pointer;
+}
+#choices [role="option"]:is(:hover, [aria-selected="true"]) {
+  background: var(--surface);
+}
+#choices span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#choices svg {
+  width: 1rem;
+  height: 1rem;
+}
+#choices p {
+  margin: 0.75rem 0.625rem;
+  color: var(--muted);
+}
+
+/* Overview */
+dialog:has(.keys) {
+  width: min(58rem, 94vw);
+}
+.keys {
+  columns: 24rem 2;
+  column-gap: 3rem;
+}
+.keys section {
+  padding-top: 1.25rem;
+  break-inside: avoid;
+}
+.keys h3 {
+  margin-bottom: 0.5rem;
+  font-size: 1rem;
+}
+.keys dl {
+  margin: 0;
+}
+.keys dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.keys dd {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+}
+.keys small {
+  margin-inline: 0.15rem;
+}
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  padding-inline: 0.4rem;
+  border-radius: 0.4rem;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+#choices kbd {
+  background: var(--bg);
+}
+
+/* Phones have no keyboard to speak of */
+@media (max-width: 46.25rem) {
+  .wide {
+    display: none;
+  }
+  .bulk {
+    bottom: calc(var(--bar) + var(--inset) + 1rem);
+    left: 50%;
+    max-width: 94vw;
+  }
+}

@@ -25,6 +25,37 @@ test("DE and EN input, scheduling and metadata", () => {
   assert.equal(parse("alle 3 Tage Tee").interval, 3);
   assert.equal(parse("jeden! 3 Tage Tee").fromDone, true);
 });
+test("Recognized parts are marked where they stand in the raw title", () => {
+  const marked = (text, p = 0) =>
+    parseTask(
+      text,
+      [
+        { id: 2, name: "Mein Haus" },
+        { id: 0, name: "Eingang" },
+      ],
+      new Date(2026, 11, 13, 16),
+      [{ p: 2, name: "Küche" }],
+      p,
+    ).marks.map((x) => text.slice(x.start, x.end));
+  assert.deepEqual(
+    marked("  Tee morgen 8uhr p1 #Mein Haus kochen /Küche @Alex @Tee "),
+    ["morgen 8uhr", "p1", "#Mein Haus", "/Küche", "@Alex", "@Tee"],
+  );
+  assert.deepEqual(marked("jeden! 3 Tage Tee um 9"), ["jeden! 3 Tage", "um 9"]);
+  assert.deepEqual(marked("Fix #123 in /etc"), []);
+  assert.deepEqual(marked("Tee #Eingang", 2), ["#Eingang"]);
+});
+test("#Inbox moves a task out of the selected project", () => {
+  const t = parseTask(
+    "Tee #Inbox /Küche",
+    [{ id: 0, name: "Inbox" }],
+    new Date(),
+    [{ p: 2, name: "Küche" }],
+    2,
+  );
+  assert.equal(t.project.id, 0);
+  assert.equal(t.section, "");
+});
 function next(due, repeat, now = due, options = {}) {
   return nextOccurrence(
     { due, zone: "Europe/Vienna", repeat, anchor: +due.slice(-2), ...options },

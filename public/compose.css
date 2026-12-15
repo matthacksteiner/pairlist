@@ -28,10 +28,41 @@ dialog:has(.compose) {
   outline: 0;
   box-shadow: none;
 }
-.compose .title {
+.compose :is(.title, .marks) {
   font-size: 1.25rem;
   font-weight: 600;
   letter-spacing: -0.01em;
+  /* Room between two marks standing side by side */
+  word-spacing: 0.125rem;
+}
+/* What the parser recognized, marked behind the transparent input */
+.title-field {
+  position: relative;
+}
+.title-field .title {
+  position: relative;
+}
+.marks {
+  position: absolute;
+  inset: 0 -0.25rem;
+  display: flex;
+  align-items: center;
+  padding-inline: 0.25rem;
+  overflow: hidden;
+  color: transparent;
+  white-space: pre;
+  pointer-events: none;
+}
+.marks mark {
+  --mark: var(--accent);
+  border-radius: 0.1875rem;
+  background: var(--mark);
+  /* Grows past the text without moving the letters that follow */
+  box-shadow: 0 0 0 0.125rem var(--mark);
+  color: inherit;
+}
+[data-theme="dark"] .marks mark {
+  --mark: color-mix(in srgb, var(--accent) 28%, var(--bg));
 }
 .compose .description {
   min-height: 0;
@@ -43,7 +74,7 @@ dialog:has(.compose) {
   color: var(--muted);
 }
 
-/* Parser feedback, only shown when the title contains markers. */
+/* Parser feedback, only shown when there is something to say. */
 .compose #preview,
 .compose .literal {
   display: flex;
@@ -56,22 +87,49 @@ dialog:has(.compose) {
   color: var(--muted);
   animation: reveal 200ms var(--ease);
 }
-.compose #preview strong {
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
 #suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-}
-#suggestions button {
-  margin-top: 0.375rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: 99rem;
-  font-size: 0.8125rem;
-  background: var(--surface);
+  position: fixed;
+  inset: calc(var(--y) + 0.25rem) auto auto var(--x);
+  width: min(22rem, var(--w));
+  max-height: min(17.5rem, var(--room));
+  margin: 0;
+  padding: 0.375rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0.0625rem solid var(--line);
+  border-radius: 1rem;
+  background: var(--bg);
   color: var(--ink);
+  box-shadow: 0 1rem 2.5rem -0.75rem #12172640;
+}
+#suggestions.up {
+  inset: auto auto calc(var(--y) + 0.5rem) var(--x);
+}
+#suggestions:popover-open {
+  animation: reveal 150ms var(--ease);
+}
+#suggestions [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.5rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.6875rem;
+  cursor: pointer;
+}
+#suggestions [role="option"]:is(:hover, [aria-selected="true"]) {
+  background: var(--surface);
+}
+#suggestions span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#suggestions svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted);
 }
 
 /* Chip row */
@@ -280,6 +338,11 @@ dialog:has(.compose) {
   padding: 0.5rem 1rem;
 }
 
+/* Send button: only the quick-add sheet on phones shows its arrow */
+.compose .primary > svg {
+  display: none;
+}
+
 /* Phones: a bottom sheet, like a native quick-add */
 @media (max-width: 30rem) {
   dialog:has(.compose) {
@@ -304,6 +367,104 @@ dialog:has(.compose) {
   .compose footer {
     margin-inline: -1rem;
     padding-inline: 1rem;
+  }
+}
+
+/* New tasks get the sheet wherever the bottom bar shows */
+@media (max-width: 46.25rem) {
+  dialog:has(.sheet) {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92dvh;
+    /* --keyboard is set from visualViewport where the page is not resized */
+    margin: auto 0 var(--keyboard, 0);
+    border-radius: 1.5rem 1.5rem 0 0;
+    scale: 1;
+  }
+  @starting-style {
+    dialog:has(.sheet)[open] {
+      scale: 1;
+    }
+  }
+  dialog:has(.sheet)[open] {
+    animation: sheet 300ms var(--ease);
+  }
+  .sheet {
+    padding-inline: 1rem;
+  }
+  .sheet footer {
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+  }
+
+  /* New tasks: no heading, one line each for title and description, icon
+     chips, then project and send */
+  .compose.sheet {
+    padding-top: 0.75rem;
+  }
+  .sheet > header {
+    display: none;
+  }
+  .sheet :is(.title, .marks) {
+    font-size: 1.125rem;
+  }
+  .sheet .chips {
+    flex-wrap: nowrap;
+    margin: 0.375rem -1rem 0;
+    padding-inline: 1rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sheet .chip {
+    flex: none;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  .sheet .chip:not(.set) span {
+    display: none;
+  }
+  .sheet footer {
+    flex-wrap: nowrap;
+    margin-top: 0.25rem;
+    padding-block: 0.375rem max(0.5rem, env(safe-area-inset-bottom));
+    border-top: 0;
+  }
+  .sheet .where select {
+    flex: 0 1 auto;
+    field-sizing: content;
+    max-width: none;
+    min-height: 2.75rem;
+    text-overflow: ellipsis;
+  }
+  .sheet .where input {
+    flex: none;
+    width: 6rem;
+    min-height: 2.75rem;
+  }
+  .sheet footer .primary {
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    background: var(--on-accent);
+    color: var(--accent);
+    border-radius: 50%;
+    transition: opacity 0.15s;
+  }
+  [data-theme="dark"] .sheet footer .primary {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .sheet footer .primary > span {
+    display: none;
+  }
+  .sheet footer .primary > svg {
+    display: block;
+    stroke-width: 2.4;
+  }
+  .sheet.untitled footer .primary {
+    opacity: 0.4;
   }
 }
 @keyframes reveal {

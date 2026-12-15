@@ -9,6 +9,7 @@ Self-hosted tasks for two. Node 24, SQLite, plain browser JavaScript and a nativ
 - **Comments and file attachments** on shared tasks (up to 5 MiB, stored in SQLite).
 - **Calendar view**, **filters and favourites**, **dark mode**, **drag-to-reorder**, and an **activity history**.
 - Recurring tasks anchored to the original day across DST; German and English quick-input parsing.
+- **Todoist's keyboard shortcuts** in the browser: press `?` for the overview, or open it from the account menu. They act on the focused task, otherwise on the one under the mouse. `Z` undoes the last steps, except deleting.
 - Web push for browsers; a two-person permission model (shared projects, private inbox).
 - One-command Docker/Compose deploy behind Caddy, online backups and a verified recovery flow.
 
@@ -32,7 +33,7 @@ docker compose exec -T app node server.js invite
 ```
 
 3. Use the one-time invitation code privately within 24 hours. Open your HTTPS site, select **Have an invitation? Create account**, then choose your username and a unique password of at least 10 characters. Save your credentials in a password manager. There is no email reset.
-4. Select your username in the sidebar and choose **Invite partner**. Send her the site address and the new code privately. Only the first account can generate codes in the UI. The server command can issue another if needed.
+4. Select your username in the sidebar (on phones under **Browse**) and choose **Invite partner**. Send her the site address and the new code privately. Only the first account can generate codes in the UI. The server command can issue another if needed.
 5. Create a project using **New** beside Projects. Open the project, choose **Share**, and enter her exact username. Either person can add, edit, complete, move and delete tasks. **Manage** lets the owner revoke access by clearing the username. An inbox is private. A shared project has one partner at a time. Moving a task into your inbox removes it from the shared list.
 
 ## Android and reminders
@@ -73,7 +74,7 @@ Die Sprache wählst du bei der Anmeldung oder im Kontomenü. Die Eingabe versteh
 - `jeden Werktag um 7:30 Uhr Tasche packen` gilt montags bis freitags, ohne Feiertagskalender.
 - `every Monday at 9am Review notes p3 @work`
 
-Die Erkennung arbeitet regelbasiert. Datumsangaben wie 31.12.2027 und 2027-12-31 funktionieren ebenfalls. Eine erkannte Uhrzeit setzt eine Erinnerung. Wähle ein vorhandenes Projekt mit #. Mit / wählst du einen vorhandenen Abschnitt im gewählten Projekt aus. Neue Abschnitte legst du über das Feld „Abschnitt“ an. Unbekannte Angaben wie #123 oder /milk bleiben im Titel. Die Suche findet @Etiketten. P1 ist die höchste, P4 die niedrigste Priorität.
+Erkannte Teile werden beim Tippen farbig hinterlegt. Nach #, / und @ erscheint eine Liste mit Projekten, Abschnitten oder Etiketten, die du antippst oder mit Pfeiltasten und Enter auswählst. `#Eingang` legt die Aufgabe in den Eingang. Die Erkennung arbeitet regelbasiert. Datumsangaben wie 31.12.2027 und 2027-12-31 funktionieren ebenfalls. Eine erkannte Uhrzeit setzt eine Erinnerung. Wähle ein vorhandenes Projekt mit #. Mit / wählst du einen vorhandenen Abschnitt im gewählten Projekt aus. Neue Abschnitte legst du über das Feld „Abschnitt“ an. Unbekannte Angaben wie #123 oder /milk bleiben im Titel. Die Suche findet @Etiketten. P1 ist die höchste, P4 die niedrigste Priorität.
 
 Beim Abhaken einer Serie bleibt der erledigte Termin im Verlauf und die nächste zukünftige Fälligkeit wird berechnet. Verpasste Termine werden übersprungen. Wiederholungen enden, wenn du „Keine“ auswählst. Über „Unteraufgabe hinzufügen“ kannst du beliebig weiter unterteilen. Unteraufgaben erben Projekt und Abschnitt. Verschiebe oder löse Unteraufgaben vor dem Löschen der übergeordneten Aufgabe.
 

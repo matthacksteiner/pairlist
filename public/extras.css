@@ -21,14 +21,63 @@
 .starred svg {
   fill: var(--p2);
 }
-.row.dragging {
-  background: var(--surface);
+
+/* Drag: the held block lifts, the rest moves aside and a tinted slot shows
+   where it lands. Only translate/scale change, so layout stays put. */
+.drag-area {
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.drop-before {
-  box-shadow: inset 0 2px var(--ink);
+.drag-area > :not(.lifted, .drag-slot) {
+  transition: translate 200ms var(--ease);
 }
-.drop-after {
-  box-shadow: inset 0 -2px var(--ink);
+.drag-slot {
+  position: absolute;
+  top: 0;
+  z-index: 0;
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--partner) 22%, transparent);
+  pointer-events: none;
+  transition:
+    translate 200ms var(--ease),
+    opacity 200ms var(--ease);
+}
+[data-theme="dark"] .drag-slot {
+  border-radius: 1.2rem;
+}
+.lifted {
+  position: relative;
+  z-index: 2;
+  background: var(--bg);
+  transition:
+    scale 200ms var(--ease),
+    box-shadow 200ms var(--ease);
+}
+.row.lifted {
+  scale: 1.02;
+  border-radius: 1rem;
+  border-bottom-color: transparent;
+  box-shadow: 0 0.75rem 1.75rem -0.5rem #12172666;
+}
+[data-theme="dark"] .row.lifted {
+  border-radius: 1.2rem;
+  background: color-mix(in srgb, var(--ink) 8%, var(--surface));
+  box-shadow: 0 0.75rem 1.75rem -0.5rem #000000b3;
+}
+.lifted.settling {
+  transition:
+    translate 200ms var(--ease),
+    scale 200ms var(--ease),
+    box-shadow 200ms var(--ease);
+}
+.row.lifted.settling {
+  scale: 1;
+  box-shadow: 0 0 0 0 transparent;
+}
+.drop-section {
+  border-bottom-color: var(--partner);
+  color: var(--partner);
 }
 @media (hover: hover) and (pointer: fine) {
   .row:not(:hover, :focus-within, .dragging)

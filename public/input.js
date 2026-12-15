@@ -20,6 +20,7 @@ export function parseTask(
   now = new Date(),
   sections = [],
   selectedProject = 0,
+  people = [],
 ) {
   let text = raw.trim(),
     project,
@@ -32,18 +33,33 @@ export function parseTask(
     priority,
     invalid = false;
   const labels = [];
+  // Recognized parts as positions in `raw`. `at` holds where each character
+  // still in `text` came from, because every match is cut out of `text`.
+  const marks = [];
+  const offset = raw.length - raw.trimStart().length;
+  const at = Array.from({ length: text.length }, (_, i) => i + offset);
+  function cut(start, length, kind) {
+    const lead = /\s/.test(text[start]) ? 1 : 0;
+    marks.push({
+      start: at[start + lead],
+      end: at[start + length - 1] + 1,
+      kind,
+    });
+    text = text.slice(0, start) + " " + text.slice(start + length);
+    at.splice(start, length, at[start]);
+  }
   const pad = (n) => String(n).padStart(2, "0");
   const date = (d) =>
     [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join("-");
   const day = new Date(now);
   day.setHours(12, 0, 0, 0);
-  function take(pattern) {
+  function take(pattern, kind = "when") {
     const m = pattern.exec(text);
-    if (m) text = text.replace(pattern, " ");
+    if (m) cut(m.index, m[0].length, kind);
     return m;
   }
   function marker(symbol, options) {
-    for (const token of text.matchAll(/(?:^|\s)([#/])([^\s]*)/gu)) {
+    for (const token of text.matchAll(/(?:^|\s)([#/+])([^\s]*)/gu)) {
       if (token[1] !== symbol) continue;
       const start = token.index + token[0].indexOf(symbol);
       const tail = text.slice(start + 1);
@@ -60,24 +76,30 @@ export function parseTask(
         if (symbol === "#") unknown ??= token[2];
         continue;
       }
-      const name = match.name;
-      text = text.slice(0, start) + " " + tail.slice(name.length);
-      return { match, name };
+      cut(start, match.name.length + 1, symbol);
+      return match;
     }
   }
-  project = marker("#", projects)?.match;
+  project = marker("#", projects);
   section =
     marker(
       "/",
-      sections.filter((x) => x.p === (project?.id || selectedProject)),
+      sections.filter((x) => x.p === (project?.id ?? selectedProject)),
     )?.name || "";
-  text = text.replace(/(?:^|\s)@([\p{L}\p{M}\d_-]+)/gu, (_, label) => {
-    labels.push("@" + label);
-    return " ";
-  });
-  priority = Number(take(/(?:^|\s)p([1-4])(?=\s|$)/i)?.[1]) || undefined;
-  const fromDone = /(?:^|\s)(jeden|jede|jedes|alle|every)!\s/i.test(text);
-  text = text.replace(/(^|\s)(jeden|jede|jedes|alle|every)!\s/i, "$1$2 ");
+  const person = marker(
+    "+",
+    people.filter((x) => x.p === (project?.id ?? selectedProject)),
+  );
+  for (let m; (m = take(/(?:^|\s)@([\p{L}\p{M}\d_-]+)/u, "@"));)
+    labels.push("@" + m[1]);
+  priority = Number(take(/(?:^|\s)p([1-4])(?=\s|$)/i, "p")?.[1]) || undefined;
+  const bang = /(?:^|\s)(?:jeden|jede|jedes|alle|every)!\s/i.exec(text);
+  const fromDone = !!bang;
+  if (bang) {
+    const end = bang.index + bang[0].length;
+    text = text.slice(0, end - 2) + " " + text.slice(end);
+    at.splice(end - 2, 1);
+  }
   const cycle = take(
     /(?:^|\s)(?:alle|every|jeden)\s+(\d{1,3})\s+(werktage?|tage?|wochen?|monate?|jahre?|weekdays?|days?|weeks?|months?|years?)(?=\s|$)/i,
   );
@@ -201,7 +223,21 @@ export function parseTask(
   if (repeat === "weekdays")
     while ([0, 6].includes(day.getDay())) day.setDate(day.getDate() + 1);
   if (time || rel || repeat || weekday || calendar) due = date(day);
+  // "morgen 8uhr" is found as a day and a time, but reads as one thing.
+  marks.sort((a, b) => a.start - b.start);
+  for (let i = marks.length - 1; i > 0; i--) {
+    const [a, b] = [marks[i - 1], marks[i]];
+    if (
+      a.kind === "when" &&
+      b.kind === "when" &&
+      !raw.slice(a.end, b.start).trim()
+    ) {
+      a.end = b.end;
+      marks.splice(i, 1);
+    }
+  }
   return {
+    marks,
     title: text.trim().replace(/\s+/g, " "),
     project,
     unknown,
@@ -211,6 +247,7 @@ export function parseTask(
     interval,
     fromDone,
     priority,
+    assigned: person?.id,
     section,
     labels: [...new Set(labels)].join(" "),
     invalid,
