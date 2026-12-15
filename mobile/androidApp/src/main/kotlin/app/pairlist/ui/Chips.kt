@@ -3,13 +3,23 @@ package app.pairlist.ui
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Context
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import app.pairlist.R
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.text.input.KeyboardType
 import app.pairlist.shared.State
 import app.pairlist.shared.Task
@@ -50,7 +60,8 @@ internal fun validParents(state: State, task: Task, originalParent: Long): List<
 }
 
 @Composable
-internal fun Chips(state: State, task: Task, originalParent: Long, edit: (Task) -> Unit) {
+// [quick] is the one-row version of the quick-add sheet: icon only while unset, scrolling instead of wrapping.
+internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolean, edit: (Task) -> Unit) {
 	var panel by remember { mutableStateOf("") }
 	val context = LocalContext.current
 	val today = LocalDate.now()
@@ -77,22 +88,34 @@ internal fun Chips(state: State, task: Task, originalParent: Long, edit: (Task) 
 		edit(task.copy(due = day, repeat = if (day.isEmpty()) "" else task.repeat))
 		panel = ""
 	}
-	FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) {
-		@Composable fun chip(id: String, label: String, set: Boolean, tint: Color = Color.Unspecified) {
-			FilterChip(selected = panel == id || set, onClick = { panel = if (panel == id) "" else id },
-				label = { Text(label, maxLines = 1, color = tint) })
+	@Composable fun chip(id: String, icon: Int, name: String, label: String, set: Boolean, tint: Color = Color.Unspecified) {
+		val toggle = { panel = if (panel == id) "" else id }
+		if (!quick) FilterChip(selected = panel == id || set, onClick = toggle, label = { Text(label, maxLines = 1, color = tint) })
+		else Row(Modifier.heightIn(min = Tokens.s44).clickable(role = Role.Button, onClick = toggle).clearAndSetSemantics {
+			contentDescription = if (set) "$name: $label" else name
+		}, verticalAlignment = Alignment.CenterVertically) {
+			Row(Modifier.height(Tokens.s32).clip(CircleShape).background(if (panel == id || set) Tokens.surface else Color.Transparent)
+				.border(Tokens.s1, Tokens.line, CircleShape).padding(horizontal = Tokens.s8), verticalAlignment = Alignment.CenterVertically) {
+				Icon(painterResource(icon), null, Modifier.size(Tokens.s18), tint = if (tint.isSpecified) tint else Tokens.muted)
+				if (set) Text(label, Modifier.padding(start = Tokens.s4), maxLines = 1, color = tint.takeIf { it.isSpecified } ?: Tokens.ink,
+					style = MaterialTheme.typography.labelLarge)
+			}
 		}
-		chip("due", if (task.due.isEmpty()) calendar else shortDate(task.due, today), task.due.isNotEmpty(),
-			if (task.due.isNotEmpty() && task.due < today.toString()) Tokens.danger else Color.Unspecified)
-		chip("priority", if (task.priority < 4) "P${task.priority}" else priority, task.priority < 4,
-			when (task.priority) { 1 -> Tokens.danger; 2 -> Tokens.p2; 3 -> Tokens.partner; else -> Color.Unspecified })
-		chip("alarm", if (alarm == null) reminder else if (date == task.due) "$time" else shortDate(date, today) + " $time", alarm != null)
-		if (task.done == 0) chip("repeat", if (task.repeat.isEmpty()) repeat else
-			repeatText(task.copy(interval = task.interval.coerceAtLeast(1), due = due)), task.repeat.isNotEmpty())
-		if (project != null) chip("assigned", assignees.find { it.first == task.assigned && it.first != 0L }?.second ?: assign,
-			task.assigned != 0L)
-		chip("more", task.labels.ifBlank { tr("Mehr", "More") }, task.labels.isNotBlank() || task.parent != 0L)
 	}
+	val chips: @Composable () -> Unit = {
+		chip("due", R.drawable.ic_calendar, calendar, if (task.due.isEmpty()) calendar else shortDate(task.due, today), task.due.isNotEmpty(),
+			if (task.due.isNotEmpty() && task.due < today.toString()) Tokens.danger else Color.Unspecified)
+		chip("priority", R.drawable.ic_flag, priority, if (task.priority < 4) "P${task.priority}" else priority, task.priority < 4,
+			when (task.priority) { 1 -> Tokens.danger; 2 -> Tokens.p2; 3 -> Tokens.partner; else -> Color.Unspecified })
+		chip("alarm", R.drawable.ic_alarm_clock, reminder, if (alarm == null) reminder else if (date == task.due) "$time" else shortDate(date, today) + " $time", alarm != null)
+		if (task.done == 0) chip("repeat", R.drawable.ic_repeat, repeat, if (task.repeat.isEmpty()) repeat else
+			repeatText(task.copy(interval = task.interval.coerceAtLeast(1), due = due)), task.repeat.isNotEmpty())
+		if (project != null) chip("assigned", R.drawable.ic_users, assign, assignees.find { it.first == task.assigned && it.first != 0L }?.second ?: assign,
+			task.assigned != 0L)
+		chip("more", R.drawable.ic_ellipsis, tr("Mehr", "More"), task.labels.ifBlank { tr("Mehr", "More") }, task.labels.isNotBlank() || task.parent != 0L)
+	}
+	if (quick) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Tokens.s4)) { chips() }
+	else FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) { chips() }
 	when (panel) {
 		"due" -> FlowRow {
 			TextButton({ setDate(today.toString()) }) { Text(tr("Heute", "Today")) }

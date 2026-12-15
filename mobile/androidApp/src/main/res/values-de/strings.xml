@@ -27,11 +27,11 @@
 	<string name="inbox">Eingang</string>
 	<string name="upcoming">Demnächst</string>
 	<string name="today">Heute</string>
-	<string name="search">Suche</string>
+	<string name="search">Suchen</string>
 	<string name="completed">Erledigt</string>
 	<string name="projects">Projekte</string>
 	<string name="add_task">Aufgabe hinzufügen</string>
-	<string name="menu">Menü</string>
+	<string name="browse">Browsen</string>
 	<string name="text_new">Neu</string>
 	<string name="manage">Verwalten</string>
 	<string name="share">Teilen</string>

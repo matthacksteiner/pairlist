@@ -63,7 +63,6 @@ private val labels = mapOf(
 	"Completed" to R.string.completed,
 	"Projects" to R.string.projects,
 	"Add task" to R.string.add_task,
-	"Menu" to R.string.menu,
 	"New" to R.string.text_new,
 	"Manage" to R.string.manage,
 	"Share" to R.string.share,

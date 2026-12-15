@@ -41,6 +41,22 @@ class ParseTest {
 	}
 
 	@Test
+	fun recognizedPartsAreMarkedWhereTheyStand() {
+		fun marked(text: String) = parse(text).marks.map { text.substring(it.start, it.end) }
+		assertEquals(listOf("morgen 8uhr", "p1", "#Mein Haus", "/Küche", "@Alex", "@Tee"),
+			marked("  Tee morgen 8uhr p1 #Mein Haus kochen /Küche @Alex @Tee "))
+		assertEquals(listOf("jeden! 3 Tage", "um 9"), marked("jeden! 3 Tage Tee um 9"))
+		assertEquals(emptyList(), marked("Fix #123 in /etc"))
+	}
+
+	@Test
+	fun inboxMovesATaskOutOfTheSelectedProject() {
+		val t = parseTask("Tee #Eingang /Küche", listOf(Project(0, "Eingang")), now, sections, 2)
+		assertEquals(0L, t.project)
+		assertEquals("", t.section)
+	}
+
+	@Test
 	fun literalReferencesCoexistWithMarkers() {
 		assertEquals("Fix #123 login redirect", parse("Fix #123 login redirect").title)
 		assertEquals("/etc backup prüfen", parse("/etc backup prüfen").title)

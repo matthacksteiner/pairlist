@@ -22,9 +22,14 @@ object Tokens {
 	val accent = Color(0xfffff46b)
 	val onAccent = Color(0xff121726)
 	val partner = Color(0xff5f8cf2)
+	// The brand mark: navy with a yellow glyph in light, yellow with a navy glyph in dark.
+	val brand @Composable get() = if (LocalDark.current) accent else onAccent
+	val onBrand @Composable get() = if (LocalDark.current) onAccent else accent
 	val p2 = Color(0xfff5a524)
 	val ease = CubicBezierEasing(.2f, .8f, .2f, 1f)
 	const val fast = 150
+	// Rows making room while a task is dragged.
+	const val shift = 200
 	const val normal = 300
 	const val slow = 450
 	// Longest an own change keeps lists animating if its refresh never lands.
@@ -32,10 +37,11 @@ object Tokens {
 	val gapNone = 0.dp
 	val textBody = 15.sp
 	val maxFormWidth = 440.dp
-	val drawerWidth = 320.dp
 	val progressHeight = 5.6.dp
 	val rowRadius = 19.2.dp
 	val navItemHeight = 44.dp
+	// Six choices and half of the next one, so it shows that the list scrolls.
+	val suggestions = 298.dp
 	val s1 = 1.dp
 	val s2 = 2.dp
 	val s3 = 3.dp

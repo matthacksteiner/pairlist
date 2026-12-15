@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.compose.*
 import app.pairlist.shared.State
 import app.pairlist.shared.Task
@@ -81,8 +82,10 @@ private fun PairApp(storedAppearance: String, model: PairModel = viewModel()) {
 	}
 	PairTheme(appearance) {
 		Surface(Modifier.fillMaxSize()) {
-			Box(Modifier.safeDrawingPadding(), contentAlignment = Alignment.Center) {
-				val data = snapshot
+			val data = snapshot
+			// The signed-in screens place themselves, so the bottom bar can reach the screen's edge.
+			val inApp = model.ready && !model.startupError && prefs.server.isNotEmpty() && status.signedIn && data != null
+			Box(if (inApp) Modifier else Modifier.safeDrawingPadding(), contentAlignment = Alignment.Center) {
 				when {
 					model.startupError -> Button({ model.start() }) { Text(stringResource(R.string.sync)) }
 					!model.ready -> CircularProgressIndicator()
@@ -114,13 +117,17 @@ private fun Routes(model: PairModel, state: State) {
 		host.currentSnackbarData?.dismiss()
 		scope.launch { host.showSnackbar(it) }
 	}
+	// A dialog destination keeps the lambda it was opened with, so it reads the state through this instead.
+	val live by rememberUpdatedState(state)
 	val retrying = stringResource(R.string.could_not_sync_retrying)
 	LaunchedEffect(model.syncFailed) { if (model.syncFailed) message(retrying) }
 	val close: () -> Unit = { nav.popBackStack() }
+	// New tasks, subtasks and widget launches get the quick-add sheet, existing tasks the full editor.
 	val open: (Task) -> Unit = {
 		model.draft = it
-		nav.navigate("task/${it.id}")
+		nav.navigate(if (it.id == 0L) "add" else "task/${it.id}")
 	}
+	val addSubtask: (Task) -> Unit = { open(it.copy(due = model.newTask().due)) }
 	LaunchedEffect(model.launch) {
 		val launch = model.launch ?: return@LaunchedEffect
 		model.launch = null
@@ -136,14 +143,18 @@ private fun Routes(model: PairModel, state: State) {
 	Box(Modifier.fillMaxSize()) {
 		NavHost(nav, startDestination = "main") {
 			composable("main") {
-				Main(model, state, open, { nav.navigate("project/$it") }, { nav.navigate("account") }, message)
+				Main(model, state, open, { nav.navigate("project/$it") }, { nav.navigate("account") }, host, message)
 			}
 			composable("task/{id}") { entry ->
 				val id = entry.arguments?.getString("id")?.toLongOrNull()
 				val task = remember(id) { state.tasks.find { it.id == id } }
-				if (task == null && id != 0L) LaunchedEffect(Unit) { close() }
-				else Editor(model, state, task, remember(id) { model.draft }, close,
-					{ open(if (it.id == 0L && it.parent != 0L) it.copy(due = model.newTask().due) else it) }, message)
+				if (task == null) LaunchedEffect(Unit) { close() }
+				else Editor(model, state, task, task, close, addSubtask, message)
+			}
+			// A sheet over the screen it was opened from. It reports to its own snackbar, which sits above it.
+			dialog("add", dialogProperties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false,
+				decorFitsSystemWindows = false)) {
+				Editor(model, live, null, remember { model.draft }, close, addSubtask, message)
 			}
 			dialog("project/{id}") { entry ->
 				val id = entry.arguments?.getString("id")?.toLongOrNull()
@@ -151,9 +162,11 @@ private fun Routes(model: PairModel, state: State) {
 				if (project == null && id != 0L) LaunchedEffect(Unit) { close() }
 				else ProjectDialog(project, close) { model.view = app.pairlist.shared.View.ProjectView(it) }
 			}
-			composable("account") { Account(state, close, { nav.navigate("todoist") }, message) }
-			composable("todoist") { Todoist(state, close, message) }
+			composable("account") { Box(Modifier.safeDrawingPadding()) { Account(state, close, { nav.navigate("todoist") }, message) } }
+			composable("todoist") { Box(Modifier.safeDrawingPadding()) { Todoist(state, close, message) } }
 		}
-		SnackbarHost(host, Modifier.align(Alignment.BottomCenter))
+		// Main shows the messages itself, above its bottom bar.
+		if (nav.currentBackStackEntryAsState().value?.destination?.route !in listOf("main", "add"))
+			SnackbarHost(host, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
 	}
 }

@@ -15,6 +15,7 @@ sealed interface View {
 	data object Search : View
 	data object Completed : View
 	data object Activity : View
+	data object Browse : View
 	data class ProjectView(val id: Long) : View
 }
 
@@ -124,7 +125,7 @@ fun grouped(
 
 fun count(state: State, view: View, today: LocalDate, date: LocalDate = today): Int =
 	when (view) {
-		is View.Activity, is View.Filters, is View.Search -> 0
+		is View.Activity, is View.Browse, is View.Filters, is View.Search -> 0
 		else -> visible(state, view, today, date, Filter(), "").size
 	}
 

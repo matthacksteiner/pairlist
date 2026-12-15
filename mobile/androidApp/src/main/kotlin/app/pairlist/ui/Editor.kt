@@ -1,6 +1,39 @@
 package app.pairlist.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.window.DialogWindowProvider
+import app.pairlist.R
+import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -53,9 +86,56 @@ private fun Task.previewTitle(parsed: Parsed?, previous: Parsed?, defaults: Task
 	)
 }
 
-private val marker = Regex("""(?:^|\s)([#/@])([^#/@]*)$""")
+// Fields without border or label, for the quick-add sheet.
+@Composable
+private fun Hinted(empty: Boolean, hint: String, style: TextStyle, field: @Composable () -> Unit) =
+	Box(Modifier.heightIn(min = Tokens.s36).padding(vertical = Tokens.s6), contentAlignment = Alignment.CenterStart) {
+		if (empty) Text(hint, style = style, color = Tokens.muted)
+		field()
+	}
 
 @Composable
+private fun Bare(value: TextFieldValue, change: (TextFieldValue) -> Unit, hint: String, style: TextStyle, color: Color, modifier: Modifier,
+	look: VisualTransformation, done: () -> Unit) {
+	BasicTextField(value, change, modifier.fillMaxWidth(), textStyle = style.copy(color = color), singleLine = true,
+		visualTransformation = look, cursorBrush = SolidColor(Tokens.ink), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+		keyboardActions = KeyboardActions(onSend = { done() })) { Hinted(value.text.isEmpty(), hint, style, it) }
+}
+
+// The # / @ word the cursor is in.
+private val marker = Regex("""(?:^|\s)([#/@])((?:[^#/@\s][^#/@]*)?)$""")
+
+private class Option(val name: String, val icon: Int, val shared: Boolean = false)
+
+// Exact name first, then names starting with the query, then names containing it.
+private fun List<Option>.matching(query: String): List<Option> {
+	if (query.isEmpty()) return this
+	val found = filter { it.name.contains(query, true) }
+		.sortedBy { if (it.name.equals(query, true)) 0 else if (it.name.startsWith(query, true)) 1 else 2 }
+	// Nothing left to complete once the only match is typed out.
+	return if (found.size == 1 && found[0].name.equals(query, true)) emptyList() else found
+}
+
+// The choices for # / @, like the web's #suggestions.
+@Composable
+private fun Suggestions(options: List<Option>, modifier: Modifier, pick: (String) -> Unit) {
+	Surface(modifier, RoundedCornerShape(Tokens.s16), if (LocalDark.current) Tokens.surface else Tokens.bg,
+		border = BorderStroke(Tokens.s1, if (LocalDark.current) Tokens.field else Tokens.line), shadowElevation = Tokens.s8) {
+		LazyColumn(contentPadding = PaddingValues(Tokens.s6)) {
+			items(options) { option ->
+				Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Tokens.s11)).clickable { pick(option.name) }
+					.heightIn(min = Tokens.s44).padding(horizontal = Tokens.s10), Arrangement.spacedBy(Tokens.s10), Alignment.CenterVertically) {
+					Icon(painterResource(option.icon), null, Modifier.size(Tokens.s18), tint = Tokens.muted)
+					Text(option.name, Modifier.weight(1f, false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+					if (option.shared) Icon(painterResource(R.drawable.ic_users), null, Modifier.size(Tokens.s16), tint = Tokens.muted)
+				}
+			}
+		}
+	}
+}
+
+@Composable
+// An existing task opens as a full screen, a new one (also a subtask) as the quick-add sheet. Both share this state.
 fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: () -> Unit, onOpen: (Task) -> Unit, message: (String) -> Unit) =
 	key(state.me.id, task?.id, initial.parent) {
 		val context = LocalContext.current
@@ -64,12 +144,27 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		var draft by rememberSaveable(stateSaver = taskSaver) { mutableStateOf(original) }
 		var literal by rememberSaveable { mutableStateOf(task != null) }
 		val busy = model.saving
-		LaunchedEffect(model.saveDone) { if (model.saveDone) { model.saveDone = false; onClose() } }
-		LaunchedEffect(model.saveError) { if (model.saveError.isNotEmpty()) { message(model.saveError); model.saveError = "" } }
-		BackHandler(enabled = busy) {}
 		var confirm by remember { mutableStateOf("") }
+		// The sheet is its own window, so its messages show above it instead of in the screen behind.
+		val host = remember { SnackbarHostState() }
+		val scope = rememberCoroutineScope()
+		val notify: (String) -> Unit = if (task != null) message else { text ->
+			host.currentSnackbarData?.dismiss()
+			scope.launch { host.showSnackbar(text) }
+		}
+		// Adding a subtask composes the parent's editor and the sheet at once; only the one that started the save reacts to its result.
+		var started by rememberSaveable { mutableStateOf(false) }
+		// Restored after the process died mid-save: that save is gone, so it must not claim someone else's result.
+		LaunchedEffect(Unit) { if (!model.saving && !model.saveDone && model.saveError.isEmpty()) started = false }
+		LaunchedEffect(model.saveDone) { if (started && model.saveDone) { started = false; model.saveDone = false; onClose() } }
+		LaunchedEffect(model.saveError) { if (started && model.saveError.isNotEmpty()) { started = false; notify(model.saveError); model.saveError = "" } }
+		// Closing the sheet asks first when something is typed.
+		val typed = draft.title.isNotBlank() || draft.notes.isNotBlank()
+		val dismiss = { if (typed) confirm = "discard" else onClose() }
+		BackHandler(enabled = busy || task == null) { if (!busy) dismiss() }
 		val focus = remember { FocusRequester() }
-		fun parse(raw: String) = parseTask(raw, state.projects, Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
+		val inbox = tr("Eingang", "Inbox")
+		fun parse(raw: String) = parseTask(raw, state.projects + Project(0, inbox), Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
 			state.sections, defaults.p)
 		var candidate by remember { mutableStateOf(parse(draft.title)) }
 		val parsed = candidate.takeUnless { literal }
@@ -87,9 +182,40 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			literal = exact
 			update(draft.copy(title = raw).previewTitle(candidate.takeUnless { exact }, parsed, defaults))
 		}
+		// The title with its cursor. The text itself lives in the draft.
+		var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(original.title, TextRange(original.title.length))) }
+		fun type(next: TextFieldValue) {
+			field = if (next.text.length > 300) next.copy(text = next.text.take(300)) else next
+			if (field.text != draft.title) preview(field.text)
+		}
+		val mark = if (LocalDark.current) Tokens.accent.copy(alpha = .28f) else Tokens.accent
+		val marks = VisualTransformation { text ->
+			TransformedText(buildAnnotatedString {
+				append(text)
+				for (m in parsed?.marks.orEmpty()) if (m.end <= text.length) addStyle(SpanStyle(background = mark), m.start, m.end)
+			}, OffsetMapping.Identity)
+		}
+		val before = field.text.take(field.selection.start)
+		val token = if (parsed != null && field.selection.collapsed) marker.find(before) else null
+		val query = token?.groupValues?.get(2).orEmpty()
+		val options = when (token?.groupValues?.get(1)) {
+			"#" -> listOf(Option(inbox, R.drawable.ic_inbox)) + state.projects.map { Option(it.name, R.drawable.ic_hash, it.partner != null) }
+			"/" -> state.sections.filter { it.p == draft.p }.map { Option(it.name, R.drawable.ic_gallery_vertical) }
+			"@" -> state.tasks.flatMap { it.labels.split(" ") }.filter(String::isNotBlank).distinct().map { Option(it.removePrefix("@"), R.drawable.ic_tag) }
+			else -> emptyList()
+		}.matching(query)
+		// Replaces the word under the cursor, also when the cursor stands in its middle.
+		fun pick(choice: String) {
+			val start = before.dropLast(query.length) + choice + " "
+			type(TextFieldValue(start + field.text.drop(before.length).replaceFirst(Regex("""^\S*\s?"""), ""), TextRange(start.length)))
+			focus.requestFocus()
+		}
 		val name = (parsed?.title ?: draft.title).trim()
 		val invalid = tr("Datum, Uhrzeit oder Intervall prüfen", "Check date, time or interval")
+		// The partner may revoke the project while this is open; the draft stays and asks for a new choice.
+		val gone = draft.p != 0L && state.projects.none { it.id == draft.p }
 		val problem = when {
+			gone -> tr("Projekt wählen", "Choose project")
 			!parsed?.section.isNullOrBlank() && draft.p == 0L -> tr("Projekt für diesen Abschnitt wählen", "Select a project for this section")
 			parsed?.invalid == true || (draft.repeat.isNotEmpty() && draft.interval !in 1..365) -> invalid
 			name.isEmpty() -> tr("Aufgabennamen eingeben", "Enter a task name")
@@ -102,12 +228,12 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			val moving = confirm == "move"
 			confirm = ""
 			if (!delete) {
-				if (problem != null) return message(problem)
+				if (problem != null) return notify(problem)
 				if (task != null && original.p != draft.p && !moving) {
 					confirm = "move"
 					return
 				}
-				if (draft.alarm != 0L && draft.alarm != original.alarm && draft.alarm <= System.currentTimeMillis()) return message(future)
+				if (draft.alarm != 0L && draft.alarm != original.alarm && draft.alarm <= System.currentTimeMillis()) return notify(future)
 			}
 			val payload = buildJsonObject {
 				if (task != null) { put("id", original.id); put("v", original.v) }
@@ -129,60 +255,107 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 					put("zone", if (original.repeat.isNotBlank() && original.alarm == draft.alarm) original.zone else ZoneId.systemDefault().id)
 				}
 			}
+			started = true
 			model.save(if (delete) "delete" else "save", payload)
 		}
 
 		val save = tr("Speichern", "Save")
 		val delete = tr("Löschen", "Delete")
-		Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = Tokens.s16)) {
+		val projects = listOf(0L to inbox) + state.projects.map { it.id to it.name }
+		fun chooseProject(id: Long, section: String = "") {
+			defaults = defaults.copy(p = id, section = section)
+			update(draft.copy(p = id, section = section))
+			preview(draft.title)
+		}
+		// What the marks in the title cannot say: an impossible date, and the way back to a plain title.
+		@Composable fun hints() {
+			if (draft.title.isNotBlank() && (candidate.invalid || candidate.title != draft.title.trim().replace(Regex("""\s+"""), " "))) {
+				if (parsed?.invalid == true) Text(invalid, color = Tokens.danger)
+				Row(verticalAlignment = Alignment.CenterVertically) {
+					Checkbox(literal, { preview(draft.title, it) })
+					Text(tr("Titel exakt übernehmen", "Use exact title"))
+				}
+			}
+		}
+		if (task == null) {
+			val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+			SideEffect { window?.setDimAmount(.4f) }
+			Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.BottomCenter) {
+				Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { if (!busy) dismiss() })
+				Column(Modifier.statusBarsPadding()) {
+					SnackbarHost(host)
+					if (options.isNotEmpty()) Suggestions(options, Modifier.padding(horizontal = Tokens.s16, vertical = Tokens.s8)
+						.weight(1f, false).heightIn(max = Tokens.suggestions).fillMaxWidth(), ::pick)
+					Surface(Modifier.fillMaxWidth(), RoundedCornerShape(topStart = Tokens.s24, topEnd = Tokens.s24),
+						if (LocalDark.current) Tokens.surface else Tokens.bg, shadowElevation = Tokens.s8) {
+						Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState())
+							.padding(start = Tokens.s16, end = Tokens.s16, top = Tokens.s8, bottom = Tokens.s8)) {
+							Bare(field, ::type, if (original.parent != 0L) tr("Unteraufgabe", "Subtask")
+								else tr("Morgen 8 Uhr Tee kochen", "Tomorrow 8am Make tea"), MaterialTheme.typography.bodyLarge, Tokens.ink,
+								Modifier.focusRequester(focus), marks) { submit() }
+							val small = MaterialTheme.typography.bodyMedium
+							BasicTextField(draft.notes, { draft = draft.copy(notes = it.take(4000)) }, Modifier.fillMaxWidth(),
+								textStyle = small.copy(color = Tokens.muted), maxLines = 4, cursorBrush = SolidColor(Tokens.ink)) {
+								Hinted(draft.notes.isEmpty(), tr("Beschreibung", "Description"), small, it)
+							}
+							hints()
+							Chips(state, draft, original.parent, true, ::update)
+							if (draft.alarm != 0L) EnableReminders()
+							Row(verticalAlignment = Alignment.CenterVertically) {
+								var open by remember { mutableStateOf(false) }
+								Box(Modifier.weight(1f)) {
+									Row(Modifier.heightIn(min = Tokens.s44).clip(CircleShape).clickable(role = Role.Button) { open = true }
+										.padding(horizontal = Tokens.s8), verticalAlignment = Alignment.CenterVertically) {
+										Icon(painterResource(if (draft.p == 0L) R.drawable.ic_inbox else R.drawable.ic_hash), null, Modifier.size(Tokens.s18),
+											tint = Tokens.muted)
+										Text(listOf(if (gone) tr("Projekt wählen", "Choose project") else projects.first { it.first == draft.p }.second, draft.section).filter(String::isNotBlank).joinToString(" / "),
+											Modifier.padding(start = Tokens.s6, end = Tokens.s4).weight(1f, false), maxLines = 1, overflow = TextOverflow.Ellipsis,
+											style = MaterialTheme.typography.labelLarge)
+										Text("▾", color = Tokens.muted)
+									}
+									DropdownMenu(open, { open = false }) {
+										// Each project followed by its sections, like Todoist; the current choice is bold with a check.
+										for ((id, name) in projects) {
+											val here = draft.p == id && draft.section.isBlank()
+											DropdownMenuItem({ Text(name, fontWeight = if (here) FontWeight.Bold else null) }, { open = false; chooseProject(id) },
+												trailingIcon = if (here) ({ Text("✓") }) else null)
+											if (draft.parent == 0L) for (section in state.sections.filter { it.p == id && id != 0L }) {
+												val chosen = draft.p == id && draft.section == section.name
+												DropdownMenuItem({ Text(section.name, fontWeight = if (chosen) FontWeight.Bold else null) },
+													{ open = false; chooseProject(id, section.name) },
+													Modifier.padding(start = Tokens.s16), trailingIcon = if (chosen) ({ Text("✓") }) else null)
+											}
+										}
+									}
+								}
+								val ready = !busy && draft.title.isNotBlank()
+								Box(Modifier.size(Tokens.s44).alpha(if (ready) 1f else .4f).clip(CircleShape).background(Tokens.brand)
+									.clickable(ready, role = Role.Button) { submit() }, contentAlignment = Alignment.Center) {
+									Icon(painterResource(R.drawable.ic_arrow_up), stringResource(R.string.add_task), Modifier.size(Tokens.s22), tint = Tokens.onBrand)
+								}
+							}
+						}
+					}
+				}
+			}
+		} else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = Tokens.s16)) {
 			Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
 				TextButton(onClose, enabled = !busy) { Text(tr("Abbrechen", "Cancel")) }
 				Button({ submit() }, enabled = !busy) { Text(save) }
 			}
 			Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = Tokens.s12),
 				verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
-				Text(when {
-					task != null -> tr("Aufgabe bearbeiten", "Edit task")
-					original.parent != 0L -> tr("Unteraufgabe hinzufügen", "Add subtask")
-					else -> tr("Neue Aufgabe", "New task")
-				}, style = MaterialTheme.typography.headlineSmall)
-				OutlinedTextField(draft.title, { preview(it.take(300)) }, Modifier.fillMaxWidth().focusRequester(focus),
-					label = { Text(tr("Aufgabenname", "Task name")) }, singleLine = true,
+				Text(tr("Aufgabe bearbeiten", "Edit task"), style = MaterialTheme.typography.headlineSmall)
+				OutlinedTextField(field, ::type, Modifier.fillMaxWidth().focusRequester(focus),
+					label = { Text(tr("Aufgabenname", "Task name")) }, singleLine = true, visualTransformation = marks,
 					placeholder = { Text(tr("Morgen 8 Uhr Tee kochen", "Tomorrow 8am Make tea")) })
+				if (options.isNotEmpty()) Suggestions(options, Modifier.heightIn(max = Tokens.suggestions).fillMaxWidth(), ::pick)
 				OutlinedTextField(draft.notes, { draft = draft.copy(notes = it.take(4000)) }, Modifier.fillMaxWidth(),
 					label = { Text(tr("Beschreibung", "Description")) })
-				if (draft.title.isNotBlank() && (candidate.invalid || candidate.title != draft.title.trim().replace(Regex("""\s+"""), " "))) {
-					if (parsed != null) {
-						if (parsed.invalid) Text(invalid, color = Tokens.danger)
-						else Text(tr("Titel", "Title") + " · " + parsed.title)
-					}
-					Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-						Checkbox(literal, { preview(draft.title, it) })
-						Text(tr("Titel exakt übernehmen", "Use exact title"))
-					}
-				}
-				if (!literal) marker.find(draft.title)?.let { match ->
-					val (prefix, query) = match.destructured
-					val options = when (prefix) {
-						"#" -> state.projects.map { it.name }
-						"/" -> state.sections.filter { it.p == draft.p }.map { it.name }
-						else -> state.tasks.flatMap { it.labels.split(" ") }.map { it.removePrefix("@") }.distinct()
-					}
-					FlowRow {
-						for (option in options.filter { it.isNotEmpty() && it.startsWith(query, true) && it != query }.take(5)) {
-							TextButton({ preview((draft.title.dropLast(query.length) + option + " ").take(300)); focus.requestFocus() }) {
-								Text(prefix + option)
-							}
-						}
-					}
-				}
-				Chips(state, draft, original.parent, ::update)
+				hints()
+				Chips(state, draft, original.parent, false, ::update)
 				if (draft.alarm != 0L) EnableReminders()
-				EditChoice(tr("Projekt", "Project"), draft.p, listOf(0L to tr("Eingang", "Inbox")) + state.projects.map { it.id to it.name }) {
-					defaults = defaults.copy(p = it, section = "")
-					update(draft.copy(p = it, section = ""))
-					preview(draft.title)
-				}
+				EditChoice(tr("Projekt", "Project"), draft.p, projects, ::chooseProject)
 				if (draft.p != 0L) {
 					OutlinedTextField(draft.section, { draft = draft.copy(section = it.take(80)) }, Modifier.fillMaxWidth(),
 						label = { Text(tr("Abschnitt", "Section")) }, singleLine = true, readOnly = draft.parent != 0L)
@@ -192,18 +365,17 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 						}
 					}
 				}
-				if (task != null) {
-					FlowRow {
-						TextButton({ onOpen(Task(0, p = original.p, parent = original.id, section = original.section)) }, enabled = !busy) {
-							Text(tr("Unteraufgabe hinzufügen", "Add subtask"))
-						}
-						TextButton({ confirm = "delete" }, enabled = !busy) { Text(delete, color = Tokens.danger) }
+				FlowRow {
+					TextButton({ onOpen(Task(0, p = original.p, parent = original.id, section = original.section)) }, enabled = !busy) {
+						Text(tr("Unteraufgabe hinzufügen", "Add subtask"))
 					}
-					if (original.id > 0) Discussion(original.id, state.me.id, message)
+					TextButton({ confirm = "delete" }, enabled = !busy) { Text(delete, color = Tokens.danger) }
 				}
+				if (original.id > 0) Discussion(original.id, state.me.id, message)
 			}
 		}
 		LaunchedEffect(Unit) { if (task == null) focus.requestFocus() }
+		if (confirm == "discard") ConfirmEdit(tr("Entwurf verwerfen?", "Discard draft?"), tr("Verwerfen", "Discard"), { confirm = "" }, onClose)
 		if (confirm == "delete") ConfirmEdit(tr("Aufgabe endgültig löschen?", "Delete task permanently?"), delete, { confirm = "" }) { submit(true) }
 		if (confirm == "move") ConfirmEdit(tr("Aufgabe inklusive Kommentaren und Dateien verschieben und Sichtbarkeit ändern?",
 			"Move the task, comments and files and change who can see them?"), save, { confirm = "" }) { submit() }

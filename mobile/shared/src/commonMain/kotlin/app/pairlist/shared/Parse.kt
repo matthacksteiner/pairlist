@@ -26,7 +26,12 @@ data class Parsed(
 	val section: String?,
 	val labels: String,
 	val invalid: Boolean,
+	// Recognized parts as positions in the raw title, in order.
+	val marks: List<Mark> = emptyList(),
 )
+
+// kind: "#", "/", "@", "p" or "when"
+data class Mark(val start: Int, val end: Int, val kind: String)
 
 private val days = listOf(
 	"sonntag", "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag",
@@ -50,7 +55,6 @@ private val markerToken = Regex("(?:^|[$SPACE])([#/])([^$SPACE]*)")
 private val labelToken = Regex("(?:^|[$SPACE])@([\\p{L}\\p{M}\\d_-]+)")
 private val priorityRe = rx("(?:^|\\s)p([1-4])(?=\\s|$)")
 private val fromDoneRe = rx("(?:^|\\s)(jeden|jede|jedes|alle|every)!\\s")
-private val fromDoneStrip = rx("(^|\\s)(jeden|jede|jedes|alle|every)!\\s")
 private val cycleRe = rx(
 	"(?:^|\\s)(?:alle|every|jeden)\\s+(\\d{1,3})\\s+" +
 		"(werktage?|tage?|wochen?|monate?|jahre?|weekdays?|days?|weeks?|months?|years?)(?=\\s|$)",
@@ -109,9 +113,22 @@ fun parseTask(
 	val labels = mutableListOf<String>()
 	var day = now.date
 
-	fun take(pattern: Regex): MatchResult? {
+	val marks = mutableListOf<Mark>()
+	// Where each character still in [text] stands in [raw], because every match is cut out of [text].
+	val offset = raw.indexOfFirst { !isSpace(it) }.coerceAtLeast(0)
+	val at = MutableList(text.length) { it + offset }
+	fun cut(start: Int, length: Int, kind: String) {
+		val lead = if (isSpace(text[start])) 1 else 0
+		val first = at[start]
+		marks.add(Mark(at[start + lead], at[start + length - 1] + 1, kind))
+		text = text.substring(0, start) + " " + text.substring(start + length)
+		at.subList(start, start + length).clear()
+		at.add(start, first)
+	}
+
+	fun take(pattern: Regex, kind: String = "when"): MatchResult? {
 		val m = pattern.find(text)
-		if (m != null) text = pattern.replaceFirst(text, " ")
+		if (m != null) cut(m.range.first, m.value.length, kind)
 		return m
 	}
 
@@ -131,22 +148,24 @@ fun parseTask(
 				if (symbol == "#" && unknown == null) unknown = token.groupValues[2]
 				continue
 			}
-			text = text.substring(0, start) + " " + tail.substring(nameOf(match).length)
+			cut(start, nameOf(match).length + 1, symbol)
 			return match
 		}
 		return null
 	}
 
 	val project = marker("#", projects) { it.name }
-	val sectionProject = (project?.id ?: 0L).let { if (it == 0L) selectedProject else it }
+	val sectionProject = project?.id ?: selectedProject
 	val section = marker("/", sections.filter { it.p == sectionProject }) { it.name }?.name ?: ""
-	text = labelToken.replace(text) {
-		labels.add("@" + it.groupValues[1])
-		" "
+	while (true) labels.add("@" + (take(labelToken, "@") ?: break).groupValues[1])
+	val priority = take(priorityRe, "p")?.groupValues?.get(1)?.toInt()
+	val bang = fromDoneRe.find(text)
+	val fromDone = bang != null
+	if (bang != null) {
+		val end = bang.range.last + 1
+		text = text.substring(0, end - 2) + " " + text.substring(end)
+		at.removeAt(end - 2)
 	}
-	val priority = take(priorityRe)?.groupValues?.get(1)?.toInt()
-	val fromDone = fromDoneRe.containsMatchIn(text)
-	text = fromDoneStrip.replaceFirst(text, "\$1\$2 ")
 	val cycle = take(cycleRe)
 	val last = take(lastRe)
 	if (cycle != null) {
@@ -241,6 +260,14 @@ fun parseTask(
 	if (time != null || rel != null || repeat.isNotEmpty() || weekday != null || calendar != null) {
 		due = dateString(day)
 	}
+	// "morgen 8uhr" is found as a day and a time, but reads as one thing.
+	val joined = mutableListOf<Mark>()
+	for (mark in marks.sortedBy { it.start }) {
+		val last = joined.lastOrNull()
+		if (last?.kind == "when" && mark.kind == "when" && raw.substring(last.end, mark.start).all(::isSpace))
+			joined[joined.lastIndex] = last.copy(end = mark.end)
+		else joined.add(mark)
+	}
 	return Parsed(
 		title = jsTrim(text).replace(Regex("[$SPACE]+"), " "),
 		project = project?.id,
@@ -254,6 +281,7 @@ fun parseTask(
 		section = section,
 		labels = labels.distinct().joinToString(" "),
 		invalid = invalid,
+		marks = joined,
 	)
 }
 

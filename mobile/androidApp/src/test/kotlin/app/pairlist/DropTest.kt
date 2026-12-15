@@ -39,6 +39,34 @@ class DropTest {
 		assertNull(planDrop(tasks + task(8, p = 2), a, task(8, p = 2), null, true))
 	}
 
+	@Test fun canDropTellsNotAllowedFromUnchanged() {
+		assertEquals(false, canDrop(c, c, null))
+		assertEquals(false, canDrop(child, a, null))
+		assertEquals(false, canDrop(child, null, "Küche"))
+		assertEquals(true, canDrop(a, c, null))
+		assertEquals(true, canDrop(c, null, "Küche"))
+		assertEquals(false, canDrop(a, task(8, p = 2), null))
+	}
+
+	@Test fun rowsOfASubtreeCountForTheTaskInTheDraggedGroup() {
+		val grandchild = task(6, "Küche", 5)
+		val all = tasks + grandchild
+		// Top-level source: a subtask stands for its top-level ancestor.
+		assertEquals(c, siblingOf(all, a, child))
+		assertEquals(c, siblingOf(all, a, grandchild))
+		assertEquals(b, siblingOf(all, a, b))
+		// A subtask is only compared inside its own parent's subtree.
+		assertEquals(child, siblingOf(all, task(7, "Küche", 3), grandchild))
+		assertNull(siblingOf(all, child, a))
+		assertNull(siblingOf(all, child, d))
+	}
+
+	@Test fun subtreeAndMiddleDecideBeforeOrAfter() {
+		assertEquals(setOf(3L, 5L, 6L), subtreeIds(tasks + task(6, "Küche", 5), 3))
+		assertEquals(false, isAfter(40f, 0f, 100f))
+		assertEquals(true, isAfter(60f, 0f, 100f))
+	}
+
 	@Test fun shiftsByOneStep() {
 		assertEquals(listOf(2L, 1L, 3L), shift(listOf(1, 2, 3), 1, 1))
 		assertNull(shift(listOf(1, 2, 3), 1, -1))
