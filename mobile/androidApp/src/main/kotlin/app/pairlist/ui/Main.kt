@@ -26,6 +26,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.datetime.TimeZone
@@ -72,9 +76,11 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (Long) -
 	val drag = remember { Drag() }
 	val reorder = reorderer(drag, model, message)
 	// The dragged order shows at once, like the web, until the server answer replaces it.
-	val shown = remember(state, drag.optimistic) {
-		if (drag.optimistic.isEmpty()) state
-		else state.copy(tasks = state.tasks.map { t -> drag.optimistic[t.id]?.let { t.copy(pos = it) } ?: t })
+	val shown = remember(state, drag.optimistic, drag.sections) {
+		if (drag.optimistic.isEmpty() && drag.sections.isEmpty()) state
+		else state.copy(tasks = state.tasks.map { t ->
+			t.copy(pos = drag.optimistic[t.id] ?: t.pos, section = drag.sections[t.id] ?: t.section)
+		})
 	}
 	val tasks = remember(shown, view, model.today, model.date, model.filter, model.query) {
 		sorted(visible(shown, view, model.today, model.date, model.filter, model.query), manual)
@@ -82,9 +88,8 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (Long) -
 	val siblings = remember(tasks, manual) {
 		if (manual) tasks.groupBy({ Triple(it.p, it.parent, it.section) }, { it.id }) else emptyMap()
 	}
-	val byTask = remember(siblings) { siblings.values.flatMap { ids -> ids.map { it to ids } }.toMap() }
-	val groupsNow = if (status.offline) emptyMap() else byTask
-	SideEffect { drag.groups = groupsNow }
+	val draggable = if (status.offline || !manual) emptyList() else tasks
+	SideEffect { drag.tasks = draggable }
 	val groups = remember(tasks, p, state.sections) {
 		val nodes = tree(tasks)
 		if (p == null) listOf("" to nodes) else grouped(state, p.id, nodes)
@@ -185,8 +190,12 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (Long) -
 					}
 					if (view != View.Activity) {
 						for ((name, nodes) in groups) {
-							if (name.isNotBlank()) item {
-								Row(Modifier.fillMaxWidth().background(Tokens.surface).padding(start = Tokens.s20),
+							if (name.isNotBlank()) item(key = SECTION + name) {
+								val mark = Tokens.partner
+								val markHeight = with(LocalDensity.current) { Tokens.s3.toPx() }
+								Row(Modifier.fillMaxWidth().background(Tokens.surface).drawBehind {
+									if (drag.header == name) drawRect(mark, Offset(0f, size.height - markHeight), Size(size.width, markHeight))
+								}.padding(start = Tokens.s20),
 									verticalAlignment = Alignment.CenterVertically) {
 									Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
 									Glyph(R.drawable.ic_plus, stringResource(R.string.add_task)) { open(model.newTask(name)) }

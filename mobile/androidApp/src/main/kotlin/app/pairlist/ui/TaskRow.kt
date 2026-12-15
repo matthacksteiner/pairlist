@@ -38,7 +38,7 @@ internal fun Avatar(name: String, me: Boolean) {
 
 @Composable
 internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, model: PairModel, open: (Task) -> Unit,
-	message: (String) -> Unit, sortable: List<Long>, drag: Drag, move: (List<Long>, Long, Int) -> Boolean) {
+	message: (String) -> Unit, sortable: List<Long>, drag: Drag, move: (List<Long>, Long, String?) -> Boolean) {
 	val project = state.projects.find { it.id == t.p }
 	val context = LocalContext.current
 	val syncFirst = stringResource(R.string.error_sync_first)
