@@ -36,6 +36,7 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		draft = Task(0)
 		saveDone = false
 		saveError = ""
+		added = null
 	}
 
 	fun start() = viewModelScope.launch {
@@ -112,6 +113,8 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		private set
 	var saveError by mutableStateOf("")
 	var saveDone by mutableStateOf(false)
+	// The task just created, for the message that offers to open it. Consumed once.
+	var added by mutableStateOf<Task?>(null)
 
 	fun save(action: String, payload: JsonObject) {
 		if (saving) return
@@ -120,7 +123,9 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		saveDone = false
 		viewModelScope.launch {
 			try {
-				Repo.write(action, payload)
+				val reply = Repo.write(action, payload)
+				if (action == "save" && "id" !in payload)
+					added = Task(reply.getValue("id").jsonPrimitive.long, p = payload["p"]?.jsonPrimitive?.long ?: 0)
 				saved()
 				saveDone = true
 			} catch (e: CancellationException) {

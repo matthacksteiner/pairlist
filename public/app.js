@@ -160,10 +160,16 @@ async function checkPush(manual = false) {
   }
 }
 modal.onclose = () => document.body.append(toast);
-function message(s) {
+// `open` adds a button that opens this task.
+function message(s, open) {
   (modal.open ? modal : document.body).append(toast);
   toast.hidden = false;
   toast.textContent = L(s);
+  if (open)
+    toast.insertAdjacentHTML(
+      "beforeend",
+      `<button type="button" data-a="task:${open}">${tr("Öffnen", "Open")}</button>`,
+    );
   clearTimeout(timer);
   timer = setTimeout(() => (toast.hidden = true), 4500);
 }
@@ -890,6 +896,7 @@ function account() {
 }
 document.onclick = (e) => {
   const button = e.target.closest("[data-a]");
+  if (toast.contains(button)) toast.hidden = true;
   if (button) return act(button.dataset.a, button);
 };
 async function go(next) {
@@ -1695,13 +1702,20 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
         zone: t.repeat && d.alarm === initialAlarm ? t.zone : zone,
         alarm,
       });
-      if (alarm && !native && window.Notification?.permission !== "granted")
-        message(L("Enable reminders"));
+      const silent =
+        alarm && !native && window.Notification?.permission !== "granted";
+      if (silent) message(L("Enable reminders"));
       if (before) undos.push(() => restore([before]));
       const next = then;
       then = "";
       return async () => {
         if (t.id) return next && act(next);
+        // The hint about reminders matters more and stays.
+        if (!next && !silent)
+          message(
+            tr(`Zu „${title(+d.p)}“ hinzugefügt`, `Added to “${title(+d.p)}”`),
+            saved.id,
+          );
         if (next)
           task(
             { p: +d.p, section: d.section, parent: +d.parent },

@@ -131,6 +131,8 @@ private fun Routes(model: PairModel, state: State) {
 			nav.navigate("add")
 		} else sheet = it.id
 	}
+	// An open sheet covers this screen and shows the message itself.
+	if (sheet == null) AddedMessage(model, state, host, open)
 	val addSubtask: (Task) -> Unit = { open(it.copy(due = model.newTask().due)) }
 	LaunchedEffect(model.launch) {
 		val launch = model.launch ?: return@LaunchedEffect
@@ -175,7 +177,7 @@ private fun Routes(model: PairModel, state: State) {
 		// Main shows the messages itself, above its bottom bar.
 		sheet?.let { id ->
 			key(id) {
-				TaskSheet(model, state, id, { if (sheet == id) sheet = null }, { nav.navigate("task/${it.id}") }, addSubtask, {
+				TaskSheet(model, state, id, open, { if (sheet == id) sheet = null }, { nav.navigate("task/${it.id}") }, addSubtask, {
 					nav.popBackStack("main", false)
 					model.view = it
 				}, message)
