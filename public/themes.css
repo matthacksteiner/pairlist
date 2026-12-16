@@ -56,6 +56,8 @@
   --field: light-dark(#cfd2d9, #39415a);
   --check: light-dark(#676c7a, #4b5470);
   --accent: #fff46b;
+  /* The line while moving a task. A bright accent is hard to see on white. */
+  --marker: light-dark(var(--brand), var(--accent));
   --on-accent: #121726;
   --partner: #5f8cf2;
   --on-partner: #121726;
@@ -100,6 +102,7 @@
   --field: light-dark(#c9ca88, #3e4232);
   --check: light-dark(#5f624c, #575b47);
   --accent: #ff2070;
+  --marker: var(--accent);
   --on-accent: #0c0e09;
   --partner: #fcff1a;
   --on-partner: #0c0e09;
@@ -122,6 +125,7 @@
   --field: light-dark(#b4b4b4, #424242);
   --check: light-dark(#6a6a6a, #5a5a5a);
   --accent: light-dark(#7e49b3, #8f58c7);
+  --marker: var(--accent);
   --on-accent: #ffffff;
   --partner: #c9a7ee;
   --on-partner: #141414;
@@ -166,6 +170,7 @@
   --field: light-dark(#9fcac2, #355959);
   --check: light-dark(#4c6765, #4c7572);
   --accent: #00bfa6;
+  --marker: var(--accent);
   --on-accent: #0f2a2a;
   --partner: #8ec1ff;
   --on-partner: #0f2a2a;
@@ -188,6 +193,7 @@
   --field: light-dark(#b5c2d1, #344b6c);
   --check: light-dark(#526077, #4d6788);
   --accent: #ff6b5b;
+  --marker: var(--accent);
   --on-accent: #0b1f3a;
   --partner: #0fa3b1;
   --on-partner: #0b1f3a;

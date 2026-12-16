@@ -252,140 +252,139 @@ const dragCleanup = new WeakMap();
 // Short vibration pulse while dragging. Only Android browsers vibrate; elsewhere this does nothing.
 const buzz = (ms) => navigator.vibrate?.(ms);
 
-// Where a dragged task lands. `target` is a task row or a section header
-// ({ p, section }), which puts the task at the top of that section. Top-level
-// project tasks may change section; subtasks stay with their parent.
-export function planDrop(items, source, target, after) {
-  const header = !("id" in target);
-  if (target === source || target.p !== source.p) return null;
-  const crossable = !source.parent && source.p;
-  if (header ? !crossable : target.parent !== source.parent) return null;
-  if (!header && target.section !== source.section && !crossable) return null;
-  const section = target.section;
-  const group = items.filter(
-    (t) =>
-      t.p === source.p && t.parent === source.parent && t.section === section,
-  );
-  const ids = group.filter((t) => t !== source).map((t) => t.id);
-  ids.splice(header ? 0 : ids.indexOf(target.id) + Number(after), 0, source.id);
-  if (section === source.section && ids.every((id, i) => id === group[i].id))
-    return null;
-  return { ids, section };
+// Moving tasks works like Todoist on the web. A list is a flat row of entries
+// { task, section, depth, hidden }: tasks, and section headers with no task.
+// `hidden` marks the subtasks of a folded task, they have no row on screen.
+const DEEPEST = 4;
+
+// Between which depths a task can land at `index`. It can go one level below
+// the task above, and must not cut the task below off from its parent.
+export function depths(entries, index) {
+  const above = entries[index - 1];
+  if (!above?.task) return [0, 0];
+  const least = entries[index]?.task ? entries[index].depth : 0;
+  return [least, Math.max(least, Math.min(above.depth + 1, DEEPEST))];
 }
 
-// Layout maths for the drag. `blocks` are the list entries sharing the
-// dragged row's parent: { top, bottom, mb } from layout (offset) values, so
-// transforms never feed back. `s` is the dragged block, `j` the block the
-// slot sits in front of (j === s or s + 1 means "unchanged").
-
-// The block under y; gaps between blocks belong to the nearer one.
-export function blockAt(blocks, y) {
-  let found = 0;
-  for (let i = 1; i < blocks.length; i++)
-    if (y >= (blocks[i - 1].bottom + blocks[i].top) / 2) found = i;
-  return found;
+// Where a task lands at `index` and `depth`: its section, its parent and the
+// new order there. `entries` is the list without the task and its subtasks.
+export function planDrop(entries, task, index, depth) {
+  const above = entries.slice(0, index);
+  const header = above.findLastIndex((x) => !x.task);
+  const section = above[header]?.section ?? "";
+  const parent =
+    (depth &&
+      above.slice(header + 1).findLast((x) => x.depth < depth)?.task.id) ||
+    0;
+  const siblings = (list) =>
+    list
+      .filter((x) => x.task?.parent === parent && x.task.section === section)
+      .map((x) => x.task.id);
+  return {
+    id: task.id,
+    ids: [...siblings(above), task.id, ...siblings(entries.slice(index))],
+    section,
+    parent,
+  };
 }
 
-// Where the slot goes and how far every other block moves aside.
-export function slotLayout(blocks, s, j) {
-  const { top, bottom, mb } = blocks[s];
-  const size = bottom - top + mb;
-  const shifts = blocks.map((_, i) =>
-    j < s && i >= j && i < s ? size : j > s + 1 && i > s && i < j ? -size : 0,
-  );
-  const prev = blocks[j - 1];
-  const slot =
-    j === s || j === s + 1
-      ? top
-      : !prev
-        ? blocks[0].top
-        : prev.bottom + prev.mb + shifts[j - 1];
-  return { shifts, slot, height: bottom - top };
-}
+// A finger has to rest on a task before it moves, a mouse has to pull it.
+// Both values are Todoist's: 250 ms without moving 5 px, or 10 px.
+const HOLD = 250;
+const SLOP = { touch: 5, mouse: 10 };
 
 let dragActive = null;
 // True while a row is held, so polling can leave the list alone.
 export const isDragging = () => dragActive !== null;
 
-export function installDrag(container, items, save) {
+export function installDrag(container, entries, save) {
   dragCleanup.get(container)?.();
   dragCleanup.set(container, () => clear());
-  const byId = new Map(items.map((task) => [task.id, task]));
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   let drag, frame;
 
-  const siblingIds = (source) =>
-    items
-      .filter(
-        (task) =>
-          task.parent === source.parent &&
-          task.p === source.p &&
-          task.section === source.section,
-      )
-      .map((task) => task.id);
-
-  function move(ids, from, to) {
-    if (to < 0 || to >= ids.length || from === to) return;
-    const [movedId] = ids.splice(from, 1);
-    ids.splice(to, 0, movedId);
-    save(ids, movedId);
-  }
-
-  const shift = (block, dy) => {
-    block.el.style.translate = dy ? "0 " + dy + "px" : "";
-    if (block.kids) block.kids.style.translate = block.el.style.translate;
+  const middle = (el) => {
+    const { top, height } = el.getBoundingClientRect();
+    return top + height / 2;
   };
 
-  // The source follows the pointer; page scroll counts as pointer movement.
-  function follow() {
-    const { blocks, s } = drag;
-    const lift = drag.y - drag.startY + (window.scrollY - drag.scrollY);
-    const low = blocks[0].top - blocks[s].top;
-    const high = blocks.at(-1).bottom - blocks[s].bottom;
-    shift(blocks[s], Math.min(high, Math.max(low, lift)));
+  // The finger rests or the mouse pulls: lift a copy of the row. The row
+  // itself gives way to a slot, which shows where the task lands.
+  function start() {
+    const { row, at, pointerId } = drag;
+    if (!row.isConnected) return clear();
+    const source = entries[at];
+    let end = at + 1;
+    while (entries[end]?.task && entries[end].depth > source.depth) end++;
+    const els = [...container.children];
+    const listed = entries.map((x) => ({
+      ...x,
+      el: x.hidden ? null : els.shift(),
+    }));
+    const tree = listed.slice(at, end);
+    const rest = listed.toSpliced(at, end - at);
+    const box = row.getBoundingClientRect();
+
+    const card = row.cloneNode(true);
+    card.classList.add("drag-card");
+    card.inert = true;
+    delete card.dataset.task;
+    delete card.dataset.depth;
+    card.style.viewTransitionName = "none";
+    card.style.left = box.left + "px";
+    card.style.top = box.top + "px";
+    card.style.width = box.width + "px";
+    document.body.append(card);
+
+    const slot = document.createElement("div");
+    slot.className = "drag-slot";
+    slot.style.height = box.height + "px";
+    row.before(slot);
+    for (const { el } of tree) el?.classList.add("drag-away");
+
+    const shown = rest.filter((x) => x.el);
+    const spot = rest.slice(0, at).filter((x) => x.el).length;
+    Object.assign(drag, { source, rest, shown, spot, box, card, slot, tree });
+    drag.from = spot;
+    dragActive = drag;
+    document.documentElement.classList.add("moving");
+    container.setPointerCapture?.(pointerId);
+    buzz(12);
+    follow();
+    retarget();
+    frame = requestAnimationFrame(autoscroll);
   }
 
-  // Which slot the pointer asks for. "Unchanged" (back over the original
-  // spot) is a valid answer, a spot planDrop refuses keeps the last one.
+  function follow() {
+    drag.card.style.translate =
+      drag.x - drag.startX + "px " + (drag.y - drag.startY) + "px";
+  }
+
+  // The slot passes a neighbour once the pointer crosses its middle.
+  // Sideways, every indent of travel is one level.
   function retarget() {
-    const { blocks, s, area, source } = drag;
-    const y = drag.y - area.getBoundingClientRect().top;
-    const i = blockAt(blocks, y);
-    let j = s,
-      target = null,
-      after = false;
-    if (i !== s) {
-      const block = blocks[i];
-      const header = !block.task;
-      after = header || y > (block.top + block.bottom) / 2;
-      j = i + Number(after);
-      target = header
-        ? { p: source.p, section: block.el.dataset.section }
-        : block.task;
+    const { source, shown, slot, x, y, startX } = drag;
+    let spot = drag.spot;
+    while (spot > 0 && y < middle(shown[spot - 1].el)) spot--;
+    while (spot < shown.length && y > middle(shown[spot].el)) spot++;
+    const indent =
+      1.75 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const wanted = source.depth + Math.round((x - startX) / indent);
+    const [least, most] = depths(shown, spot);
+    const depth = Math.min(most, Math.max(least, wanted));
+    if (spot === drag.spot && depth === drag.depth) return;
+    if (spot !== drag.spot) {
+      if (shown[spot]) shown[spot].el.before(slot);
+      else container.append(slot);
     }
-    if (j === s + 1) j = s;
-    if (j === s) target = null;
-    else if (!planDrop(items, source, target, after)) return;
-    if (j === drag.j) return;
-    drag.j = j;
-    drag.target = target;
-    drag.after = after;
-    const layout = slotLayout(blocks, s, j);
-    blocks.forEach((block, n) => n !== s && shift(block, layout.shifts[n]));
-    drag.slot.style.translate = "0 " + layout.slot + "px";
-    drag.sectionHeader?.classList.remove("drop-section");
-    drag.sectionHeader = null;
-    if (target && target.section !== source.section)
-      drag.sectionHeader = blocks.find(
-        (block) => !block.task && block.el.dataset.section === target.section,
-      )?.el;
-    drag.sectionHeader?.classList.add("drop-section");
+    slot.dataset.depth = depth;
     // A tick each time the slot moves, like a detent under the finger.
-    buzz(8);
+    if (drag.depth !== undefined) buzz(8);
+    Object.assign(drag, { spot, depth });
   }
 
   function autoscroll() {
-    if (!drag.row.isConnected) return clear();
+    if (!drag.slot.isConnected) return clear();
     const bar = document.querySelector(".tabbar");
     const bottom = bar?.offsetHeight
       ? bar.getBoundingClientRect().top
@@ -399,161 +398,132 @@ export function installDrag(container, items, save) {
         top: drag.y < bottom / 2 ? -speed : speed,
         behavior: "instant",
       });
-      if (window.scrollY !== before) {
-        follow();
-        retarget();
-      }
+      if (window.scrollY !== before) retarget();
     }
     frame = requestAnimationFrame(autoscroll);
   }
 
   function clear() {
     if (!drag) return;
-    const { row, handle, pointerId, area, slot, blocks, sectionHeader } = drag;
+    const { card, slot, tree, timer, listeners } = drag;
     // A late cleanup must not end a drag that started in another list since.
     if (dragActive === drag) dragActive = null;
     drag = null;
+    clearTimeout(timer);
     cancelAnimationFrame(frame);
-    document.removeEventListener("keydown", escape);
-    if (handle.hasPointerCapture?.(pointerId))
-      handle.releasePointerCapture(pointerId);
+    listeners.abort();
+    if (!card) return;
+    card.remove();
     slot.remove();
-    sectionHeader?.classList.remove("drop-section");
-    for (const block of blocks) {
-      shift(block, 0);
-      for (const el of [block.el, block.kids])
-        el?.classList.remove("lifted", "settling");
-    }
-    area.classList.remove("drag-area");
-    row.classList.remove("dragging");
+    for (const { el } of tree) el?.classList.remove("drag-away");
+    document.documentElement.classList.remove("moving");
   }
 
-  // Glide to `dy`, then run done(). Without motion it happens at once.
-  function settle(dy, done) {
-    const { blocks, s, row } = drag;
-    drag.settling = true;
-    for (const el of [blocks[s].el, blocks[s].kids])
-      el?.classList.add("settling");
-    shift(blocks[s], dy);
+  // The copy glides into the slot, then done(). Without motion at once.
+  function settle(done) {
+    const held = drag;
+    const { card, slot, box } = held;
+    const to = slot.getBoundingClientRect();
+    held.settling = true;
     cancelAnimationFrame(frame);
-    const wait = reduced() ? 0 : 200;
-    setTimeout(() => drag?.row === row && done(), wait);
+    card.classList.add("settling");
+    card.style.translate =
+      to.left - box.left + "px " + (to.top - box.top) + "px";
+    setTimeout(() => drag === held && done(), reduced() ? 0 : 200);
   }
 
-  function escape(e) {
-    if (e.key === "Escape" && drag && !drag.settling) {
-      e.preventDefault();
-      back();
-    }
-  }
-  // Cancel: the row glides back to where it came from.
+  // Cancel: the slot goes back to where the row came from.
   function back() {
-    if (!drag || drag.settling) return;
-    drag.slot.style.opacity = 0;
-    const blocks = drag.blocks;
-    blocks.forEach((block, n) => n !== drag.s && shift(block, 0));
-    settle(0, clear);
+    drag.tree[0].el.before(drag.slot);
+    drag.slot.dataset.depth = drag.source.depth;
+    settle(clear);
   }
 
   function drop() {
-    const { row, source, target, after, blocks, s, j } = drag;
-    const plan = target && planDrop(items, source, target, after);
-    if (!plan) return back();
-    const layout = slotLayout(blocks, s, j);
-    settle(layout.slot - blocks[s].top, () => {
+    const { source, rest, shown, spot, depth, from } = drag;
+    if (spot === from && depth === source.depth) return back();
+    const index = shown[spot] ? rest.indexOf(shown[spot]) : rest.length;
+    const plan = planDrop(rest, source.task, index, depth);
+    settle(() => {
       buzz(20);
-      save(plan.ids, source.id, plan.section);
-      // The save redraws the list. If it did not (refused, or the view
-      // changed during the glide), clean up here.
-      setTimeout(() => drag?.row === row && clear(), 300);
+      clear();
+      save(plan);
     });
   }
 
+  function move(e) {
+    if (drag.pointerId !== e.pointerId || drag.settling) return;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    if (drag.card) {
+      follow();
+      return retarget();
+    }
+    const far = Math.hypot(drag.x - drag.startX, drag.y - drag.startY);
+    // A finger that moves before the time is up scrolls the page.
+    if (drag.timer && far > SLOP.touch) clear();
+    else if (!drag.timer && far > SLOP.mouse) start();
+  }
+
+  function up(e) {
+    if (drag.pointerId !== e.pointerId || drag.settling) return;
+    if (!drag.card) return clear();
+    move(e);
+    // The click that follows would open the task.
+    const swallow = (click) => {
+      click.preventDefault();
+      click.stopPropagation();
+    };
+    document.addEventListener("click", swallow, true);
+    setTimeout(() => document.removeEventListener("click", swallow, true), 50);
+    drop();
+  }
+
+  const cancel = () => {
+    if (!drag.card) clear();
+    else if (!drag.settling) back();
+  };
+
   container.onpointerdown = (e) => {
     if (drag || e.button !== 0 || !e.isPrimary) return;
-    const handle = e.target.closest(".grip");
-    if (!handle) return;
-    const row = handle.closest(".row");
-    const source = byId.get(+row.dataset.task);
-    if (!source) return;
-    const area = row.parentElement;
-    // Everything that can be a target sits in this one parent. A row and its
-    // subtasks (.children) travel as one block.
-    area.classList.add("drag-area");
-    const blocks = [];
-    for (const el of area.children) {
-      if (el.classList.contains("children")) blocks.at(-1).kids = el;
-      else
-        blocks.push({
-          el,
-          kids: null,
-          task: el.matches(".row") ? byId.get(+el.dataset.task) : null,
-        });
-    }
-    for (const block of blocks) {
-      const last = block.kids || block.el;
-      block.top = block.el.offsetTop;
-      block.bottom = last.offsetTop + last.offsetHeight;
-      block.mb = parseFloat(getComputedStyle(last).marginBottom) || 0;
-    }
-    const s = blocks.findIndex((block) => block.el === row);
-    const slot = document.createElement("div");
-    slot.className = "drag-slot";
-    slot.style.left = row.offsetLeft + "px";
-    slot.style.width = row.offsetWidth + "px";
-    slot.style.height = blocks[s].bottom - blocks[s].top + "px";
-    slot.style.translate = "0 " + blocks[s].top + "px";
-    area.append(slot);
-    handle.setPointerCapture(e.pointerId);
+    const row = e.target.closest(".row");
+    const id = +row?.dataset.task;
+    const at = entries.findIndex((x) => x.task?.id === id);
+    if (at < 0) return;
+    const listeners = new AbortController();
+    const { signal } = listeners;
     drag = {
-      handle,
       row,
-      source,
-      area,
-      blocks,
-      s,
-      slot,
-      j: s,
-      target: null,
-      after: false,
+      at,
+      listeners,
       pointerId: e.pointerId,
-      y: e.clientY,
+      startX: e.clientX,
       startY: e.clientY,
-      scrollY: window.scrollY,
+      x: e.clientX,
+      y: e.clientY,
+      timer: e.pointerType === "mouse" ? 0 : setTimeout(start, HOLD),
     };
-    dragActive = drag;
-    row.classList.add("dragging");
-    for (const el of [row, blocks[s].kids]) el?.classList.add("lifted");
-    document.addEventListener("keydown", escape);
-    buzz(12);
-    frame = requestAnimationFrame(autoscroll);
+    document.addEventListener("pointermove", move, { signal });
+    document.addEventListener("pointerup", up, { signal });
+    document.addEventListener(
+      "pointercancel",
+      (e) => e.pointerId === drag.pointerId && cancel(),
+      { signal },
+    );
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.key !== "Escape" || !drag.card) return;
+        e.preventDefault();
+        cancel();
+      },
+      { signal },
+    );
   };
-  container.onpointermove = (e) => {
-    if (drag?.pointerId !== e.pointerId || drag.settling) return;
-    drag.y = e.clientY;
-    follow();
-    retarget();
-  };
-  container.onpointerup = (e) => {
-    if (drag?.pointerId !== e.pointerId || drag.settling) return;
-    drag.y = e.clientY;
-    follow();
-    retarget();
-    drop();
-  };
-  container.onpointercancel = container.onlostpointercapture = (e) => {
-    if (drag?.pointerId === e.pointerId) back();
-  };
-  container.onkeydown = (e) => {
-    if (!["ArrowUp", "ArrowDown"].includes(e.key) || !e.target.closest(".grip"))
-      return;
-    const source = byId.get(+e.target.closest(".row").dataset.task);
-    if (!source) return;
-    e.preventDefault();
-    const ids = siblingIds(source);
-    const from = ids.indexOf(source.id);
-    move(ids, from, from + (e.key === "ArrowDown" ? 1 : -1));
-  };
+  // Only a held task keeps the page from scrolling. Setting touch-action on
+  // the rows instead would stop every swipe over the list.
+  container.ontouchmove = (e) => drag?.card && e.preventDefault();
+  container.ondragstart = (e) => drag && e.preventDefault();
 }
 export async function discussion(t, user, api, refresh, native) {
   const area = document.querySelector("#discussion");

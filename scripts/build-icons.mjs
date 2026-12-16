@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const names = `
   inbox calendar-check calendar-days calendar-range star sliders-horizontal
   search circle-check circle history hash users circle-user-round menu plus bell
-  server list-plus x trash-2 key-round user-plus log-out check grip-vertical
+  server list-plus x trash-2 key-round user-plus log-out check
   calendar repeat user align-left message-circle paperclip flag alarm-clock
   ellipsis arrow-left arrow-up tag gallery-vertical
   keyboard chevron-down arrow-down-up arrow-down pencil star-off link

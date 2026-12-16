@@ -1,75 +1,70 @@
 /* Reordering, calendar, filters, activity and comments. */
-.row .grip {
-  touch-action: none;
-  cursor: grab;
-  padding: 0.8rem 0 0.8rem 0.1rem;
-  color: var(--muted);
-  opacity: 0.65;
-}
-.grip svg {
-  width: 1rem;
-}
-
-/* Drag: the held block lifts, the rest moves aside and a tinted slot shows
-   where it lands. Only translate/scale change, so layout stays put. */
-.drag-area {
-  position: relative;
+/* Moving a task looks like in Todoist: a copy of the row follows the pointer,
+   and a grey slot with a line shows where it lands. */
+.row {
   user-select: none;
-  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
-.drag-area > :not(.lifted, .drag-slot) {
-  transition: translate 200ms var(--ease);
+.moving,
+.moving * {
+  cursor: grabbing;
+}
+.drag-away {
+  display: none;
 }
 .drag-slot {
-  position: absolute;
-  top: 0;
-  z-index: 0;
-  border-radius: 1rem;
-  background: color-mix(in srgb, var(--partner) 22%, transparent);
-  pointer-events: none;
-  transition:
-    translate 200ms var(--ease),
-    opacity 200ms var(--ease);
-}
-[data-theme="dark"] .drag-slot {
-  border-radius: 1.2rem;
-}
-.lifted {
   position: relative;
   z-index: 2;
+  margin-left: var(--indent, 0);
+  border-radius: 0.5rem;
+  background: var(--hover);
+}
+.drag-slot::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0.125rem;
+  background: var(--marker);
+}
+.drag-slot::before {
+  content: "";
+  position: absolute;
+  top: -0.1875rem;
+  left: -0.5rem;
+  box-sizing: border-box;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 0.125rem solid var(--marker);
+  border-radius: 50%;
+}
+.row.drag-card {
+  position: fixed;
+  z-index: 10;
+  box-sizing: content-box;
+  margin: 0 0 0 -0.75rem;
+  padding-inline: 0.75rem;
+  border-color: transparent;
+  border-radius: 0.5rem;
   background: var(--bg);
-  transition:
-    scale 200ms var(--ease),
-    box-shadow 200ms var(--ease);
+  box-shadow: 0 0.3125rem 0.5rem #00000029;
+  pointer-events: none;
 }
-.row.lifted {
-  scale: 1.02;
-  border-radius: 1rem;
-  border-bottom-color: transparent;
-  box-shadow: 0 0.75rem 1.75rem -0.5rem #12172666;
-}
-[data-theme="dark"] .row.lifted {
-  border-radius: 1.2rem;
+[data-theme="dark"] .row.drag-card {
   background: color-mix(in srgb, var(--ink) 8%, var(--surface));
-  box-shadow: 0 0.75rem 1.75rem -0.5rem #000000b3;
+  box-shadow: 0 0.3125rem 0.5rem #00000080;
 }
-.lifted.settling {
-  transition:
-    translate 200ms var(--ease),
-    scale 200ms var(--ease),
-    box-shadow 200ms var(--ease);
+.drag-card .dots {
+  visibility: hidden;
 }
-.row.lifted.settling {
-  scale: 1;
-  box-shadow: 0 0 0 0 transparent;
+.drag-card.settling {
+  transition: translate 200ms var(--ease);
 }
-.drop-section {
-  border-bottom-color: var(--p3);
-  color: var(--p3);
-}
-@media (hover: hover) and (pointer: fine) {
-  .row:not(:hover, :focus-within, .dragging) .grip {
-    opacity: 0;
+@media (forced-colors: active) {
+  .drag-slot::after {
+    background: Highlight;
+  }
+  .drag-slot::before {
+    border-color: Highlight;
   }
 }
 
@@ -293,9 +288,6 @@
 }
 
 @media (max-width: 46.25rem) {
-  .row .grip {
-    padding: 0.9rem 0 0.9rem 0.1rem;
-  }
   .calendar strong {
     font-size: 1rem;
   }

@@ -426,20 +426,27 @@ h2 {
   align-self: center;
 }
 
-/* Task rows: dividers in light, soft surfaces in dark */
+/* Task rows are flat like in Todoist: a divider below each, starting at the
+   circle, and subtasks moved in by one step per level. */
 .row {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.45rem 0.25rem;
+  margin-left: var(--indent, 0);
+  padding: 0.2rem 0;
   border-bottom: 1px solid var(--line);
 }
-[data-theme="dark"] .row {
-  margin-bottom: 0.5rem;
-  padding-inline: 0.5rem;
-  border: 0;
-  border-radius: 1.2rem;
-  background: var(--surface);
+[data-depth="1"] {
+  --indent: 1.75rem;
+}
+[data-depth="2"] {
+  --indent: 3.5rem;
+}
+[data-depth="3"] {
+  --indent: 5.25rem;
+}
+[data-depth="4"] {
+  --indent: 7rem;
 }
 .row .body {
   flex: 1;
@@ -476,6 +483,8 @@ h2 {
   flex: none;
   width: 2.75rem;
   height: 2.75rem;
+  /* The circle lines up with the divider, the rest is touch area. */
+  margin-left: -0.5rem;
   padding: 0;
   border-radius: 50%;
 }
@@ -599,11 +608,6 @@ main > .add {
   font-size: 1.05rem;
   font-weight: 700;
   overflow-wrap: anywhere;
-}
-.children {
-  margin-left: 1.35rem;
-  padding-left: 0.75rem;
-  border-left: 1px solid var(--line);
 }
 
 /* Empty state: one big check in the accent color */
@@ -997,12 +1001,6 @@ main > article {
   .welcome header label:has(#language) {
     font-size: 0;
     gap: 0;
-  }
-}
-@media (max-width: 30rem) {
-  .children {
-    margin-left: 0.75rem;
-    padding-left: 0.4rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

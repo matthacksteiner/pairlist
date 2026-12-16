@@ -13,7 +13,7 @@
   background: var(--line);
 }
 @media (hover: hover) and (pointer: fine) {
-  .row:not(:hover, :focus-within, .dragging) .dots:not([aria-expanded="true"]) {
+  .row:not(:hover, :focus-within) .dots:not([aria-expanded="true"]) {
     opacity: 0;
   }
 }

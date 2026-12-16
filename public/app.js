@@ -436,10 +436,9 @@ function holdFocus() {
   closeMenu();
   const el = document.activeElement,
     row = el.closest(".row");
-  if (!root.contains(el) || !el.matches(".grip, :focus-visible"))
-    return () => {};
+  if (!root.contains(el) || !el.matches(":focus-visible")) return () => {};
   const at = rows().indexOf(row),
-    part = [".grip", ".check", ".dots"].find((x) => el.matches(x)),
+    part = [".check", ".dots"].find((x) => el.matches(x)),
     action = el.dataset.a,
     // A favorite project has two links, the open one also has a menu in the
     // header. Stay on the one in use.
@@ -584,13 +583,12 @@ function list() {
     const count = $('[data-a="go:' + view + '"] small');
     if (count) count.textContent = items.length || "";
   }
-  renderRows(items);
+  const entries = renderRows(items);
   nameRows($("article"));
   viewMeta(items);
-  if (movable())
-    installDrag($("article"), items, async (ids, moved, section) => {
-      await place(ids, moved, section, () => focusGrip(moved));
-    });
+  installDrag($("article"), movable() ? entries : [], (target) =>
+    place(target, { dragged: true }),
+  );
   paintSelection();
   lucide.createIcons();
   restoreFocus();
@@ -616,22 +614,31 @@ const siblings = (t) =>
     )
     .sort(byPosition)
     .map((x) => x.id);
-// Puts `moved` where `ids` says, after dragging or moving it with the keys.
-async function place(ids, moved, section, focus) {
+// Puts the task `id` where `ids` says, after dragging or moving it with the
+// keys. Dragging can also give it another parent.
+async function place({ ids, id, section, parent }, { dragged = false } = {}) {
   if (ids.some((id) => id < 0))
     return message(tr("Bitte zuerst synchronisieren", "Sync first"));
   // Discard any state request already in flight with the old order.
   revision++;
   const owner = state.me.id;
   const order = new Map(ids.map((id, i) => [id, i]));
-  const task = state.tasks.find((row) => row.id === moved);
-  const before = { section: task.section, ids: siblings(task) };
-  // Requests run one after another, so the order sees the new section.
-  let sectioned = null;
-  if (section !== undefined && section !== task.section) {
-    sectioned = api("save", { ...fields(task), section });
+  const task = byId(id);
+  section ??= task.section;
+  parent ??= task.parent;
+  const before = {
+    section: task.section,
+    parent: task.parent,
+    ids: siblings(task),
+  };
+  // Requests run one after another, so the order sees the new place.
+  let replaced = null;
+  if (section !== task.section || parent !== task.parent) {
+    replaced = api("save", { ...fields(task), section, parent });
+    task.parent = parent;
+    folded.delete(parent);
     // Subtasks follow their parent into the new section.
-    const tree = new Set([moved]);
+    const tree = new Set([id]);
     for (let grown = true; grown;) {
       grown = false;
       for (const row of state.tasks)
@@ -644,34 +651,35 @@ async function place(ids, moved, section, focus) {
     if (order.has(row.id)) row.pos = order.get(row.id);
   // Queue the order before anything waits, so a poll cannot undo it.
   const saved = api("order", { ids, accountId: owner });
+  // A dragged task is already in its place, only the keys need an animation.
   void transition(
     () => {
       // A failed request may have signed the user out meanwhile.
-      if (!state) return;
-      list();
-      focus?.();
+      if (state) list();
     },
-    { animate: true },
+    { animate: !dragged },
   );
-  message(
-    tr("Position ", "Position ") + (order.get(moved) + 1) + " / " + ids.length,
-  );
+  if (!dragged)
+    message(
+      tr("Position ", "Position ") + (order.get(id) + 1) + " / " + ids.length,
+    );
   try {
-    await sectioned;
+    await replaced;
     await saved;
     // Pull the versions the server bumped on the moved subtree.
-    if (sectioned) await refresh();
+    if (replaced) await refresh();
   } catch (err) {
     await refresh(true);
     throw err;
   }
   undos.push(async () => {
-    const now = state.tasks.find((x) => x.id === moved);
+    const now = byId(id),
+      { section, parent, ids } = before;
     if (!now) return;
-    if (now.section !== before.section)
-      await api("save", { ...fields(now), section: before.section });
-    await api("order", { ids: before.ids, accountId: state.me.id });
-    return moved;
+    if (now.section !== section || now.parent !== parent)
+      await api("save", { ...fields(now), section, parent });
+    await api("order", { ids, accountId: state.me.id });
+    return id;
   });
 }
 let lastRatio = null,
@@ -722,11 +730,6 @@ function viewMeta(items) {
     fill.style.width = progress.ratio * 100 + "%";
   }
   lastRatio = progress?.ratio ?? null;
-}
-function focusGrip(id) {
-  document
-    .querySelector('[data-task="' + Number(id) + '"] .grip')
-    ?.focus({ preventScroll: true });
 }
 // Only refreshes after the user's own action animate; polling never does.
 async function refresh(force = false, animate = false) {
@@ -1294,6 +1297,8 @@ function repeatText(t) {
         : L(repeats[t.repeat]);
   return base + (t.fromDone ? " · " + L("From completion") : "");
 }
+// Draws the tasks and returns what it drew as a flat list, for dragging:
+// tasks with their depth, section headers without a task.
 function renderRows(items) {
   const groups = new Map(),
     byId = new Map(items.map((t) => [t.id, t]));
@@ -1302,7 +1307,8 @@ function renderRows(items) {
     if (!groups.has(parent)) groups.set(parent, []);
     groups.get(parent).push(t);
   }
-  function row(t) {
+  const entries = [];
+  function row(t, depth = 0, hidden = false) {
     const p = state.projects.find((x) => x.id === t.p);
     const owner =
       t.assigned === state.me.id
@@ -1311,6 +1317,10 @@ function renderRows(items) {
           ? p.creator
           : p?.guest;
     const children = groups.get(t.id) || [];
+    entries.push({ task: t, section: t.section, depth, hidden });
+    const below = children
+      .map((x) => row(x, depth + 1, hidden || folded.has(t.id)))
+      .join("");
     const date =
       t.due === today() ? L("Today") : t.due ? formatDate(t.due) : "";
     const reminder = t.alarm
@@ -1322,7 +1332,8 @@ function renderRows(items) {
           timeStyle: "short",
         })
       : "";
-    return `<section data-task="${t.id}" class="row pr${t.priority} ${t.done ? "done" : toggling.has(t.id) ? "ticked" : ""} ${carry?.id === t.id ? "carried" : ""}">${movable() && t.id > 0 ? '<button class="grip" aria-label="' + tr("Verschieben", "Reorder") + '">' + icon("grip-vertical") + "</button>" : ""}<button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}">${tick}</button>
+    if (hidden) return "";
+    return `<section data-task="${t.id}" data-depth="${Math.min(depth, 4)}" class="row pr${t.priority} ${t.done ? "done" : toggling.has(t.id) ? "ticked" : ""} ${carry?.id === t.id ? "carried" : ""}"><button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}">${tick}</button>
  <button type="button" class="dots" data-a="menu:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${tr("Weitere Aktionen", "More actions")}: ${esc(t.title)}">${icon("ellipsis")}</button>
  ${children.length ? `<button type="button" class="fold" data-a="fold:${t.id}" aria-expanded="${!folded.has(t.id)}" aria-label="${tr("Unteraufgaben", "Subtasks")}">${children.length}${icon("chevron-down")}</button>` : ""}
  <button class="body" data-a="task:${t.id}"><span>${esc(t.title)}</span><small>
@@ -1333,18 +1344,18 @@ function renderRows(items) {
   ${t.notes ? icon("align-left") : ""}
  ${view !== t.p && t.p ? " #" + esc(title(t.p)) + (t.section ? " /" + esc(t.section) : "") : ""}
  ${t.commentCount ? icon("message-circle") + t.commentCount : ""}${t.fileCount ? icon("paperclip") + t.fileCount : ""}
- ${esc(t.labels)}</small></button>${t.assigned ? (t.assigned === state.me.id ? avatar(state.me.name, "me", "small") : avatar(owner, "partner", "small")) : ""}</section>
- ${children.length && !folded.has(t.id) ? '<div class="children">' + children.map(row).join("") + "</div>" : ""}`;
+ ${esc(t.labels)}</small></button>${t.assigned ? (t.assigned === state.me.id ? avatar(state.me.name, "me", "small") : avatar(owner, "partner", "small")) : ""}</section>${below}`;
   }
   const roots = groups.get(0) || [];
   let html = "";
   if (typeof view === "number") {
     html = roots
       .filter((t) => !t.section)
-      .map(row)
+      .map((t) => row(t))
       .join("");
     state.sections.forEach((s, i) => {
       if (s.p !== view) return;
+      entries.push({ task: null, section: s.name, depth: 0 });
       html +=
         '<header class="section" data-section="' +
         esc(s.name) +
@@ -1356,13 +1367,14 @@ function renderRows(items) {
         "</header>" +
         roots
           .filter((t) => t.section === s.name)
-          .map(row)
+          .map((t) => row(t))
           .join("");
     });
-  } else html = roots.map(row).join("");
+  } else html = roots.map((t) => row(t)).join("");
   $("article").innerHTML =
     html.replace(/<small>\s*<\/small>/g, "") ||
     `<div class="empty">${seal}<h3>${L(view === "Search" ? "No matching tasks" : view === "Completed" ? "No completed tasks yet" : "All clear")}</h3></div>`;
+  return entries;
 }
 // Phones get a compact bottom sheet for new tasks (CSS does the layout).
 // Here: the send button, and closing safely: Escape, the Android back
@@ -2562,9 +2574,12 @@ function fold(id) {
 async function indent() {
   const t = activeTask(),
     row = activeRow();
+  // The task above on the same level, past the subtasks of that task.
   let above = row.previousElementSibling;
-  if (above?.matches(".children")) above = above.previousElementSibling;
-  const parent = above?.matches(".row") && byId(above.dataset.task);
+  while (above?.dataset.depth > row.dataset.depth)
+    above = above.previousElementSibling;
+  const parent =
+    above?.dataset.depth === row.dataset.depth && byId(above.dataset.task);
   if (!parent || parent.p !== t.p)
     return message(
       tr(
@@ -2676,7 +2691,7 @@ function carryKey(press) {
   if (press !== "Space" && press !== "Enter") return;
   if (!button) {
     const target = endCarry();
-    if (target) return place(target.ids, target.id, target.section);
+    if (target) return place(target);
     return;
   }
   const to = button.dataset.a.replace("go:", "");
@@ -2860,7 +2875,7 @@ document.addEventListener("contextmenu", (e) => {
   const row = e.target.closest("article .row");
   if (!row) return;
   e.preventDefault();
-  // A long press on the handle drags.
+  // A finger that rests on a task moves it.
   if (!isDragging() && !carry)
     taskMenu(byId(row.dataset.task), row, { x: e.clientX, y: e.clientY });
 });
