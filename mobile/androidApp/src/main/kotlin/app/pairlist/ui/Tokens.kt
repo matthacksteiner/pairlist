@@ -46,6 +46,7 @@ object Tokens {
 	val navItemHeight = 44.dp
 	// Six choices and half of the next one, so it shows that the list scrolls.
 	val suggestions = 298.dp
+	val quickLabel = 128.dp
 	val s1 = 1.dp
 	val s2 = 2.dp
 	val s3 = 3.dp
