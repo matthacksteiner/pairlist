@@ -22,7 +22,7 @@ import { transition, nameRows, todayProgress } from "./motion.js";
 if ("serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 import { reconcilePush } from "./push.js";
-import { parseTask } from "./input.js";
+import { parseTask, ruleText } from "./input.js";
 import {
   combo,
   findCommand,
@@ -613,10 +613,11 @@ function list() {
 function fields(t) {
   const { id, v, title, notes, p, due, alarm, priority, assigned } = t;
   const { repeat, zone, interval, fromDone, parent, labels, section } = t;
-  const { place = "" } = t;
+  const { place = "", until } = t;
   return {
     ...{ id, v, title, notes, p, due, alarm, priority, assigned },
-    ...{ repeat, zone, interval, fromDone, parent, labels, section, place },
+    ...{ repeat, zone, interval, fromDone, until, parent, labels },
+    ...{ section, place },
   };
 }
 // The open tasks next to `t`, in their own order.
@@ -1282,6 +1283,7 @@ window.addEventListener("online", onReturn);
 
 const repeats = {
   "": "None",
+  hourly: "Hourly",
   daily: "Daily",
   weekdays: "Weekdays",
   weekly: "Weekly",
@@ -1297,6 +1299,8 @@ function formatDate(value) {
     year: "numeric",
   });
 }
+const mediumDate = (value) =>
+  new Date(value + "T12:00").toLocaleDateString(lang, { dateStyle: "medium" });
 function lastDayLabel(due) {
   const name = new Date((due || today()) + "T12:00").toLocaleDateString(lang, {
     weekday: "long",
@@ -1308,6 +1312,7 @@ function repeatText(t) {
   const units =
     lang === "de"
       ? {
+          hourly: "Stunden",
           daily: "Tage",
           weekly: "Wochen",
           monthly: "Monate",
@@ -1316,6 +1321,7 @@ function repeatText(t) {
           last: "Monate",
         }
       : {
+          hourly: "hours",
           daily: "days",
           weekly: "weeks",
           monthly: "months",
@@ -1323,16 +1329,21 @@ function repeatText(t) {
           weekdays: "weekdays",
           last: "months",
         };
+  // "weekly:1,3" names the days after its unit.
+  const [unit, days] = t.repeat.split(":");
   const base =
     t.interval > 1
-      ? (lang === "de" ? "Alle " : "Every ") +
-        t.interval +
-        " " +
-        units[t.repeat]
-      : t.repeat === "last"
+      ? (lang === "de" ? "Alle " : "Every ") + t.interval + " " + units[unit]
+      : unit === "last"
         ? lastDayLabel(t.due)
-        : L(repeats[t.repeat]);
-  return base + (t.fromDone ? " · " + L("From completion") : "");
+        : L(repeats[unit]);
+  return [
+    base + (days ? ": " + ruleText(t.repeat, lang) : ""),
+    t.fromDone && L("From completion"),
+    t.until && tr("bis ", "until ") + mediumDate(t.until),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 // Draws the tasks and returns what it drew as a flat list, for dragging:
 // tasks with their depth, section headers without a task.
@@ -1666,12 +1677,13 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
    .join("")}</select>
  <label class="every">${L("Every")}<input type="number" min="1" max="365" name="interval" aria-label="${L("Interval")}" value="${t.interval || 1}"></label>
  <select name="basis" aria-label="${lang === "de" ? "Berechnungsgrundlage" : "Repeat from"}">${opt(0, L("From due date"), t.fromDone || 0) + opt(1, L("From completion"), t.fromDone || 0)}</select>
+ <label class="every">${tr("Bis", "Until")}<input type="date" name="until" value="${t.until || ""}"></label>
  </div>
  <div class="panel" id="panel-assigned" hidden><select name="assigned" aria-label="${L("Assigned to")}"></select></div>
  <div class="panel more" id="panel-more" hidden>
  <label>${L("Labels")}<input name="labels" maxlength="500" placeholder="@…" value="${esc(t.labels)}"></label>
  <label>${L("Parent task")}<select name="parent"></select></label>
- <small class="syntax">${lang === "de" ? "Im Titel: #Projekt · /Abschnitt · @Etikett · p1–p4 · morgen 8 Uhr" : "In the title: #project · /section · @label · p1–p4 · tomorrow 8am"}</small>
+ <small class="syntax">${lang === "de" ? "Im Titel: #Projekt · /Abschnitt · @Etikett · p1–p4 · morgen 8 Uhr · in 3 Monaten · jeden 1. Montag" : "In the title: #project · /section · @label · p1–p4 · tomorrow 8am · in 3 months · every 1st monday"}</small>
  </div>
  ${btn("notify", L("Enable reminders"), "bell", "inline")}
  ${t.id ? btn("child:" + t.id, L("Add subtask"), "list-plus", "inline") : ""}
@@ -1921,10 +1933,19 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     repeat: t.repeat || "",
     interval: t.interval || 1,
     basis: t.fromDone || 0,
+    until: t.until || "",
     due,
     alarm: initialAlarm,
     assigned: t.assigned || 0,
   };
+  // A rule with named days has no entry of its own until a task uses it.
+  function offerRule(rule) {
+    if (!rule.includes(":")) return;
+    [...f.repeat.options].find((x) => x.value.includes(":"))?.remove();
+    f.repeat.add(new Option(repeatText({ repeat: rule }), rule));
+  }
+  offerRule(defaults.repeat);
+  f.repeat.value = defaults.repeat;
   let previous = {};
   function preview() {
     const raw = f.title.value;
@@ -1970,12 +1991,16 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       if (parsed.repeat) {
         values.interval = parsed.interval;
         values.basis = +parsed.fromDone;
+        values.until = parsed.until;
       }
+      if (parsed.noDate)
+        Object.assign(values, { due: "", alarm: "", repeat: "", until: "" });
     }
     for (const key of Object.keys(defaults)) {
       if (!(key in values) && !(key in previous)) continue;
       const val = String(values[key] ?? defaults[key]);
       if (f[key].value !== val) {
+        if (key === "repeat") offerRule(val);
         f[key].value = val;
         if (key === "p") members();
       }
@@ -2013,7 +2038,8 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       f.due.value,
     );
     const repeating = !!f.repeat.value;
-    f.basis.hidden = f.interval.parentElement.hidden = !repeating;
+    f.basis.hidden = !repeating;
+    f.interval.parentElement.hidden = f.until.parentElement.hidden = !repeating;
     f.interval.disabled = !repeating;
     const due = f.due.value,
       alarm = f.alarm.value,
@@ -2037,6 +2063,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
           repeat: f.repeat.value,
           interval: +f.interval.value || 1,
           fromDone: +f.basis.value,
+          until: f.until.value,
           due,
         }),
       L("Repeat"),
@@ -2111,7 +2138,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     if (!f.due.value && f.alarm.value) f.due.value = f.alarm.value.slice(0, 10);
     update();
   };
-  f.place.onchange = f.due.onchange = update;
+  f.place.onchange = f.due.onchange = f.until.onchange = update;
   f.interval.oninput = f.basis.onchange = f.assigned.onchange = update;
   f.labels.oninput = update;
   f.parent.onchange = () => {
@@ -2402,17 +2429,19 @@ function chooseDate(tasks) {
   choose(tr("Datum", "Date"), (q) => {
     const typed = q && parseTask(q, []),
       alarm = typed?.alarm ? Date.parse(typed.alarm) : 0,
+      none = set(L("No date"), "", { repeat: "" }),
       rest = [
         set(L("Today"), today()),
         set(L("Tomorrow"), inDays(1)),
         set(L("Next week"), nextWeekday(1)),
-        set(L("No date"), "", { repeat: "" }),
+        none,
       ];
+    if (typed?.noDate && !typed.title) return [{ ...none, typed: true }];
     if (!typed?.due || typed.invalid || typed.title) return rest;
-    const { repeat, interval, fromDone, due } = typed;
+    const { repeat, interval, fromDone, until, due } = typed;
     const choice = set(q, due, {
       ...(alarm > Date.now() && { alarm }),
-      ...(repeat && { repeat, interval, fromDone: +fromDone }),
+      ...(repeat && { repeat, interval, fromDone: +fromDone, until }),
       zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
     return [{ ...choice, typed: true }];

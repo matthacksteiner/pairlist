@@ -285,6 +285,48 @@ test("private inbox, partner editing, conflicts and revocation", async (t) => {
   });
   assert.equal((await a("toggle", copy)).next, "2031-03-31");
 
+  // Rules with named days, and an end after which the task is done for good.
+  const rule = { ...draft, p: 0, alarm: 0, due: "2031-02-03" };
+  const ending = await a("save", {
+    ...rule,
+    repeat: "weekly:1,3",
+    until: "2031-02-09",
+  });
+  const again = await a("toggle", ending);
+  assert.equal(again.next, "2031-02-05");
+  const last = await a("toggle", { id: ending.id, v: again.v });
+  assert.equal(last.next, undefined);
+  const ended = (await a("state")).tasks.find((x) => x.id === ending.id);
+  assert.equal(ended.done, 1);
+  assert.equal(ended.until, "2031-02-09");
+  // It can still be edited and reopened.
+  const renamed = await a("save", { ...ended, title: "Last one" });
+  await a("toggle", { id: ended.id, v: renamed.v });
+  const open = (await a("state")).tasks.find((x) => x.id === ending.id);
+  assert.equal(open.done, 0);
+  assert.equal(open.repeat, "weekly:1,3");
+  // Clients that do not know the end keep it, without a repetition it goes.
+  const { until, ...unaware } = open;
+  const kept2 = await a("save", unaware);
+  const find = async () =>
+    (await a("state")).tasks.find((x) => x.id === ending.id);
+  assert.equal((await find()).until, "2031-02-09");
+  await a("save", { ...unaware, v: kept2.v, repeat: "" });
+  assert.equal((await find()).until, "");
+  for (const repeat of ["weekly:8", "monthly:32", "hourly:1", "weekly:", "x"])
+    await a("save", { ...rule, repeat }, 400);
+  await a("save", { ...rule, repeat: "daily", until: "tomorrow" }, 400);
+  await a("save", { ...rule, repeat: "daily", until: "2031-02-31" }, 400);
+  const hourly = await a("save", {
+    ...rule,
+    repeat: "hourly",
+    interval: 3,
+    alarm: Date.parse("2031-02-03T22:00Z"),
+  });
+  const hour = await a("toggle", hourly);
+  assert.equal(hour.next, "2031-02-04");
+  assert.equal(hour.nextAlarm, Date.parse("2031-02-04T01:00Z"));
+
   await t.test(
     "Todoist preview, privacy, rollback, duplicate detection and guarded undo",
     async () => {

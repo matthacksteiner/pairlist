@@ -79,10 +79,14 @@ Choose the language when signing in or in the account menu. The input understand
 - `alle 3 Tage Pflanzen gießen` keeps the planned rhythm.
 - `jeden! 3 Tage Pflanzen gießen` counts from the day you complete it.
 - `jeden Werktag um 7:30 Uhr Tasche packen` applies Monday to Friday, without a holiday calendar.
+- `in 3 Monaten Zahnarzt`, `in two weeks`, `Ende des Monats`, `next weekend` and `übermorgen Abend` count from today.
+- `every 3rd Monday and last workday until 31 Dec Report` repeats on the named days. The end date itself still counts.
+- `every 2 hours Drink water`, `every Mon, Wed at 5pm Gym` and `jeden 15. und letzten Tag im Monat Miete` work as well.
+- `no date` or `kein Datum` removes the date.
 
-Recognized parts are highlighted while you type. After #, / and @ a list of projects, sections or labels appears. Tap an entry or choose it with the arrow keys and Enter. `#Inbox` (or `#Eingang`, depending on the interface language) puts the task into the inbox. Recognition is rule-based. Dates such as 31.12.2027 and 2027-12-31 work as well. A recognized time sets a reminder. Choose an existing project with # and an existing section of that project with /. Add new sections through the **Section** field. Unknown parts such as #123 or /milk stay in the title. Search finds @labels. P1 is the highest priority, P4 the lowest.
+Recognized parts are highlighted while you type. After #, / and @ a list of projects, sections or labels appears. Tap an entry or choose it with the arrow keys and Enter. `#Inbox` (or `#Eingang`, depending on the interface language) puts the task into the inbox. Recognition is rule-based. Dates such as 31.12.2027 and 2027-12-31 work as well. It understands the German and English date phrases of Todoist, apart from durations such as `for 45 min` and relative reminders such as `!30 min before`. A bare number like `3.` or `24.12` counts as a date only at the end of the title or after a word such as `am` or `on`. A recognized time sets a reminder. Choose an existing project with # and an existing section of that project with /. Add new sections through the **Section** field. Unknown parts such as #123 or /milk stay in the title. Search finds @labels. P1 is the highest priority, P4 the lowest.
 
-Completing a recurring task keeps the finished date in the history and calculates the next future one. Missed dates are skipped. A repetition ends when you select **None**. **Add subtask** lets you divide tasks to any depth. Subtasks inherit project and section. Move or detach subtasks before deleting their parent.
+Completing a recurring task keeps the finished date in the history and calculates the next future one. Missed dates are skipped. A repetition ends when you select **None**, or after its end date under **Until**. **Add subtask** lets you divide tasks to any depth. Subtasks inherit project and section. Move or detach subtasks before deleting their parent.
 
 Assigning a task to the other person shows it in their notifications. Enable notifications on each device. Web push is triggered right away. Android uses locally planned reminders and shows new assignments at the next sync, which Android's power saving can delay while the app is closed. Allow alarms and reminders for precise timing.
 

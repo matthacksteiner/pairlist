@@ -82,16 +82,13 @@ function timing(raw) {
   )
     return { due };
   const result = { due: "", raw };
-  const normalized = raw.toLowerCase().replace(/^jede (\d+)/, "alle $1");
-  if (
-    /^(?:täglich|wöchentlich|monatlich|jährlich|werktags|daily|weekly|monthly|yearly|weekdays|(?:jede[nrs]?|alle|every)!? (?:\d{1,3} )?(?:werktage?|tage?|wochen?|monate?|jahre?|weekdays?|days?|weeks?|months?|years?))$/.test(
-      normalized,
-    )
-  ) {
-    const { repeat, interval, fromDone, invalid } = parseTask(normalized, []);
-    if (repeat && !invalid)
-      Object.assign(result, { repeat, interval, fromDone });
-  }
+  // In Todoist "every 3rd day" is the third of the month.
+  const { title, repeat, interval, fromDone, until, invalid } = parseTask(
+    raw.replace(/(\d(?:\.|st|nd|rd|th))\s+(?:tag|day)$/i, "$1"),
+    [],
+  );
+  if (repeat && !title && !invalid)
+    Object.assign(result, { repeat, interval, fromDone, until });
   return result;
 }
 
@@ -399,7 +396,7 @@ export function todoist({ db, one, all, run, check, str, service }, me, b) {
         check(notes.length <= 4000, "Notes exceed 4000 characters");
         const repeat = due ? t.repeat || "" : "";
         const id = run(
-          "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,parent,section,labels,repeat,interval,fromDone,anchor,zone) VALUES(?,?,?,?,?,0,?,?,?,?,?,?,?,?,?,?)",
+          "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,parent,section,labels,repeat,interval,fromDone,until,anchor,zone) VALUES(?,?,?,?,?,0,?,?,?,?,?,?,?,?,?,?,?)",
           t.title,
           notes,
           p,
@@ -413,6 +410,7 @@ export function todoist({ db, one, all, run, check, str, service }, me, b) {
           repeat,
           t.interval || 1,
           Number(!!t.fromDone),
+          repeat ? t.until || "" : "",
           Number(due.slice(-2)) || 1,
           zone,
         ).lastInsertRowid;

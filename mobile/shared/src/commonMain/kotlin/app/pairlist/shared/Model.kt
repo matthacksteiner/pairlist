@@ -55,6 +55,7 @@ data class Task(
 	val anchor: Int = 1,
 	val interval: Int = 1,
 	val fromDone: Int = 0,
+	val until: String = "",
 	val parent: Long = 0,
 	val section: String = "",
 	val labels: String = "",

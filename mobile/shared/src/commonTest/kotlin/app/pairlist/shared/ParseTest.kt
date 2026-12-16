@@ -47,6 +47,9 @@ class ParseTest {
 			marked("  Tee morgen 8uhr p1 #Mein Haus kochen /Küche @Alex @Tee "))
 		assertEquals(listOf("jeden! 3 Tage", "um 9"), marked("jeden! 3 Tage Tee um 9"))
 		assertEquals(emptyList(), marked("Fix #123 in /etc"))
+		// A phrase around another part leaves that part out.
+		assertEquals(listOf("every month at 14 on the 4th monday"), marked("every month at 14 on the 4th monday"))
+		assertEquals(listOf("jeden", "#Mein Haus", "Montag"), marked("Tee jeden #Mein Haus Montag"))
 	}
 
 	@Test

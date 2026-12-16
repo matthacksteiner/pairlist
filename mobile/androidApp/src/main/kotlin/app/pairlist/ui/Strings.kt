@@ -394,10 +394,54 @@ fun lastDayLabel(due: String): String {
 }
 
 @Composable
+internal fun mediumDate(value: String): String {
+	val locale = LocalConfiguration.current.locales[0]
+	val day = runCatching { java.time.LocalDate.parse(value) }.getOrNull() ?: return value
+	return day.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale))
+}
+
+// The named days of a rule in words, like ruleText in public/input.js.
+internal fun ruleText(rule: String, locale: java.util.Locale): String {
+	val de = locale.language == "de"
+	fun weekday(n: String, style: java.time.format.TextStyle) = java.time.DayOfWeek.of(n.toInt()).getDisplayName(style, locale)
+	fun nth(n: Int) = n.toString() + when {
+		de -> "."
+		n in 4..20 -> "th"
+		else -> when (n % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
+	}
+	fun monthday(item: String): String {
+		val n = item.substringBefore("#")
+		val kind = item.substringAfter("#", "")
+		val noun = when (kind) {
+			"" -> if (de) "Tag" else "day"
+			"w" -> if (de) "Werktag" else "weekday"
+			else -> weekday(kind, java.time.format.TextStyle.FULL)
+		}
+		if (n == "-1") return (if (de) "letzter " else "last ") + noun
+		return nth(n.toInt()) + if (kind.isEmpty()) "" else " $noun"
+	}
+	return rule.substringAfter(":").split(",").joinToString { item ->
+		when (rule.substringBefore(":")) {
+			"weekly" -> weekday(item, java.time.format.TextStyle.SHORT).removeSuffix(".")
+			"monthly" -> monthday(item)
+			else -> {
+				val day = item.substringAfter("/")
+				val month = java.time.Month.of(item.substringBefore("/").toInt()).getDisplayName(java.time.format.TextStyle.FULL, locale)
+				monthday(day) + (if (!de) " of " else if (day.all(Char::isDigit)) " " else " im ") + month
+			}
+		}
+	}
+}
+
+@Composable
 fun repeatText(task: app.pairlist.shared.Task): String {
+	val locale = LocalConfiguration.current.locales[0]
+	// "weekly:1,3" names the days after its unit.
+	val rule = task.repeat.substringBefore(":")
 	val base = when {
 		task.interval > 1 -> {
-			val unit = when (task.repeat) {
+			val unit = when (rule) {
+				"hourly" -> tr("Stunden", "hours")
 				"daily" -> tr("Tage", "days")
 				"weekly" -> tr("Wochen", "weeks")
 				"weekdays" -> tr("Werktage", "weekdays")
@@ -406,10 +450,16 @@ fun repeatText(task: app.pairlist.shared.Task): String {
 			}
 			stringResource(R.string.every) + " " + task.interval + " " + unit
 		}
-		task.repeat == "last" -> lastDayLabel(task.due)
-		else -> errorText(androidx.compose.ui.platform.LocalContext.current, task.repeat.replaceFirstChar { it.uppercase() })
+		rule == "last" -> lastDayLabel(task.due)
+		rule == "hourly" -> tr("Stündlich", "Hourly")
+		else -> errorText(androidx.compose.ui.platform.LocalContext.current, rule.replaceFirstChar { it.uppercase() })
 	}
-	return base + if (task.fromDone != 0) " · " + stringResource(R.string.from_completion) else ""
+	return listOfNotNull(
+		// The server may know rules this app does not.
+		base + if (":" in task.repeat) runCatching { ": " + ruleText(task.repeat, locale) }.getOrDefault("") else "",
+		if (task.fromDone != 0) stringResource(R.string.from_completion) else null,
+		if (task.until.isNotEmpty()) tr("bis", "until") + " " + mediumDate(task.until) else null,
+	).joinToString(" · ")
 }
 
 // Honours "Remove animations" like the web honours prefers-reduced-motion.

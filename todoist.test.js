@@ -40,6 +40,27 @@ test("Todoist ZIP and standalone CSV preserve hierarchy, Unicode, comments, mult
   assert.equal(p.tasks[2].raw, "18 Sept.");
   assert.equal(p.tasks[2].due, "");
 });
+test("Todoist repetitions keep their days and their end", () => {
+  const rows = [
+    "every 3rd monday",
+    '"jeden Mo, Mi bis 31.12.2030"',
+    "every! 2 months",
+    "jeden 3. Tag",
+    "every blue moon",
+  ].map((date) => "task,Tea,4,1," + date + ",");
+  const [p] = parseExport([file("Tea.csv", header + rows.join("\r\n"))]);
+  assert.deepEqual(
+    p.tasks.map((t) => [t.repeat, t.interval, t.until, t.fromDone]),
+    [
+      ["monthly:3#1", 1, "", false],
+      ["weekly:1,3", 1, "2030-12-31", false],
+      ["monthly", 2, "", true],
+      // Todoist means the third of the month.
+      ["monthly", 1, "", false],
+      [undefined, undefined, undefined, undefined],
+    ],
+  );
+});
 test("reject malformed, oversized and unrelated exports", () => {
   for (const bad of [
     file("x.zip", "bad"),

@@ -74,7 +74,10 @@ internal fun Task.previewTitle(parsed: Parsed?, previous: Parsed?, defaults: Tas
 	fun field(value: String?, old: String?, fallback: String, current: String) =
 		value?.takeIf { it.isNotBlank() } ?: if (old.isNullOrBlank()) current else fallback
 	val hasRepeat = !parsed?.repeat.isNullOrEmpty()
-	val hadRepeat = !previous?.repeat.isNullOrEmpty()
+	val hadRepeat = previous?.noDate == true || !previous?.repeat.isNullOrEmpty()
+	// "No date" in the title clears all of it. Once it is gone, everything is back.
+	val none = parsed?.noDate == true
+	val hadNone = previous?.noDate == true
 	// A section belongs to its project, so naming another project leaves it behind.
 	fun moved(title: Parsed?) = title?.project != null && title.project != defaults.p
 	return copy(
@@ -83,15 +86,17 @@ internal fun Task.previewTitle(parsed: Parsed?, previous: Parsed?, defaults: Tas
 		section = if (moved(parsed) && parsed?.section.isNullOrBlank()) "" else if (moved(previous) && parsed?.section.isNullOrBlank()) defaults.section
 			else field(parsed?.section, previous?.section, defaults.section, section),
 		labels = field(parsed?.labels, previous?.labels, defaults.labels, labels),
-		due = field(parsed?.due, previous?.due, defaults.due, due),
+		due = if (none) "" else field(parsed?.due, if (hadNone) "none" else previous?.due, defaults.due, due),
 		alarm = when {
+			none -> 0
 			!parsed?.alarm.isNullOrEmpty() -> localAlarmMillis(parsed.alarm, TimeZone.currentSystemDefault())
-			!previous?.alarm.isNullOrEmpty() -> defaults.alarm
+			hadNone || !previous?.alarm.isNullOrEmpty() -> defaults.alarm
 			else -> alarm
 		},
-		repeat = if (done == 0) field(parsed?.repeat, previous?.repeat, defaults.repeat, repeat) else repeat,
+		repeat = when { none -> ""; done != 0 -> if (hadNone) defaults.repeat else repeat; hasRepeat -> parsed.repeat; hadRepeat -> defaults.repeat; else -> repeat },
 		interval = when { hasRepeat -> parsed.interval; hadRepeat -> defaults.interval; else -> interval },
 		fromDone = when { hasRepeat -> if (parsed.fromDone) 1 else 0; hadRepeat -> defaults.fromDone; else -> fromDone },
+		until = when { none -> ""; done != 0 -> if (hadNone) defaults.until else until; hasRepeat -> parsed.until; hadRepeat -> defaults.until; else -> until },
 	)
 }
 
@@ -340,6 +345,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 					put("place", draft.place)
 					put("interval", if (draft.repeat.isBlank()) 1 else draft.interval)
 					put("fromDone", draft.fromDone)
+					put("until", if (draft.repeat.isBlank()) "" else draft.until)
 					put("zone", if (original.repeat.isNotBlank() && original.alarm == draft.alarm) original.zone else ZoneId.systemDefault().id)
 				}
 			}

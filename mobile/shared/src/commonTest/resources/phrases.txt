@@ -1,0 +1,563 @@
+# What the quick input understands. input.test.js and PhrasesTest.kt both check every line.
+# Now is Wednesday 2026-12-16, 16:00.
+# phrase | due | time | rule (*interval, ! = from completion) | until | title
+# Without a title the phrase is also checked behind a task name.
+
+# Days
+heute | 2026-12-16
+heu | 2026-12-16
+today | 2026-12-16
+tod | 2026-12-16
+morgen | 2026-12-17
+mor | 2026-12-17
+tomorrow | 2026-12-17
+tom | 2026-12-17
+tmrw | 2026-12-17
+tmr | 2026-12-17
+übermorgen | 2026-12-18
+day after tomorrow | 2026-12-18
+gestern | 2026-12-15
+yesterday | 2026-12-15
+am nächsten Tag | 2026-12-17
+other day | 2026-12-17
+
+# Weeks, months, quarters, years
+nächste Woche | 2026-12-21
+folgende Woche | 2026-12-21
+next week | 2026-12-21
+coming week | 2026-12-21
+später in dieser Woche | 2026-12-18
+later this week | 2026-12-18
+nächsten Monat | 2027-01-01
+nächstes Monat | 2027-01-01
+next month | 2027-01-16
+nächstes Jahr | 2027-01-01
+next year | 2027-12-16
+nächstes Quartal | 2027-03-16
+next quarter | 2027-03-16
+1. Quartal | 2027-01-01
+drittes Quartal | 2027-07-01
+2nd quarter | 2027-04-01
+fourth quarter | 2027-10-01
+Wochenende | 2026-12-19
+am Wochenende | 2026-12-19
+dieses Wochenende | 2026-12-19
+nächstes Wochenende | 2026-12-26
+weekend | 2026-12-19
+this weekend | 2026-12-19
+next weekend | 2026-12-26
+irgendwann | 2027-02-16
+eines Tages | 2027-02-16
+someday | 2027-02-16
+
+# Weekdays
+Montag | 2026-12-21
+am Montag | 2026-12-21
+diesen Montag | 2026-12-21
+kommenden Montag | 2026-12-21
+nächsten Montag | 2026-12-28
+nächsten Freitag | 2026-12-25
+Montag nächster Woche | 2026-12-21
+nächste Woche Montag | 2026-12-21
+Mo | 2026-12-21
+Mi. | 2026-12-16
+am Do | 2026-12-17
+Do. | 2026-12-17
+Sonnabend | 2026-12-19
+Mo, Di | 2026-12-21
+monday | 2026-12-21
+on monday | 2026-12-21
+this monday | 2026-12-21
+next monday | 2026-12-28
+monday next week | 2026-12-21
+monday of next week | 2026-12-21
+fri | 2026-12-18
+thur | 2026-12-17
+on sun | 2026-12-20
+by friday | 2026-12-18
+due friday | 2026-12-18
+due by friday | 2026-12-18
+bis Freitag | 2026-12-18
+fällig bis Freitag | 2026-12-18
+Freitag dieser Woche | 2026-12-18
+Freitag diese Woche | 2026-12-18
+friday of this week | 2026-12-18
+friday this week | 2026-12-18
+monday's | 2026-12-21
+Do. 9. | 2027-01-09
+Montag 3. im Mai | 2027-05-17
+monday 3rd in may | 2027-05-17
+
+# From now
+in 3 Monaten | 2027-03-16
+in drei Monaten | 2027-03-16
+in 3 Tagen | 2026-12-19
+in zwei Wochen | 2026-12-30
+in einer Woche | 2026-12-23
+in einem Monat | 2027-01-16
+in einem Jahr | 2027-12-16
+in zwölf Tagen | 2026-12-28
+in 2 Quartalen | 2027-06-16
+in 3 Stunden | 2026-12-16 | 19:00
+in einer Stunde | 2026-12-16 | 17:00
+in 10 Stunden | 2026-12-17 | 02:00
+in 30 Minuten | 2026-12-16 | 16:30
+in 30 Min | 2026-12-16 | 16:30
+in 2 Monaten um 15 Uhr | 2027-02-16 | 15:00
+3 Monate | 2027-03-16
+vierzehn Tage | 2026-12-30
++3 Monate | 2027-03-16
++ 2 Wochen | 2026-12-30
+-2 Tage | 2026-12-14
+vor 3 Tagen | 2026-12-13
+in wenigen Tagen | 2026-12-19
+in ein paar Wochen | 2027-01-06
+in wenigen Stunden | 2026-12-16 | 19:00
+in 3 months | 2027-03-16
+in three months | 2027-03-16
+in a week | 2026-12-23
+in a month | 2027-01-16
+in a year | 2027-12-16
+in an hour | 2026-12-16 | 17:00
+in 30 mins | 2026-12-16 | 16:30
+in 2 wks | 2026-12-30
+in 200 days | 2027-07-04
++2 months | 2027-02-16
+-2 days | 2026-12-14
+3 days ago | 2026-12-13
+in a few days | 2026-12-19
+in a few hours | 2026-12-16 | 19:00
+1 week from today | 2026-12-23
+5 days from now | 2026-12-21
+3 Tage ab morgen | 2026-12-20
+3 Tage vor dem 3. März | 2027-02-28
+5 Tage nach dem 2. April | 2027-04-07
+in 5 Tagen nach dem 2. April | 2027-04-07
+2 Wochen vor Silvester | 2026-12-17
+3 days before march 3rd | 2027-02-28
+in 5 days after april 2nd | 2027-04-07
+nächste 3 Tage | 2026-12-19
+in den nächsten 3 Tagen | 2026-12-19
+in the next 3 days | 2026-12-19
+in +2 months | 2027-02-16
+
+# Dates
+24.12. | 2026-12-24
+am 24.12. | 2026-12-24
+24.12 | 2026-12-24
+24.12.2026 | 2026-12-24
+24.12.27 | 2027-12-24
+1.1. | 2027-01-01
+24/12 | 2026-12-24
+5/3/2027 | 2027-03-05
+12/24/2027 | 2027-12-24
+on 5/3 | 2027-03-05
+2027-03-05 | 2027-03-05
+2027.3.5 | 2027-03-05
+2027/3/5 | 2027-03-05
+3. Mai | 2027-05-03
+am 3. Mai | 2027-05-03
+3. Mai 2028 | 2028-05-03
+3. Mai, 2028 | 2028-05-03
+2028 Mai 3. | 2028-05-03
+Mai 3 | 2027-05-03
+5 Jan | 2027-01-05
+5. Jänner | 2027-01-05
+5. Febr. | 2027-02-05
+dritter März | 2027-03-03
+5. März um 10 Uhr | 2027-03-05 | 10:00
+Montag, 21. Dezember | 2026-12-21
+Mo, 21.12. | 2026-12-21
+Do. 17. | 2026-12-17
+may 3rd | 2027-05-03
+3rd of may | 2027-05-03
+may 3, 2028 | 2028-05-03
+the 3rd of may | 2027-05-03
+sept 5 | 2027-09-05
+monday, dec 21 | 2026-12-21
+am 20. | 2026-12-20
+20. | 2026-12-20
+3. | 2027-01-03
+on the 20th | 2026-12-20
+the 20th | 2026-12-20
+3rd | 2027-01-03
+twentieth | 2026-12-20
+
+# Months
+Januar | 2027-01-01
+im Mai | 2027-05-01
+in may | 2027-05-01
+january | 2027-01-01
+Anfang Mai | 2027-05-01
+Mitte Mai | 2027-05-15
+Ende Mai | 2027-05-31
+beginning of may | 2027-05-01
+mid may | 2027-05-15
+end of may | 2027-05-31
+Monatsende | 2026-12-31
+Ende des Monats | 2026-12-31
+Ende Monat | 2026-12-31
+end of month | 2026-12-31
+end of the month | 2026-12-31
+letzter Tag im Monat | 2026-12-31
+letzter Tag im Februar | 2027-02-28
+last day of may | 2027-05-31
+last day of the year | 2026-12-31
+3. Montag | 2026-12-21
+dritter Montag im Monat | 2026-12-21
+erster Montag im Mai | 2027-05-03
+letzter Montag im Mai | 2027-05-31
+letzten Montag | 2026-12-28
+3rd monday in may | 2027-05-17
+first monday of may | 2027-05-03
+last monday | 2026-12-28
+at the beginning of may | 2027-05-01
+at the end of may | 2027-05-31
+last of may | 2027-05-31
+letzter im Mai | 2027-05-31
+fifteen may | 2027-05-15
+may fifteen | 2027-05-15
+
+# Working days
+nächster Werktag | 2026-12-17
+next workday | 2026-12-17
+Werktag | 2026-12-16
+business day | 2026-12-16
+3. Werktag | 2027-01-05
+letzter Werktag im Mai | 2027-05-31
+last workday | 2026-12-31
+
+# Holidays
+Halloween | 2027-10-31
+Silvester | 2026-12-31
+Neujahr | 2027-01-01
+Valentinstag | 2027-02-14
+Valentin | 2027-02-14
+Frühstücksplan Valentin | 2027-02-14 | | | | Frühstücksplan
+Tag der Deutschen Einheit | 2027-10-03
+new year's eve | 2026-12-31
+new year's day | 2027-01-01
+valentine's day | 2027-02-14
+memorial day | 2027-05-31
+
+# Times
+um 18 | 2026-12-16 | 18:00
+um 8 | 2026-12-17 | 08:00
+um 8.30 | 2026-12-17 | 08:30
+8.30 Uhr | 2026-12-17 | 08:30
+um 2300 | 2026-12-16 | 23:00
+at 24:00 | 2026-12-16 | 23:59
+ab 14 Uhr | 2026-12-17 | 14:00
+@ 18 Uhr | 2026-12-16 | 18:00
+at 6.30pm | 2026-12-16 | 18:30
+6 p.m. | 2026-12-16 | 18:00
+6p | 2026-12-16 | 18:00
+at 9a | 2026-12-17 | 09:00
+by 6pm | 2026-12-16 | 18:00
+at 3 o'clock | 2026-12-17 | 03:00
+at half 9 | 2026-12-17 | 09:30
+at 5 thirty | 2026-12-17 | 05:30
+6pm sharp | 2026-12-16 | 18:00
+3pm monday | 2026-12-21 | 15:00
+Mi 15 Uhr | 2026-12-23 | 15:00
+So 15 Uhr | 2026-12-20 | 15:00
+heute Abend | 2026-12-16 | 19:00
+heute Nacht | 2026-12-16 | 22:00
+morgen früh | 2026-12-17 | 09:00
+morgen Mittag | 2026-12-17 | 12:00
+morgen Nachmittag | 2026-12-17 | 12:00
+Montag abends | 2026-12-21 | 19:00
+abends | 2026-12-16 | 19:00
+morgens | 2026-12-17 | 09:00
+in der Nacht | 2026-12-16 | 22:00
+um 8 Uhr abends | 2026-12-16 | 20:00
+morgen Abend um 8 | 2026-12-17 | 20:00
+tomorrow morning | 2026-12-17 | 09:00
+tomorrow evening | 2026-12-17 | 19:00
+at noon | 2026-12-17 | 12:00
+in the evening | 2026-12-16 | 19:00
+may 5@12:30 | 2027-05-05 | 12:30
+3-30pm | 2026-12-17 | 15:30
+3h pm | 2026-12-17 | 15:00
+9 Uhr vorm. | 2026-12-17 | 09:00
+3 Uhr nachm. | 2026-12-17 | 15:00
+
+# Repeating every day
+jeden Tag | 2026-12-16 | | daily
+täglich | 2026-12-16 | | daily
+every day | 2026-12-16 | | daily
+everyday | 2026-12-16 | | daily
+ev day | 2026-12-16 | | daily
+each day | 2026-12-16 | | daily
+repeat every day | 2026-12-16 | | daily
+täglich um 9 | 2026-12-17 | 09:00 | daily
+jeden Morgen | 2026-12-17 | 09:00 | daily
+jeden Abend | 2026-12-16 | 19:00 | daily
+jede Nacht | 2026-12-16 | 22:00 | daily
+every morning at 7 | 2026-12-17 | 07:00 | daily
+every evening at 8 | 2026-12-16 | 20:00 | daily
+every 10pm | 2026-12-16 | 22:00 | daily
+immer um 14 Uhr | 2026-12-17 | 14:00 | daily
+alle drei Tage | 2026-12-16 | | daily*3
+jeden zweiten Tag | 2026-12-16 | | daily*2
+jeden 3. Tag | 2026-12-16 | | daily*3
+jeder andere Tag | 2026-12-16 | | daily*2
+every other day | 2026-12-16 | | daily*2
+every three days | 2026-12-16 | | daily*3
+every 15 days | 2026-12-16 | | daily*15
+alle 3 Stunden | 2026-12-16 | 19:00 | hourly*3
+jede Stunde | 2026-12-16 | 17:00 | hourly
+every 3 hours | 2026-12-16 | 19:00 | hourly*3
+stündlich ab 8 Uhr | 2026-12-17 | 08:00 | hourly
+every 12 hours starting at 9pm | 2026-12-16 | 21:00 | hourly*12
+every 12 hours starting at 2100 | 2026-12-16 | 21:00 | hourly*12
+every day starting at half past 9 | 2026-12-17 | 09:30 | daily
+every 2 hours starting 3pm | 2026-12-17 | 15:00 | hourly*2
+alle 2 Stunden beginnend um 18 Uhr | 2026-12-16 | 18:00 | hourly*2
+every monday starting at 9am | 2026-12-21 | 09:00 | weekly
+zweimal täglich | 2026-12-16 | 20:00 | hourly*12
+repeat day | 2026-12-16 | | daily
+repeat daily | 2026-12-16 | | daily
+every 12 hours | 2026-12-17 | 04:00 | hourly*12
+
+# Repeating every week
+wöchentlich | 2026-12-16 | | weekly
+jede 3. Woche | 2026-12-16 | | weekly*3
+jede zweite Woche | 2026-12-16 | | weekly*2
+every other week | 2026-12-16 | | weekly*2
+biweekly | 2026-12-16 | | weekly*2
+every fortnight | 2026-12-16 | | weekly*2
+zweimal wöchentlich | 2026-12-16 | | weekly:3,6
+jeden Montag | 2026-12-21 | | weekly
+jeden Mo. | 2026-12-21 | | weekly
+immer montags | 2026-12-21 | | weekly
+montags | 2026-12-21 | | weekly
+Dienstags um 18 Uhr | 2026-12-22 | 18:00 | weekly
+mondays | 2026-12-21 | | weekly
+every mon 12pm | 2026-12-21 | 12:00 | weekly
+every monday morning | 2026-12-21 | 09:00 | weekly
+jeden Montag Abend | 2026-12-21 | 19:00 | weekly
+jeden Mittwoch um 9 | 2026-12-23 | 09:00 | weekly
+jeden Mo, Mi, Fr | 2026-12-16 | | weekly:1,3,5
+jeden Mo., Di. | 2026-12-21 | | weekly:1,2
+jeden Montag und Mittwoch | 2026-12-16 | | weekly:1,3
+jeden Montag, Mittwoch und Freitag um 9 Uhr | 2026-12-18 | 09:00 | weekly:1,3,5
+montags und mittwochs | 2026-12-16 | | weekly:1,3
+every mon,tue | 2026-12-21 | | weekly:1,2
+every monday, wednesday and friday at 6pm | 2026-12-16 | 18:00 | weekly:1,3,5
+every weekday, every sat | 2026-12-16 | | weekly:1,2,3,4,5,6
+jeden zweiten Montag | 2026-12-28 | | weekly*2
+every other monday | 2026-12-28 | | weekly*2
+every next monday | 2026-12-28 | | weekly
+alle 2 Wochen am Montag | 2026-12-21 | | weekly*2
+every monday every 2 weeks | 2026-12-21 | | weekly*2
+jeden Montag alle 2 Wochen | 2026-12-21 | | weekly*2
+every 2 weeks every monday | 2026-12-21 | | weekly*2
+jedes Wochenende | 2026-12-19 | | weekly
+weekends | 2026-12-19 | | weekly
+all weekend | 2026-12-19 | | weekly:6,7
+jeden Werktag | 2026-12-16 | | weekdays
+an Wochentagen | 2026-12-16 | | weekdays
+Mo-Fr | 2026-12-16 | | weekdays
+Mo.-Fr. | 2026-12-16 | | weekdays
+jeden Mo-Fr | 2026-12-16 | | weekdays
+jeden Mo-Do | 2026-12-16 | | weekly:1,2,3,4
+every mon-fri | 2026-12-16 | | weekdays
+m-f | 2026-12-16 | | weekdays
+on weekdays | 2026-12-16 | | weekdays
+every workday | 2026-12-16 | | weekdays
+jeden zweiten Werktag | 2026-12-16 | | weekdays*2
+every other workday | 2026-12-16 | | weekdays*2
+alle 3 Werktage | 2026-12-16 | | weekdays*3
+wiederholen jeden Montag | 2026-12-21 | | weekly
+repeat every monday | 2026-12-21 | | weekly
+repeat workdays | 2026-12-16 | | weekdays
+immer am Montag | 2026-12-21 | | weekly
+monday recurring | 2026-12-21 | | weekly
+every monday's | 2026-12-21 | | weekly
+an jedem Werktag wiederholen | 2026-12-16 | | weekdays
+an Werktagen jeden Monats | 2026-12-16 | | weekdays
+monatlich an Werktagen | 2026-12-16 | | weekdays
+jeden Monat an Werktagen | 2026-12-16 | | weekdays
+workdays of every month | 2026-12-16 | | weekdays
+bi weekly | 2026-12-16 | | weekly*2
+
+# Repeating every month
+monatlich | 2026-12-16 | | monthly
+einmal im Monat | 2026-12-16 | | monthly
+once a month | 2026-12-16 | | monthly
+every 15th day | 2027-01-15 | | monthly
+every 3rd day at 9am | 2027-01-03 | 09:00 | monthly
+every second day | 2027-01-02 | | monthly
+every 31st day | 2026-12-31 | | monthly:31
+zweimal im Monat | 2026-12-16 | | daily*15
+twice a month | 2026-12-16 | | daily*15
+jeden zweiten Monat | 2026-12-16 | | monthly*2
+every other month | 2026-12-16 | | monthly*2
+bimonthly | 2026-12-16 | | monthly*2
+vierteljährlich | 2026-12-16 | | monthly*3
+jedes Quartal | 2026-12-16 | | monthly*3
+quarterly | 2026-12-16 | | monthly*3
+halbjährlich | 2026-12-16 | | monthly*6
+jeden 15. | 2027-01-15 | | monthly
+jeden 15 | 2027-01-15 | | monthly
+jeden 16. um 9 Uhr | 2027-01-16 | 09:00 | monthly
+jeden 31. | 2026-12-31 | | monthly:31
+jeden ersten | 2027-01-01 | | monthly
+jeden 15. des Monats | 2027-01-15 | | monthly
+jeden Monat am 15. | 2027-01-15 | | monthly
+monatlich am 15. | 2027-01-15 | | monthly
+am 15. jeden Monats | 2027-01-15 | | monthly
+15. eines jeden Monats | 2027-01-15 | | monthly
+alle 3 Monate am 1. | 2027-01-01 | | monthly*3
+every 15th | 2027-01-15 | | monthly
+every month on the 15th | 2027-01-15 | | monthly
+15th of every month | 2027-01-15 | | monthly
+jeden 5. und 20. | 2026-12-20 | | monthly:5,20
+jeden 5., 6. | 2027-01-05 | | monthly:5,6
+jeden 5.,20. um 15 Uhr | 2026-12-20 | 15:00 | monthly:5,20
+every 1st and 15th | 2027-01-01 | | monthly:1,15
+every 5, 20 at 3pm | 2026-12-20 | 15:00 | monthly:5,20
+jeden letzten Tag | 2026-12-31 | | monthly:-1
+jeden letzten Tag des Monats | 2026-12-31 | | monthly:-1
+Ende jeden Monats | 2026-12-31 | | monthly:-1
+jeden Monatsletzten | 2026-12-31 | | monthly:-1
+last day of every month | 2026-12-31 | | monthly:-1
+every last day of the month | 2026-12-31 | | monthly:-1
+jeden 3. Montag | 2026-12-21 | | monthly:3#1
+jeden ersten Montag im Monat | 2027-01-04 | | monthly:1#1
+jeden Monat am ersten Montag | 2027-01-04 | | monthly:1#1
+alle 2 Monate am ersten Montag | 2027-01-04 | | monthly:1#1*2
+jeden 1., 3. Montag | 2026-12-21 | | monthly:1#1,3#1
+jeden letzten Montag | 2026-12-28 | | last
+jeden letzten Freitag im Monat | 2026-12-25 | | last
+every 3rd monday of the month | 2026-12-21 | | monthly:3#1
+every 2nd, 4th tuesday | 2026-12-22 | | monthly:2#2,4#2
+2nd monday every month | 2027-01-11 | | monthly:2#1
+every month on the 2nd sunday | 2027-01-10 | | monthly:2#7
+every last friday | 2026-12-25 | | last
+jeden 3. Werktag | 2027-01-05 | | monthly:3#w
+jeden ersten Werktag im Monat | 2027-01-01 | | monthly:1#w
+jeden letzten Werktag | 2026-12-31 | | monthly:-1#w
+every last workday of the month | 2026-12-31 | | monthly:-1#w
+jeden Montag 3. | 2026-12-21 | | monthly:3#1
+every monday 3rd | 2026-12-21 | | monthly:3#1
+an jedem 3. Werktag | 2027-01-05 | | monthly:3#w
+15th recurring | 2027-01-15 | | monthly
+bi monthly | 2026-12-16 | | monthly*2
+
+# Repeating every year
+jährlich | 2026-12-16 | | yearly
+every other year | 2026-12-16 | | yearly*2
+annually | 2026-12-16 | | yearly
+jährlich am 3. Mai | 2027-05-03 | | yearly
+jedes Jahr am 3. Mai | 2027-05-03 | | yearly
+jeden 3. Mai | 2027-05-03 | | yearly
+jeden 24.12. | 2026-12-24 | | yearly
+jeden 29. Februar | 2027-02-28 | | yearly:2/29
+every may 3rd | 2027-05-03 | | yearly
+every 1st january | 2027-01-01 | | yearly
+every year on may 3 | 2027-05-03 | | yearly
+every jan 1, jul 1 | 2027-01-01 | | yearly:1/1,7/1
+jeden letzten Tag im April | 2027-04-30 | | yearly:4/-1
+jeden 3. Montag im Mai | 2027-05-17 | | yearly:5/3#1
+every last monday in may | 2027-05-31 | | yearly:5/-1#1
+jeden letzten Werktag im Mai | 2027-05-31 | | yearly:5/-1#w
+jeden Montag 3. im Mai | 2027-05-17 | | yearly:5/3#1
+every monday 3rd in may | 2027-05-17 | | yearly:5/3#1
+last day of every april | 2027-04-30 | | yearly:4/-1
+last of every april | 2027-04-30 | | yearly:4/-1
+last workday of every may | 2027-05-31 | | yearly:5/-1#w
+dec 5 recurring | 2027-12-05 | | yearly
+5. Mai jährlich | 2027-05-05 | | yearly
+may annually | 2027-05-01 | | yearly
+repeat annually | 2026-12-16 | | yearly
+every annually | 2026-12-16 | | yearly
+
+# Start and end
+täglich ab morgen | 2026-12-17 | | daily
+jeden Montag ab 1. Februar | 2027-02-01 | | weekly
+alle 2 Wochen ab Montag | 2026-12-21 | | weekly*2
+every day starting tomorrow | 2026-12-17 | | daily
+every monday starting may 1 | 2027-05-03 | | weekly
+jeden Tag bis Freitag | 2026-12-16 | | daily | 2026-12-18
+jeden Tag bis 31.12. | 2026-12-16 | | daily | 2026-12-31
+jeden Tag bis Ende Mai | 2026-12-16 | | daily | 2027-05-31
+täglich bis in 6 Monaten | 2026-12-16 | | daily | 2027-06-16
+täglich ab morgen bis in 6 Monaten | 2026-12-17 | | daily | 2027-06-17
+täglich bis in 6 Monaten ab morgen | 2026-12-17 | | daily | 2027-06-17
+jeden Tag für 3 Wochen | 2026-12-16 | | daily | 2027-01-06
+jeden Tag für die nächsten 3 Wochen | 2026-12-16 | | daily | 2027-01-06
+jeden Tag während 6 Monate | 2026-12-16 | | daily | 2027-06-16
+jeden Montag im Mai | 2027-05-03 | | weekly | 2027-05-31
+every monday in may | 2027-05-03 | | weekly | 2027-05-31
+every day until dec 31 | 2026-12-16 | | daily | 2026-12-31
+every day ending friday | 2026-12-16 | | daily | 2026-12-18
+every day for 3 weeks | 2026-12-16 | | daily | 2027-01-06
+every day for the next 3 weeks | 2026-12-16 | | daily | 2027-01-06
+every day starting tomorrow and ending in 6 months | 2026-12-17 | | daily | 2027-06-17
+from 15 jul to 18 jul | 2027-07-15 | | daily | 2027-07-18
+ending in 3 months | 2026-12-16 | | daily | 2027-03-16
+every day stops friday | 2026-12-16 | | daily | 2026-12-18
+every day from 5 may to 10 may | 2027-05-05 | | daily | 2027-05-10
+5 may to 10 may | 2027-05-05 | | daily | 2027-05-10
+5 may until 10 may | 2027-05-05 | | daily | 2027-05-10
+5. Mai bis 10. Mai | 2027-05-05 | | daily | 2027-05-10
+vom 5. Mai bis 10. Mai | 2027-05-05 | | daily | 2027-05-10
+jeden Tag vom 5. Mai bis 10. Mai | 2027-05-05 | | daily | 2027-05-10
+during 1 week | 2026-12-16 | | daily | 2026-12-23
+
+# From completion
+jeden! Tag | 2026-12-16 | | daily!
+jeden! 3 Tage | 2026-12-16 | | daily*3!
+alle! 2 Wochen | 2026-12-16 | | weekly*2!
+ev! 3 days | 2026-12-16 | | daily*3!
+every! monday | 2026-12-21 | | weekly!
+nach 3 Tagen | 2026-12-16 | | daily*3!
+after 3 days | 2026-12-16 | | daily*3!
+
+# In the middle of a task name
+Bericht bis Freitag abgeben | 2026-12-18 | | | | Bericht abgeben
+Zahnarzt in 3 Monaten anrufen | 2027-03-16 | | | | Zahnarzt anrufen
+in 3 Monaten Zahnarzt | 2027-03-16 | | | | Zahnarzt
+Zahnarzt morgen, 15 Uhr | 2026-12-17 | 15:00 | | | Zahnarzt
+Folge 3 am Montag schauen | 2026-12-21 | | | | Folge 3 schauen
+jeden 1., 15. Miete zahlen | 2027-01-01 | | monthly:1,15 | | Miete zahlen
+jeden Mo, Mi um 18 Uhr Training | 2026-12-16 | 18:00 | weekly:1,3 | | Training
+Müll jeden zweiten Dienstag rausbringen | 2026-12-29 | | weekly*2 | | Müll rausbringen
+Pay rent every 1st of the month | 2027-01-01 | | monthly | | Pay rent
+
+# Words that only look like a date
+Tod eines Handlungsreisenden lesen | | | | | Tod eines Handlungsreisenden lesen
+Tom anrufen | | | | | Tom anrufen
+Valentin anrufen | | | | | Valentin anrufen
+Geschenk für Valentin | | | | | Geschenk für Valentin
+Do the dishes | | | | | Do the dishes
+Things To Do | | | | | Things To Do
+So geht das | | | | | So geht das
+mach es so | | | | | mach es so
+Buy sun cream | | | | | Buy sun cream
+1/2 Liter Milch kaufen | | | | | 1/2 Liter Milch kaufen
+Kapitel 3. lesen | | | | | Kapitel 3. lesen
+3 Tage Urlaub planen | | | | | 3 Tage Urlaub planen
+Milch für 3 Tage | | | | | Milch für 3 Tage
+Bauernhof 3 Tage | 2026-12-19 | | | | Bauernhof
+Seiten 10-12 | | | | | Seiten 10-12
+Abend mit Eva planen | | | | | Abend mit Eva planen
+I may call | | | | | I may call
+Hauptstraße 3a | | | | | Hauptstraße 3a
+Erste Hilfe Kurs | | | | | Erste Hilfe Kurs
+3rd party audit | | | | | 3rd party audit
+Version 1.12 testen | | | | | Version 1.12 testen
+every 5 pages a note | | | | | every 5 pages a note
+every 0th day | | | | | every 0th day
+Look at the sun | | | | | Look at the sun
+1/2 to 3/4 cup | | | | | 1/2 to 3/4 cup
+Tag vorm Urlaub | | | | | Tag vorm Urlaub
+Seiten 3-30 lesen | | | | | Seiten 3-30 lesen
+Repeat the song | | | | | Repeat the song
+Fr. Müller anrufen | | | | | Fr. Müller anrufen
+Preis 32.5 | | | | | Preis 32.5
+12pm Mittag | 2026-12-17 | 12:00 | | | Mittag
+Seite 3 am Montag | 2026-12-21 | | | | Seite 3
+Tee 3am Montag | 2026-12-21 | 03:00 | | | Tee

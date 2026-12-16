@@ -25,6 +25,30 @@ class EditorTest {
 		assertEquals("Kitchen", start.previewTitle(parse("Tea #Home"), null, start).section)
 	}
 
+	@Test fun repetitionBringsItsEnd() {
+		val typed = parse("Tea every 3rd monday until 31 Dec 2027")
+		val repeating = start.previewTitle(typed, null, start)
+		assertEquals("monthly:3#1" to "2027-12-31", repeating.repeat to repeating.until)
+		// Without the end in the title it repeats forever, without the repetition the old one is back.
+		val open = parse("Tea every 3rd monday")
+		assertEquals("", repeating.previewTitle(open, typed, start).until)
+		val before = start.copy(due = "2026-12-20", repeat = "daily", until = "2026-12-24")
+		val back = before.previewTitle(open, null, before).previewTitle(parse("Tea"), open, before)
+		assertEquals("daily" to "2026-12-24", back.repeat to back.until)
+	}
+
+	@Test fun noDateInTheTitleClearsTheDate() {
+		val before = start.copy(due = "2026-12-20", alarm = 5, repeat = "daily", until = "2026-12-24")
+		val typed = parse("Tea no date")
+		val none = before.previewTitle(typed, null, before)
+		assertEquals(listOf("", 0L, "", ""), listOf(none.due, none.alarm, none.repeat, none.until))
+		assertEquals(before, none.previewTitle(parse("Tea"), typed, before))
+		// A completed series would otherwise ask for a due date and could not be saved.
+		val done = before.copy(done = 1).previewTitle(typed, null, before)
+		assertEquals("" to "", done.repeat to done.until)
+		assertEquals("daily" to "2026-12-24", done.previewTitle(parse("Tea"), typed, before).let { it.repeat to it.until })
+	}
+
 	@Test fun newChoiceReplacesTheOldOne() {
 		val title = "Tea #Home /Kitchen p1 #Wo"
 		assertEquals("Tea p1 #Work " to 13, replaceChoice(title, parse(title).marks, 22, 25, listOf("#", "/"), "#Work "))
