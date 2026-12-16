@@ -155,7 +155,8 @@
 	<string name="create_code">Code erstellen</string>
 	<string name="store_this_one_use_code_in_your_password_manager_resett">Speichere diesen Einmalcode in deinem Passwortmanager. Beim Zurücksetzen werden alle Geräte abgemeldet.</string>
 	<string name="sync_pending_changes_before_signing_out">Bitte synchronisiere zuerst die offenen Änderungen.</string>
-	<string name="reorder">Verschieben</string>
+	<string name="cannot_reorder_here">Hier lassen sich Aufgaben nicht verschieben</string>
+	<string name="cannot_reorder_offline">Offline lassen sich Aufgaben nicht verschieben</string>
 	<string name="favorite">Favorit</string>
 	<string name="move_the_task_comments_and_files_and_change_who_can_see">Aufgabe inklusive Kommentaren und Dateien verschieben und Sichtbarkeit ändern?</string>
 	<string name="all_projects">Alle Projekte</string>

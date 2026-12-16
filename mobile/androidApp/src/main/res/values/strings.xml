@@ -155,7 +155,8 @@
 	<string name="create_code">Create code</string>
 	<string name="store_this_one_use_code_in_your_password_manager_resett">Store this one-use code in your password manager. Resetting signs out every device.</string>
 	<string name="sync_pending_changes_before_signing_out">Sync pending changes before signing out.</string>
-	<string name="reorder">Reorder</string>
+	<string name="cannot_reorder_here">Tasks can\'t be moved here</string>
+	<string name="cannot_reorder_offline">You\'re offline. Tasks can\'t be moved right now</string>
 	<string name="favorite">Favorite</string>
 	<string name="move_the_task_comments_and_files_and_change_who_can_see">Move the task, comments and files and change who can see them?</string>
 	<string name="all_projects">All projects</string>

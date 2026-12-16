@@ -32,7 +32,7 @@ object Tokens {
 	val p2 = Color(0xfff5a524)
 	val ease = CubicBezierEasing(.2f, .8f, .2f, 1f)
 	const val fast = 150
-	// Rows making room while a task is dragged.
+	// Rows making room while a task is dragged, and its copy lifting and landing.
 	const val shift = 200
 	const val normal = 300
 	const val slow = 450

@@ -6,65 +6,64 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class DropTest {
-	private fun task(id: Long, section: String = "", parent: Long = 0, p: Long = 1) = Task(id, p = p, parent = parent, section = section)
-	private val a = task(1)
-	private val b = task(2)
-	private val c = task(3, "Küche")
-	private val d = task(4, "Küche")
-	private val child = task(5, "Küche", 3)
-	private val tasks = listOf(a, b, c, d, child)
+	private fun task(id: Long, section: String = "", parent: Long = 0) = Task(id, p = 1, parent = parent, section = section)
+	private fun row(task: Task, depth: Int = 0) = ListEntry(task, task.section, depth)
+	private val source = task(9)
 
-	@Test fun reordersWithinASection() {
-		assertEquals(Drop(listOf(2, 1), ""), planDrop(tasks, a, b, null, true))
-		assertNull(planDrop(tasks, a, b, null, false))
+	// 1, 2, Küche: 3 > 5 > 6, 4, empty section Bad
+	private val entries = listOf(
+		row(task(1)), row(task(2)),
+		ListEntry(null, "Küche"), row(task(3, "Küche")), row(task(5, "Küche", 3), 1), row(task(6, "Küche", 5), 2), row(task(4, "Küche")),
+		ListEntry(null, "Bad"),
+	)
+
+	@Test fun dropsIntoAGapBetweenSiblings() {
+		assertEquals(Drop(listOf(9, 1, 2), ""), planDrop(entries, source, 0, 0))
+		assertEquals(Drop(listOf(1, 9, 2), ""), planDrop(entries, source, 1, 0))
+		assertEquals(Drop(listOf(3, 9, 4), "Küche"), planDrop(entries, source, 6, 0))
 	}
 
-	@Test fun movesOntoARowInAnotherSection() {
-		assertEquals(Drop(listOf(3, 1, 4), "Küche"), planDrop(tasks, a, c, null, true))
-		assertEquals(Drop(listOf(4, 1, 2), ""), planDrop(tasks, d, a, null, false))
+	@Test fun theHeaderAboveDecidesTheSection() {
+		assertEquals(Drop(listOf(1, 2, 9), ""), planDrop(entries, source, 2, 0))
+		assertEquals(Drop(listOf(9, 3, 4), "Küche"), planDrop(entries, source, 3, 0))
+		assertEquals(Drop(listOf(9), "Bad"), planDrop(entries, source, 8, 0))
 	}
 
-	@Test fun dropsOnASectionHeaderAtTheTop() {
-		assertEquals(Drop(listOf(1, 3, 4), "Küche"), planDrop(tasks, a, null, "Küche", true))
-		assertNull(planDrop(tasks, c, null, "Küche", true))
-		assertEquals(Drop(listOf(4, 3), "Küche"), planDrop(tasks, d, null, "Küche", true))
+	@Test fun theDepthDecidesTheParent() {
+		assertEquals(Drop(listOf(9), "", 1), planDrop(entries, source, 1, 1))
+		assertEquals(Drop(listOf(9, 5), "Küche", 3), planDrop(entries, source, 4, 1))
+		assertEquals(Drop(listOf(5, 9), "Küche", 3), planDrop(entries, source, 6, 1))
+		assertEquals(Drop(listOf(6, 9), "Küche", 5), planDrop(entries, source, 6, 2))
+		assertEquals(Drop(listOf(9), "Küche", 6), planDrop(entries, source, 6, 3))
 	}
 
-	@Test fun subtasksAndInboxTasksStayInTheirGroup() {
-		assertNull(planDrop(tasks, child, a, null, true))
-		assertNull(planDrop(tasks, child, null, "", true))
-		val inbox = listOf(task(6, p = 0), task(7, "x", p = 0))
-		assertNull(planDrop(inbox, inbox[0], null, "x", true))
-		assertNull(planDrop(inbox, inbox[0], inbox[1], null, true))
-		assertNull(planDrop(tasks + task(8, p = 2), a, task(8, p = 2), null, true))
+	@Test fun aTaskWithAHiddenParentIsNoSibling() {
+		val list = listOf(row(task(1)), row(task(7, parent = 99)), row(task(2)))
+		assertEquals(Drop(listOf(1, 9, 2), ""), planDrop(list, source, 2, 0))
 	}
 
-	@Test fun canDropTellsNotAllowedFromUnchanged() {
-		assertEquals(false, canDrop(c, c, null))
-		assertEquals(false, canDrop(child, a, null))
-		assertEquals(false, canDrop(child, null, "Küche"))
-		assertEquals(true, canDrop(a, c, null))
-		assertEquals(true, canDrop(c, null, "Küche"))
-		assertEquals(false, canDrop(a, task(8, p = 2), null))
+	@Test fun depthStaysBetweenItsNeighbours() {
+		assertEquals(0..0, depths(entries, 0))
+		assertEquals(0..1, depths(entries, 1))
+		assertEquals(0..1, depths(entries, 2))
+		// Right below a header there is nothing to hang it under.
+		assertEquals(0..0, depths(entries, 3))
+		// Between a task and its subtask only the subtask's level keeps the tree intact.
+		assertEquals(1..1, depths(entries, 4))
+		assertEquals(2..2, depths(entries, 5))
+		assertEquals(0..3, depths(entries, 6))
+		assertEquals(0..0, depths(entries, 8))
 	}
 
-	@Test fun rowsOfASubtreeCountForTheTaskInTheDraggedGroup() {
-		val grandchild = task(6, "Küche", 5)
-		val all = tasks + grandchild
-		// Top-level source: a subtask stands for its top-level ancestor.
-		assertEquals(c, siblingOf(all, a, child))
-		assertEquals(c, siblingOf(all, a, grandchild))
-		assertEquals(b, siblingOf(all, a, b))
-		// A subtask is only compared inside its own parent's subtree.
-		assertEquals(child, siblingOf(all, task(7, "Küche", 3), grandchild))
-		assertNull(siblingOf(all, child, a))
-		assertNull(siblingOf(all, child, d))
+	@Test fun depthEndsAtTodoistsLimit() {
+		val deep = (0..5).map { row(task(it + 1L, parent = it.toLong()), it) }
+		assertEquals(4..4, depths(deep, 4))
+		assertEquals(5..5, depths(deep, 5))
+		assertEquals(0..4, depths(deep, 6))
 	}
 
-	@Test fun subtreeAndMiddleDecideBeforeOrAfter() {
-		assertEquals(setOf(3L, 5L, 6L), subtreeIds(tasks + task(6, "Küche", 5), 3))
-		assertEquals(false, isAfter(40f, 0f, 100f))
-		assertEquals(true, isAfter(60f, 0f, 100f))
+	@Test fun subtreeHoldsEveryLevel() {
+		assertEquals(setOf(3L, 5L, 6L), subtreeIds(entries.mapNotNull { it.task }, 3))
 	}
 
 	@Test fun shiftsByOneStep() {

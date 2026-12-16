@@ -70,27 +70,26 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	val run = actionRunner(message)
 	val drag = remember { Drag() }
 	val reorder = reorderer(drag, model, message)
-	// The dragged order shows at once, like the web, until the server answer replaces it.
-	val shown = remember(state, drag.optimistic, drag.sections) {
-		if (drag.optimistic.isEmpty() && drag.sections.isEmpty()) state
-		else state.copy(tasks = state.tasks.map { t ->
-			t.copy(pos = drag.optimistic[t.id] ?: t.pos, section = drag.sections[t.id] ?: t.section)
-		})
-	}
+	// A dropped task shows in its new place at once, like the web, until the server answer replaces it.
+	val shown = remember(state, drag.optimistic, drag.sections, drag.parents) { drag.preview(state) }
 	val tasks = remember(shown, view, model.today, model.date, model.filter, model.query) {
 		sorted(visible(shown, view, model.today, model.date, model.filter, model.query), manual)
 	}
 	val siblings = remember(tasks, manual) {
 		if (manual) tasks.groupBy({ Triple(it.p, it.parent, it.section) }, { it.id }) else emptyMap()
 	}
-	val draggable = if (status.offline || !manual) emptyList() else tasks
-	// A refresh during a drag must not change the plan underneath it.
-	SideEffect { if (drag.source == null) drag.tasks = draggable }
 	val groups = remember(tasks, p, state.sections) {
 		val nodes = tree(tasks)
 		if (p == null) listOf("" to nodes) else grouped(state, p.id, nodes)
 	}
-	SideEffect { drag.keys = groups.flatMap { (name, nodes) -> (if (name.isBlank()) emptyList() else listOf<Any>(SECTION + name)) + nodes.flatMap { n -> flat(n, 0).map { it.first.id } } } }
+	val live = remember(groups) {
+		groups.flatMap { (name, nodes) ->
+			(if (name.isBlank()) emptyList() else listOf(ListEntry(null, name))) + nodes.flatMap { n -> flat(n, 0).map { (t, depth) -> ListEntry(t, t.section, depth) } }
+		}
+	}
+	SideEffect { if (!drag.active) drag.rows = if (view == View.Activity) emptyList() else live }
+	// Why holding a task does not lift it here.
+	val blocked = if (!manual) stringResource(R.string.cannot_reorder_here) else if (status.offline) stringResource(R.string.cannot_reorder_offline) else null
 	LaunchedEffect(p, view) { if (p == null && view is View.ProjectView) model.view = View.Inbox }
 	var notices by rememberSaveable { mutableStateOf(false) }
 	var section by rememberSaveable { mutableStateOf<String?>(null) }
@@ -148,7 +147,8 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 						color = if (LocalDark.current) Tokens.accent else Tokens.ink, trackColor = Tokens.line,
 						gapSize = Tokens.gapNone, drawStopIndicator = {})
 				}
-				Banner(status, message)
+				// A drop is sent right away. Announcing it would push the list down and up again while the task lands.
+				if (!drag.busy || status.offline || status.conflict != null) Banner(status, message)
 				if (view == View.Search) Search(model)
 			}
 			HorizontalDivider(color = Tokens.line)
@@ -162,8 +162,8 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 			LaunchedEffect(Unit) { fade.animateTo(1f, tween(Tokens.normal, easing = Tokens.ease)) }
 			SideEffect { drag.list = list }
 			DragScroll(drag, list)
-			LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.reorderable(drag, list, reorder).slot(drag), state = list,
-				contentPadding = PaddingValues(top = if (LocalDark.current) Tokens.s8 else Tokens.gapNone, bottom = Tokens.s64 + Tokens.s36)) {
+			LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.reorderable(drag, list, blocked, message, reorder), state = list,
+				contentPadding = PaddingValues(bottom = Tokens.s64 + Tokens.s36)) {
 				when (view) {
 					View.Calendar -> item { Calendar(model, state) }
 					View.Filters -> item { Filters(model, state) }
@@ -171,45 +171,44 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 					else -> Unit
 				}
 				if (view != View.Activity) {
-					for ((name, nodes) in groups) {
-						if (name.isNotBlank()) item(key = SECTION + name) {
-							val tint = Tokens.partner.copy(alpha = .22f)
-							Row(Modifier.fillMaxWidth().animateItem(fadeInSpec = null, placementSpec = move, fadeOutSpec = null)
-								.background(Tokens.surface).drawBehind {
-									// The section the dragged task would land in, when it is another one.
-									if (drag.source != null && drag.plan?.section == name && drag.from != name) drawRect(tint)
-								}.padding(start = Tokens.s20),
-								verticalAlignment = Alignment.CenterVertically) {
-								Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-								Glyph(R.drawable.ic_plus, stringResource(R.string.add_task)) { open(model.newTask(name)) }
-								Glyph(R.drawable.ic_trash2, stringResource(R.string.text_delete)) { section = name }
-							}
+					// While a task is held, the line takes its place and the others move aside for it.
+					val entries = if (drag.active) drag.entries else live
+					fun line() = item(key = LINE) { DropLine(drag, Modifier.animateItem(fadeInSpec = null, placementSpec = move, fadeOutSpec = null)) }
+					entries.forEachIndexed { i, entry ->
+						if (drag.active && i == drag.index) line()
+						val divider = !drag.active || i + 1 != drag.index
+						val task = entry.task
+						item(key = keyOf(entry)) {
+							val lifted = drag.source?.id == task?.id && task != null
+							val placed = Modifier.animateItem(fadeInSpec = null, placementSpec = if (lifted) null else move, fadeOutSpec = null)
+							if (task == null) SectionHeader(entry.section, divider, placed, { open(model.newTask(entry.section)) }, { section = entry.section })
+							else TaskRow(placed.graphicsLayer { alpha = drag.alpha(task.id) }
+								.movable(task, if (blocked != null) emptyList() else siblings[Triple(task.p, task.parent, task.section)].orEmpty(), message, reorder),
+								task, entry.depth, state, model, open, message, divider)
 						}
-						fun rows(nodes: List<Node>, depth: Int) {
-							nodes.forEach { node ->
-								item(key = node.task.id) {
-									TaskRow(Modifier.animateItem(fadeInSpec = null, placementSpec = if (drag.inBlock(node.task.id)) null else move, fadeOutSpec = null), node.task, depth, state, model, open, message,
-										if (status.offline) emptyList() else node.task.let {
-											siblings[Triple(it.p, it.parent, it.section)].orEmpty()
-										}, drag, reorder)
-								}
-								rows(node.children, depth + 1)
-							}
-						}
-						rows(nodes, 0)
 					}
+					if (drag.active && drag.index == entries.size) line()
 					if (tasks.isEmpty()) item { Empty(view) }
 				}
 			}
-			val lifted = drag.source?.let { id -> groups.firstNotNullOfOrNull { (_, nodes) -> find(nodes, id) } }
-			if (lifted != null) DragCard(flat(lifted.first, lifted.second), state, model, message, drag)
+			drag.source?.let { DragCard(it, state, model, message, drag) }
 		} }
 	}
 	if (notices) Notices(state, { notices = false }, open, message)
 	section?.let { name -> if (p != null) SectionDialog(p.id, name, { section = null }, message) }
 }
 
-private fun find(nodes: List<Node>, id: Long, depth: Int = 0): Pair<Node, Int>? =
-	nodes.firstNotNullOfOrNull { if (it.task.id == id) it to depth else find(it.children, id, depth + 1) }
+// Like Todoist: bold on the plain background, set apart by the space above and a full-width divider.
+@Composable
+private fun SectionHeader(name: String, divider: Boolean, modifier: Modifier, add: () -> Unit, delete: () -> Unit) {
+	val line = Tokens.line
+	Row(modifier.fillMaxWidth().drawBehind {
+		if (divider) drawRect(line, Offset(0f, size.height - Tokens.s1.toPx()), Size(size.width, Tokens.s1.toPx()))
+	}.padding(start = Tokens.s20, top = Tokens.s16), verticalAlignment = Alignment.CenterVertically) {
+		Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+		Glyph(R.drawable.ic_plus, stringResource(R.string.add_task), add)
+		Glyph(R.drawable.ic_trash2, stringResource(R.string.text_delete), delete)
+	}
+}
 
 private fun flat(node: Node, depth: Int): List<Pair<Task, Int>> = listOf(node.task to depth) + node.children.flatMap { flat(it, depth + 1) }

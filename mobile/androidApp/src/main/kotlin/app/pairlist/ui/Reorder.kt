@@ -1,255 +1,294 @@
 package app.pairlist.ui
 
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.viewModelScope
-import app.pairlist.Drop
-import app.pairlist.PairModel
-import app.pairlist.canDrop
-import app.pairlist.isAfter
-import app.pairlist.planDrop
-import app.pairlist.siblingOf
-import app.pairlist.subtreeIds
-import app.pairlist.shift
-import app.pairlist.taskPayload
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.Density
+import androidx.lifecycle.viewModelScope
+import app.pairlist.Drop
+import app.pairlist.ListEntry
+import app.pairlist.PairModel
 import app.pairlist.R
 import app.pairlist.Repo
+import app.pairlist.depths
+import app.pairlist.planDrop
+import app.pairlist.shared.State
 import app.pairlist.shared.Task
+import app.pairlist.shift
+import app.pairlist.subtreeIds
+import app.pairlist.taskPayload
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
+import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.sign
 
-// Drag state of the open list. The gesture lives on the list, not on a row, so scrolling the row out of the window cannot end it.
-// While dragging, the list itself shows the order the drop would give (optimistic/sections), so the other rows make room live.
+// Keys of the list's lines. Tasks use their id.
+internal const val SECTION = "section:"
+internal const val LINE = "line"
+internal fun keyOf(entry: ListEntry): Any = entry.task?.id ?: (SECTION + entry.section)
+
+// Drag state of the open list, modelled on Todoist: holding a task lifts a copy of it that floats beside the finger, and the list
+// shows a line where it would land. Moving sideways indents. The gesture lives on the list, so a row that scrolls away cannot end it.
 internal class Drag {
-	// The lifted task, from pick-up until it has glided into its slot. Its subtasks travel with it (block).
-	var source by mutableStateOf<Long?>(null)
-	// Finger still down.
+	// The lifted task, from pick-up until it has glided into its place.
+	var source by mutableStateOf<Task?>(null)
+	// The task and its subtasks, which stay hidden until it has landed.
+	private var block: Set<Long> = emptySet()
+	// Finger still down. Meanwhile the list shows [entries] and the line instead of the live tasks.
 	var active by mutableStateOf(false)
-	var block: Set<Long> = emptySet()
-	// Section the task came from; only another section's header is highlighted.
-	var from = ""
-	// Where a drop would put the task, null while it would stay put.
-	var plan by mutableStateOf<Drop?>(null)
+	// What the list shows, kept by the list itself while nothing is dragged.
+	var rows: List<ListEntry> = emptyList()
+	// The same without the lifted task and its subtasks, frozen so a refresh cannot change the plan underneath the finger.
+	var entries: List<ListEntry> = emptyList()
+	// The gap the line stands in, and its indentation.
+	var index by mutableIntStateOf(0)
+	var depth by mutableIntStateOf(0)
+	private var home = 0
+	private var homeDepth = 0
+	// The indentation the finger asked for. The neighbours may allow less, but only for as long as the line is between them.
+	private var wanted = 0
+
+	private var x by mutableFloatStateOf(0f)
 	var y by mutableFloatStateOf(0f)
-	// Finger position inside the lifted row, and the card's top at release.
-	private var grab = 0f
-	private var anchor = 0f
-	// The block's area at pick-up and how far the list has scrolled since, for "back where it was".
-	private var origTop = 0f
-	private var origBottom = 0f
-	var scrolled = 0f
-	// Measured by the card that follows the finger: its height and where each row sits in it.
-	var blockHeight by mutableFloatStateOf(0f)
-	val rowTop = mutableMapOf<Long, Float>()
-	// Keys of the list in order, to tell whether a row that is not composed lies above or below the window.
-	var keys: List<Any> = emptyList()
-	// 1 while lifted, glides to 0 on release.
+	private var downX = 0f
+	private var downY = 0f
+	// Where the finger last changed the depth or turned around.
+	private var stepX = 0f
+	private var turnY = 0f
+	// -1 up, 1 down, 0 until the finger has really moved.
+	var direction = 0f
+	// The lifted row at pick-up.
+	private var top = 0f
+	private var height = 0f
+	// 1 while lifted: 0 to 1 on pick-up, back to 0 on release.
 	var lift by mutableFloatStateOf(0f)
-	// Order and sections the user just set, shown until the server answer replaces them.
+	private var lifting: Job? = null
+	// Where the copy was on release, and how far it was lifted by then.
+	private var anchorX = 0f
+	private var anchorY = 0f
+	private var released = 1f
+
+	// Order, sections and parent the user just set, shown until the server answer replaces them.
 	var optimistic by mutableStateOf<Map<Long, Int>>(emptyMap())
 	var sections by mutableStateOf<Map<Long, String>>(emptyMap())
+	var parents by mutableStateOf<Map<Long, Long>>(emptyMap())
 	var busy by mutableStateOf(false)
-	// Tasks of the open list in their original order, frozen while a drag runs so a refresh cannot change the plan underneath it.
-	var tasks: List<Task> = emptyList()
-	// Asked in the list's own coordinates when a finger lands, so no window offset can creep in.
-	val grips = mutableMapOf<Long, LayoutCoordinates>()
-	var coords: LayoutCoordinates? = null
 	var list: LazyListState? = null
 	var haptic: HapticFeedback? = null
+	var density = Density(1f)
 
-	fun inBlock(id: Long) = source != null && id in block
+	private val unit get() = with(density) { Tokens.s20.toPx() }
 
-	private fun inBlockKey(key: Any?) = (key as? Long)?.let { it in block } == true
+	// The task's own row waits for the copy to arrive, its subtasks fade in meanwhile. Read in the layer phase.
+	fun alpha(id: Long): Float = when {
+		source == null || id !in block -> 1f
+		id == source?.id -> 0f
+		else -> 1f - lift
+	}
 
-	// Top of the block's slot in list coordinates. A slot outside the window counts as just past the nearer edge.
-	fun slotTop(): Float {
+	fun preview(state: State): State =
+		if (optimistic.isEmpty() && sections.isEmpty() && parents.isEmpty()) state
+		else state.copy(tasks = state.tasks.map { t ->
+			t.copy(pos = optimistic[t.id] ?: t.pos, section = sections[t.id] ?: t.section, parent = parents[t.id] ?: t.parent)
+		})
+
+	fun settled() {
+		optimistic = emptyMap()
+		sections = emptyMap()
+		parents = emptyMap()
+	}
+
+	// The copy sits beside the finger and a third of its height above it, so the line stays visible. Both are read in the layer phase,
+	// so a moving finger does not recompose.
+	fun cardX(): Float {
+		if (active) return homeDepth * unit + x - downX + with(density) { Tokens.s64.toPx() } * lift
+		val place = depth * unit
+		return place + (anchorX - place) * lift / released
+	}
+
+	fun cardY(): Float {
+		if (active) return top + y - downY - height / 3 * lift
+		val place = placeY()
+		return place + (anchorY - place) * lift / released
+	}
+
+	// Top of the task's place in the list. A place outside the window counts as just past the nearer edge.
+	private fun placeY(): Float {
 		val list = list ?: return 0f
 		val info = list.layoutInfo
-		val row = info.visibleItemsInfo.firstOrNull { inBlockKey(it.key) }
-		val top = row?.let { rowTop[it.key as Long] ?: if (it.key == source) 0f else null }
-		if (row != null && top != null) return row.offset - top
-		val index = keys.indexOfFirst { inBlockKey(it) }
-		return if (index in 0 until list.firstVisibleItemIndex) -blockHeight else info.viewportSize.height.toFloat()
+		val row = info.visibleItemsInfo.firstOrNull { it.key == source?.id } ?: info.visibleItemsInfo.firstOrNull { it.key == LINE }
+		if (row != null) return row.offset.toFloat()
+		val at = rows.indexOfFirst { it.task?.id == source?.id }
+		return if (at in 0 until list.firstVisibleItemIndex) -height else info.viewportSize.height.toFloat()
 	}
 
-	// Where the card is: held by the finger, gliding to its slot after release. Read in the layer phase, so a moving finger does not recompose.
-	fun cardTop(): Float {
-		val slot = slotTop()
-		return slot + ((if (active) y - grab else anchor) - slot) * lift
-	}
-
-	fun measured(height: Float) {
-		blockHeight = height
-		if (active) origBottom = origTop + height
-	}
-
-	fun begin(id: Long, at: Float, list: LazyListState) {
-		val dragged = tasks.first { it.id == id }
-		block = mutableSetOf(id).also { while (it.addAll(tasks.filter { t -> t.parent in it }.map { t -> t.id })) Unit }
-		from = dragged.section
-		val rows = list.layoutInfo.visibleItemsInfo.filter { inBlockKey(it.key) }
-		val first = rows.firstOrNull { it.key == id }
-		grab = at - (first?.offset ?: at.toInt())
-		origTop = (first?.offset ?: at.toInt()).toFloat()
-		origBottom = rows.maxOfOrNull { it.offset + it.size }?.toFloat() ?: origTop
-		scrolled = 0f
-		blockHeight = 0f
-		rowTop.clear()
-		y = at
-		plan = null
-		lift = 1f
-		source = id
+	fun begin(id: Long, at: Offset, scope: CoroutineScope, animated: Boolean): Boolean {
+		val from = rows.indexOfFirst { it.task?.id == id }
+		val item = list?.layoutInfo?.visibleItemsInfo?.firstOrNull { it.key == id }
+		if (from < 0 || item == null) return false
+		block = subtreeIds(rows.mapNotNull { it.task }, id)
+		entries = rows.filter { it.task == null || it.task.id !in block }
+		home = from
+		homeDepth = rows[from].depth
+		index = home
+		depth = homeDepth
+		wanted = homeDepth
+		top = item.offset.toFloat()
+		height = item.size.toFloat()
+		x = at.x
+		y = at.y
+		downX = x
+		downY = y
+		stepX = x
+		turnY = y
+		direction = 0f
+		source = rows[from].task
 		active = true
+		lift = if (animated) 0f else 1f
+		if (animated) lifting = scope.launch { animate(0f, 1f, animationSpec = tween(Tokens.shift, easing = Tokens.ease)) { v, _ -> lift = v } }
+		return true
 	}
 
-	// Pointer lifted: keep the row where the finger held it, then let it glide into its slot (or back, if the plan was dropped).
-	fun land(scope: CoroutineScope, animated: Boolean) {
-		anchor = y - grab
+	fun move(to: Offset, slop: Float) {
+		x = to.x
+		y = to.y
+		if (abs(y - turnY) > slop) {
+			direction = sign(y - turnY)
+			turnY = y
+		}
+		update()
+		val width = list?.layoutInfo?.viewportSize?.width ?: return
+		val steps = ((x - stepX) / unit).toInt()
+		when {
+			steps != 0 -> indent(steps)
+			// No room left to pull further.
+			x < unit -> indent(-1)
+			x > width - unit -> indent(1)
+		}
+	}
+
+	private fun indent(steps: Int) {
+		stepX = x
+		val next = (depth + steps).coerceIn(depths(entries, index))
+		wanted = next
+		if (next == depth) return
+		depth = next
+		haptic?.performHapticFeedback(HapticFeedbackType.SegmentTick)
+	}
+
+	// The middle of the line under the finger decides between the gap above and below it.
+	fun update() {
+		val list = list ?: return
+		val items = list.layoutInfo.visibleItemsInfo
+		val item = items.firstOrNull { y < it.offset + it.size } ?: items.lastOrNull { it.key != LINE } ?: return
+		val at = entries.indexOfFirst { keyOf(it) == item.key }
+		if (at < 0) return
+		val next = if (y < item.offset + item.size / 2f) at else at + 1
+		// Only with the finger's direction, or the list closing the gap at pick-up would already move the line.
+		if (next == index || sign((next - index).toFloat()) != direction) return
+		// A list anchors on the first visible key, so a moving line would drag the viewport along. Keep the viewport still.
+		list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
+		index = next
+		depth = wanted.coerceIn(depths(entries, next))
+		stepX = x
+		haptic?.performHapticFeedback(HapticFeedbackType.SegmentTick)
+	}
+
+	// Null while the task would stay where it is.
+	fun plan(): Drop? = source?.takeIf { index != home || depth != homeDepth }?.let { planDrop(entries, it, index, depth) }
+
+	// Pointer lifted: the list shows the tasks again and the copy glides from where it was held into its place.
+	fun land(scope: CoroutineScope, animated: Boolean, dropped: Boolean) {
+		anchorX = cardX()
+		anchorY = cardY()
+		lifting?.cancel()
+		released = lift.coerceAtLeast(.01f)
+		if (!dropped) depth = homeDepth
 		active = false
 		// On every completion, also when the scope dies with its view mid-glide; otherwise the list stays in drag mode for good.
 		scope.launch {
-			if (animated) animate(1f, 0f, animationSpec = tween(Tokens.shift, easing = Tokens.ease)) { v, _ -> lift = v }
+			if (animated) animate(lift, 0f, animationSpec = tween(Tokens.shift, easing = Tokens.ease)) { v, _ -> lift = v }
 		}.invokeOnCompletion {
 			lift = 0f
 			source = null
-			// A drop that was not sent leaves no preview behind; a sent one is cleared when the server answered.
-			if (!busy) {
-				optimistic = emptyMap()
-				sections = emptyMap()
-			}
 		}
-	}
-
-	// Row or section header under the pointer decides the plan.
-	fun update(list: LazyListState) {
-		val dragged = tasks.firstOrNull { it.id == source } ?: return
-		// Back over the block's original area: no change, whatever the reordered list shows there now.
-		if (y >= origTop - scrolled && y < origBottom - scrolled) return show(null, dragged)
-		val items = list.layoutInfo.visibleItemsInfo
-		val item = items.firstOrNull { y >= it.offset && y < it.offset + it.size } ?: return
-		val row = (item.key as? Long)?.let { key -> tasks.firstOrNull { it.id == key } }
-		val section = (item.key as? String)?.takeIf { it.startsWith(SECTION) }?.removePrefix(SECTION)
-		val target: Task?
-		val after: Boolean
-		when {
-			row != null -> {
-				// The lifted block itself keeps the current target.
-				if (row.id in block) return
-				// Any row of another task's subtree counts for that task, judged by the middle of its visible rows.
-				target = siblingOf(tasks, dragged, row) ?: return
-				val ids = subtreeIds(tasks, target.id)
-				val rows = items.filter { (it.key as? Long)?.let { k -> k in ids } == true }
-				after = isAfter(y, rows.minOf { it.offset }.toFloat(), rows.maxOf { it.offset + it.size }.toFloat())
-			}
-			section != null -> {
-				target = null
-				after = false
-			}
-			else -> return
-		}
-		val header = if (target == null) section else null
-		val next = planDrop(tasks, dragged, target, header, after)
-		// Unchanged resets to the original order, a spot that is not allowed keeps the last valid one.
-		if (next == null && !canDrop(dragged, target, header)) return
-		show(next, dragged)
-	}
-
-	fun show(next: Drop?, dragged: Task? = tasks.firstOrNull { it.id == source }) {
-		if (next == plan) return
-		plan = next
-		haptic?.performHapticFeedback(HapticFeedbackType.SegmentTick)
-		// A list anchors on the first visible key, so a moving row would drag the viewport along. Keep the viewport still.
-		val list = list
-		val index = list?.firstVisibleItemIndex ?: 0
-		val offset = list?.firstVisibleItemScrollOffset ?: 0
-		optimistic = next?.ids?.withIndex()?.associate { it.value to it.index }.orEmpty()
-		sections = if (next != null && next.section != dragged?.section) block.associateWith { next.section } else emptyMap()
-		list?.requestScrollToItem(index, offset)
 	}
 }
 
-// The tinted slot behind the lifted rows. It belongs to the list, not to a row, so it stays under every row of a block.
+// Todoist's drop indicator: a thin line that starts with a dot, in the accent color, indented like the task would be.
 @Composable
-internal fun Modifier.slot(drag: Drag): Modifier {
-	val tint = Tokens.partner.copy(alpha = .16f)
-	val density = LocalDensity.current
-	val inset = with(density) { Tokens.s8.toPx() }
-	val pad = with(density) { Tokens.s2.toPx() }
-	val radius = with(density) { Tokens.rowRadius.toPx() }
-	return drawBehind {
-		if (drag.source == null) return@drawBehind
-		val top = drag.slotTop() + pad
-		drawRoundRect(tint, Offset(inset, top), Size(size.width - 2 * inset, (drag.blockHeight - 2 * pad).coerceAtLeast(0f)), CornerRadius(radius))
-	}
+internal fun DropLine(drag: Drag, modifier: Modifier) {
+	// Bright accents disappear on white; there the theme's dark counterpart takes over.
+	val accent = Tokens.accent
+	val color = if (!LocalDark.current && accent.luminance() > .5f) Tokens.brand else accent
+	val start by animateDpAsState(Tokens.s20 * (drag.depth + 1), tween(Tokens.fast, easing = Tokens.ease))
+	Box(modifier.fillMaxWidth().height(Tokens.s12).graphicsLayer { alpha = drag.lift }.drawBehind {
+		val left = start.toPx()
+		val middle = size.height / 2
+		drawLine(color, Offset(left + middle, middle), Offset(size.width, middle), Tokens.s2.toPx())
+		drawCircle(color, middle, Offset(left + middle, middle))
+	})
 }
 
-// List key prefix of a section header, so a drag can drop onto it.
-internal const val SECTION = "section:"
-
-
+// Sends the moved task's new siblings, after its section and parent when those change.
 @Composable
-// Takes the new order of the moved task's group and, when it changes, its new section.
-internal fun reorderer(drag: Drag, model: PairModel, message: (String) -> Unit): (List<Long>, Long, String?) -> Boolean {
+internal fun reorderer(drag: Drag, model: PairModel, message: (String) -> Unit): (Drop, Long) -> Boolean {
 	val context = LocalContext.current.applicationContext
 	val syncFirst = stringResource(R.string.error_sync_first)
-	return move@{ next, id, section ->
+	return move@{ drop, id ->
+		val next = drop.ids
 		val state = Repo.state.value
 		val owner = state?.me?.id
 		val task = state?.tasks?.firstOrNull { it.id == id }
 		if (owner == null || task == null || drag.busy || id !in next) return@move false
-		if (next.any { it <= 0 }) {
+		if (drop.parent < 0 || next.any { it <= 0 }) {
 			message(syncFirst)
 			return@move false
 		}
-		val moved = section?.takeIf { it != task.section }
+		val section = drop.section != task.section
 		// A list anchors on the first visible key, so the moved row would drag the viewport along. Keep the viewport still.
 		val list = drag.list
 		val index = list?.firstVisibleItemIndex ?: 0
 		val offset = list?.firstVisibleItemScrollOffset ?: 0
 		drag.optimistic = next.withIndex().associate { it.value to it.index }
-		if (moved != null) {
-			// Subtasks follow their parent into the new section.
-			val tree = mutableSetOf(id)
-			while (tree.addAll(state.tasks.filter { it.parent in tree }.map { it.id })) Unit
-			drag.sections = tree.associateWith { moved }
-		}
+		// Subtasks follow their parent into the new section.
+		if (section) drag.sections = subtreeIds(state.tasks, id).associateWith { drop.section }
+		drag.parents = mapOf(id to drop.parent)
 		list?.requestScrollToItem(index, offset)
 		drag.busy = true
-		message("Position ${next.indexOf(id) + 1} / ${next.size}")
 		// In the ViewModel scope: opening a task right after the drop must not cancel the request.
 		model.viewModelScope.launch {
 			try {
-				if (moved != null) Repo.write("save", taskPayload(task.copy(section = moved)))
+				if (section || drop.parent != task.parent)
+					Repo.write("save", taskPayload(task.copy(section = drop.section, parent = drop.parent)))
 				Repo.online("order", buildJsonObject {
 					put("accountId", owner)
 					put("ids", JsonArray(next.map { JsonPrimitive(it) }))
@@ -266,8 +305,7 @@ internal fun reorderer(drag: Drag, model: PairModel, message: (String) -> Unit):
 				} catch (_: Exception) {
 					// The next poll catches up; a failed refresh must not crash the app.
 				} finally {
-					drag.optimistic = emptyMap()
-					drag.sections = emptyMap()
+					drag.settled()
 					drag.busy = false
 				}
 			}
@@ -276,35 +314,38 @@ internal fun reorderer(drag: Drag, model: PairModel, message: (String) -> Unit):
 	}
 }
 
-// Press on a grip starts the drag at once, like the web's pointerdown. The rest of the row keeps scrolling normally.
+// Holding a task anywhere lifts it; a tap still opens it and a swipe still scrolls.
 @Composable
-internal fun Modifier.reorderable(drag: Drag, list: LazyListState, move: (List<Long>, Long, String?) -> Boolean): Modifier {
+internal fun Modifier.reorderable(drag: Drag, list: LazyListState, blocked: String?, message: (String) -> Unit, move: (Drop, Long) -> Boolean): Modifier {
 	val latest by rememberUpdatedState(move)
+	val reason by rememberUpdatedState(blocked)
+	val tell by rememberUpdatedState(message)
 	val scope = rememberCoroutineScope()
 	val context = LocalContext.current
 	drag.haptic = LocalHapticFeedback.current
-	return onGloballyPositioned { drag.coords = it }.pointerInput(Unit) {
+	drag.density = LocalDensity.current
+	return pointerInput(Unit) {
 		awaitEachGesture {
-			val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+			val down = awaitFirstDown(requireUnconsumed = false)
 			if (drag.busy || drag.source != null) return@awaitEachGesture
-			val area = drag.coords ?: return@awaitEachGesture
-			val id = drag.grips.entries.firstOrNull { it.value.isAttached && area.localBoundingBoxOf(it.value, false).contains(down.position) }?.key
+			val press = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+			val at = press.position
+			val id = list.layoutInfo.visibleItemsInfo.firstOrNull { at.y >= it.offset && at.y < it.offset + it.size }?.key as? Long
 				?: return@awaitEachGesture
-			if (drag.tasks.none { it.id == id }) return@awaitEachGesture
-			down.consume()
-			drag.begin(id, down.position.y, list)
-			drag.haptic?.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-			drag.update(list)
+			val why = reason
+			if (why != null) tell(why)
+			else if (!drag.begin(id, at, scope, animationsOn(context))) return@awaitEachGesture
+			else drag.haptic?.performHapticFeedback(HapticFeedbackType.LongPress)
 			var dropped = false
 			try {
 				while (true) {
+					// Taken before the rows see it, so letting go neither opens the task nor scrolls the list.
 					val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
 					// An up that someone else already consumed is a system cancel, not a drop.
 					val cancelled = !change.pressed && change.isConsumed
 					change.consume()
 					if (cancelled) break
-					drag.y = change.position.y
-					drag.update(list)
+					if (why == null) drag.move(change.position, viewConfiguration.touchSlop)
 					if (!change.pressed) {
 						dropped = true
 						break
@@ -312,16 +353,18 @@ internal fun Modifier.reorderable(drag: Drag, list: LazyListState, move: (List<L
 				}
 			} finally {
 				// Also runs when the gesture coroutine is cancelled mid-drag, so DragScroll stops and the row glides home.
-				val plan = drag.plan.takeIf { dropped }
-				if (plan != null && latest(plan.ids, id, plan.section)) drag.haptic?.performHapticFeedback(HapticFeedbackType.Confirm)
-				else drag.show(null)
-				drag.land(scope, animationsOn(context))
+				if (why == null) {
+					val plan = if (dropped) drag.plan() else null
+					val sent = plan != null && latest(plan, id)
+					if (sent) drag.haptic?.performHapticFeedback(HapticFeedbackType.Confirm)
+					drag.land(scope, animationsOn(context), sent)
+				}
 			}
 		}
 	}
 }
 
-// Web autoscroll: within an edge zone the list scrolls, faster the closer the finger is to the edge.
+// Within an edge zone the list scrolls, faster the closer the finger is to the edge, as long as the finger moves that way.
 @Composable
 internal fun DragScroll(drag: Drag, list: LazyListState) {
 	val density = LocalDensity.current
@@ -334,29 +377,47 @@ internal fun DragScroll(drag: Drag, list: LazyListState) {
 			val height = list.layoutInfo.viewportSize.height.toFloat()
 			val edge = minOf(zone, height / 4)
 			val distance = minOf(drag.y, height - drag.y)
-			if (distance < edge) {
-				val speed = minOf(fastest, ceil((edge - distance) / 3))
-				drag.scrolled += list.scrollBy(if (drag.y < height / 2) -speed else speed)
-				drag.update(list)
+			val way = if (drag.y < height / 2) -1f else 1f
+			if (distance < edge && drag.direction == way) {
+				list.scrollBy(way * minOf(fastest, ceil((edge - distance) / 3)))
+				drag.update()
 			}
 		}
 	}
 }
 
+// Screen readers cannot hold and drag, so they get the two steps as actions.
 @Composable
-internal fun Reorder(task: Task, siblings: List<Long>, drag: Drag, ghost: Boolean, move: (List<Long>, Long, String?) -> Boolean) {
-	val id = task.id
-	val from = siblings.indexOf(id)
+internal fun Modifier.movable(task: Task, siblings: List<Long>, message: (String) -> Unit, move: (Drop, Long) -> Boolean): Modifier {
 	val up = tr("Nach oben", "Move up")
 	val down = tr("Nach unten", "Move down")
-	// The card that follows the finger only shows the grip; the row's own grip stays the one that is hit-tested.
-	if (!ghost) DisposableEffect(id) { onDispose { drag.grips.remove(id) } }
-	Box(Modifier.size(Tokens.s48).then(if (ghost) Modifier else Modifier.onGloballyPositioned { drag.grips[id] = it }
-		.semantics(mergeDescendants = true) {
-			customActions = listOf(CustomAccessibilityAction(up) { shift(siblings, id, from - 1)?.let { move(it, id, null) } ?: false },
-				CustomAccessibilityAction(down) { shift(siblings, id, from + 1)?.let { move(it, id, null) } ?: false })
-		}), contentAlignment = Alignment.Center) {
-		Icon(painterResource(R.drawable.ic_grip_vertical), stringResource(R.string.reorder),
-			tint = if (drag.source == id) Tokens.partner else Tokens.muted)
+	if (siblings.isEmpty() || task.id <= 0) return this
+	val from = siblings.indexOf(task.id)
+	// Without the line to look at, the new position is said out loud.
+	fun step(to: Int): Boolean {
+		val next = shift(siblings, task.id, to) ?: return false
+		return move(Drop(next, task.section, task.parent), task.id).also { if (it) message("Position ${to + 1} / ${next.size}") }
 	}
+	return semantics {
+		customActions = listOf(CustomAccessibilityAction(up) { step(from - 1) }, CustomAccessibilityAction(down) { step(from + 1) })
+	}
+}
+
+// The lifted copy. The list keeps the task's own row, so the copy never depends on it being composed.
+@Composable
+internal fun DragCard(task: Task, state: State, model: PairModel, message: (String) -> Unit, drag: Drag) {
+	// Lighter than the list in dark, where a shadow alone does not show.
+	val raised = if (LocalDark.current) Tokens.ink.copy(alpha = .08f).compositeOver(Tokens.surface) else Tokens.bg
+	val raise = with(LocalDensity.current) { Tokens.s8.toPx() }
+	TaskRow(Modifier
+		// Nothing under the card may react while it is held.
+		.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } } }
+		.clearAndSetSemantics {}
+		.graphicsLayer {
+			translationX = drag.cardX()
+			translationY = drag.cardY()
+			shadowElevation = raise * drag.lift
+			shape = RoundedCornerShape(Tokens.s8)
+			clip = true
+		}.drawBehind { drawRect(raised, alpha = drag.lift) }, task, 0, state, model, {}, message, divider = false)
 }

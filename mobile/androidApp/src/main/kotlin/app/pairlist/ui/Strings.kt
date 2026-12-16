@@ -186,7 +186,6 @@ private val labels = mapOf(
 	"Create code" to R.string.create_code,
 	"Store this one-use code in your password manager. Resetting signs out every device." to R.string.store_this_one_use_code_in_your_password_manager_resett,
 	"Sync pending changes before signing out." to R.string.sync_pending_changes_before_signing_out,
-	"Reorder" to R.string.reorder,
 	"Favorite" to R.string.favorite,
 	"Move the task, comments and files and change who can see them?" to R.string.move_the_task_comments_and_files_and_change_who_can_see,
 	"All projects" to R.string.all_projects,

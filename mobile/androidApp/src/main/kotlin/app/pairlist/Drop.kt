@@ -2,41 +2,31 @@ package app.pairlist
 
 import app.pairlist.shared.Task
 
-// Order and section after a drop, like planDrop in public/extras.js.
-data class Drop(val ids: List<Long>, val section: String)
+// A line of the list from top to bottom: a task with its depth, or a section header (no task).
+data class ListEntry(val task: Task?, val section: String, val depth: Int = 0)
 
-// Whether the dragged task may land there at all. Top-level project tasks may change section, subtasks stay with their parent.
-fun canDrop(source: Task, target: Task?, header: String?): Boolean {
-	val crossable = source.parent == 0L && source.p != 0L
-	return when {
-		target == null -> header != null && crossable
-		target.id == source.id -> false
-		else -> target.p == source.p && target.parent == source.parent && (target.section == source.section || crossable)
-	}
+// Where a task ends up: its new siblings in order, their section and their parent.
+data class Drop(val ids: List<Long>, val section: String, val parent: Long = 0)
+
+// Todoist's limit. Deeper tasks from elsewhere keep their place.
+private const val DEEPEST = 4
+
+// How far a task may be indented at [index]: at most one step below the task above it, and never less than the task
+// after it, which would otherwise end up under the wrong parent. Same rule as Todoist.
+fun depths(entries: List<ListEntry>, index: Int): IntRange {
+	val above = entries.getOrNull(index - 1)?.takeIf { it.task != null } ?: return 0..0
+	val least = entries.getOrNull(index)?.takeIf { it.task != null }?.depth ?: 0
+	return least..maxOf(least, minOf(above.depth + 1, DEEPEST))
 }
 
-// [target] is the task under the finger; without one, [header] names the section header, which puts the task on top.
-// Null means nothing would change or the drop is not allowed; canDrop tells the two apart.
-fun planDrop(tasks: List<Task>, source: Task, target: Task?, header: String?, after: Boolean): Drop? {
-	if (!canDrop(source, target, header)) return null
-	val section = target?.section ?: header ?: return null
-	val group = tasks.filter { it.p == source.p && it.parent == source.parent && it.section == section }
-	val ids = group.map { it.id }.filter { it != source.id }.toMutableList()
-	ids.add(if (target == null) 0 else ids.indexOf(target.id) + if (after) 1 else 0, source.id)
-	if (section == source.section && ids == group.map { it.id }) return null
-	return Drop(ids, section)
-}
-
-// The task the dragged one is compared with when the pointer is over [hovered]: the hovered row itself or its ancestor
-// that sits in the dragged task's group. Null for rows of any other group, which are not a target.
-fun siblingOf(tasks: List<Task>, source: Task, hovered: Task): Task? {
-	val byId = tasks.associateBy { it.id }
-	var task = hovered
-	repeat(tasks.size + 1) {
-		if (task.parent == source.parent) return task
-		task = byId[task.parent] ?: return null
-	}
-	return null
+// [entries] is the list without the dragged task and its subtasks, [index] the gap it is dropped into.
+fun planDrop(entries: List<ListEntry>, source: Task, index: Int, depth: Int): Drop {
+	val above = entries.take(index)
+	val section = above.lastOrNull { it.task == null }?.section.orEmpty()
+	val parent = if (depth == 0) 0 else above.takeLastWhile { it.task != null }.lastOrNull { it.depth < depth }?.task?.id ?: 0
+	// A task whose parent is not in the list shows on root level but has other siblings, so it does not count.
+	fun siblings(list: List<ListEntry>) = list.mapNotNull { it.task }.filter { it.parent == parent && it.section == section }.map { it.id }
+	return Drop(siblings(above) + source.id + siblings(entries.drop(index)), section, parent)
 }
 
 // The task and everything below it.
@@ -45,9 +35,6 @@ fun subtreeIds(tasks: List<Task>, root: Long): Set<Long> {
 	while (ids.addAll(tasks.filter { it.parent in ids }.map { it.id })) Unit
 	return ids
 }
-
-// A task with its subtree is one target: the pointer decides before or after by the middle of the whole thing.
-fun isAfter(y: Float, top: Float, bottom: Float) = y > (top + bottom) / 2f
 
 // Keyboard and accessibility move by one step within the sibling group.
 fun shift(ids: List<Long>, id: Long, to: Int): List<Long>? {
