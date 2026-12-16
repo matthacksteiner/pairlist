@@ -147,14 +147,17 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 	private suspend fun attach(id: Long): Boolean {
 		val waiting = images.toList()
 		images.clear()
-		return waiting.isEmpty() || try {
-			// Transfers have no timeout of their own, and the sheet waits for this one.
-			withTimeoutOrNull(60_000) {
-				for (image in waiting) Repo.online("upload", buildJsonObject { put("id", id); put("data", image.data); put("name", image.name) })
-				true
-			} == true
-		} catch (e: CancellationException) { throw e }
-		catch (_: Exception) { false }
+		var complete = true
+		// Transfers have no timeout of their own, and the sheet waits for this one.
+		return waiting.isEmpty() || withTimeoutOrNull(60_000) {
+			for (image in waiting) {
+				// One that fails does not hold back the others.
+				try { Repo.online("upload", buildJsonObject { put("id", id); put("data", image.data); put("name", image.name) }) }
+				catch (e: CancellationException) { throw e }
+				catch (_: Exception) { complete = false }
+			}
+			complete
+		} == true
 	}
 
 	// A change from the task sheet. It runs here, so closing the sheet cannot cut it off.

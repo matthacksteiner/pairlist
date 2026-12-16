@@ -237,6 +237,18 @@ class RepoTest {
 		assertEquals("neon", Repo.settings.value.theme)
 	}
 
+	@Test fun unsentThemeStaysWithItsAccount() = runBlocking {
+		before = { if (it == "theme") throw IOException() }
+		Repo.setTheme("lime")
+		Repo.refresh()
+		before = {}
+		user = 2
+		theme = "coral"
+		Repo.signIn("login", empty)
+		assertEquals("coral", theme)
+		assertEquals("coral", Repo.settings.value.theme)
+	}
+
 	@Test fun olderServerKeepsTheLocalTheme() = runBlocking {
 		Repo.setTheme("brass")
 		before = { if (it == "theme") error("The server does not know this action") }

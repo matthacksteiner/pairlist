@@ -46,7 +46,8 @@ document.addEventListener("change", (e) => {
     applyTheme();
   }
   if (e.target.name === "palette") {
-    localStorage.setItem("paletteUnsent", "1");
+    // Only the account that chose it may send it.
+    localStorage.setItem("paletteUnsentFor", state?.me.id);
     // Offline the next refresh sends it. This one also drops an answer that is
     // still on its way with the theme before.
     void refresh().catch(() => {});
@@ -752,15 +753,17 @@ function viewMeta(items) {
 // Only refreshes after the user's own action animate; polling never does.
 // The theme belongs to the account and follows it to every device. Light or
 // dark stays with the device. Servers before this feature send no theme.
-async function syncTheme(theme) {
-  const chosen = localStorage.getItem("palette");
+async function syncTheme({ id, theme }) {
+  const chosen = localStorage.getItem("palette"),
+    unsent = localStorage.getItem("paletteUnsentFor") === String(id);
   if (theme === undefined || offlineStatus().offline) return;
-  if (localStorage.getItem("paletteUnsent") || (!theme && chosen)) {
+  if (unsent || (!theme && chosen)) {
     await api("theme", { theme: chosen });
     if (localStorage.getItem("palette") === chosen)
-      localStorage.removeItem("paletteUnsent");
+      localStorage.removeItem("paletteUnsentFor");
   } else if (theme && theme !== chosen) {
     localStorage.setItem("palette", theme);
+    localStorage.removeItem("paletteUnsentFor");
     applyTheme();
   }
 }
@@ -768,7 +771,7 @@ async function refresh(force = false, animate = false) {
   const id = ++revision,
     next = await api("state");
   if (id !== revision) return;
-  void syncTheme(next.me.theme).catch(() => {});
+  void syncTheme(next.me).catch(() => {});
   if (
     force ||
     JSON.stringify(next) !== JSON.stringify(state) ||
@@ -1738,20 +1741,16 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       });
       const silent =
         alarm && !native && window.Notification?.permission !== "granted";
-      if (silent) message(L("Enable reminders"));
       if (before) undos.push(() => restore([before]));
       const next = then;
+      if (silent && (t.id || next)) message(L("Enable reminders"));
       then = "";
       return async () => {
         if (t.id) return next && act(next);
         let lost = false;
         for (const file of held)
-          lost ||= !(await attach(api, saved.id, file).then(
-            () => true,
-            () => false,
-          ));
+          await attach(api, saved.id, file).catch(() => (lost = true));
         if (held.length) await refresh();
-        // The hint about reminders matters more and stays.
         if (lost)
           message(
             tr(
@@ -1760,9 +1759,10 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
             ),
             saved.id,
           );
-        else if (!next && !silent)
+        else if (!next)
           message(
-            tr(`Zu „${title(+d.p)}“ hinzugefügt`, `Added to “${title(+d.p)}”`),
+            tr(`Zu „${title(+d.p)}“ hinzugefügt`, `Added to “${title(+d.p)}”`) +
+              (silent ? " · " + L("Enable reminders") : ""),
             saved.id,
           );
         if (next)

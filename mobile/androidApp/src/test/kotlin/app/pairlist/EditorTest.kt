@@ -2,6 +2,7 @@ package app.pairlist
 
 import app.pairlist.shared.*
 import app.pairlist.ui.previewTitle
+import app.pairlist.ui.replaceChoice
 import kotlinx.datetime.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -22,5 +23,13 @@ class EditorTest {
 		val named = moved.previewTitle(parse("Tea #Work /Desk"), typed, start)
 		assertEquals(2L to "Desk", named.p to named.section)
 		assertEquals("Kitchen", start.previewTitle(parse("Tea #Home"), null, start).section)
+	}
+
+	@Test fun newChoiceReplacesTheOldOne() {
+		val title = "Tea #Home /Kitchen p1 #Wo"
+		assertEquals("Tea p1 #Work " to 13, replaceChoice(title, parse(title).marks, 22, 25, listOf("#", "/"), "#Work "))
+		// Also when the old one stands behind the cursor.
+		val behind = "Tea #Wo milk #Home"
+		assertEquals("Tea #Work milk " to 10, replaceChoice(behind, parse(behind).marks, 4, 7, listOf("#", "/"), "#Work "))
 	}
 }
