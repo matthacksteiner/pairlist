@@ -41,6 +41,6 @@ internal fun AddedMessage(model: PairModel, state: State, host: SnackbarHostStat
 		if (added == null) return@LaunchedEffect
 		model.added = null
 		host.currentSnackbarData?.dismiss()
-		scope.launch { if (host.showSnackbar(text, action, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) open(added) }
+		scope.launch { if (host.showSnackbar(text, action, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) open(added) }
 	}
 }

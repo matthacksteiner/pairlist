@@ -133,7 +133,7 @@ internal fun PlaceDialog(state: State, current: Place?, onClose: () -> Unit, pic
 		if (spot == null) error = unknown else place = spot.copy(name = spot.name.ifEmpty { here })
 	}
 	val permission = rememberLauncherForActivityResult(RequestMultiplePermissions()) { if (canLocate(context)) locate() else error = unknown }
-	AlertDialog(onClose, title = { Text(tr("Erinnerung an einem Ort", "Reminder at a place")) }, text = {
+	AlertDialog(onClose, title = { Text(tr("An einem Ort", "At a place")) }, text = {
 		Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(Tokens.s8)) {
 			SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
 				listOf(tr("Bei Ankunft", "Arriving"), tr("Beim Verlassen", "Leaving")).forEachIndexed { i, name ->
@@ -143,7 +143,7 @@ internal fun PlaceDialog(state: State, current: Place?, onClose: () -> Unit, pic
 			val chosen = place
 			if (chosen == null) {
 				OutlinedTextField(query, { query = it.take(200) }, Modifier.fillMaxWidth(), singleLine = true,
-					label = { Text(tr("Adresse oder Ort suchen", "Search address or place")) },
+					label = { Text(tr("Adresse oder Ort", "Address or place")) },
 					keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }),
 					trailingIcon = { IconButton(::search, enabled = !busy && query.isNotBlank()) { Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search), Modifier.size(Tokens.s20)) } })
 				if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
