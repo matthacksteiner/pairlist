@@ -14,7 +14,7 @@ import app.pairlist.shared.*
 import app.pairlist.shared.State
 import kotlinx.serialization.json.*
 
-// The Browse tab: account, the views behind Today/Inbox/Search, and the projects.
+// The Browse tab: account, search, the views without a tab of their own, and the projects.
 @Composable
 internal fun Browse(model: PairModel, state: State, modifier: Modifier, account: () -> Unit, notices: () -> Unit, project: (String) -> Unit,
 	open: (Task) -> Unit, message: (String) -> Unit) {
@@ -42,7 +42,7 @@ internal fun Browse(model: PairModel, state: State, modifier: Modifier, account:
 			}
 		}
 		Spacer(Modifier.height(Tokens.s8))
-		for (v in listOf(View.Upcoming, View.Calendar, View.Filters, View.Completed, View.Activity)) {
+		for (v in listOf(View.Search, View.Calendar, View.Filters, View.Completed, View.Activity)) {
 			val (_, name, icon) = tabs.first { it.first == v }
 			row(v, stringResource(name), icon)
 		}

@@ -403,9 +403,9 @@ async function projectActivity(p) {
 // Phones show these four in the bottom bar. Every other view belongs to
 // "Browse": it keeps that item active and gets a back arrow.
 const barViews = {
-  Today: ["calendar-check", () => tr("Heute", "Today")],
   Inbox: ["inbox", () => L("Inbox")],
-  Search: ["search", () => tr("Suchen", "Search")],
+  Today: ["calendar-check", () => tr("Heute", "Today")],
+  Upcoming: ["calendar-days", () => L("Upcoming")],
   Browse: ["menu", () => tr("Browsen", "Browse")],
 };
 function tabBar() {
@@ -424,7 +424,7 @@ function tabBar() {
 function browse() {
   const unread = state.notices.length;
   return `<div class="browse"><div class="browse-top"><button type="button" class="browse-account" data-a="account" aria-label="${esc(state.me.name)}">${avatar(state.me.name, "me")}<strong>${esc(state.me.name)}</strong></button>${btn("notices", L("Notifications") + (unread ? " · " + unread : ""), "bell", "only bell" + (unread ? " unread" : ""))}</div>
- <nav>${["Upcoming", "Calendar", "Filters", "Completed", "Activity"]
+ <nav>${["Search", "Calendar", "Filters", "Completed", "Activity"]
    .map((v) => nav(v, label(L(v)), tabs[v]))
    .join("")}</nav>
  ${projectNav()}</div>`;
