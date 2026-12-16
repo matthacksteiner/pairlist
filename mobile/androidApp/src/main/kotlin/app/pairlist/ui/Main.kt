@@ -56,6 +56,14 @@ internal fun Glyph(id: Int, label: String?, click: () -> Unit) {
 	IconButton(click) { Icon(painterResource(id), label, Modifier.size(Tokens.s22)) }
 }
 
+// The top of a screen that is left with the arrow. The arrow itself lines up with the text below.
+@Composable
+internal fun BackTitle(title: String, enabled: Boolean, back: () -> Unit) =
+	Row(Modifier.offset(x = -Tokens.s13), verticalAlignment = Alignment.CenterVertically) {
+		IconButton(back, enabled = enabled) { Icon(painterResource(R.drawable.ic_arrow_left), stringResource(R.string.back), Modifier.size(Tokens.s22)) }
+		Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall)
+	}
+
 @Composable
 fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String) -> Unit,
 	account: () -> Unit, host: SnackbarHostState, message: (String) -> Unit) {

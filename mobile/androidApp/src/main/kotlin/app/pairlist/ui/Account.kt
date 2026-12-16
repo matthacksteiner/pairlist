@@ -111,8 +111,7 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 	val sync = tr("Bitte synchronisiere zuerst die offenen Änderungen.", "Sync pending changes before signing out.")
 	Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(Tokens.s16),
 		verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
-		TextButton(onClose, enabled = !busy) { Text(tr("Zurück", "Back")) }
-		Text(state.me.name, style = MaterialTheme.typography.headlineMedium)
+		BackTitle(state.me.name, !busy, onClose)
 		Text(settings.server, color = Tokens.muted)
 		HorizontalDivider()
 		val system = tr("System", "System")
@@ -130,7 +129,14 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 			perform { Repo.setAppearance(it) }
 		}
 		Row(verticalAlignment = Alignment.CenterVertically) {
-			Text(tr("Live-Benachrichtigungen im Hintergrund", "Live background notifications"), Modifier.weight(1f))
+			Column(Modifier.weight(1f).padding(end = Tokens.s12)) {
+				Text(tr("Live-Benachrichtigungen im Hintergrund", "Live background notifications"))
+				Text(tr("Meldet sofort, wenn dir jemand eine Aufgabe zuweist. Sonst kann das 15 Minuten oder länger dauern. " +
+					"Erinnerungen mit Uhrzeit brauchen das nicht. Dafür bleibt eine Benachrichtigung sichtbar, und der Akku hält kürzer.",
+					"Tells you at once when someone assigns you a task. Otherwise that can take 15 minutes or longer. " +
+						"Timed reminders do not need this. In return, one notification stays visible and the battery drains faster."),
+					color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
+			}
 			Switch(settings.live, { on ->
 				if (on && Build.VERSION.SDK_INT >= 33 && context.needsNotifications()) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
 				else live(on)

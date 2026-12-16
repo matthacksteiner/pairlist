@@ -201,11 +201,9 @@ fun Todoist(state: State, onClose: () -> Unit, message: (String) -> Unit, model:
 	BackHandler(enabled = busy) {}
 	Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(Tokens.s16),
 		verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
-		TextButton({ if (rows != null) { rows = null; files = null } else onClose() }, enabled = !busy) {
-			Text(if (complete == null) tr("Zurück", "Back") else tr("Fertig", "Done"))
+		BackTitle(if (complete != null) tr("Import abgeschlossen", "Import complete") else tr("Aus Todoist importieren", "Import from Todoist"), !busy) {
+			if (rows != null) { rows = null; files = null } else onClose()
 		}
-		Text(if (complete != null) tr("Import abgeschlossen", "Import complete")
-			else tr("Aus Todoist importieren", "Import from Todoist"), style = MaterialTheme.typography.headlineSmall)
 		if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
 		if (complete != null) {
 			val imported = complete.getValue("imported").jsonArray
