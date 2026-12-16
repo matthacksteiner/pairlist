@@ -59,10 +59,10 @@ internal fun placeDiff(old: Set<String>, next: Map<Long, Place>): PlacePlan {
 	)
 }
 
-private fun placeIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+private fun placeIntent(context: Context, flag: Int): PendingIntent? = PendingIntent.getBroadcast(
 	context, 0, Intent(context, PlaceReminder::class.java),
 	// Play services adds the event to the intent.
-	PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0,
+	flag or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0,
 )
 
 // After a restart, an update or with location switched off the registered places are gone.
@@ -71,7 +71,9 @@ internal suspend fun forgetWatched(context: Context) { context.preferences.edit 
 // Part of replan(), so every change of the tasks ends up here. Whatever fails is tried again with the next one.
 @SuppressLint("MissingPermission")
 internal suspend fun watchPlaces(context: Context, state: State?) {
-	val old = context.preferences.data.first()[watchedKey].orEmpty()
+	// A forced stop drops the intent and with it every registered place.
+	val alive = placeIntent(context, PendingIntent.FLAG_NO_CREATE) != null
+	val old = if (alive) context.preferences.data.first()[watchedKey].orEmpty() else emptySet()
 	val next = if (state == null || !canWatchPlaces(context)) emptyMap() else watched(state)
 	val plan = placeDiff(old, next)
 	if (plan.remove.isEmpty() && plan.add.isEmpty()) return
@@ -85,7 +87,7 @@ internal suspend fun watchPlaces(context: Context, state: State?) {
 				Geofence.Builder().setRequestId(id.toString()).setCircularRegion(place.lat, place.lon, place.radius.toFloat())
 					.setTransitionTypes(if (place.leave) Geofence.GEOFENCE_TRANSITION_EXIT else Geofence.GEOFENCE_TRANSITION_ENTER)
 					.setExpirationDuration(Geofence.NEVER_EXPIRE).setNotificationResponsiveness(30_000).build()
-			}).build(), placeIntent(context)).await()
+			}).build(), requireNotNull(placeIntent(context, PendingIntent.FLAG_UPDATE_CURRENT))).await()
 		context.preferences.edit { it[watchedKey] = next.map { (id, place) -> "$id:${place.encoded()}" }.toSet() }
 	} catch (e: CancellationException) {
 		throw e
