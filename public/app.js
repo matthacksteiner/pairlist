@@ -1656,7 +1656,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
  <div class="panel" id="panel-alarm" hidden><input name="alarm" type="datetime-local" aria-label="${L("Remind at")}" value="${initialAlarm}">
  <select name="place" aria-label="${tr("Ort", "Place")}" ${spots.size ? "" : "hidden"}>${opt("", tr("Kein Ort", "No place"), "") + [...spots].map(([key, name]) => opt(key, name, at ? spotKey(at) : "")).join("")}</select>
  <select name="leaving" aria-label="${tr("Wann am Ort", "When at the place")}" hidden>${opt("", tr("Bei Ankunft", "Arriving"), at?.leave ? "1" : "") + opt("1", tr("Beim Verlassen", "Leaving"), at?.leave ? "1" : "")}</select>
- <small>${tr("Neue Orte legst du in der Android-App an. Sie erinnert dich auch dort.", "Add new places in the Android app. It also sends the reminder there.")}</small></div>
+ <small>${tr("Neue Orte legst du in der Android-App an. Von dort kommt auch die Erinnerung.", "Add new places in the Android app. It also sends the reminder.")}</small></div>
  <div class="panel repeat" id="panel-repeat" hidden>
  <select name="repeat" aria-label="${L("Repeat")}">${Object.entries(repeats)
    .map(([v, s]) => opt(v, L(s), t.repeat || ""))

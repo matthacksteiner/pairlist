@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.layout.*
@@ -115,7 +116,8 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 		Text(settings.server, color = Tokens.muted)
 		HorizontalDivider()
 		val system = tr("System", "System")
-		EditChoice(tr("Sprache", "Language"), settings.language, listOf("" to system, "de" to "Deutsch", "en" to "English")) {
+		// Android's own settings can change it too.
+		EditChoice(tr("Sprache", "Language"), AppCompatDelegate.getApplicationLocales().toLanguageTags().take(2), listOf("" to system, "de" to "Deutsch", "en" to "English")) {
 			perform { changeLanguage(it) }
 		}
 		ThemePicker(settings.theme) {

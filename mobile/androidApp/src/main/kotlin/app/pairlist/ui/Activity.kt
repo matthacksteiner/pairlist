@@ -1,5 +1,6 @@
 package app.pairlist.ui
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -35,7 +36,7 @@ internal fun LazyListScope.activity(state: State, open: (Task) -> Unit) {
 			else -> R.string.comment_removed
 		})
 		val date = Instant.ofEpochMilli(h.created).atZone(ZoneId.systemDefault())
-			.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
+			.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(LocalConfiguration.current.locales[0]))
 		val name = state.projects.find { it.id == h.p }?.name ?: stringResource(R.string.inbox)
 		Column(Modifier.fillMaxWidth().clickable(enabled = task != null) { task?.let(open) }.padding(Tokens.s16)) {
 			Text("${h.actor} · $action · $date", color = Tokens.muted, style = MaterialTheme.typography.bodySmall)

@@ -1,5 +1,6 @@
 package app.pairlist.ui
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -25,6 +26,7 @@ import kotlinx.datetime.toKotlinLocalDate
 
 @Composable
 internal fun Calendar(model: PairModel, state: State) {
+	val locale = LocalConfiguration.current.locales[0]
 	val date = model.date.toJavaLocalDate()
 	val month = date.withDayOfMonth(1)
 	val start = month.minusDays(month.dayOfWeek.value - 1L)
@@ -34,13 +36,13 @@ internal fun Calendar(model: PairModel, state: State) {
 	Column(Modifier.padding(horizontal = Tokens.s10)) {
 		Row(verticalAlignment = Alignment.CenterVertically) {
 			TextButton({ model.date = month.minusMonths(1).toKotlinLocalDate() }, Modifier.semantics { contentDescription = previous }) { Text("‹") }
-			Text(date.format(DateTimeFormatter.ofPattern("LLLL yyyy")), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+			Text(date.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
 			TextButton({ model.date = model.today }) { Text(stringResource(R.string.today)) }
 			TextButton({ model.date = month.plusMonths(1).toKotlinLocalDate() }, Modifier.semantics { contentDescription = next }) { Text("›") }
 		}
 		Row {
 			repeat(7) { day ->
-				Text(start.plusDays(day.toLong()).format(DateTimeFormatter.ofPattern("EE")), Modifier.weight(1f),
+				Text(start.plusDays(day.toLong()).format(DateTimeFormatter.ofPattern("EE", locale)), Modifier.weight(1f),
 					textAlign = TextAlign.Center, color = Tokens.muted, style = MaterialTheme.typography.labelSmall)
 			}
 		}
@@ -53,7 +55,7 @@ internal fun Calendar(model: PairModel, state: State) {
 					val color = if (selected) Tokens.onAccent else if (d.month != month.month) Tokens.muted else Tokens.ink
 					val count = counts[d.toString()] ?: 0
 					Column(Modifier.weight(1f).heightIn(min = Tokens.s44).semantics(mergeDescendants = true) {
-						contentDescription = "$d · $count"
+						contentDescription = viewDate(d, locale) + " · $count"
 						this.selected = selected
 					}
 						.background(if (selected) Tokens.accent else Tokens.bg, CircleShape)
@@ -67,7 +69,7 @@ internal fun Calendar(model: PairModel, state: State) {
 				}
 			}
 		}
-		Text(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)), Modifier.padding(Tokens.s10),
+		Text(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)), Modifier.padding(Tokens.s10),
 			style = MaterialTheme.typography.titleMedium)
 	}
 }

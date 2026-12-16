@@ -9,8 +9,11 @@ Self-hosted tasks for two. Node 24, SQLite, plain browser JavaScript and a nativ
 - **Comments and file attachments** on shared tasks (up to 5 MiB, stored in SQLite).
 - **Calendar view**, **filters**, **favourite projects**, **dark mode**, **drag-to-reorder**, and an **activity history**.
 - A **project menu** behind the three dots next to each project (or a right click in the browser): add a project above or below, edit, favourite, share, copy the link, show its activity, delete. The same dots at the top of an open project also add sections.
+- **Reminders at places**: when you arrive somewhere or leave. Set and delivered by the Android app; the browser can reuse places you already have.
+- **Paste images** from the clipboard into new and existing tasks.
+- **German and English** interface, switchable in the account menu.
 - Recurring tasks anchored to the original day across DST; German and English quick-input parsing.
-- **Seven themes** with their own colors and font (Lemon, Lime, Neon, Amethyst, Brass, Lagoon, Coral), each in light and dark. Pick one in the account menu; the choice stays on the device.
+- **Seven themes** with their own colors and font (Lemon, Lime, Neon, Amethyst, Brass, Lagoon, Coral), each in light and dark. Pick one in the account menu; it syncs to the other devices of your account. Light or dark stays a choice per device.
 - **Todoist's keyboard shortcuts** in the browser: press `?` for the overview, or open it from the account menu. They act on the focused task, otherwise on the one under the mouse. `Z` undoes the last steps, except deleting.
 - **A menu on every task** with date, priority, reminder, move, duplicate, copy and delete: right-click it, use its three dots or press `.`. On selected tasks it changes all of them. On Android a tap opens the task as a sheet from below, with the menu behind its three dots.
 - Web push for browsers; a two-person permission model (shared projects, private inbox).
@@ -36,8 +39,8 @@ docker compose exec -T app node server.js invite
 ```
 
 3. Use the one-time invitation code privately within 24 hours. Open your HTTPS site, select **Have an invitation? Create account**, then choose your username and a unique password of at least 10 characters. Save your credentials in a password manager. There is no email reset.
-4. Select your username in the sidebar (on phones under **Browse**) and choose **Invite partner**. Send her the site address and the new code privately. Only the first account can generate codes in the UI. The server command can issue another if needed.
-5. Create a project using **New** beside Projects. Open the project, choose **Share**, and enter her exact username. Either person can add, edit, complete, move and delete tasks. **Manage** lets the owner revoke access by clearing the username. An inbox is private. A shared project has one partner at a time. Moving a task into your inbox removes it from the shared list.
+4. Select your username in the sidebar (on phones under **Browse**) and choose **Invite partner**. Send them the site address and the new code privately. Only the first account can generate codes in the UI. The server command can issue another if needed.
+5. Create a project using **New** beside Projects. Open the project, choose **Share**, and enter their exact username. Either person can add, edit, complete, move and delete tasks. **Manage** lets the owner revoke access by clearing the username. An inbox is private. A shared project has one partner at a time. Moving a task into your inbox removes it from the shared list.
 
 ## Android and reminders
 
@@ -46,6 +49,7 @@ Use Android 8 or later. **Before upgrading from the WebView app, open it online 
 On each device open your account and select **Enable reminders**. Allow notifications and, on Android, alarms and reminders for precise timing. A due date controls Today and Upcoming. Set **Remind at** separately for a one-time notification. Both people receive unassigned shared reminders. Assigned reminders go to the assignee. Reminder timestamps follow the device time zone. Due dates are calendar dates.
 
 - Android schedules alarms locally and refreshes the list on boot from the last saved schedule. While open it waits for server changes using long polling. WorkManager requests background sync every 15 minutes. Battery saving, connectivity and Android scheduling can delay it. Open the app after urgent changes. A previously scheduled alarm can still fire before a cancellation syncs.
+- For a reminder at a place, open a task, tap **Reminder** and then **At a place**. Android needs the precise location **all the time** and **Location Accuracy** switched on. Google Play services watches the places on the device; your position is never sent to the Pairlist server. The chosen place (name, coordinates, radius) is stored with the task, so in a shared project your partner sees it. Searching an address uses Android's geocoder, usually Google's. Up to 100 places are watched, the newest first. Android may report an arrival a few minutes late, and devices without Google Play services do not report it.
 - Web push requires HTTPS or localhost and a supported browser with permission. The server checks every ten seconds and attempts delivery once. Push delivery relies on the browser provider. Reminders are best effort. Editing tasks requires a connection.
 - Build from `mobile/` with JDK 21, Android SDK 36 and `./gradlew :androidApp:assembleDev`. Install `androidApp/build/outputs/apk/dev/androidApp-dev.apk` for testing alongside your current app. See [Android builds, migration and checks](ANDROID.md) for debug upgrades and signed releases.
 
@@ -65,34 +69,33 @@ Protect backups with encryption. Restore into an empty tasks volume with the app
 
 Use Node 24 and pnpm. Run `pnpm install --frozen-lockfile`, then `pnpm dev` if the server is not already running. In another terminal run `node server.js invite | pbcopy` to copy a private signup code. Open [Pairlist locally](http://127.0.0.1:3847/). For the Galaxy on USB run `adb reverse tcp:3847 tcp:3847` and enter the same URL. This forwarding lasts only while connected. Run `pnpm test` for the two-account integration test.
 
-## Pairlist 1.1 • Schnelleingabe
+## Quick input
 
-Die Sprache wählst du bei der Anmeldung oder im Kontomenü. Die Eingabe versteht Deutsch und Englisch unabhängig von der Oberfläche. Die Vorschau zeigt erkannte Angaben. Über „Als reinen Titel übernehmen“ bleibt der Wortlaut unverändert.
+Choose the language when signing in or in the account menu. The input understands German and English regardless of the interface language. **Use exact title** keeps the wording unchanged.
 
-- `morgen 8uhr Tee aufstellen p1 #Haushalt /Küche @früh`
-- `jeden Montag um 9 Uhr Besprechung p2`
-- `jeden letzten Freitag im Monat Abrechnung`
-- `alle 3 Tage Pflanzen gießen` behält den geplanten Rhythmus.
-- `jeden! 3 Tage Pflanzen gießen` zählt ab dem Abhaken.
-- `jeden Werktag um 7:30 Uhr Tasche packen` gilt montags bis freitags, ohne Feiertagskalender.
+- `tomorrow 8am Make tea p1 #Home /Kitchen @early`
 - `every Monday at 9am Review notes p3 @work`
+- `jeden letzten Freitag im Monat Abrechnung` repeats on the last Friday of every month.
+- `alle 3 Tage Pflanzen gießen` keeps the planned rhythm.
+- `jeden! 3 Tage Pflanzen gießen` counts from the day you complete it.
+- `jeden Werktag um 7:30 Uhr Tasche packen` applies Monday to Friday, without a holiday calendar.
 
-Erkannte Teile werden beim Tippen farbig hinterlegt. Nach #, / und @ erscheint eine Liste mit Projekten, Abschnitten oder Etiketten, die du antippst oder mit Pfeiltasten und Enter auswählst. `#Eingang` legt die Aufgabe in den Eingang. Die Erkennung arbeitet regelbasiert. Datumsangaben wie 31.12.2027 und 2027-12-31 funktionieren ebenfalls. Eine erkannte Uhrzeit setzt eine Erinnerung. Wähle ein vorhandenes Projekt mit #. Mit / wählst du einen vorhandenen Abschnitt im gewählten Projekt aus. Neue Abschnitte legst du über das Feld „Abschnitt“ an. Unbekannte Angaben wie #123 oder /milk bleiben im Titel. Die Suche findet @Etiketten. P1 ist die höchste, P4 die niedrigste Priorität.
+Recognized parts are highlighted while you type. After #, / and @ a list of projects, sections or labels appears. Tap an entry or choose it with the arrow keys and Enter. `#Inbox` (or `#Eingang`, depending on the interface language) puts the task into the inbox. Recognition is rule-based. Dates such as 31.12.2027 and 2027-12-31 work as well. A recognized time sets a reminder. Choose an existing project with # and an existing section of that project with /. Add new sections through the **Section** field. Unknown parts such as #123 or /milk stay in the title. Search finds @labels. P1 is the highest priority, P4 the lowest.
 
-Beim Abhaken einer Serie bleibt der erledigte Termin im Verlauf und die nächste zukünftige Fälligkeit wird berechnet. Verpasste Termine werden übersprungen. Wiederholungen enden, wenn du „Keine“ auswählst. Über „Unteraufgabe hinzufügen“ kannst du beliebig weiter unterteilen. Unteraufgaben erben Projekt und Abschnitt. Verschiebe oder löse Unteraufgaben vor dem Löschen der übergeordneten Aufgabe.
+Completing a recurring task keeps the finished date in the history and calculates the next future one. Missed dates are skipped. A repetition ends when you select **None**. **Add subtask** lets you divide tasks to any depth. Subtasks inherit project and section. Move or detach subtasks before deleting their parent.
 
-Wenn du eine Aufgabe der anderen Person zuweist, erscheint sie in deren Benachrichtigungen. Aktiviere Benachrichtigungen pro Gerät. Web Push wird direkt angestoßen. Android nutzt lokal geplante Erinnerungen und zeigt neue Zuweisungen bei der nächsten Synchronisierung an. Bei geschlossener App kann sich das durch die Android-Energiesparfunktionen verzögern. Für minutengenaue Android-Erinnerungen erlaube auch Alarme und Erinnerungen.
+Assigning a task to the other person shows it in their notifications. Enable notifications on each device. Web push is triggered right away. Android uses locally planned reminders and shows new assignments at the next sync, which Android's power saving can delay while the app is closed. Allow alarms and reminders for precise timing.
 
-Für Updates zuerst die Daten sichern. Der Server erweitert das bestehende Datenbankschema automatisch. Aktualisiere den Server vor der Android-App.
+Back up your data before updating. The server extends the existing database schema by itself. Update the server before the Android app.
 
-## 1.1.1 • Betrieb
+## Running the server
 
-Für den lokalen HTTP-Test auf 127.0.0.1 verwende `pnpm dev`. Für HTTPS verwende Compose oder `pnpm start`. Der Server setzt standardmäßig sichere Cookies. Nur die lokale Entwicklung auf der Loopback-Adresse erlaubt die Ausnahme INSECURE=1. TRUST_PROXY=1 ist für den isolierten App-Container hinter Caddy vorgesehen. Aktiviere es nur, wenn der Server ausschließlich über den vertrauenswürdigen Proxy erreichbar ist und dieser die Client-IP als letzten Eintrag in X-Forwarded-For setzt.
+Use `pnpm dev` for local HTTP on 127.0.0.1, and Compose or `pnpm start` for HTTPS. The server sets secure cookies by default. Only local development on the loopback address allows the exception INSECURE=1. TRUST_PROXY=1 is meant for the isolated app container behind Caddy. Enable it only if the server can be reached solely through the trusted proxy and that proxy sets the client IP as the last entry of X-Forwarded-For. The setting assumes exactly one trusted reverse proxy.
 
-Bestehende Passwörter funktionieren weiter. Der Server aktualisiert ihre Hashes bei erfolgreicher Anmeldung. Bis zu zwei Berechnungen laufen gleichzeitig, jede benötigt etwa 128 MiB zusätzlich. Plane für einen kleinen VPS mit Pairlist 1 GiB RAM ein. Eine dritte gleichzeitige Anmeldung kann während der beiden laufenden Berechnungen vorübergehend HTTP 429 erhalten. Nach drei Fehlversuchen pro Konto oder 30 pro IP greift eine Begrenzung für das laufende Minutenfenster. `pnpm run check` prüft Formatierung und Tests.
+Existing passwords keep working. The server updates their hashes on a successful sign-in. Up to two calculations run at the same time, each needing about 128 MiB more. Plan for 1 GiB of RAM on a small VPS. A third simultaneous sign-in can briefly receive HTTP 429. After three failed attempts per account or 30 per IP a limit applies for the current minute. `pnpm run check` checks formatting and tests.
 
-Der HTTP-Test über die LAN-IP funktioniert auch mit INSECURE=1 nicht. Nutze auf dem Smartphone HTTPS oder die oben beschriebene USB-Weiterleitung an 127.0.0.1. Die Proxy-Einstellung setzt genau einen vertrauenswürdigen Reverse Proxy voraus.
+Testing over HTTP through the LAN IP does not work, even with INSECURE=1. On a phone use HTTPS or the USB forwarding to 127.0.0.1 described above.
 
-## Web-Push nach einer Unterbrechung
+## Web push after an interruption
 
-Pairlist prüft ein bereits aktiviertes Browser-Abo bei der Anmeldung, beim Öffnen, bei der Rückkehr zur Seite und nach einem Verbindungsabbruch. Das funktioniert auch ohne ein Ereignis des Service Workers. Nach Ablauf der Sitzung musst du dich dafür erneut anmelden. Eine ausdrückliche Abmeldung entfernt die lokale Aktivierung. Fehlt die Berechtigung, zeigt Pairlist einen Hinweis in der App. Erlaube Benachrichtigungen in den Browsereinstellungen und tippe auf den Hinweis. Während einer Unterbrechung verpasste Erinnerungen werden nicht nachträglich zugestellt.
+Pairlist checks an enabled browser subscription when you sign in, open it, return to the page and after a lost connection. This works without an event from the service worker. Once the session has expired, sign in again. Signing out removes the local activation. If the permission is missing, Pairlist shows a hint in the app. Allow notifications in the browser settings and tap the hint. Reminders missed during an interruption are not delivered later.

@@ -79,16 +79,16 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 					}
 				}
 				if (t.priority < 4) meta(R.drawable.ic_flag, "P${t.priority}", color)
+				val locale = LocalConfiguration.current.locales[0]
 				if (t.due.isNotEmpty()) {
-					val locale = LocalConfiguration.current.locales[0]
 					val due = if (t.due == model.today.toString()) stringResource(R.string.today)
 						else runCatching { formatDate(t.due, locale) }.getOrDefault(t.due)
 					meta(R.drawable.ic_calendar, due, if (t.due < model.today.toString()) Tokens.danger else Tokens.muted)
 				}
 				if (t.alarm > 0) {
 					val whenDue = Instant.ofEpochMilli(t.alarm).atZone(ZoneId.systemDefault())
-					meta(R.drawable.ic_bell, whenDue.format(if (whenDue.toLocalDate().toString() == t.due)
-						DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT) else DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)))
+					meta(R.drawable.ic_bell, whenDue.format((if (whenDue.toLocalDate().toString() == t.due)
+						DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT) else DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)).withLocale(locale)))
 				}
 				placeOf(t)?.let { meta(R.drawable.ic_map_pin, it.name.substringBefore(",")) }
 				if (t.repeat.isNotEmpty()) meta(R.drawable.ic_repeat, repeatText(t))
