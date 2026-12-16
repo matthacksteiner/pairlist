@@ -25,7 +25,10 @@ data class Settings(
 	val seenIds: Set<String> = emptySet(),
 	// Projects that also list their completed tasks, as "server id". 0 is the inbox.
 	val withDone: Set<String> = emptySet(),
+	// Projects whose subprojects are hidden, as "server id".
+	val folded: Set<String> = emptySet(),
 ) {
+	fun foldedProjects(): Set<Long> = folded.filter { it.startsWith("$server ") }.mapNotNull { it.substringAfterLast(' ').toLongOrNull() }.toSet()
 	fun showsDone(project: Long?) = project != null && "$server $project" in withDone
 }
 
@@ -38,13 +41,14 @@ internal val themeUnsentKey = stringPreferencesKey("themeUnsentFor")
 internal val liveKey = booleanPreferencesKey("live")
 internal val seenKey = stringSetPreferencesKey("seenIds")
 internal val withDoneKey = stringSetPreferencesKey("withDone")
+internal val foldedKey = stringSetPreferencesKey("foldedProjects")
 internal val migratedKey = booleanPreferencesKey("migrated")
 internal fun cookieKey(origin: String) = stringPreferencesKey("cookie:$origin")
 internal fun accountKey(origin: String) = longPreferencesKey("account:$origin")
 
 internal fun Preferences.settings() = Settings(
 	this[serverKey].orEmpty(), this[languageKey].orEmpty(), this[appearanceKey] ?: "system", this[themeKey] ?: "lemon",
-	this[liveKey] ?: false, this[seenKey].orEmpty(), this[withDoneKey].orEmpty(),
+	this[liveKey] ?: false, this[seenKey].orEmpty(), this[withDoneKey].orEmpty(), this[foldedKey].orEmpty(),
 )
 
 internal class Store(private val dir: File, val preferences: DataStore<Preferences>) {

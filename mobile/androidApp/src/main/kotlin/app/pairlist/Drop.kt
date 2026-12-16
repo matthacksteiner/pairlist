@@ -9,17 +9,17 @@ data class ListEntry(val task: Task?, val section: String, val depth: Int = 0)
 data class Drop(val ids: List<Long>, val section: String, val parent: Long = 0)
 
 // Todoist's limit. Deeper tasks from elsewhere keep their place.
-private const val DEEPEST = 4
+internal const val DEEPEST = 4
 
 // Completed subtasks stay below their open parent, but are no place to land next to.
 private fun open(entry: ListEntry) = entry.task?.done != 1
 
 // How far a task may be indented at [index]: at most one step below the task above it, and never less than the task
 // after it, which would otherwise end up under the wrong parent. Same rule as Todoist.
-fun depths(entries: List<ListEntry>, index: Int): IntRange {
+fun depths(entries: List<ListEntry>, index: Int, deepest: Int = DEEPEST): IntRange {
 	val above = entries.take(index).lastOrNull(::open)?.takeIf { it.task != null } ?: return 0..0
 	val least = entries.drop(index).firstOrNull(::open)?.takeIf { it.task != null }?.depth ?: 0
-	return least..maxOf(least, minOf(above.depth + 1, DEEPEST))
+	return least..maxOf(least, minOf(above.depth + 1, deepest))
 }
 
 // [entries] is the list without the dragged task and its subtasks, [index] the gap it is dropped into.

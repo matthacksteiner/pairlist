@@ -309,6 +309,8 @@ private val errors = mapOf(
 	"Only the first account can invite" to R.string.error_only_the_first_account_can_invite,
 	"Project unavailable" to R.string.error_project_unavailable,
 	"Owner only" to R.string.error_owner_only,
+	"Projects can only be nested four levels" to R.string.error_project_levels,
+	"A project cannot be moved into itself" to R.string.error_project_into_itself,
 	"Enter your partner’s registered username" to R.string.error_enter_your_partner_s_registered_username,
 	"Move or delete all tasks first, including completed tasks" to R.string.error_move_or_delete_all_tasks_first_including_completed_task,
 	"Task unavailable" to R.string.error_task_unavailable,

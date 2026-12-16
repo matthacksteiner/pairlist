@@ -119,7 +119,7 @@ private fun Bare(value: TextFieldValue, change: (TextFieldValue) -> Unit, hint: 
 // The # / @ word the cursor is in.
 private val marker = Regex("""(?:^|\s)([#/@])((?:[^#/@\s][^#/@]*)?)$""")
 
-private class Option(val name: String, val icon: Int, val shared: Boolean = false, val id: Long = 0)
+private class Option(val name: String, val icon: Int, val shared: Boolean = false, val id: Long = 0, val depth: Int = 0)
 
 // Puts [word] in place of start..end and takes out the earlier choices of these kinds. Gives the text and the cursor.
 internal fun replaceChoice(text: String, marks: List<Mark>, start: Int, end: Int, kinds: List<String>, word: String): kotlin.Pair<String, Int> {
@@ -152,7 +152,7 @@ private fun Suggestions(title: String, options: List<Option>, modifier: Modifier
 			item { Text(title, Modifier.padding(horizontal = Tokens.s10, vertical = Tokens.s8), color = Tokens.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 			items(options) { option ->
 				Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Tokens.s11)).clickable { pick(option) }
-					.heightIn(min = Tokens.s44).padding(horizontal = Tokens.s10), Arrangement.spacedBy(Tokens.s10), Alignment.CenterVertically) {
+					.heightIn(min = Tokens.s44).padding(start = Tokens.s10 + Tokens.s20 * option.depth, end = Tokens.s10), Arrangement.spacedBy(Tokens.s10), Alignment.CenterVertically) {
 					Icon(painterResource(option.icon), null, Modifier.size(Tokens.s18), tint = Tokens.muted)
 					Text(option.name, Modifier.weight(1f, false), maxLines = 1, overflow = TextOverflow.Ellipsis)
 					if (option.shared) Icon(painterResource(R.drawable.ic_users), null, Modifier.size(Tokens.s16), tint = Tokens.muted)
@@ -266,7 +266,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		val token = if (parsed != null && field.selection.collapsed) marker.find(before) else null
 		val query = token?.groupValues?.get(2).orEmpty()
 		val options = when (token?.groupValues?.get(1).takeUnless { subtask && it != "@" }) {
-			"#" -> listOf(Option(inbox, R.drawable.ic_inbox)) + state.projects.map { Option(it.name, R.drawable.ic_hash, it.partner != null, it.id) }
+			"#" -> listOf(Option(inbox, R.drawable.ic_inbox)) + projectTree(state.projects).map { (p, depth) -> Option(p.name, R.drawable.ic_hash, p.partner != null, p.id, if (query.isEmpty()) depth else 0) }
 			"/" -> state.sections.filter { it.p == draft.p }.map { Option(it.name, R.drawable.ic_gallery_vertical) } +
 				if (draft.section.isBlank()) emptyList() else listOf(noSection)
 			"@" -> state.tasks.flatMap { it.labels.split(" ") }.filter(String::isNotBlank).distinct().map { Option(it.removePrefix("@"), R.drawable.ic_tag) }

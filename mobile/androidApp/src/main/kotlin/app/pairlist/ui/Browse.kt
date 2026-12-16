@@ -8,6 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.*
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pairlist.*
 import app.pairlist.R
 import app.pairlist.shared.*
@@ -19,17 +20,24 @@ import kotlinx.serialization.json.*
 internal fun Browse(model: PairModel, state: State, modifier: Modifier, account: () -> Unit, notices: () -> Unit, project: (String) -> Unit,
 	message: (String) -> Unit) {
 	val run = actionRunner(message)
-	@Composable fun row(destination: View, name: String, icon: Int, menu: @Composable () -> Unit = {}) {
+	@Composable fun row(destination: View, name: String, icon: Int, depth: Int = 0, menu: @Composable () -> Unit = {}) {
 		val n = remember(state, destination, model.today, model.date) { count(state, destination, model.today, model.date) }
 		Row(Modifier.fillMaxWidth().heightIn(min = Tokens.navItemHeight).clickable { if (destination == View.Activity) model.showReport() else model.view = destination }
-			.padding(horizontal = Tokens.s20, vertical = Tokens.s6), verticalAlignment = Alignment.CenterVertically) {
+			.padding(start = Tokens.s20 + Tokens.s24 * depth, end = Tokens.s20, top = Tokens.s6, bottom = Tokens.s6), verticalAlignment = Alignment.CenterVertically) {
 			Icon(painterResource(icon), null, Modifier.size(Tokens.s22))
 			Text(name, Modifier.weight(1f).padding(horizontal = Tokens.s16), maxLines = 1, overflow = TextOverflow.Ellipsis)
 			if (n > 0) Text(n.toString(), color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
 			menu()
 		}
 	}
-	@Composable fun link(p: Project) = row(View.ProjectView(p.id), p.name, if (p.partner == null) R.drawable.ic_hash else R.drawable.ic_users) { ProjectMenu(p, model, state, project, run, message) }
+	val settings by Repo.settings.collectAsStateWithLifecycle()
+	val folded = remember(settings) { settings.foldedProjects() }
+	@Composable fun link(p: Project, depth: Int = 0, parent: Boolean = false, tree: Boolean = false) = row(View.ProjectView(p.id), p.name,
+		if (p.partner == null) R.drawable.ic_hash else R.drawable.ic_users, depth) {
+		ProjectMenu(p, model, state, project, run, message)
+		if (parent) Fold(p, p.id in folded, run)
+		else if (tree && state.projects.any { it.parent != 0L }) Spacer(Modifier.size(Tokens.s48))
+	}
 	Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
 		Row(Modifier.fillMaxWidth().padding(start = Tokens.s20, end = Tokens.s6, top = Tokens.s8), verticalAlignment = Alignment.CenterVertically) {
 			Row(Modifier.weight(1f).clickable(onClick = account).heightIn(min = Tokens.s48), verticalAlignment = Alignment.CenterVertically) {
@@ -57,7 +65,10 @@ internal fun Browse(model: PairModel, state: State, modifier: Modifier, account:
 			Text(stringResource(R.string.projects), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
 			Glyph(R.drawable.ic_plus, stringResource(R.string.new_project)) { project("0") }
 		}
-		state.projects.forEach { key(it.id) { link(it) } }
+		projectTree(state.projects, folded).filter { !it.hidden }.forEach { (p, depth) ->
+			key(p.id) { link(p, depth, state.projects.any { it.parent == p.id }, true) }
+		}
+		row(View.Projects, tr("Projekte verwalten", "Manage projects"), R.drawable.ic_pencil)
 		// Room for the add button.
 		Spacer(Modifier.height(Tokens.s64 + Tokens.s36))
 	}

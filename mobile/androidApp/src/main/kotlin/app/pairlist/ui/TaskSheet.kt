@@ -273,12 +273,13 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 			else if (section == task.section) page = ""
 			else change { movedTo(this, to, section) }
 		}
-		for (p in listOf(null) + state.projects) {
+		for ((p, depth) in listOf(null to 0) + projectTree(state.projects).map { it.project to it.depth }) {
+			val indent = Tokens.s20 * depth
 			val here = (p?.id ?: 0) == task.p
 			Entry(if (p == null) R.drawable.ic_inbox else if (p.partner == null) R.drawable.ic_hash else R.drawable.ic_users, p?.name ?: inbox,
-				chosen = here && task.section.isEmpty()) { move(p, "") }
+				Modifier.padding(start = indent), chosen = here && task.section.isEmpty()) { move(p, "") }
 			if (p != null) for (section in state.sections.filter { it.p == p.id })
-				Entry(R.drawable.ic_gallery_vertical, section.name, Modifier.padding(start = Tokens.s24), Tokens.muted,
+				Entry(R.drawable.ic_gallery_vertical, section.name, Modifier.padding(start = Tokens.s24 + indent), Tokens.muted,
 					chosen = here && task.section == section.name) { move(p, section.name) }
 		}
 	}

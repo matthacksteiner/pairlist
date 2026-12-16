@@ -194,18 +194,59 @@ aside .active:hover {
 aside .active small {
   color: inherit;
 }
-aside .active + .dots {
+aside .active ~ :is(.dots, .fold) {
   color: var(--on-accent);
 }
-/* A project and its menu button share the row */
+/* A project, its menu button and the arrow for its subprojects share the row */
 .project {
   position: relative;
   display: grid;
+  margin-left: var(--indent, 0);
 }
-.project > :first-child {
+.project button {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.project .name {
+  /* Emoji in a name must not make the row taller */
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project.parent > :first-child {
   padding-right: 2.75rem;
 }
-.project .dots {
+.project.parent .dots {
+  right: 2.25rem;
+}
+/* With a mouse the menu button takes the place of the number, on a phone both
+   are there. */
+@media (hover: hover) {
+  .project:not(:hover, :focus-within) .dots:not([aria-expanded="true"]) {
+    opacity: 0;
+  }
+  .project:is(:hover, :focus-within, :has(.dots[aria-expanded="true"])) small {
+    display: none;
+  }
+  .project:is(:hover, :focus-within, :has(.dots[aria-expanded="true"]))
+    > :first-child {
+    padding-right: 2.75rem;
+  }
+  .project.parent:is(:hover, :focus-within, :has(.dots[aria-expanded="true"]))
+    > :first-child {
+    padding-right: 4.75rem;
+  }
+}
+@media (hover: none) {
+  .project > :first-child {
+    padding-right: 2.75rem;
+  }
+  .project.parent > :first-child {
+    padding-right: 4.75rem;
+  }
+}
+.project :is(.dots, .fold) {
   position: absolute;
   inset: 0 0.25rem 0 auto;
   justify-content: center;
@@ -213,13 +254,15 @@ aside .active + .dots {
   padding: 0;
   color: var(--muted);
 }
-.project .dots:is(:hover, [aria-expanded="true"]) {
+.project .dots:is(:hover, [aria-expanded="true"]),
+.project .fold:hover {
   background: transparent;
 }
-.project :not(.active) + .dots:is(:hover, [aria-expanded="true"]) {
+.project :not(.active) + .dots:is(:hover, [aria-expanded="true"]),
+.project :not(.active) ~ .fold:hover {
   color: var(--ink);
 }
-.project .dots svg {
+.project :is(.dots, .fold) svg {
   width: 1.125rem;
   height: 1.125rem;
 }
@@ -236,6 +279,15 @@ aside header,
 aside header button,
 .browse header button {
   margin-left: auto;
+}
+/* The heading of the projects leads to all of them */
+:is(aside, .browse) header .heading {
+  flex: 1;
+  margin-left: -0.9rem;
+  padding: 0.4rem 0.9rem;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
 }
 .add {
   margin-bottom: 1rem;
@@ -378,6 +430,14 @@ h2 {
   padding: 0.5rem 0.75rem 0.5rem 0.25rem;
   font-size: 1.05rem;
   font-weight: 600;
+}
+article > .browse > .projects {
+  margin-block: 0.75rem;
+}
+.manage {
+  min-height: 3rem;
+  font-size: 1rem;
+  padding-inline: 0.9rem;
 }
 .browse nav {
   display: flex;

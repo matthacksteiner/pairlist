@@ -31,6 +31,8 @@ data class Project(
 	val creator: String = "",
 	val guest: String? = null,
 	val favorite: Int = 0,
+	/** The project above this one, 0 at the top level. Personal, like the order. */
+	val parent: Long = 0,
 )
 
 @Serializable

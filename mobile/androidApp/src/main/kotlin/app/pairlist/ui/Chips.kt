@@ -47,7 +47,7 @@ internal fun <T> EditChoice(label: String, selected: T, options: List<Pair<T, St
 	var expanded by remember { mutableStateOf(false) }
 	Box {
 		OutlinedButton({ expanded = true }) {
-			Text(label + " · " + options.firstOrNull { it.first == selected }?.second.orEmpty() + " ▾")
+			Text(label + " · " + options.firstOrNull { it.first == selected }?.second.orEmpty().trim() + " ▾")
 		}
 		DropdownMenu(expanded, { expanded = false }) {
 			for ((value, name) in options) DropdownMenuItem({ Text(name) }, {

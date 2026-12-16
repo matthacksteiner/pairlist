@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.document = { documentElement: {} };
-const { depths, planDrop } = await import("./public/extras.js");
+const { depths, parentChoices, planDrop, projectTree } =
+  await import("./public/extras.js");
 
 const task = (id, depth = 0, parent = 0, section = "") => ({
   task: { id, parent, section },
@@ -89,4 +90,44 @@ test("takes the section of the header above", () => {
 test("a task whose parent is not listed is no sibling", () => {
   const orphan = [task(1), task(2, 0, 77)];
   assert.deepEqual(planDrop(orphan, moved, 2, 0).ids, [1, 9]);
+});
+
+//  1 Work
+//  2   Office
+//  3     Desk
+//  4 Home
+const projects = [
+  { id: 1, parent: 0 },
+  { id: 2, parent: 1 },
+  { id: 3, parent: 2 },
+  { id: 4, parent: 0 },
+];
+
+test("projects become a tree, with folded ones hidden", () => {
+  const tree = projectTree(projects, new Set([2]));
+  assert.deepEqual(
+    tree.map((x) => [x.p.id, x.depth, x.hidden]),
+    [
+      [1, 0, false],
+      [2, 1, false],
+      [3, 2, true],
+      [4, 0, false],
+    ],
+  );
+  // Servers before this feature send no parent.
+  assert.equal(projectTree([{ id: 7 }])[0].depth, 0);
+});
+
+test("a project cannot go below itself or past the fourth level", () => {
+  const ids = (id) => parentChoices(projects, id).map((x) => x.p.id);
+  assert.deepEqual(ids(1), [4]);
+  assert.deepEqual(ids(2), [1, 4]);
+  assert.deepEqual(ids(4), [1, 2, 3]);
+  assert.deepEqual(ids(undefined), [1, 2, 3, 4]);
+  const deep = [...projects, { id: 5, parent: 3 }];
+  assert.deepEqual(
+    parentChoices(deep, 4).map((x) => x.p.id),
+    [1, 2, 3],
+  );
+  assert.deepEqual(depths([task(1), task(2, 1), task(3, 2)], 3, 1), [0, 1]);
 });

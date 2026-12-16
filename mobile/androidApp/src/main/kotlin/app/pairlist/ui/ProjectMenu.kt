@@ -47,6 +47,11 @@ internal fun InboxMenu(model: PairModel, state: State, run: (suspend () -> Unit)
 	DropdownMenu(expanded, { expanded = false }) { DoneAndHistory(0, model, state, run, message) { expanded = false } }
 }
 
+@Composable
+internal fun deleteQuestion(p: Project?, state: State?): String = stringResource(R.string.delete_project_permanently) +
+	if (p == null || state?.projects.orEmpty().none { it.parent == p.id }) ""
+	else " " + tr("Seine Unterprojekte rücken eine Ebene nach oben.", "Its subprojects move up one level.")
+
 // The three dots of a project. Above the open project, [addSection] takes the place of adding projects.
 // [run] belongs to the screen, so an action outlives the row it was started from.
 @Composable
@@ -65,7 +70,7 @@ internal fun ProjectMenu(p: Project, model: PairModel, state: State, project: (S
 			item(stringResource(R.string.project_below), R.drawable.ic_arrow_down) { project("0?below=${p.id}") }
 			HorizontalDivider(color = Tokens.line)
 		}
-		if (own) item(stringResource(R.string.project_edit), R.drawable.ic_pencil) { project("${p.id}") }
+		item(stringResource(R.string.project_edit), R.drawable.ic_pencil) { project("${p.id}") }
 		val on = p.favorite != 0
 		item(stringResource(if (on) R.string.favorite_remove else R.string.favorite_add), if (on) R.drawable.ic_star_off else R.drawable.ic_star) {
 			run { favorite(p, !on) }
@@ -80,9 +85,6 @@ internal fun ProjectMenu(p: Project, model: PairModel, state: State, project: (S
 			// Newer systems confirm it themselves.
 			if (Build.VERSION.SDK_INT < 33) message(copied)
 		}
-		// The owner finds them in the settings behind "Edit".
-		if (!own && !p.importNotes.isNullOrBlank())
-			item(stringResource(R.string.todoist_project_comments), R.drawable.ic_message_circle) { project("${p.id}") }
 		HorizontalDivider(color = Tokens.line)
 		DoneAndHistory(p.id, model, state, run, message) { expanded = false }
 		if (own) {
@@ -90,7 +92,7 @@ internal fun ProjectMenu(p: Project, model: PairModel, state: State, project: (S
 			item(stringResource(R.string.text_delete), R.drawable.ic_trash2, Tokens.danger) { delete = true }
 		}
 	}
-	if (delete) ConfirmEdit(stringResource(R.string.delete_project_permanently), stringResource(R.string.text_delete), { delete = false }) {
+	if (delete) ConfirmEdit(deleteQuestion(p, state), stringResource(R.string.text_delete), { delete = false }) {
 		delete = false
 		run {
 			Repo.online("deleteProject", buildJsonObject { put("id", p.id) })
