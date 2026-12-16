@@ -42,6 +42,12 @@ document.addEventListener("change", (e) => {
     localStorage.setItem(e.target.id || e.target.name, e.target.value);
     applyTheme();
   }
+  if (e.target.name === "palette") {
+    localStorage.setItem("paletteUnsent", "1");
+    // Offline the next refresh sends it. This one also drops an answer that is
+    // still on its way with the theme before.
+    void refresh().catch(() => {});
+  }
   if (e.target.dataset.filter) {
     prefs[e.target.dataset.filter] = e.target.value;
     list();
@@ -732,10 +738,25 @@ function viewMeta(items) {
   lastRatio = progress?.ratio ?? null;
 }
 // Only refreshes after the user's own action animate; polling never does.
+// The theme belongs to the account and follows it to every device. Light or
+// dark stays with the device. Servers before this feature send no theme.
+async function syncTheme(theme) {
+  const chosen = localStorage.getItem("palette");
+  if (theme === undefined || offlineStatus().offline) return;
+  if (localStorage.getItem("paletteUnsent") || (!theme && chosen)) {
+    await api("theme", { theme: chosen });
+    if (localStorage.getItem("palette") === chosen)
+      localStorage.removeItem("paletteUnsent");
+  } else if (theme && theme !== chosen) {
+    localStorage.setItem("palette", theme);
+    applyTheme();
+  }
+}
 async function refresh(force = false, animate = false) {
   const id = ++revision,
     next = await api("state");
   if (id !== revision) return;
+  void syncTheme(next.me.theme).catch(() => {});
   if (
     force ||
     JSON.stringify(next) !== JSON.stringify(state) ||

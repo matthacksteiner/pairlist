@@ -14,7 +14,8 @@ val json = Json {
 }
 
 @Serializable
-data class Me(val id: Long, val name: String)
+// [theme] is empty until the account picks one, and null from a server that does not store it yet.
+data class Me(val id: Long, val name: String, val theme: String? = null)
 
 @Serializable
 data class Notice(val id: Long, val task: Long, val actor: String = "", val title: String = "")

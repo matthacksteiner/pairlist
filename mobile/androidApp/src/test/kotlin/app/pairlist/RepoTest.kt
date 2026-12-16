@@ -23,6 +23,7 @@ class RepoTest {
 	private val edit = buildJsonObject { put("title", "Test") }
 	private var user = 1L
 	private var fail: Int? = null
+	private var theme: String? = null
 	private var before: suspend (String) -> Unit = {}
 	private val ops = mutableListOf<String>()
 	private val accounts = mutableListOf<Long>()
@@ -38,7 +39,8 @@ class RepoTest {
 		fail?.let { throw ApiError(it, "Sign in again") }
 		return when (action) {
 			"login", "reset" -> { cookies.write("abc"); empty }
-			"state" -> json.encodeToJsonElement(State(Me(user, "test")))
+			"state" -> json.encodeToJsonElement(State(Me(user, "test", theme)))
+			"theme" -> { theme = data.getValue("theme").jsonPrimitive.content; empty }
 			"save" -> buildJsonObject { put("id", ops.size); put("v", 1) }
 			"wait" -> buildJsonObject { put("cursor", "updated") }
 			"logout", "upload" -> empty
@@ -214,6 +216,37 @@ class RepoTest {
 		assertNull(Repo.state.value)
 		assertEquals(1L, Repo.refresh()?.me?.id)
 		assertEquals(1, folder.root.listFiles()!!.count { ".corrupt-" in it.name })
+	}
+
+	@Test fun themeFollowsTheAccount() = runBlocking {
+		// Another device picked one.
+		theme = "coral"
+		Repo.refresh()
+		assertEquals("coral", Repo.settings.value.theme)
+		// Picked here: sent, also when the first try fails, and never replaced by the old one.
+		Repo.setTheme("lime")
+		before = { if (it == "theme") throw IOException() }
+		Repo.refresh()
+		assertEquals("coral", theme)
+		assertEquals("lime", Repo.settings.value.theme)
+		before = {}
+		Repo.refresh()
+		assertEquals("lime", theme)
+		theme = "neon"
+		Repo.refresh()
+		assertEquals("neon", Repo.settings.value.theme)
+	}
+
+	@Test fun olderServerKeepsTheLocalTheme() = runBlocking {
+		Repo.setTheme("brass")
+		before = { if (it == "theme") error("The server does not know this action") }
+		Repo.refresh()
+		assertEquals("brass", Repo.settings.value.theme)
+		// After its update the account takes over what is set here.
+		before = {}
+		theme = ""
+		Repo.refresh()
+		assertEquals("brass", theme)
 	}
 
 	@Test fun settingsDoNotWaitForSync() = runBlocking {

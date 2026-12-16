@@ -151,6 +151,15 @@ test("private inbox, partner editing, conflicts and revocation", async (t) => {
     await other("login", { name: "ONE", password: randomUUID() }, 400);
   await other("login", { name: "one", password }, 429);
   await other("login", { name: "two", password });
+  // The theme follows the account to its other devices, not to the partner.
+  const phone = client();
+  await phone("login", { name: "two", password });
+  assert.equal((await b("state")).me.theme, "");
+  await b("theme", { theme: "coral" });
+  assert.equal((await phone("state")).me.theme, "coral");
+  assert.equal((await a("state")).me.theme, "");
+  for (const theme of ["", "Coral", "a b", undefined])
+    await b("theme", { theme }, 400);
   await a("project", { name: "Home" });
   const draft = {
     p: 0,

@@ -53,6 +53,9 @@ db.exec(
 );
 if (!one("SELECT name FROM pragma_table_info('users') WHERE name='logN'"))
   db.exec("ALTER TABLE users ADD COLUMN logN INTEGER DEFAULT 14");
+// Empty until the account picks a theme on one of its devices.
+if (!one("SELECT name FROM pragma_table_info('users') WHERE name='theme'"))
+  db.exec("ALTER TABLE users ADD COLUMN theme TEXT DEFAULT ''");
 db.exec(
   "CREATE TRIGGER IF NOT EXISTS remove_notice AFTER DELETE ON tasks BEGIN DELETE FROM notices WHERE task=OLD.id; END;",
 );
@@ -315,7 +318,7 @@ async function api(b, key, res, ip) {
     return {};
   }
   const me = one(
-    "SELECT id,name FROM users JOIN sessions ON users.id=u WHERE key=? AND expires>?",
+    "SELECT id,name,theme FROM users JOIN sessions ON users.id=u WHERE key=? AND expires>?",
     key,
     now,
   );
@@ -405,6 +408,12 @@ async function api(b, key, res, ip) {
   if (a === "read") {
     check(Number.isSafeInteger(b.id) && b.id > 0);
     run("DELETE FROM notices WHERE u=? AND id<=?", u, b.id);
+    return {};
+  }
+  if (a === "theme") {
+    check(/^[a-z]+$/.test(str(b.theme, 20)));
+    run("UPDATE users SET theme=? WHERE id=?", b.theme, u);
+    service.notify(u);
     return {};
   }
   if (a === "alarms" || a === "mobile") {
