@@ -39,6 +39,8 @@ fun PairTheme(appearance: String, id: String, content: @Composable () -> Unit) {
 				onSurfaceVariant = muted, primary = ink, onPrimary = bg, primaryContainer = accent,
 				onPrimaryContainer = onAccent, secondary = ink, onSecondary = bg,
 				secondaryContainer = accent, onSecondaryContainer = onAccent, surfaceTint = bg,
+				// Snackbars
+				inverseSurface = ink, inverseOnSurface = bg, inversePrimary = bg,
 				error = danger, outline = field, outlineVariant = line,
 			)
 		}

@@ -832,6 +832,22 @@ footer .primary {
     opacity 200ms var(--ease),
     translate 200ms var(--ease);
 }
+[role="alert"]:has(button):not([hidden]) {
+  display: flex;
+  align-items: center;
+}
+[role="alert"] button {
+  flex: none;
+  margin: -0.5rem -0.75rem -0.5rem 0.5rem;
+  padding: 0.5rem 0.75rem;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+[role="alert"] button:hover {
+  background: color-mix(in srgb, var(--bg) 16%, transparent);
+}
 @starting-style {
   [role="alert"] {
     opacity: 0;

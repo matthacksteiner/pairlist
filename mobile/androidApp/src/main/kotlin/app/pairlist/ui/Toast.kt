@@ -27,3 +27,19 @@ internal fun actionRunner(message: (String) -> Unit): (suspend () -> Unit) -> Un
 		}
 	}
 }
+
+// Says where a new task went and opens it on request, like Todoist.
+@Composable
+internal fun AddedMessage(model: PairModel, state: State, host: SnackbarHostState, open: (Task) -> Unit) {
+	val added = model.added
+	val scope = rememberCoroutineScope()
+	val project = state.projects.find { it.id == added?.p }?.name ?: stringResource(R.string.inbox)
+	val text = tr("Zu „$project“ hinzugefügt", "Added to “$project”")
+	val action = tr("Öffnen", "Open")
+	LaunchedEffect(added) {
+		if (added == null) return@LaunchedEffect
+		model.added = null
+		host.currentSnackbarData?.dismiss()
+		scope.launch { if (host.showSnackbar(text, action, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) open(added) }
+	}
+}

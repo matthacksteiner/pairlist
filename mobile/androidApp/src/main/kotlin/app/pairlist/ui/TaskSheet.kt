@@ -62,7 +62,7 @@ private fun Entry(icon: Int, name: String, modifier: Modifier = Modifier, tint: 
 // An existing task as a sheet from below. Every change is written at once; title, description and repetition open the full editor.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TaskSheet(model: PairModel, state: State, id: Long, onClose: () -> Unit, edit: (Task) -> Unit, addSubtask: (Task) -> Unit,
+fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, onClose: () -> Unit, edit: (Task) -> Unit, addSubtask: (Task) -> Unit,
 	go: (View) -> Unit, message: (String) -> Unit) {
 	val found = state.tasks.find { it.id == id }
 	// A deleted task stays on the sheet while that slides out.
@@ -92,6 +92,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, onClose: () -> Unit, edi
 			scope.launch { host.showSnackbar(text) }
 		}
 	}
+	AddedMessage(model, state, host, open)
 	fun show(next: String) {
 		focus.clearFocus()
 		page = next
