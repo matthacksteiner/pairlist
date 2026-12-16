@@ -114,7 +114,20 @@ private fun Bare(value: TextFieldValue, change: (TextFieldValue) -> Unit, hint: 
 // The # / @ word the cursor is in.
 private val marker = Regex("""(?:^|\s)([#/@])((?:[^#/@\s][^#/@]*)?)$""")
 
-private class Option(val name: String, val icon: Int, val shared: Boolean = false)
+private class Option(val name: String, val icon: Int, val shared: Boolean = false, val id: Long = 0)
+
+// Puts [word] in place of start..end and takes out the earlier choices of these kinds. Gives the text and the cursor.
+internal fun replaceChoice(text: String, marks: List<Mark>, start: Int, end: Int, kinds: List<String>, word: String): kotlin.Pair<String, Int> {
+	var head = text.take(start)
+	var tail = text.drop(end)
+	for (m in marks.filter { it.kind in kinds }.sortedByDescending { it.start }) {
+		if (m.end <= start) head = head.removeRange(m.start, m.end)
+		else if (m.start >= end) tail = tail.removeRange(m.start - end, m.end - end)
+	}
+	val spaces = Regex("""\s+""")
+	head = head.replace(spaces, " ").trimStart() + word
+	return head + tail.replace(spaces, " ").trimStart() to head.length
+}
 
 // Exact name first, then names starting with the query, then names containing it.
 private fun List<Option>.matching(query: String): List<Option> {
@@ -191,7 +204,9 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		BackHandler(enabled = busy || task == null) { if (!busy) dismiss() }
 		val focus = remember { FocusRequester() }
 		val inbox = tr("Eingang", "Inbox")
-		fun parse(raw: String) = parseTask(raw, state.projects + Project(0, inbox), Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
+		// Two projects can have the same name. The one picked from the list comes first.
+		var picked by rememberSaveable { mutableLongStateOf(-1) }
+		fun parse(raw: String) = parseTask(raw, (state.projects + Project(0, inbox)).sortedBy { it.id != picked }, Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
 			state.sections, defaults.p)
 		var candidate by remember { mutableStateOf(parse(draft.title)) }
 		val parsed = candidate.takeUnless { literal }
@@ -228,18 +243,24 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		val token = if (parsed != null && field.selection.collapsed) marker.find(before) else null
 		val query = token?.groupValues?.get(2).orEmpty()
 		val options = when (token?.groupValues?.get(1)) {
-			"#" -> listOf(Option(inbox, R.drawable.ic_inbox)) + state.projects.map { Option(it.name, R.drawable.ic_hash, it.partner != null) }
+			"#" -> listOf(Option(inbox, R.drawable.ic_inbox)) + state.projects.map { Option(it.name, R.drawable.ic_hash, it.partner != null, it.id) }
 			"/" -> state.sections.filter { it.p == draft.p }.map { Option(it.name, R.drawable.ic_gallery_vertical) } +
 				if (draft.section.isBlank()) emptyList() else listOf(noSection)
 			"@" -> state.tasks.flatMap { it.labels.split(" ") }.filter(String::isNotBlank).distinct().map { Option(it.removePrefix("@"), R.drawable.ic_tag) }
 			else -> emptyList()
 		}.matching(query)
-		// Replaces the word under the cursor, also when the cursor stands in its middle.
+		// Replaces the word under the cursor, also when the cursor stands in its middle, and the choice made before.
 		fun pick(choice: Option) {
 			val none = choice.name == noSection.name && choice.icon == noSection.icon
-			val start = if (none) before.dropLast(query.length + 1) else before.dropLast(query.length) + choice.name + " "
+			val symbol = token?.groupValues?.get(1) ?: return
+			if (symbol == "#") picked = choice.id
 			if (none) defaults = defaults.copy(section = "")
-			type(TextFieldValue(start + field.text.drop(before.length).replaceFirst(Regex("""^\S*\s?"""), ""), TextRange(start.length)))
+			val end = before.length + Regex("""^\S*""").find(field.text.drop(before.length))!!.value.length
+			val (text, cursor) = replaceChoice(field.text, parsed?.marks.orEmpty(), before.length - query.length - 1, end,
+				when (symbol) { "#" -> listOf("#", "/"); "/" -> listOf("/"); else -> emptyList() }, if (none) "" else symbol + choice.name + " ")
+			// The same name can still mean the other project.
+			if (text == draft.title) preview(text)
+			type(TextFieldValue(text, TextRange(cursor)))
 			if (none) update(draft.copy(section = ""))
 			focus.requestFocus()
 		}
@@ -249,8 +270,6 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			val open = choosing == symbol
 			var text = field.text
 			if (open) text = text.removeRange(before.length - query.length - 1, before.length)
-			// The new choice replaces the one already in the title.
-			else for (m in parsed?.marks.orEmpty().reversed()) if (m.kind == symbol || (symbol == "#" && m.kind == "/")) text = text.removeRange(m.start, m.end)
 			text = text.trim().replace(Regex("""\s+"""), " ")
 			if (!open) text = if (text.isEmpty()) symbol else "$text $symbol"
 			literal = false
@@ -278,16 +297,20 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		val unavailable = tr("Datei nicht verfügbar oder größer als 5 MiB", "File unavailable or over 5 MiB")
 		val disconnected = tr("Bilder brauchen eine Verbindung. Entferne sie oder versuche es später.",
 			"Images need a connection. Remove them or try again later.")
+		// A task saved before its image is read would go without it.
+		var reading by remember { mutableIntStateOf(0) }
 		fun paste(image: android.net.Uri) {
+			reading++
 			scope.launch {
 				try { model.images += readImage(context, image) }
 				catch (e: kotlinx.coroutines.CancellationException) { throw e }
 				catch (_: Exception) { notify(unavailable) }
+				finally { reading-- }
 			}
 		}
 		val future = tr("Erinnerung in der Zukunft wählen", "Choose a future reminder")
 		fun submit(delete: Boolean = false) {
-			if (busy) return
+			if (busy || reading > 0) return
 			val moving = confirm == "move"
 			confirm = ""
 			if (!delete) {
@@ -377,7 +400,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 								if (draft.parent == 0L && state.sections.any { it.p == draft.p && draft.p != 0L }) QuickIcon(R.drawable.ic_gallery_vertical, draft.section,
 									if (draft.section.isEmpty()) section else "$section: ${draft.section}", choosing == "/") { choose("/") }
 							}) {
-								val ready = !busy && draft.title.isNotBlank()
+								val ready = !busy && reading == 0 && draft.title.isNotBlank()
 								Box(Modifier.size(Tokens.s44).alpha(if (ready) 1f else .4f).clip(CircleShape).background(Tokens.brand)
 									.clickable(ready, role = Role.Button) { submit() }, contentAlignment = Alignment.Center) {
 									Icon(painterResource(R.drawable.ic_arrow_up), stringResource(R.string.add_task), Modifier.size(Tokens.s22), tint = Tokens.onBrand)

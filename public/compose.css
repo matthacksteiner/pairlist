@@ -499,7 +499,7 @@ dialog:has(.compose) {
     min-height: 2.75rem;
     text-overflow: ellipsis;
   }
-  /* A section is chosen with / in the title and only shows once it is set. */
+  /* Without sections in the project the field only shows once it is set. */
   .sheet .where input {
     flex: none;
     field-sizing: content;
@@ -507,7 +507,7 @@ dialog:has(.compose) {
     max-width: 6rem;
     min-height: 2.75rem;
   }
-  .sheet .where input:placeholder-shown {
+  .sheet .where:has(#sections:empty) input:placeholder-shown {
     display: none;
   }
   .sheet footer .primary {

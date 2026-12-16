@@ -105,7 +105,7 @@ object Repo {
 
 	suspend fun setLanguage(value: String) = setting { it[languageKey] = value }
 	suspend fun setAppearance(value: String) = setting { it[appearanceKey] = value }
-	suspend fun setTheme(value: String) = setting { it[themeKey] = value; it[themeUnsentKey] = true }
+	suspend fun setTheme(value: String) = setting { it[themeKey] = value; it[themeUnsentKey] = "$origin ${state.value?.me?.id}" }
 	// Turning Live off always sticks; turning it on is dropped when the session ended since the caller started.
 	suspend fun setLive(value: Boolean) {
 		val expected = generation
@@ -270,7 +270,7 @@ object Repo {
 		val updated = active.copy(base = fresh)
 		if (updated != active) persist(updated) else publish(updated, false)
 		try {
-			syncTheme(fresh.me.theme)
+			syncTheme(fresh.me)
 		} catch (e: CancellationException) {
 			throw e
 		} catch (e: Exception) {
@@ -281,16 +281,19 @@ object Repo {
 	}
 
 	// The theme belongs to the account and follows it to every device. Light or dark stays with the device.
-	private suspend fun syncTheme(theme: String?) {
-		if (theme == null) return
+	private suspend fun syncTheme(me: Me) {
+		val theme = me.theme ?: return
+		val mine = "$origin ${me.id}"
 		val saved = store.read()
 		val chosen = saved[themeKey]
-		if (chosen != null && (saved[themeUnsentKey] == true || theme.isEmpty())) {
+		if (chosen != null && (saved[themeUnsentKey] == mine || theme.isEmpty())) {
 			send("theme", buildJsonObject { put("theme", chosen) })
 			edit { if (it[themeKey] == chosen) it.remove(themeUnsentKey) }
 		} else if (theme.isNotEmpty() && theme != chosen) edit {
 			// A choice made in the meantime wins.
-			if (it[themeUnsentKey] != true) it[themeKey] = theme
+			if (it[themeUnsentKey] == mine) return@edit
+			it[themeKey] = theme
+			it.remove(themeUnsentKey)
 		}
 	}
 
