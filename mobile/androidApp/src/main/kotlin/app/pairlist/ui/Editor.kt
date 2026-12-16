@@ -300,20 +300,14 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 								Hinted(draft.notes.isEmpty(), tr("Beschreibung", "Description"), small, it)
 							}
 							hints()
-							Chips(state, draft, original.parent, true, ::update)
 							if (draft.alarm != 0L) EnableReminders()
-							Row(verticalAlignment = Alignment.CenterVertically) {
-								var open by remember { mutableStateOf(false) }
-								Box(Modifier.weight(1f)) {
-									Row(Modifier.heightIn(min = Tokens.s44).clip(CircleShape).clickable(role = Role.Button) { open = true }
-										.padding(horizontal = Tokens.s8), verticalAlignment = Alignment.CenterVertically) {
-										Icon(painterResource(if (draft.p == 0L) R.drawable.ic_inbox else R.drawable.ic_hash), null, Modifier.size(Tokens.s18),
-											tint = Tokens.muted)
-										Text(listOf(if (gone) tr("Projekt wählen", "Choose project") else projects.first { it.first == draft.p }.second, draft.section).filter(String::isNotBlank).joinToString(" / "),
-											Modifier.padding(start = Tokens.s6, end = Tokens.s4).weight(1f, false), maxLines = 1, overflow = TextOverflow.Ellipsis,
-											style = MaterialTheme.typography.labelLarge)
-										Text("▾", color = Tokens.muted)
-									}
+							var open by remember { mutableStateOf(false) }
+							Chips(state, draft, original.parent, true, ::update, where = {
+								Box {
+									val place = listOf(if (gone) tr("Projekt wählen", "Choose project") else projects.first { it.first == draft.p }.second, draft.section)
+										.filter(String::isNotBlank).joinToString(" / ")
+									QuickIcon(if (draft.p == 0L) R.drawable.ic_inbox else R.drawable.ic_hash, if (draft.p == 0L) "" else place,
+										tr("Projekt", "Project") + ": " + place, open) { open = true }
 									DropdownMenu(open, { open = false }) {
 										// Each project followed by its sections, like Todoist; the current choice is bold with a check.
 										for ((id, name) in projects) {
@@ -329,6 +323,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 										}
 									}
 								}
+							}) {
 								val ready = !busy && draft.title.isNotBlank()
 								Box(Modifier.size(Tokens.s44).alpha(if (ready) 1f else .4f).clip(CircleShape).background(Tokens.brand)
 									.clickable(ready, role = Role.Button) { submit() }, contentAlignment = Alignment.Center) {

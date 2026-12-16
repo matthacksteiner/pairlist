@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import app.pairlist.shared.State
 import app.pairlist.shared.Task
 import java.time.*
@@ -66,8 +67,10 @@ internal fun validParents(state: State, task: Task, originalParent: Long): List<
 }
 
 @Composable
-// [quick] is the one-row version of the quick-add sheet: icon only while unset, scrolling instead of wrapping.
-internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolean, edit: (Task) -> Unit) {
+// [quick] is the one-row version of the quick-add sheet: plain icons while unset, scrolling instead of wrapping.
+// [where] and [send] complete that row, so the sheet needs no second one.
+internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolean, edit: (Task) -> Unit,
+	where: @Composable () -> Unit = {}, send: @Composable () -> Unit = {}) {
 	var panel by remember { mutableStateOf("") }
 	val context = LocalContext.current
 	val today = LocalDate.now()
@@ -97,16 +100,7 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 	@Composable fun chip(id: String, icon: Int, name: String, label: String, set: Boolean, tint: Color = Color.Unspecified) {
 		val toggle = { panel = if (panel == id) "" else id }
 		if (!quick) FilterChip(selected = panel == id || set, onClick = toggle, label = { Text(label, maxLines = 1, color = tint) })
-		else Row(Modifier.heightIn(min = Tokens.s44).clickable(role = Role.Button, onClick = toggle).clearAndSetSemantics {
-			contentDescription = if (set) "$name: $label" else name
-		}, verticalAlignment = Alignment.CenterVertically) {
-			Row(Modifier.height(Tokens.s32).clip(CircleShape).background(if (panel == id || set) Tokens.surface else Color.Transparent)
-				.border(Tokens.s1, Tokens.line, CircleShape).padding(horizontal = Tokens.s8), verticalAlignment = Alignment.CenterVertically) {
-				Icon(painterResource(icon), null, Modifier.size(Tokens.s18), tint = if (tint.isSpecified) tint else Tokens.muted)
-				if (set) Text(label, Modifier.padding(start = Tokens.s4), maxLines = 1, color = tint.takeIf { it.isSpecified } ?: Tokens.ink,
-					style = MaterialTheme.typography.labelLarge)
-			}
-		}
+		else QuickIcon(icon, if (set) label else "", if (set) "$name: $label" else name, panel == id, tint, toggle)
 	}
 	val chips: @Composable () -> Unit = {
 		chip("due", R.drawable.ic_calendar, calendar, if (task.due.isEmpty()) calendar else shortDate(task.due, today), task.due.isNotEmpty(),
@@ -120,8 +114,7 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 			task.assigned != 0L)
 		chip("more", R.drawable.ic_ellipsis, tr("Mehr", "More"), task.labels.ifBlank { tr("Mehr", "More") }, task.labels.isNotBlank() || task.parent != 0L)
 	}
-	if (quick) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Tokens.s4)) { chips() }
-	else FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) { chips() }
+	if (!quick) FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) { chips() }
 	when (panel) {
 		"due" -> FlowRow {
 			TextButton({ setDate(today.toString()) }) { Text(tr("Heute", "Today")) }
@@ -170,4 +163,23 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 				"In the title: #project · /section · @label · p1–p4 · tomorrow 8am"), style = MaterialTheme.typography.bodySmall)
 		}
 	}
+	// Below the open panel, so the icons stay under the thumb.
+	if (quick) Row(verticalAlignment = Alignment.CenterVertically) {
+		Row(Modifier.weight(1f).offset(x = -Tokens.s10).horizontalScroll(rememberScrollState())) {
+			where()
+			chips()
+		}
+		send()
+	}
 }
+
+// An icon without border. The label next to it shows what is set.
+@Composable
+internal fun QuickIcon(icon: Int, label: String, description: String, open: Boolean, tint: Color = Color.Unspecified, onClick: () -> Unit) =
+	Row(Modifier.heightIn(min = Tokens.s44).clip(CircleShape).background(if (open) Tokens.surface else Color.Transparent)
+		.clickable(role = Role.Button, onClick = onClick).clearAndSetSemantics { contentDescription = description }
+		.padding(horizontal = Tokens.s10), verticalAlignment = Alignment.CenterVertically) {
+		Icon(painterResource(icon), null, Modifier.size(Tokens.s22), tint = if (tint.isSpecified) tint else Tokens.muted)
+		if (label.isNotEmpty()) Text(label, Modifier.padding(start = Tokens.s6).widthIn(max = Tokens.quickLabel), maxLines = 1, overflow = TextOverflow.Ellipsis,
+			color = tint.takeIf { it.isSpecified } ?: Tokens.ink, style = MaterialTheme.typography.labelLarge)
+	}
