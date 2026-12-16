@@ -63,6 +63,8 @@ data class Task(
 	val pos: Int? = null,
 	val commentCount: Int = 0,
 	val fileCount: Int = 0,
+	// When it was completed, 0 while it is open or if unknown.
+	val doneAt: Long = 0,
 )
 
 @Serializable

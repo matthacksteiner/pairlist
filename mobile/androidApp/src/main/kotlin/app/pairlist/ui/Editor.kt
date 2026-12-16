@@ -201,7 +201,6 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		var started by rememberSaveable { mutableStateOf(false) }
 		// Restored after the process died mid-save: that save is gone, so it must not claim someone else's result.
 		LaunchedEffect(Unit) { if (!model.saving && !model.saveDone && model.saveError.isEmpty()) started = false }
-		LaunchedEffect(model.saveDone) { if (started && model.saveDone) { started = false; model.saveDone = false; onClose() } }
 		LaunchedEffect(model.saveError) { if (started && model.saveError.isNotEmpty()) { started = false; notify(model.saveError); model.saveError = "" } }
 		// Closing the sheet asks first when something is typed.
 		val typed = draft.title.isNotBlank() || draft.notes.isNotBlank() || (task == null && model.images.isNotEmpty())
@@ -211,8 +210,10 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		val inbox = tr("Eingang", "Inbox")
 		// Two projects can have the same name. The one picked from the list comes first.
 		var picked by rememberSaveable { mutableLongStateOf(-1) }
-		fun parse(raw: String) = parseTask(raw, (state.projects + Project(0, inbox)).sortedBy { it.id != picked }, Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
-			state.sections, defaults.p)
+		// A new subtask belongs to the project and section of the task above it, so neither counts in its title.
+		val subtask = task == null && original.parent != 0L
+		fun parse(raw: String) = parseTask(raw, if (subtask) emptyList() else (state.projects + Project(0, inbox)).sortedBy { it.id != picked },
+			Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()), if (subtask) emptyList() else state.sections, defaults.p)
 		var candidate by remember { mutableStateOf(parse(draft.title)) }
 		val parsed = candidate.takeUnless { literal }
 		fun update(next: Task) {
@@ -235,6 +236,23 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			field = if (next.text.length > 300) next.copy(text = next.text.take(300)) else next
 			if (field.text != draft.title) preview(field.text)
 		}
+		val notes = rememberTextFieldState(draft.notes)
+		var sent by rememberSaveable { mutableStateOf("") }
+		LaunchedEffect(model.saveDone) {
+			if (!started || !model.saveDone) return@LaunchedEffect
+			started = false
+			model.saveDone = false
+			if (!subtask) return@LaunchedEffect onClose()
+			// Subtasks usually come in groups, so the sheet is ready for the next one. That may already be in the field.
+			if (draft.title + "\n" + notes.text != sent) return@LaunchedEffect
+			defaults = original
+			draft = original
+			literal = false
+			picked = -1
+			candidate = parse("")
+			field = TextFieldValue("")
+			notes.clearText()
+		}
 		// Text in ink is hard to read on a full accent in dark and on purple.
 		val mark = if (LocalDark.current || Tokens.onAccent == Color.White) Tokens.accent.copy(alpha = .28f) else Tokens.accent
 		val marks = VisualTransformation { text ->
@@ -247,7 +265,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		val before = field.text.take(field.selection.start)
 		val token = if (parsed != null && field.selection.collapsed) marker.find(before) else null
 		val query = token?.groupValues?.get(2).orEmpty()
-		val options = when (token?.groupValues?.get(1)) {
+		val options = when (token?.groupValues?.get(1).takeUnless { subtask && it != "@" }) {
 			"#" -> listOf(Option(inbox, R.drawable.ic_inbox)) + state.projects.map { Option(it.name, R.drawable.ic_hash, it.partner != null, it.id) }
 			"/" -> state.sections.filter { it.p == draft.p }.map { Option(it.name, R.drawable.ic_gallery_vertical) } +
 				if (draft.section.isBlank()) emptyList() else listOf(noSection)
@@ -350,6 +368,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 				}
 			}
 			started = true
+			sent = draft.title + "\n" + draft.notes
 			model.save(if (delete) "delete" else "save", payload)
 		}
 
@@ -388,7 +407,6 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 								else tr("Morgen 8 Uhr Tee kochen", "Tomorrow 8am Make tea"), MaterialTheme.typography.bodyLarge, Tokens.ink,
 								Modifier.focusRequester(focus), marks) { submit() }
 							val small = MaterialTheme.typography.bodyMedium
-							val notes = rememberTextFieldState(draft.notes)
 							LaunchedEffect(notes) { snapshotFlow { notes.text.toString() }.collect { draft = draft.copy(notes = it) } }
 							BasicTextField(notes, Modifier.fillMaxWidth().pastesImages(::paste), inputTransformation = InputTransformation.maxLength(4000),
 								lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4), textStyle = small.copy(color = Tokens.muted),
@@ -399,6 +417,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 							PastedImages(model, busy) { clipboardImage(context)?.let(::paste) }
 							if (draft.alarm != 0L || draft.place.isNotEmpty()) EnableReminders()
 							Chips(state, draft, original.parent, true, ::update, where = {
+								if (subtask) return@Chips
 								val place = if (gone) tr("Projekt wählen", "Choose project") else projects.first { it.first == draft.p }.second
 								QuickIcon(if (draft.p == 0L) R.drawable.ic_inbox else R.drawable.ic_hash, if (draft.p == 0L) "" else place,
 									tr("Projekt", "Project") + ": " + place, choosing == "#") { choose("#") }

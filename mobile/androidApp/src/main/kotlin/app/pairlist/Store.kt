@@ -23,7 +23,11 @@ data class Settings(
 	val theme: String = "lemon",
 	val live: Boolean = false,
 	val seenIds: Set<String> = emptySet(),
-)
+	// Projects that also list their completed tasks, as "server id". 0 is the inbox.
+	val withDone: Set<String> = emptySet(),
+) {
+	fun showsDone(project: Long?) = project != null && "$server $project" in withDone
+}
 
 internal val serverKey = stringPreferencesKey("server")
 internal val languageKey = stringPreferencesKey("language")
@@ -33,13 +37,14 @@ internal val themeKey = stringPreferencesKey("theme")
 internal val themeUnsentKey = stringPreferencesKey("themeUnsentFor")
 internal val liveKey = booleanPreferencesKey("live")
 internal val seenKey = stringSetPreferencesKey("seenIds")
+internal val withDoneKey = stringSetPreferencesKey("withDone")
 internal val migratedKey = booleanPreferencesKey("migrated")
 internal fun cookieKey(origin: String) = stringPreferencesKey("cookie:$origin")
 internal fun accountKey(origin: String) = longPreferencesKey("account:$origin")
 
 internal fun Preferences.settings() = Settings(
 	this[serverKey].orEmpty(), this[languageKey].orEmpty(), this[appearanceKey] ?: "system", this[themeKey] ?: "lemon",
-	this[liveKey] ?: false, this[seenKey].orEmpty(),
+	this[liveKey] ?: false, this[seenKey].orEmpty(), this[withDoneKey].orEmpty(),
 )
 
 internal class Store(private val dir: File, val preferences: DataStore<Preferences>) {

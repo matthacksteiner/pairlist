@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.content.MediaType
 import androidx.compose.foundation.content.ReceiveContentListener
 import androidx.compose.foundation.content.consume
@@ -26,13 +27,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import app.pairlist.R
 import app.pairlist.Repo
 import app.pairlist.readDocument
 import app.pairlist.readImage
 import app.pairlist.safeDocumentName
 import app.pairlist.saveDocument
+import app.pairlist.shared.Comment
 import app.pairlist.shared.Details
+import app.pairlist.shared.FileInfo
+import app.pairlist.shared.Me
 import app.pairlist.shared.Task
 import app.pairlist.shared.json
 import java.text.DateFormat
@@ -54,9 +61,27 @@ internal fun Modifier.pastesImages(paste: (Uri) -> Unit): Modifier {
 	})
 }
 
+// One entry of the thread: who, when, and the comment or file. Own ones can be removed.
+@Composable
+private fun Post(author: String, own: Boolean, created: Long, enabled: Boolean, remove: () -> Unit, content: @Composable () -> Unit) =
+	Row(Modifier.fillMaxWidth().padding(vertical = Tokens.s6), Arrangement.spacedBy(Tokens.s12)) {
+		Avatar(author, own)
+		Column(Modifier.weight(1f).padding(top = Tokens.s4)) {
+			FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) {
+				Text(author, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+				Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, LocalConfiguration.current.locales[0]).format(Date(created)),
+					color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
+			}
+			content()
+		}
+		if (own) IconButton(remove, enabled = enabled) {
+			Icon(painterResource(R.drawable.ic_x), tr("Entfernen", "Remove"), Modifier.size(Tokens.s18), tint = Tokens.muted)
+		}
+	}
+
 // Comments and files below [above], with the field for a new comment fixed at the bottom like Todoist's.
 @Composable
-internal fun Discussion(modifier: Modifier, task: Task, user: Long, message: (String) -> Unit, above: @Composable () -> Unit) {
+internal fun Discussion(modifier: Modifier, task: Task, me: Me, message: (String) -> Unit, above: @Composable () -> Unit) {
 	val id = task.id
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
@@ -142,38 +167,31 @@ internal fun Discussion(modifier: Modifier, task: Task, user: Long, message: (St
 						color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
 					else if (task.commentCount + task.fileCount > 0) LinearProgressIndicator()
 				} else {
-					if (entries.comments.isNotEmpty() || entries.files.isNotEmpty())
-						Text(tr("Kommentare und Dateien", "Comments and files"), Modifier.padding(vertical = Tokens.s8), style = MaterialTheme.typography.titleMedium)
-					for (comment in entries.comments) {
-						Row {
-							Column(Modifier.weight(1f)) {
-								Text(comment.author + " · " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, LocalConfiguration.current.locales[0])
-									.format(Date(comment.created)), style = MaterialTheme.typography.labelSmall, color = Tokens.muted)
-								Text(comment.body)
-							}
-							if (comment.u == user) TextButton({ removal = "removeComment" to comment.id }, enabled = !busy) {
-								Text(remove, color = Tokens.danger)
-							}
-						}
+					// Comments and files in one thread, oldest first.
+					val thread = (entries.comments.map { it.created to it } + entries.files.map { it.created to it }).sortedBy { it.first }.map { it.second }
+					if (thread.isNotEmpty()) Row(Modifier.padding(vertical = Tokens.s8), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
+						Text(tr("Kommentare und Dateien", "Comments and files"), style = MaterialTheme.typography.titleMedium)
+						Text("${thread.size}", color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
 					}
-					for (file in entries.files) {
-						Row {
-							TextButton({
-								runAction {
-									val result = request("download") { put("item", file.id) }.jsonObject
-									pending = result.getValue("data").jsonPrimitive.content
-									try {
-										create.launch(safeDocumentName(result["name"]?.jsonPrimitive?.content ?: file.name))
-									} catch (e: Exception) {
-										pending = null
-										throw e
+					for (item in thread) when (item) {
+						is Comment -> Post(item.author, item.u == me.id, item.created, !busy, { removal = "removeComment" to item.id }) { Text(item.body) }
+						is FileInfo -> Post(item.author, item.u == me.id, item.created, !busy, { removal = "removeFile" to item.id }) {
+							Row(Modifier.padding(top = Tokens.s4).clip(RoundedCornerShape(Tokens.s12)).background(Tokens.ink.copy(alpha = .06f))
+								.clickable(!busy && pending == null, role = Role.Button) {
+									runAction {
+										val result = request("download") { put("item", item.id) }.jsonObject
+										pending = result.getValue("data").jsonPrimitive.content
+										try {
+											create.launch(safeDocumentName(result["name"]?.jsonPrimitive?.content ?: item.name))
+										} catch (e: Exception) {
+											pending = null
+											throw e
+										}
 									}
-								}
-							}, Modifier.weight(1f), enabled = !busy && pending == null) {
-								Text("↓ ${file.name} · ${(file.size + 1023) / 1024} KB")
-							}
-							if (file.u == user) TextButton({ removal = "removeFile" to file.id }, enabled = !busy) {
-								Text(remove, color = Tokens.danger)
+								}.heightIn(min = Tokens.s44).padding(horizontal = Tokens.s12), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
+								Icon(painterResource(R.drawable.ic_paperclip), null, Modifier.size(Tokens.s18), tint = Tokens.muted)
+								Text(item.name, Modifier.weight(1f, false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+								Text("${(item.size + 1023) / 1024} KB", color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
 							}
 						}
 					}

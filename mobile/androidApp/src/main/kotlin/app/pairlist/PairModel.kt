@@ -21,6 +21,9 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 	var view by mutableStateOf<View>(View.Inbox)
 	var query by mutableStateOf("")
 	var filter by mutableStateOf(Filter())
+	var report by mutableStateOf(Report())
+	// Where the report goes back to: the project it was opened from, otherwise Browse.
+	private var back: View = View.Browse
 	var draft by mutableStateOf(Task(0))
 	// A widget tap waiting for Routes, consumed once.
 	var launch by mutableStateOf<Launch?>(null)
@@ -31,6 +34,8 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		user = server to id
 		view = View.Inbox
 		filter = Filter()
+		report = Report()
+		back = View.Browse
 		query = ""
 		date = today
 		draft = Task(0)
@@ -53,6 +58,15 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 	}
 
 	init { start() }
+
+	// From Browse, or with a [project] from its menu. Then it starts with everything that happened there.
+	fun showReport(project: Long? = null) {
+		if (project != null) report = Report(p = project, kind = "")
+		back = if (project == null) View.Browse else view
+		view = View.Activity
+	}
+
+	fun goBack() { view = if (view == View.Activity) back else View.Browse }
 
 	fun newTask(section: String = "") = Task(
 		id = 0, p = (view as? View.ProjectView)?.id ?: 0, section = section,
@@ -129,12 +143,20 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		viewModelScope.launch {
 			try {
 				val reply = Repo.write(action, payload)
+				var last = 0L
 				if (action == "save" && "id" !in payload) {
 					val id = reply.getValue("id").jsonPrimitive.long
 					lost = !attach(id)
-					added = Task(id, p = payload["p"]?.jsonPrimitive?.long ?: 0)
+					val subtask = (payload["parent"]?.jsonPrimitive?.long ?: 0) != 0L
+					// A subtask shows right away in the task it was added to.
+					if (subtask) last = id
+					if (!subtask || lost) added = Task(id, p = payload["p"]?.jsonPrimitive?.long ?: 0)
 				}
-				saved()
+				// The sheet is free for the next one while this one finds its place.
+				viewModelScope.launch {
+					if (last > 0) placeLast(last)
+					saved()
+				}
 				saveDone = true
 			} catch (e: CancellationException) {
 				throw e

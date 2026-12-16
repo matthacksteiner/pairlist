@@ -40,7 +40,6 @@
 	<string name="reopen">Wieder öffnen</string>
 	<string name="me">Ich</string>
 	<string name="no_matching_tasks">Keine passenden Aufgaben</string>
-	<string name="no_completed_tasks_yet">Noch keine erledigten Aufgaben</string>
 	<string name="all_clear">Alles erledigt</string>
 	<string name="close">Schließen</string>
 	<string name="save">Speichern</string>
@@ -171,7 +170,6 @@
 	<string name="reset">Zurücksetzen</string>
 	<string name="previous">Zurück</string>
 	<string name="mo_tu_we_th_fr_sa_su">Mo Di Mi Do Fr Sa So</string>
-	<string name="no_activity_yet">Noch keine Aktivitäten</string>
 	<string name="appearance">Darstellung</string>
 	<string name="theme">Design</string>
 	<string name="system">System</string>
@@ -240,16 +238,6 @@
 	<string name="favorites">Favoriten</string>
 	<string name="activity">Verlauf</string>
 	<string name="filters">Filter</string>
-	<string name="created">erstellt</string>
-	<string name="edited">bearbeitet</string>
-	<string name="completed_alt">erledigt</string>
-	<string name="completed_and_repeated">erledigt und wiederholt</string>
-	<string name="deleted">gelöscht</string>
-	<string name="reopened">wieder geöffnet</string>
-	<string name="commented">kommentiert</string>
-	<string name="file_attached">Datei hinzugefügt</string>
-	<string name="file_removed">Datei entfernt</string>
-	<string name="comment_removed">Kommentar entfernt</string>
 	<string name="error_user_unavailable">Benutzer nicht verfügbar</string>
 	<string name="error_not_found">Nicht gefunden</string>
 	<string name="error_subscription_expired">Abonnement abgelaufen</string>
@@ -304,7 +292,6 @@
 	<string name="project_edit">Bearbeiten</string>
 	<string name="favorite_add">Zu Favoriten hinzufügen</string>
 	<string name="favorite_remove">Aus Favoriten entfernen</string>
-	<string name="project_activity">Verlauf anzeigen</string>
 	<string name="image">Bild</string>
 	<string name="place_arrive">Bei Ankunft: %1$s</string>
 	<string name="place_leave">Beim Verlassen: %1$s</string>

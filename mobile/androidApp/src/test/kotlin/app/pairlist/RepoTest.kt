@@ -380,4 +380,14 @@ class RepoTest {
 		assertEquals(2, ops.size)
 		assertEquals(ops.first(), ops.last())
 	}
+
+	@Test fun completedTasksAreShownPerProjectAndServer() = runBlocking {
+		Repo.setShowsDone(0, true)
+		Repo.setShowsDone(10, true)
+		Repo.setShowsDone(10, false)
+		assertTrue(Repo.settings.value.showsDone(0))
+		assertFalse(Repo.settings.value.showsDone(10))
+		assertFalse(Repo.settings.value.showsDone(null))
+		assertFalse(Repo.settings.value.copy(server = "https://other.test").showsDone(0))
+	}
 }

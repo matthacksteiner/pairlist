@@ -61,7 +61,7 @@ class ViewsTest {
 	}
 
 	@Test
-	fun calendarCompleted() {
+	fun calendarLeavesOutDoneTasks() {
 		val s = state(
 			listOf(
 				Task(1, due = "2026-12-20"),
@@ -71,7 +71,6 @@ class ViewsTest {
 			),
 		)
 		assertEquals(listOf(1L), ids(s, View.Calendar, date = LocalDate(2026, 12, 20)))
-		assertEquals(listOf(3L, 4L), ids(s, View.Completed))
 		assertEquals(emptyList(), ids(s, View.Activity))
 	}
 
@@ -179,7 +178,6 @@ class ViewsTest {
 		)
 		assertEquals(2, count(s, View.Today, today))
 		assertEquals(2, count(s, View.Upcoming, today))
-		assertEquals(1, count(s, View.Completed, today))
 		assertEquals(2, count(s, View.Inbox, today))
 		assertEquals(1, count(s, View.ProjectView(10), today))
 		assertEquals(1, count(s, View.Calendar, today))
@@ -214,5 +212,26 @@ class ViewsTest {
 	@Test
 	fun emptyProgress() {
 		assertEquals(Progress(0, 0), todayProgress(state(emptyList()), today, TimeZone.UTC))
+	}
+
+	@Test
+	fun completedTasksOfTheShownProjectOnly() {
+		val s = state(listOf(Task(1, p = 10), Task(2, p = 10, done = 1), Task(3, p = 11, done = 1), Task(4, done = 1)))
+		fun ids(view: View) = visible(s, view, today, today, Filter(), "", withDone = true).map { it.id }
+		assertEquals(listOf(1L, 2L), ids(View.ProjectView(10)))
+		assertEquals(listOf(4L), ids(View.Inbox))
+		assertEquals(emptyList(), ids(View.Today))
+	}
+
+	@Test
+	fun completedTasksComeLastWithTheNewestFirst() {
+		val tasks = listOf(Task(1, done = 1, doneAt = 5, pos = 0), Task(2, pos = 1), Task(3, done = 1, doneAt = 9, pos = 2), Task(4, pos = 0))
+		assertEquals(listOf(4L, 2L, 3L, 1L), sorted(tasks, true).map { it.id })
+	}
+
+	@Test
+	fun anOpenTaskNeverHangsBelowACompletedOne() {
+		val nodes = tree(listOf(Task(1, done = 1), Task(2, parent = 1), Task(3, parent = 1, done = 1), Task(4), Task(5, parent = 4, done = 1)))
+		assertEquals(listOf(1L to listOf(3L), 2L to emptyList(), 4L to listOf(5L)), nodes.map { n -> n.task.id to n.children.map { it.task.id } })
 	}
 }

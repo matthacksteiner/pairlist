@@ -46,9 +46,10 @@ internal val tabs = listOf(
 	Triple(View.Upcoming, R.string.upcoming, R.drawable.ic_calendar_days),
 	Triple(View.Calendar, R.string.calendar, R.drawable.ic_calendar_range),
 	Triple(View.Filters, R.string.filters, R.drawable.ic_sliders_horizontal),
-	Triple(View.Completed, R.string.completed, R.drawable.ic_circle_check),
 	Triple(View.Activity, R.string.activity, R.drawable.ic_history),
 )
+// Completed tasks a project lists at first.
+private const val finishedShown = 50
 private val bar = listOf(View.Inbox, View.Today, View.Upcoming, View.Browse)
 
 @Composable
@@ -73,21 +74,26 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	val title = p?.name ?: stringResource(tabs.find { it.first == view }?.second ?: R.string.inbox)
 	// Views opened from Browse go back to it; the three tabs keep the system's back.
 	val tab = view != View.Browse && view in bar
-	BackHandler(!tab && view != View.Browse) { model.view = View.Browse }
+	BackHandler(!tab && view != View.Browse) { model.goBack() }
 	val manual = p != null || view == View.Inbox
 	val run = actionRunner(message)
 	val drag = remember { Drag() }
 	val reorder = reorderer(drag, model, message)
 	// A dropped task shows in its new place at once, like the web, until the server answer replaces it.
 	val shown = remember(state, drag.optimistic, drag.sections, drag.parents) { drag.preview(state) }
-	val tasks = remember(shown, view, model.today, model.date, model.filter, model.query) {
-		sorted(visible(shown, view, model.today, model.date, model.filter, model.query), manual)
+	val settings by Repo.settings.collectAsStateWithLifecycle()
+	val withDone = settings.showsDone(projectOf(view))
+	val tasks = remember(shown, view, model.today, model.date, model.filter, model.query, withDone) {
+		sorted(visible(shown, view, model.today, model.date, model.filter, model.query, withDone), manual)
 	}
 	val siblings = remember(tasks, manual) {
-		if (manual) tasks.groupBy({ Triple(it.p, it.parent, it.section) }, { it.id }) else emptyMap()
+		if (manual) tasks.filter { it.done == 0 }.groupBy({ Triple(it.p, it.parent, it.section) }, { it.id }) else emptyMap()
 	}
-	val groups = remember(tasks, p, state.sections) {
-		val nodes = tree(tasks)
+	// Completed tasks of a project or the inbox follow below all open ones. A completed subtask stays with its open parent.
+	val (finished, unfinished) = remember(tasks, manual) { tree(tasks).partition { manual && it.task.done != 0 } }
+	var allDone by remember(view) { mutableStateOf(false) }
+	val groups = remember(unfinished, p, state.sections) {
+		val nodes = unfinished
 		if (p == null) listOf("" to nodes) else grouped(state, p.id, nodes)
 	}
 	val live = remember(groups) {
@@ -97,6 +103,8 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	}
 	SideEffect { if (!drag.active) drag.rows = if (view == View.Activity) emptyList() else live }
 	// Why holding a task does not lift it here.
+	val events = if (view == View.Activity) rememberEvents(model, state, status.offline, message) else null
+	val unordered = tr("Erledigte Aufgaben haben keine eigene Reihenfolge", "Completed tasks have no order of their own")
 	val blocked = if (!manual) stringResource(R.string.cannot_reorder_here) else if (status.offline) stringResource(R.string.cannot_reorder_offline) else null
 	LaunchedEffect(p, view) { if (p == null && view is View.ProjectView) model.view = View.Inbox }
 	var notices by rememberSaveable { mutableStateOf(false) }
@@ -107,7 +115,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	val move = if (drag.source != null) (if (animated) tween<IntOffset>(Tokens.shift, easing = Tokens.ease) else null)
 		else if (model.animate) tween<IntOffset>(Tokens.normal, easing = Tokens.ease) else null
 	Scaffold(contentWindowInsets = WindowInsets.safeDrawing, snackbarHost = { SnackbarHost(host) }, floatingActionButton = {
-		if (view != View.Search && view != View.Completed && view != View.Activity)
+		if (view != View.Search && view != View.Activity)
 			FloatingActionButton({ open(model.newTask()) }, Modifier.size(Tokens.s60), shape = RoundedCornerShape(Tokens.s18),
 				containerColor = Tokens.accent, contentColor = Tokens.onAccent) {
 				Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.add_task), Modifier.size(Tokens.s28))
@@ -126,7 +134,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 		if (view != View.Browse) Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
 			Row(Modifier.fillMaxWidth().heightIn(min = Tokens.s48).padding(horizontal = Tokens.s6), verticalAlignment = Alignment.CenterVertically) {
 				if (tab) Spacer(Modifier.width(Tokens.s14))
-				else Glyph(R.drawable.ic_arrow_left, stringResource(R.string.back)) { model.view = View.Browse }
+				else Glyph(R.drawable.ic_arrow_left, stringResource(R.string.back)) { model.goBack() }
 				Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
 					style = MaterialTheme.typography.headlineSmall)
 				if (p?.partner != null) {
@@ -138,14 +146,15 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 						tint = if (p.favorite != 0) Tokens.p2 else Tokens.muted)
 				}
 				if (state.notices.isNotEmpty()) Glyph(R.drawable.ic_bell, stringResource(R.string.notifications)) { notices = true }
-				if (p != null) key(p.id) { ProjectMenu(p, state, project, open, run, message) { section = "" } }
+				if (p != null) key(p.id) { ProjectMenu(p, model, state, project, run, message) { section = "" } }
+				else if (view == View.Inbox) InboxMenu(model, state, run, message)
 			}
 			Column(Modifier.padding(horizontal = Tokens.s20, vertical = Tokens.s8)) {
 				val progress = if (view == View.Today) todayProgress(state, model.today, TimeZone.currentSystemDefault()) else null
 				val locale = LocalConfiguration.current.locales[0]
 				var text = viewDate(model.today.toJavaLocalDate(), locale)
 				if (progress != null) text += " · ${progress.done} " + stringResource(R.string.done) + ", ${progress.open} " + stringResource(R.string.open)
-				else if (view != View.Completed && view != View.Activity)
+				else if (view != View.Activity)
 					text += " · ${tasks.count { it.done == 0 }} " + stringResource(R.string.open)
 				Text(text, style = MaterialTheme.typography.bodyMedium, color = Tokens.muted)
 				if (progress != null && progress.done + progress.open > 0) {
@@ -162,7 +171,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 			HorizontalDivider(color = Tokens.line)
 		}
 	}) { padding ->
-		if (view == View.Browse) Browse(model, state, Modifier.padding(padding), account, { notices = true }, project, open, message)
+		if (view == View.Browse) Browse(model, state, Modifier.padding(padding), account, { notices = true }, project, message)
 		else Box(Modifier.fillMaxSize().padding(padding).clipToBounds()) { key(view) {
 			val list = rememberLazyListState()
 			// A view switch is always the user's own action, so the new list fades in.
@@ -170,12 +179,12 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 			LaunchedEffect(Unit) { fade.animateTo(1f, tween(Tokens.normal, easing = Tokens.ease)) }
 			SideEffect { drag.list = list }
 			DragScroll(drag, list)
-			LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.reorderable(drag, list, blocked, message, reorder), state = list,
+			LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.reorderable(drag, list, { id -> blocked ?: if (tasks.any { it.id == id && it.done != 0 }) unordered else null }, message, reorder), state = list,
 				contentPadding = PaddingValues(bottom = Tokens.s64 + Tokens.s36)) {
 				when (view) {
 					View.Calendar -> item { Calendar(model, state) }
 					View.Filters -> item { Filters(model, state) }
-					View.Activity -> activity(state, open)
+					View.Activity -> if (events != null) report(events, model, state, status.offline, open) { run { events.load(older = true) } }
 					else -> Unit
 				}
 				if (view != View.Activity) {
@@ -191,11 +200,28 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 							val placed = Modifier.animateItem(fadeInSpec = null, placementSpec = if (lifted) null else move, fadeOutSpec = null)
 							if (task == null) SectionHeader(entry.section, divider, placed, { open(model.newTask(entry.section)) }, { section = entry.section })
 							else TaskRow(placed.graphicsLayer { alpha = drag.alpha(task.id) }
-								.movable(task, if (blocked != null) emptyList() else siblings[Triple(task.p, task.parent, task.section)].orEmpty(), message, reorder),
+								.movable(task, if (blocked != null || task.done != 0) emptyList() else siblings[Triple(task.p, task.parent, task.section)].orEmpty(), message, reorder),
 								task, entry.depth, state, model, open, message, divider)
 						}
 					}
 					if (drag.active && drag.index == entries.size) line()
+					if (finished.isNotEmpty()) {
+						item(key = "finished") {
+							FinishedHeader(finished.size, Modifier.animateItem(fadeInSpec = null, placementSpec = move, fadeOutSpec = null)) {
+								run { projectOf(view)?.let { Repo.setShowsDone(it, false) } }
+							}
+						}
+						for ((task, depth) in finished.take(if (allDone) finished.size else finishedShown).flatMap { flat(it, 0) }) {
+							// Completed elsewhere while a task is held, it still stands among the frozen entries.
+							if (drag.active && entries.any { it.task?.id == task.id }) continue
+							item(key = task.id) {
+								TaskRow(Modifier.animateItem(fadeInSpec = null, placementSpec = move, fadeOutSpec = null), task, depth, state, model, open, message)
+							}
+						}
+						if (!allDone && finished.size > finishedShown) item(key = "allDone") {
+							TextButton({ allDone = true }, Modifier.padding(horizontal = Tokens.s8)) { Text(tr("Alle anzeigen", "Show all")) }
+						}
+					}
 					if (tasks.isEmpty()) item { Empty(view) }
 				}
 			}
@@ -218,5 +244,13 @@ private fun SectionHeader(name: String, divider: Boolean, modifier: Modifier, ad
 		Glyph(R.drawable.ic_trash2, stringResource(R.string.text_delete), delete)
 	}
 }
+
+@Composable
+private fun FinishedHeader(count: Int, modifier: Modifier, hide: () -> Unit) =
+	Row(modifier.fillMaxWidth().padding(start = Tokens.s20, end = Tokens.s8, top = Tokens.s24), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
+		Text(tr("Erledigt", "Completed"), style = MaterialTheme.typography.titleMedium)
+		Text("$count", Modifier.weight(1f), color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
+		TextButton(hide) { Text(tr("Ausblenden", "Hide"), color = Tokens.muted) }
+	}
 
 private fun flat(node: Node, depth: Int): List<Pair<Task, Int>> = listOf(node.task to depth) + node.children.flatMap { flat(it, depth + 1) }

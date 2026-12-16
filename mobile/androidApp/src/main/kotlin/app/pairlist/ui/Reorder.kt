@@ -316,7 +316,7 @@ internal fun reorderer(drag: Drag, model: PairModel, message: (String) -> Unit):
 
 // Holding a task anywhere lifts it; a tap still opens it and a swipe still scrolls.
 @Composable
-internal fun Modifier.reorderable(drag: Drag, list: LazyListState, blocked: String?, message: (String) -> Unit, move: (Drop, Long) -> Boolean): Modifier {
+internal fun Modifier.reorderable(drag: Drag, list: LazyListState, blocked: (Long) -> String?, message: (String) -> Unit, move: (Drop, Long) -> Boolean): Modifier {
 	val latest by rememberUpdatedState(move)
 	val reason by rememberUpdatedState(blocked)
 	val tell by rememberUpdatedState(message)
@@ -332,7 +332,7 @@ internal fun Modifier.reorderable(drag: Drag, list: LazyListState, blocked: Stri
 			val at = press.position
 			val id = list.layoutInfo.visibleItemsInfo.firstOrNull { at.y >= it.offset && at.y < it.offset + it.size }?.key as? Long
 				?: return@awaitEachGesture
-			val why = reason
+			val why = reason(id)
 			if (why != null) tell(why)
 			else if (!drag.begin(id, at, scope, animationsOn(context))) return@awaitEachGesture
 			else drag.haptic?.performHapticFeedback(HapticFeedbackType.LongPress)

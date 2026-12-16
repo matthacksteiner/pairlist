@@ -60,7 +60,10 @@ Use the dev package and a disposable test account for acceptance checks.
 - Copy an image and paste it into a new and an existing task.
 - Add a comment in the sheet with the keyboard open. Cancel each file picker, upload and download a 5 MiB file and check rejection above that size. The app uses the system document picker without broad storage access.
 - In the quick-add sheet, tap the project icon: `#` appears in the title and the projects show in a card above the sheet, with the keyboard still open. Pick one, then a section the same way. Tap the icon again to take the symbol back. Naming another project clears the section.
-- Open a project's three dots at the top right: add a section, edit, favorite, share, copy the link, show the activity, delete. Repeat in a project someone shares with you, where edit, share and delete are missing.
+- Open a project's three dots at the top right: add a section, edit, favorite, share, copy the link, show the completed tasks, show the activity, delete. Repeat in a project someone shares with you, where edit, share and delete are missing.
+- Show the completed tasks of a project and of the Inbox: they follow below the open ones, newest first, a completed subtask stays with its open parent. Drag an open task past them, and hold a completed one, which only explains that it has no order.
+- Open the activity from Browse and from a project's menu, where back returns to the project. Change each filter, load older events, and open it in airplane mode, where the newest events known to the device show.
+- Open a task with subtasks: tick one, open one and go back up through its parent, add several in a row.
 - Preview a Todoist CSV, import it and undo within 15 minutes before any edits.
 - In airplane mode edit a task and restart the app. Reconnect and verify the change appears once on another client.
 - Add both widgets and pick a project for the list. The add widget is about as large as an app icon. Complete a task in the widget online and in airplane mode, open a task, add a task from both widgets, and reconfigure the list. Enable alerts and Live, then background the app. Assign a task from another account and check the alert and widget without reopening. Check a timed reminder, stop Live, and verify sign-out clears the widget and pending alarms.

@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Build
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -12,26 +11,54 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pairlist.*
 import app.pairlist.R
 import app.pairlist.shared.*
 import app.pairlist.shared.State
 import kotlinx.serialization.json.*
 
+@Composable
+private fun MenuEntry(name: String, icon: Int, close: () -> Unit, color: Color = Tokens.ink, action: () -> Unit) =
+	DropdownMenuItem({ Text(name, color = color) }, { close(); action() },
+		leadingIcon = { Icon(painterResource(icon), null, Modifier.size(Tokens.s20), tint = color) })
+
+// What has been going on in a project, 0 is the inbox.
+@Composable
+private fun DoneAndHistory(id: Long, model: PairModel, state: State, run: (suspend () -> Unit) -> Unit, message: (String) -> Unit, close: () -> Unit) {
+	val settings by Repo.settings.collectAsStateWithLifecycle()
+	val shown = settings.showsDone(id)
+	val none = tr("Hier ist noch nichts erledigt", "Nothing completed here yet")
+	MenuEntry(if (shown) tr("Erledigte Aufgaben ausblenden", "Hide completed tasks") else tr("Erledigte Aufgaben anzeigen", "Show completed tasks"),
+		R.drawable.ic_circle_check, close) {
+		run {
+			Repo.setShowsDone(id, !shown)
+			model.view = if (id == 0L) View.Inbox else View.ProjectView(id)
+			if (!shown && state.tasks.none { it.p == id && it.done != 0 }) message(none)
+		}
+	}
+	MenuEntry(tr("Verlauf anzeigen", "Show activity"), R.drawable.ic_history, close) { model.showReport(id) }
+}
+
+@Composable
+internal fun InboxMenu(model: PairModel, state: State, run: (suspend () -> Unit) -> Unit, message: (String) -> Unit) = Box {
+	var expanded by remember { mutableStateOf(false) }
+	Glyph(R.drawable.ic_ellipsis, stringResource(R.string.project_options, stringResource(R.string.inbox))) { expanded = true }
+	DropdownMenu(expanded, { expanded = false }) { DoneAndHistory(0, model, state, run, message) { expanded = false } }
+}
+
 // The three dots of a project. Above the open project, [addSection] takes the place of adding projects.
 // [run] belongs to the screen, so an action outlives the row it was started from.
 @Composable
-internal fun ProjectMenu(p: Project, state: State, project: (String) -> Unit, open: (Task) -> Unit, run: (suspend () -> Unit) -> Unit,
+internal fun ProjectMenu(p: Project, model: PairModel, state: State, project: (String) -> Unit, run: (suspend () -> Unit) -> Unit,
 	message: (String) -> Unit, addSection: (() -> Unit)? = null) = Box {
 	val context = LocalContext.current
 	var expanded by remember { mutableStateOf(false) }
 	var delete by rememberSaveable { mutableStateOf(false) }
-	var history by remember { mutableStateOf<List<History>?>(null) }
 	Glyph(R.drawable.ic_ellipsis, stringResource(R.string.project_options, p.name)) { expanded = true }
 	DropdownMenu(expanded, { expanded = false }) {
 		@Composable fun item(name: String, icon: Int, color: Color = Tokens.ink, action: () -> Unit) =
-			DropdownMenuItem({ Text(name, color = color) }, { expanded = false; action() },
-				leadingIcon = { Icon(painterResource(icon), null, Modifier.size(Tokens.s20), tint = color) })
+			MenuEntry(name, icon, { expanded = false }, color, action)
 		val own = p.owner == state.me.id
 		if (addSection == null) {
 			item(stringResource(R.string.project_above), R.drawable.ic_arrow_up) { project("0?above=${p.id}") }
@@ -56,9 +83,8 @@ internal fun ProjectMenu(p: Project, state: State, project: (String) -> Unit, op
 		// The owner finds them in the settings behind "Edit".
 		if (!own && !p.importNotes.isNullOrBlank())
 			item(stringResource(R.string.todoist_project_comments), R.drawable.ic_message_circle) { project("${p.id}") }
-		item(stringResource(R.string.project_activity), R.drawable.ic_history) {
-			run { history = json.decodeFromJsonElement<List<History>>(Repo.online("projectActivity", buildJsonObject { put("id", p.id) })) }
-		}
+		HorizontalDivider(color = Tokens.line)
+		DoneAndHistory(p.id, model, state, run, message) { expanded = false }
 		if (own) {
 			HorizontalDivider(color = Tokens.line)
 			item(stringResource(R.string.text_delete), R.drawable.ic_trash2, Tokens.danger) { delete = true }
@@ -70,10 +96,5 @@ internal fun ProjectMenu(p: Project, state: State, project: (String) -> Unit, op
 			Repo.online("deleteProject", buildJsonObject { put("id", p.id) })
 			Repo.refresh()
 		}
-	}
-	history?.let {
-		AlertDialog(onDismissRequest = { history = null }, title = { Text(p.name) },
-			text = { LazyColumn { activity(state.copy(history = it)) { task -> history = null; open(task) } } },
-			confirmButton = { TextButton({ history = null }) { Text(stringResource(R.string.close)) } })
 	}
 }

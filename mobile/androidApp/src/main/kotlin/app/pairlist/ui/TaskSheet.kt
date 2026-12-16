@@ -167,6 +167,13 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 				Box(Modifier.padding(top = Tokens.s6)) { check() }
 				Column(Modifier.weight(1f).clickable(onClickLabel = stringResource(R.string.edit_task)) { leave { edit(task) } }
 					.padding(start = Tokens.s8, end = Tokens.s16, top = Tokens.s16, bottom = Tokens.s16)) {
+					state.tasks.find { it.id == task.parent }?.let { parent ->
+						Row(Modifier.padding(bottom = Tokens.s4).clip(RoundedCornerShape(Tokens.s8)).clickable(role = Role.Button) { open(parent) }
+							.heightIn(min = Tokens.s32).padding(end = Tokens.s8), Arrangement.spacedBy(Tokens.s4), Alignment.CenterVertically) {
+							Icon(painterResource(R.drawable.ic_arrow_up), tr("Übergeordnete Aufgabe", "Parent task"), Modifier.size(Tokens.s16), tint = Tokens.muted)
+							Text(parent.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
+						}
+					}
 					Text(task.title, style = MaterialTheme.typography.titleLarge, textDecoration = if (task.done != 0) TextDecoration.LineThrough else null)
 					if (task.notes.isNotEmpty()) Text(task.notes, Modifier.padding(top = Tokens.s6), color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
 				}
@@ -185,6 +192,16 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 				if (task.priority == 4) chip(R.drawable.ic_flag, stringResource(R.string.priority)) { show("priority") }
 				if (alarm == null && place == null && task.done == 0) chip(R.drawable.ic_alarm_clock, stringResource(R.string.reminder)) { show("alarm") }
 				if (people.isNotEmpty() && task.assigned == 0L) chip(R.drawable.ic_user, stringResource(R.string.assign)) { show("assign") }
+			}
+		}
+		val subtasks = remember(state.tasks, task.id) { sorted(state.tasks.filter { it.parent == task.id }, true) }
+		if (subtasks.isNotEmpty()) {
+			Row(Modifier.padding(start = Tokens.s20, end = Tokens.s20, top = Tokens.s20, bottom = Tokens.s8), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
+				Text(tr("Unteraufgaben", "Subtasks"), style = MaterialTheme.typography.titleMedium)
+				Text("${subtasks.count { it.done != 0 }}/${subtasks.size}", color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
+			}
+			Column(Modifier.padding(horizontal = Tokens.s8).clip(RoundedCornerShape(Tokens.s20)).background(card)) {
+				subtasks.forEachIndexed { i, t -> key(t.id) { TaskRow(Modifier, t, 0, state, model, open, notify, i < subtasks.lastIndex, nested = true) } }
 			}
 		}
 		Row(Modifier.padding(horizontal = Tokens.s8, vertical = Tokens.s12).fillMaxWidth().clip(RoundedCornerShape(Tokens.s12)).background(card)
@@ -275,7 +292,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 			val tall = Modifier.heightIn(min = (LocalConfiguration.current.screenHeightDp * sheetShare).dp)
 			// Covered, the task keeps its draft comment but is not read out.
 			Box(if (page.isEmpty()) Modifier else Modifier.clearAndSetSemantics {}) {
-				if (task.id > 0) Discussion(tall, task, state.me.id, notify) { details() }
+				if (task.id > 0) Discussion(tall, task, state.me, notify) { details() }
 				else Column(tall.verticalScroll(rememberScrollState())) { details() }
 			}
 			AnimatedContent(page, Modifier.matchParentSize().clipToBounds(), {
