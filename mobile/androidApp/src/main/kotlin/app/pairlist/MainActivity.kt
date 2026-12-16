@@ -128,6 +128,7 @@ private fun Routes(model: PairModel, state: State) {
 	val open: (Task) -> Unit = {
 		if (it.id == 0L) {
 			model.draft = it
+			model.images.clear()
 			nav.navigate("add")
 		} else sheet = it.id
 	}

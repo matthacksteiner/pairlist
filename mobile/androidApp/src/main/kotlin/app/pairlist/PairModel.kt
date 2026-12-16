@@ -37,6 +37,7 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		saveDone = false
 		saveError = ""
 		added = null
+		images.clear()
 	}
 
 	fun start() = viewModelScope.launch {
@@ -115,6 +116,10 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 	var saveDone by mutableStateOf(false)
 	// The task just created, for the message that offers to open it. Consumed once.
 	var added by mutableStateOf<Task?>(null)
+	// Pasted images of the task being added. They follow once it exists.
+	val images = mutableStateListOf<Document>()
+	// The task was added, but not every image.
+	var lost by mutableStateOf(false)
 
 	fun save(action: String, payload: JsonObject) {
 		if (saving) return
@@ -124,8 +129,11 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		viewModelScope.launch {
 			try {
 				val reply = Repo.write(action, payload)
-				if (action == "save" && "id" !in payload)
-					added = Task(reply.getValue("id").jsonPrimitive.long, p = payload["p"]?.jsonPrimitive?.long ?: 0)
+				if (action == "save" && "id" !in payload) {
+					val id = reply.getValue("id").jsonPrimitive.long
+					lost = !attach(id)
+					added = Task(id, p = payload["p"]?.jsonPrimitive?.long ?: 0)
+				}
 				saved()
 				saveDone = true
 			} catch (e: CancellationException) {
@@ -134,6 +142,19 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 				saveError = errorText(getApplication(), e.message ?: "Request failed")
 			} finally { saving = false }
 		}
+	}
+
+	private suspend fun attach(id: Long): Boolean {
+		val waiting = images.toList()
+		images.clear()
+		return waiting.isEmpty() || try {
+			// Transfers have no timeout of their own, and the sheet waits for this one.
+			withTimeoutOrNull(60_000) {
+				for (image in waiting) Repo.online("upload", buildJsonObject { put("id", id); put("data", image.data); put("name", image.name) })
+				true
+			} == true
+		} catch (e: CancellationException) { throw e }
+		catch (_: Exception) { false }
 	}
 
 	// A change from the task sheet. It runs here, so closing the sheet cannot cut it off.

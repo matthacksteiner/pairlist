@@ -34,7 +34,8 @@ internal fun AddedMessage(model: PairModel, state: State, host: SnackbarHostStat
 	val added = model.added
 	val scope = rememberCoroutineScope()
 	val project = state.projects.find { it.id == added?.p }?.name ?: stringResource(R.string.inbox)
-	val text = tr("Zu „$project“ hinzugefügt", "Added to “$project”")
+	val text = if (model.lost) tr("Aufgabe hinzugefügt, aber nicht alle Bilder.", "Task added, but not all images.")
+		else tr("Zu „$project“ hinzugefügt", "Added to “$project”")
 	val action = tr("Öffnen", "Open")
 	LaunchedEffect(added) {
 		if (added == null) return@LaunchedEffect

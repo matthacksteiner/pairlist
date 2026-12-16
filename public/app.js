@@ -12,6 +12,9 @@ import {
   installDrag,
   isDragging,
   discussion,
+  pastedImages,
+  checkSize,
+  attach,
 } from "./extras.js";
 import { importTodoist } from "./todoist.js";
 import { offlineApi, offlineStatus, resolveOffline } from "./offline.js";
@@ -1411,7 +1414,9 @@ function quickAdd(form) {
   const send = form.querySelector(".primary"),
     phone = matchMedia("(max-width: 46.25rem)"),
     typed = () =>
-      form.elements.title.value.trim() || form.elements.notes.value.trim();
+      form.elements.title.value.trim() ||
+      form.elements.notes.value.trim() ||
+      form.querySelector(".held button");
   form.classList.add("sheet");
   form.elements.title.enterKeyHint = "send";
   modal.ariaLabel = form.querySelector("h2").textContent;
@@ -1583,6 +1588,7 @@ function suggestions(input, options) {
 // `panel` opens the field behind that chip.
 function task(t = {}, { spot, chain, comment, panel } = {}) {
   let then = "";
+  const held = [];
   const open = rows().map((row) => row.dataset.task);
   const p = t.p ?? (typeof view === "number" ? view : 0);
   const due =
@@ -1613,6 +1619,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
  <textarea class="description" name="notes" rows="1" aria-label="${L("Notes")}" placeholder="${L("Description")}" maxlength="4000">${esc(t.notes)}</textarea>
  <div id="preview" hidden></div>
  <label class="literal" hidden><input type="checkbox" id="literal" ${t.id ? "checked" : ""}>${L("Use exact title")}</label>
+ <div class="held" hidden></div>
  <div class="chips">
  ${chip("due", "calendar", L("Due date"))}
  ${chip("priority", "flag", L("Priority"))}
@@ -1687,6 +1694,14 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
         ),
       ].join(" ");
       const before = t.id && fields(t);
+      // Checked before the task is created, so nothing gets lost on the way.
+      if (held.length && offlineStatus().offline)
+        throw Error(
+          tr(
+            "Bilder brauchen eine Verbindung. Entferne sie oder versuche es später.",
+            "Images need a connection. Remove them or try again later.",
+          ),
+        );
       const saved = await api("save", {
         ...d,
         title: name,
@@ -1710,8 +1725,23 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       then = "";
       return async () => {
         if (t.id) return next && act(next);
+        let lost = false;
+        for (const file of held)
+          lost ||= !(await attach(api, saved.id, file).then(
+            () => true,
+            () => false,
+          ));
+        if (held.length) await refresh();
         // The hint about reminders matters more and stays.
-        if (!next && !silent)
+        if (lost)
+          message(
+            tr(
+              "Aufgabe hinzugefügt, aber nicht alle Bilder.",
+              "Task added, but not all images.",
+            ),
+            saved.id,
+          );
+        else if (!next && !silent)
           message(
             tr(`Zu „${title(+d.p)}“ hinzugefügt`, `Added to “${title(+d.p)}”`),
             saved.id,
@@ -1747,6 +1777,36 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     f = form.elements;
   form.classList.add("compose");
   if (!t.id) quickAdd(form);
+  // A new task keeps its pasted images until it is saved.
+  const heldRow = form.querySelector(".held");
+  function hold() {
+    heldRow.hidden = !held.length;
+    heldRow.innerHTML = held
+      .map(
+        (file, i) =>
+          `<button type="button" aria-label="${esc(tr("Entfernen: ", "Remove: ") + file.name)}" data-held="${i}">${icon("paperclip")}<span>${esc(file.name)}</span>${icon("x")}</button>`,
+      )
+      .join("");
+    lucide.createIcons();
+  }
+  heldRow.onclick = (e) => {
+    const button = e.target.closest("[data-held]");
+    if (!button) return;
+    held.splice(+button.dataset.held, 1);
+    hold();
+    f.title.focus();
+  };
+  if (!t.id)
+    form.onpaste = (e) => {
+      const files = pastedImages(e);
+      files.forEach(checkSize);
+      held.push(...files);
+      hold();
+    };
+  else if (t.id < 0)
+    form.onpaste = (e) => {
+      if (pastedImages(e).length) offlineHint();
+    };
   const chips = Object.fromEntries(
     [...form.querySelectorAll("[data-panel]")].map((el) => [
       el.dataset.panel,
