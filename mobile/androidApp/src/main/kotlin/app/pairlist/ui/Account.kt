@@ -29,7 +29,6 @@ import app.pairlist.R
 import app.pairlist.Repo
 import app.pairlist.shared.normalizeServer
 import app.pairlist.setLiveService
-import app.pairlist.updateWidgetTheme
 import app.pairlist.shared.State
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -121,7 +120,8 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 		ThemePicker(settings.theme) {
 			perform {
 				Repo.setTheme(it)
-				updateWidgetTheme(context)
+				// Sends it to the account's other devices.
+				Repo.refresh()
 			}
 		}
 		EditChoice(tr("Darstellung", "Appearance"), settings.appearance,

@@ -7,6 +7,7 @@ import androidx.work.*
 import app.pairlist.shared.ApiError
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.*
 import java.util.concurrent.TimeUnit
 
 internal val background = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, error ->
@@ -42,6 +43,10 @@ class PairApplication : Application() {
 					Log.w("Pairlist", "Refresh failed: " + e.javaClass.simpleName)
 				}
 			}
+		}
+		// Picked here or on another device of the account.
+		background.launch {
+			Repo.settings.map { it.theme }.distinctUntilChanged().drop(1).collect { updateWidgetTheme(this@PairApplication) }
 		}
 		WorkManager.getInstance(this).enqueueUniquePeriodicWork(
 			"pairlist-periodic", ExistingPeriodicWorkPolicy.KEEP,
