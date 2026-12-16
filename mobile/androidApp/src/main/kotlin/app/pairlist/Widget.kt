@@ -1,5 +1,6 @@
 package app.pairlist
 
+import androidx.core.content.ContextCompat
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -88,6 +89,8 @@ class PairWidget : GlanceAppWidget() {
 
 	override suspend fun provideGlance(context: Context, id: GlanceId) {
 		Repo.init(context)
+		// Before Android 13 only activities follow the language chosen in the app.
+		val inAppLanguage = ContextCompat.getContextForLanguage(context)
 		provideContent {
 			val state by Repo.state.collectAsState()
 			val status by Repo.status.collectAsState()
@@ -96,7 +99,7 @@ class PairWidget : GlanceAppWidget() {
 			val view = storedView(currentState(listKey), settings.server, state)
 			val today = java.time.LocalDate.now().toKotlinLocalDate()
 			Column(GlanceModifier.fillMaxSize().appWidgetBackground().background(colors.bg).cornerRadius(Tokens.s16).padding(Tokens.s12)) {
-				ListContent(context, colors, state, status.signedIn, settings.server, view, today)
+				ListContent(inAppLanguage, colors, state, status.signedIn, settings.server, view, today)
 			}
 		}
 	}

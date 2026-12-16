@@ -1,5 +1,6 @@
 package app.pairlist
 
+import androidx.core.content.ContextCompat
 import android.annotation.SuppressLint
 import android.app.*
 import android.content.*
@@ -57,7 +58,7 @@ private fun legacyIds(context: Context): Set<String> {
 internal fun show(context: Context, id: Long, title: String, heading: String = "Pairlist"): Boolean {
 	val manager = context.getSystemService(NotificationManager::class.java)
 	if (!manager.areNotificationsEnabled()) return false
-	manager.createNotificationChannel(NotificationChannel("tasks", context.getString(R.string.reminders), NotificationManager.IMPORTANCE_HIGH))
+	manager.createNotificationChannel(NotificationChannel("tasks", ContextCompat.getContextForLanguage(context).getString(R.string.reminders), NotificationManager.IMPORTANCE_HIGH))
 	if (manager.getNotificationChannel("tasks").importance == NotificationManager.IMPORTANCE_NONE) return false
 	val message = Notification.Builder(context, "tasks")
 		.setSmallIcon(R.drawable.ic_launcher_monochrome)

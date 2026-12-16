@@ -1,5 +1,6 @@
 package app.pairlist
 
+import androidx.core.content.ContextCompat
 import android.content.Context
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -29,7 +30,7 @@ class AddGlance : GlanceAppWidget() {
 				contentAlignment = Alignment.Center,
 			) {
 				Image(
-					ImageProvider(R.drawable.ic_plus), context.getString(R.string.add_task), GlanceModifier.size(28.dp),
+					ImageProvider(R.drawable.ic_plus), ContextCompat.getContextForLanguage(context).getString(R.string.add_task), GlanceModifier.size(28.dp),
 					colorFilter = ColorFilter.tint(ColorProvider(theme.light.onAccent, theme.dark.onAccent)),
 				)
 			}

@@ -1,5 +1,6 @@
 package app.pairlist.ui
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
@@ -146,7 +147,7 @@ internal fun Discussion(modifier: Modifier, task: Task, user: Long, message: (St
 					for (comment in entries.comments) {
 						Row {
 							Column(Modifier.weight(1f)) {
-								Text(comment.author + " · " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+								Text(comment.author + " · " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, LocalConfiguration.current.locales[0])
 									.format(Date(comment.created)), style = MaterialTheme.typography.labelSmall, color = Tokens.muted)
 								Text(comment.body)
 							}
