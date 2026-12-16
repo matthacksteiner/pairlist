@@ -16,6 +16,8 @@ import {
   themePicker,
   installDrag,
   isDragging,
+  parentChoices,
+  projectTree,
   discussion,
   pastedImages,
   checkSize,
@@ -107,6 +109,7 @@ let renderedOffline,
   state,
   view = "Inbox",
   query = "",
+  projectQuery = "",
   timer,
   revision = 0;
 // Keyboard: the selected tasks, the row focused last, steps to undo, the sort
@@ -115,6 +118,10 @@ const selected = new Set(),
   undos = [],
   sorts = new Map(),
   folded = new Set(JSON.parse(localStorage.getItem("folded") || "[]")),
+  // Projects whose subprojects are hidden.
+  foldedProjects = new Set(
+    JSON.parse(localStorage.getItem("foldedProjects") || "[]"),
+  ),
   // Projects that also list their completed tasks, 0 is the inbox.
   withDone = new Set(JSON.parse(localStorage.getItem("withDone") || "[]"));
 let allDone = false,
@@ -214,6 +221,7 @@ function resetAccount() {
   carry = null;
   for (const key of Object.keys(prefs))
     prefs[key] = key === "date" ? day(new Date()) : "";
+  projectQuery = "";
   report = null;
   Object.assign(reportPrefs, { p: "", who: "", kind: "done", days: "" });
   pushWarning = "";
@@ -314,7 +322,7 @@ const here = () => (view === "Inbox" ? 0 : view);
 const nav = (v, label, i, extra = "") =>
   btn(
     "go:" + v,
-    esc(label) +
+    `<span class="name">${esc(label)}</span>` +
       extra +
       "<small>" +
       (["Activity", "Filters", "Search"].includes(v)
@@ -326,19 +334,103 @@ const nav = (v, label, i, extra = "") =>
   );
 const projectDots = (p) =>
   `<button type="button" class="only dots" data-a="projectMenu:${p.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${tr("Optionen für", "Options for")} ${esc(p.name)}">${icon("ellipsis")}</button>`;
+const projectRow = (p) =>
+  nav(p.id, p.name, "hash", p.partner ? icon("users") : "") + projectDots(p);
+// The projects as a tree. Holding one moves it, see installProjectDrag().
+function projectList(tree, foldable) {
+  return `<nav class="projects">${tree
+    .filter((x) => !x.hidden)
+    .map(({ p, depth }) => {
+      const parent =
+        foldable && state.projects.some((x) => (x.parent || 0) === p.id);
+      return `<div class="project ${parent ? "parent" : ""}" data-project="${p.id}" data-depth="${depth}">${projectRow(p)}${parent ? `<button type="button" class="only fold" data-a="foldProject:${p.id}" aria-expanded="${!foldedProjects.has(p.id)}" aria-label="${tr("Unterprojekte", "Subprojects")}: ${esc(p.name)}">${icon("chevron-down")}</button>` : ""}</div>`;
+    })
+    .join("")}</nav>`;
+}
 // Favorite projects come first in a group of their own and stay in the full list.
 function projectNav() {
-  const links = (projects) =>
-    `<nav>${projects
-      .map(
-        (x) =>
-          `<div class="project">${nav(x.id, x.name, "hash", x.partner ? icon("users") : "")}${projectDots(x)}</div>`,
-      )
-      .join("")}</nav>`;
   const favorites = state.projects.filter((x) => x.favorite);
-  return `${favorites.length ? `<header>${tr("Favoriten", "Favorites")}</header>` + links(favorites) : ""}
- <header>${L("Projects")}${btn("new", L("New"), "plus", "only")}</header>
- ${links(state.projects)}`;
+  return `${favorites.length ? `<header>${tr("Favoriten", "Favorites")}</header><nav>${favorites.map((x) => `<div class="project">${projectRow(x)}</div>`).join("")}</nav>` : ""}
+ <header>${btn("go:Projects", L("Projects"), "", view === "Projects" ? "heading active" : "heading")}${btn("new", L("New"), "plus", "only")}</header>
+ ${projectList(projectTree(state.projects, foldedProjects), true)}`;
+}
+// All projects on a page of their own, to find, add and arrange them.
+function showProjects() {
+  const q = projectQuery.trim().toLowerCase(),
+    tree = projectTree(state.projects),
+    found = q
+      ? tree
+          .filter((x) => x.p.name.toLowerCase().includes(q))
+          .map((x) => ({ ...x, depth: 0 }))
+      : tree;
+  $("article").innerHTML =
+    `<div class="browse">${found.length ? projectList(found) : `<div class="empty">${seal}<h3>${tr("Keine Projekte", "No projects")}</h3></div>`}${btn("new", tr("Projekt hinzufügen", "Add project"), "plus", "add")}</div>`;
+  $(".view-meta").textContent =
+    found.length +
+    " " +
+    (found.length === 1
+      ? tr("Projekt", "project")
+      : tr("Projekte", "projects"));
+}
+function installProjectDrag() {
+  for (const el of document.querySelectorAll(".projects")) {
+    const page = view === "Projects" && el.closest("article"),
+      off = offlineStatus().offline || (page && projectQuery.trim());
+    installDrag(
+      el,
+      off
+        ? []
+        : projectTree(state.projects, page ? undefined : foldedProjects).map(
+            ({ p, depth, hidden }) => ({
+              task: { id: p.id, parent: p.parent || 0, section: "" },
+              section: "",
+              depth,
+              hidden,
+            }),
+          ),
+      moveProject,
+      true,
+    );
+  }
+}
+function saveFoldedProjects() {
+  localStorage.setItem("foldedProjects", JSON.stringify([...foldedProjects]));
+}
+// Puts a project where it was dropped. Where it lies is personal, so this also
+// works for a project of someone else.
+async function moveProject({ id, ids, parent }) {
+  const place = (ids) => {
+    const next = ids[ids.indexOf(id) + 1];
+    return next && { above: next };
+  };
+  const p = state.projects.find((x) => x.id === id),
+    before = {
+      id,
+      parent: p.parent || 0,
+      ...place(
+        state.projects
+          .filter((x) => (x.parent || 0) === (p.parent || 0))
+          .map((x) => x.id),
+      ),
+    },
+    spot = { id, parent, ...place(ids) };
+  // Discard any state request already in flight with the old order.
+  revision++;
+  foldedProjects.delete(parent);
+  saveFoldedProjects();
+  const rest = state.projects.filter((x) => x !== p),
+    at = rest.findIndex((x) => x.id === spot.above);
+  rest.splice(at < 0 ? rest.length : at, 0, { ...p, parent });
+  state.projects = projectTree(rest).map((x) => x.p);
+  const saved = api("moveProject", spot);
+  render();
+  try {
+    await saved;
+  } catch (err) {
+    await refresh(true);
+    throw err;
+  }
+  undos.push(async () => void (await api("moveProject", before)));
 }
 // The menu of a project opens from its three dots or with a right click.
 // Above the open project it is about what is inside, so it adds sections
@@ -362,7 +454,7 @@ function projectMenu(p, button, point) {
       ],
     ],
     [
-      own && [
+      [
         tr("Bearbeiten", "Edit"),
         "pencil",
         () => editProject(p, "name"),
@@ -421,7 +513,8 @@ document.addEventListener("contextmenu", (e) => {
     p = dots && projectOf(dots);
   if (!p) return;
   e.preventDefault();
-  projectMenu(p, dots, { x: e.clientX, y: e.clientY });
+  // A finger that rests on a project moves it.
+  if (!isDragging()) projectMenu(p, dots, { x: e.clientX, y: e.clientY });
 });
 const projectOf = (dots) =>
   state.projects.find((x) => "projectMenu:" + x.id === dots.dataset.a);
@@ -483,7 +576,7 @@ function browse() {
  <nav>${["Search", "Calendar", "Filters", "Activity"]
    .map((v) => nav(v, label(L(v)), tabs[v]))
    .join("")}</nav>
- ${projectNav()}</div>`;
+ ${projectNav()}${btn("go:Projects", tr("Projekte verwalten", "Manage projects"), "pencil", "quiet manage")}</div>`;
 }
 // Redrawing drops the focus. Returns a function that puts it back: on the
 // same control, or on the row that moved up into its place.
@@ -560,11 +653,11 @@ function render() {
  ${btn("account", esc(state.me.name), "circle-user-round", "account")}</aside>
  <main><header class="view-head"><div class="view-top">${view in barViews ? "" : btn("go:Browse", L("Back"), "arrow-left", "only mobile")}<h1>${esc(p ? p.name : label(L(view)))}</h1>
  ${p ? `<div class="view-actions">${people}<button type="button" class="only favorite" data-a="favorite:${p.id}" aria-pressed="${!!p.favorite}" aria-label="${tr("Favorit", "Favorite")}" title="${p.favorite ? tr("Aus Favoriten entfernen", "Remove from favorites") : tr("Zu Favoriten hinzufügen", "Add to favorites")}">${icon("star")}</button>${p.owner === state.me.id ? btn("editProject", p.partner ? L("Manage") : L("Share"), "users") : ""}${projectDots(p)}</div>` : view === "Inbox" ? `<div class="view-actions">${projectDots({ id: 0, name: L("Inbox") })}</div>` : ""}</div><p class="view-meta"></p><button type="button" class="sorted" data-a="unsort" hidden></button><div class="progress" hidden><i></i></div></header>
- ${view === "Search" ? '<input id="query" placeholder="' + L("Search tasks, notes and projects") + '"  type="search" value="' + esc(query) + '">' : ""}
+ ${view === "Search" ? '<input id="query" placeholder="' + L("Search tasks, notes and projects") + '"  type="search" value="' + esc(query) + '">' : view === "Projects" ? `<input id="project-query" type="search" aria-label="${tr("Projekte durchsuchen", "Search projects")}" placeholder="${tr("Projekte durchsuchen", "Search projects")}" value="${esc(projectQuery)}">` : ""}
  <button id="sync-status" data-a="sync" hidden></button>
  ${view === "Calendar" ? calendar(state.tasks, today()) : view === "Filters" ? filters(state) : view === "Activity" ? reportFilters(state) : ""}
  <button id="push-status" type="button" data-a="notify" hidden></button>
- <article></article>${!["Search", "Activity"].includes(view) ? btn("add", L("Add task"), "plus", "add") + btn("add", L("Add task"), "plus", "fab only") : ""}</main>${tabBar()}${selectionBar()}`;
+ <article></article>${!["Search", "Activity", "Projects"].includes(view) ? btn("add", L("Add task"), "plus", "add") + btn("add", L("Add task"), "plus", "fab only") : ""}</main>${tabBar()}${selectionBar()}`;
   showPushStatus();
   syncStatus();
   if ($("#query"))
@@ -572,7 +665,13 @@ function render() {
       query = e.target.value;
       list();
     };
+  if ($("#project-query"))
+    $("#project-query").oninput = (e) => {
+      projectQuery = e.target.value;
+      list();
+    };
   list();
+  installProjectDrag();
   restoreFocus();
 }
 function syncStatus() {
@@ -673,6 +772,15 @@ function list() {
     viewMeta();
     $(".view-meta").textContent = "";
     lucide.createIcons();
+    installProjectDrag();
+    return;
+  }
+  if (view === "Projects") {
+    viewMeta();
+    showProjects();
+    lucide.createIcons();
+    installProjectDrag();
+    restoreFocus();
     return;
   }
   if (view === "Activity") {
@@ -892,7 +1000,8 @@ async function refresh(force = false, animate = false) {
   ) {
     if (state && state.me.id !== next.me.id) resetAccount();
     lastDay = today();
-    const focus = document.activeElement.id === "query";
+    const { id: field } = document.activeElement,
+      focus = ["query", "project-query"].includes(field);
     const verifyPush =
       force ||
       state?.me.id !== next.me.id ||
@@ -923,7 +1032,7 @@ async function refresh(force = false, animate = false) {
         growBar = animate;
         render();
         growBar = false;
-        if (focus) $("#query")?.focus();
+        if (focus) $("#" + field)?.focus();
       },
       { animate },
     );
@@ -959,25 +1068,52 @@ function dialog(title, html, save, extra = "") {
 }
 // `spot` puts a new project { above: id } or { below: id } another one.
 function project(p = {}, spot = {}) {
+  const own = !p.id || p.owner === state.me.id,
+    next = state.projects.find((x) => x.id === (spot.above ?? spot.below)),
+    parent = (p.id ? p.parent : next?.parent) || 0,
+    parents = parentChoices(state.projects, p.id);
   dialog(
     p.id ? L("Project settings") : L("New project"),
-    `<label>${L("Project name")}<input name="name" required maxlength="100" value="${esc(p.name)}" autofocus></label>
+    `<label>${L("Project name")}<input name="name" required maxlength="100" value="${esc(p.name)}" ${own ? "autofocus" : "readonly"}></label>
+ <label>${tr("Hauptprojekt", "Parent project")}<select name="parent">${opt(0, tr("Kein Hauptprojekt", "No parent"), parent) + parents.map((x) => opt(x.p.id, "\u2003".repeat(x.depth) + x.p.name, parent)).join("")}</select></label>
  ${p.importNotes ? '<details class="import-notes"><summary>' + tr("Todoist-Projektkommentare", "Todoist project comments") + "</summary><p>" + esc(p.importNotes) + "</p></details>" : ""}
- ${p.id ? "<label>" + L("Share with") + '<input name="guest" placeholder="' + L("Partner’s username") + '"  value="' + esc(p.guest) + '"></label><small>' + L("They can edit all tasks. Clear the username to revoke access.") + "</small>" : ""}`,
+ ${p.id && own ? "<label>" + L("Share with") + '<input name="guest" placeholder="' + L("Partner’s username") + '"  value="' + esc(p.guest) + '"></label><small>' + L("They can edit all tasks. Clear the username to revoke access.") + "</small>" : ""}`,
     async (data) => {
-      if (
-        p.id &&
-        data.guest !== (p.guest ?? "") &&
-        !confirm(
-          data.guest
-            ? L("Share all project tasks with ") + data.guest + "?"
-            : L("Remove access?"),
+      const to = +data.parent,
+        moved = to !== parent;
+      if (own && p.id) {
+        if (
+          data.guest !== (p.guest ?? "") &&
+          !confirm(
+            data.guest
+              ? L("Share all project tasks with ") + data.guest + "?"
+              : L("Remove access?"),
+          )
         )
+          throw Error("No changes made");
+      }
+      if (own)
+        await api("project", {
+          id: p.id,
+          ...data,
+          // Left alone it stays out: it may have moved on another device.
+          parent: !p.id || moved ? to : undefined,
+          // In another project the place next to the sibling means nothing.
+          ...(!moved && spot),
+        });
+      else if (moved) await api("moveProject", { id: p.id, parent: to });
+      // Show where it went.
+      for (
+        let at = to;
+        at;
+        at = state.projects.find((x) => x.id === at)?.parent
       )
-        throw Error("No changes made");
-      await api("project", { id: p.id, ...data, ...spot });
+        foldedProjects.delete(at);
+      saveFoldedProjects();
     },
-    p.id ? btn("removeProject:" + p.id, L("Delete"), "trash-2", "danger") : "",
+    p.id && own
+      ? btn("removeProject:" + p.id, L("Delete"), "trash-2", "danger")
+      : "",
   );
 }
 const opt = (n, s, v) =>
@@ -1167,6 +1303,11 @@ async function act(action, button) {
     case "fold":
       fold(id);
       break;
+    case "foldProject":
+      foldedProjects.delete(id) || foldedProjects.add(id);
+      saveFoldedProjects();
+      render();
+      break;
     case "menu":
       taskMenu(t, button.closest(".row"));
       break;
@@ -1298,7 +1439,14 @@ async function act(action, button) {
             a === "delete"
               ? "Delete task permanently?"
               : "Delete project permanently?",
-          ),
+          ) +
+            (a === "removeProject" &&
+            state.projects.some((x) => x.parent === id)
+              ? tr(
+                  " Seine Unterprojekte rücken eine Ebene nach oben.",
+                  " Its subprojects move up one level.",
+                )
+              : ""),
         )
       )
         return;
@@ -1711,7 +1859,7 @@ function suggestions(input, options) {
     list.innerHTML = found
       .map(
         (x, i) =>
-          `<div role="option" id="suggestion-${i}">${icon(x.icon)}<span>${esc(x.name)}</span>${x.shared ? icon("users") : ""}</div>`,
+          `<div role="option" id="suggestion-${i}" data-depth="${(!q && x.depth) || 0}">${icon(x.icon)}<span>${esc(x.name)}</span>${x.shared ? icon("users") : ""}</div>`,
       )
       .join("");
     lucide.createIcons();
@@ -2280,10 +2428,11 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     if (symbol === "#")
       return [
         { name: L("Inbox"), icon: "inbox" },
-        ...state.projects.map((x) => ({
-          name: x.name,
+        ...projectTree(state.projects).map(({ p, depth }) => ({
+          name: p.name,
           icon: "hash",
-          shared: x.partner,
+          shared: p.partner,
+          depth,
         })),
       ];
     if (symbol === "/")
@@ -2582,9 +2731,9 @@ function step(by) {
     bar = active.closest("aside, .bulk"),
     all = [
       ...(bar
-        ? bar.querySelectorAll("button:not(.dots)")
+        ? bar.querySelectorAll("button:not(.dots, .fold)")
         : document.querySelectorAll(
-            "article .row .body, article .event:enabled, article .browse button:not(.dots)",
+            "article .row .body, article .event:enabled, article .browse button:not(.dots, .fold)",
           )),
     ],
     at = all.indexOf(
@@ -2754,7 +2903,7 @@ function choose(title, options) {
       found
         .map(
           (x, i) =>
-            `<div role="option" id="choice-${i}">${x.icon ? icon(x.icon) : ""}<span>${esc(x.name)}</span>${x.on ? icon("check") : ""}${x.keys ? "<small>" + keysHtml(x.keys, lang) + "</small>" : ""}</div>`,
+            `<div role="option" id="choice-${i}" data-depth="${(!q && x.depth) || 0}">${x.icon ? icon(x.icon) : ""}<span>${esc(x.name)}</span>${x.on ? icon("check") : ""}${x.keys ? "<small>" + keysHtml(x.keys, lang) + "</small>" : ""}</div>`,
         )
         .join("") || `<p>${tr("Nichts gefunden", "Nothing found")}</p>`;
     lucide.createIcons();
@@ -2927,8 +3076,12 @@ function choosePerson(tasks) {
 }
 function chooseTarget(tasks) {
   choose(tr("Verschieben", "Move to"), () =>
-    [{ id: 0, name: L("Inbox") }, ...state.projects].flatMap((p) => [
+    [
+      { p: { id: 0, name: L("Inbox") }, depth: 0 },
+      ...projectTree(state.projects),
+    ].flatMap(({ p, depth }) => [
       {
+        depth,
         name: p.name,
         icon: p.id ? "hash" : "inbox",
         run: () => move(tasks, p.id, ""),
@@ -2936,6 +3089,7 @@ function chooseTarget(tasks) {
       ...state.sections
         .filter((s) => s.p === p.id)
         .map((s) => ({
+          depth,
           name: p.name + " / " + s.name,
           icon: "gallery-vertical",
           run: () => move(tasks, p.id, s.name),
@@ -3245,7 +3399,9 @@ function openLink() {
   history.replaceState(null, "", location.pathname);
   const [, kind, id] = /^(task|project)-(\d+)$/.exec(hash) || [];
   if (kind === "task") return act("task:" + id);
-  const name = Object.keys(tabs).find((v) => v.toLowerCase() === hash);
+  const name = [...Object.keys(tabs), "Projects"].find(
+    (v) => v.toLowerCase() === hash,
+  );
   if (kind ? state.projects.some((p) => p.id === +id) : name)
     return go(kind ? +id : name);
   message(L(kind ? "Project unavailable" : "Invalid request"));
@@ -3420,7 +3576,8 @@ function sortBy(key) {
 }
 function manageProject(field) {
   const p = state.projects.find((x) => x.id === view);
-  if (p.owner !== state.me.id) return message(L("Owner only"));
+  if (field === "guest" && p.owner !== state.me.id)
+    return message(L("Owner only"));
   editProject(p, field);
 }
 function editProject(p, field) {
@@ -3495,7 +3652,8 @@ const commands = {
   activity: () => go("Activity"),
   openProject: () =>
     choose(tr("Projekt öffnen", "Open project"), () =>
-      state.projects.map((p) => ({
+      projectTree(state.projects).map(({ p, depth }) => ({
+        depth,
         name: p.name,
         icon: "hash",
         run: () => go(p.id),

@@ -7,6 +7,7 @@ export function setup({ db, run, one, all, check, str }) {
  CREATE TABLE IF NOT EXISTS operations(u INTEGER,op TEXT,result TEXT,created INTEGER,PRIMARY KEY(u,op));
  CREATE TABLE IF NOT EXISTS projectFavorites(u INTEGER,p INTEGER REFERENCES projects(id) ON DELETE CASCADE,PRIMARY KEY(u,p));
  CREATE TABLE IF NOT EXISTS projectPositions(u INTEGER,p INTEGER REFERENCES projects(id) ON DELETE CASCADE,pos INTEGER,PRIMARY KEY(u,p));
+ CREATE TABLE IF NOT EXISTS projectParents(u INTEGER,p INTEGER REFERENCES projects(id) ON DELETE CASCADE,parent INTEGER REFERENCES projects(id) ON DELETE CASCADE,PRIMARY KEY(u,p));
  CREATE TABLE IF NOT EXISTS positions(u INTEGER,task INTEGER REFERENCES tasks(id) ON DELETE CASCADE,pos INTEGER,PRIMARY KEY(u,task));
  CREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY AUTOINCREMENT,task INTEGER REFERENCES tasks(id) ON DELETE CASCADE,u INTEGER,body TEXT,created INTEGER);
  CREATE TABLE IF NOT EXISTS attachments(id INTEGER PRIMARY KEY AUTOINCREMENT,task INTEGER REFERENCES tasks(id) ON DELETE CASCADE,u INTEGER,name TEXT,data BLOB,created INTEGER);
@@ -14,6 +15,14 @@ export function setup({ db, run, one, all, check, str }) {
  CREATE INDEX IF NOT EXISTS history_project ON history(p,u,id);
  CREATE INDEX IF NOT EXISTS task_comments ON comments(task);
  CREATE INDEX IF NOT EXISTS task_files ON attachments(task);
+ CREATE INDEX IF NOT EXISTS project_children ON projectParents(parent);
+ CREATE TRIGGER IF NOT EXISTS project_children_up BEFORE DELETE ON projects BEGIN
+  UPDATE projectParents SET parent=(SELECT x.parent FROM projectParents x WHERE x.p=OLD.id AND x.u=projectParents.u) WHERE parent=OLD.id;
+ END;
+ CREATE TRIGGER IF NOT EXISTS project_unshared AFTER UPDATE OF partner ON projects WHEN OLD.partner IS NOT NULL AND OLD.partner IS NOT NEW.partner BEGIN
+  UPDATE projectParents SET parent=(SELECT x.parent FROM projectParents x WHERE x.p=OLD.id AND x.u=OLD.partner) WHERE parent=OLD.id AND u=OLD.partner;
+  DELETE FROM projectParents WHERE p=OLD.id AND u=OLD.partner;
+ END;
  CREATE TRIGGER IF NOT EXISTS project_cleanup AFTER DELETE ON projects BEGIN DELETE FROM history WHERE p=OLD.id;END;
  `);
   const cursors = new Map(),

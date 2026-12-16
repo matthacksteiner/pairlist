@@ -47,6 +47,7 @@ internal val tabs = listOf(
 	Triple(View.Calendar, R.string.calendar, R.drawable.ic_calendar_range),
 	Triple(View.Filters, R.string.filters, R.drawable.ic_sliders_horizontal),
 	Triple(View.Activity, R.string.activity, R.drawable.ic_history),
+	Triple(View.Projects, R.string.projects, R.drawable.ic_hash),
 )
 // Completed tasks a project lists at first.
 private const val finishedShown = 50
@@ -115,7 +116,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	val move = if (drag.source != null) (if (animated) tween<IntOffset>(Tokens.shift, easing = Tokens.ease) else null)
 		else if (model.animate) tween<IntOffset>(Tokens.normal, easing = Tokens.ease) else null
 	Scaffold(contentWindowInsets = WindowInsets.safeDrawing, snackbarHost = { SnackbarHost(host) }, floatingActionButton = {
-		if (view != View.Search && view != View.Activity)
+		if (view != View.Search && view != View.Activity && view != View.Projects)
 			FloatingActionButton({ open(model.newTask()) }, Modifier.size(Tokens.s60), shape = RoundedCornerShape(Tokens.s18),
 				containerColor = Tokens.accent, contentColor = Tokens.onAccent) {
 				Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.add_task), Modifier.size(Tokens.s28))
@@ -148,12 +149,14 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 				if (state.notices.isNotEmpty()) Glyph(R.drawable.ic_bell, stringResource(R.string.notifications)) { notices = true }
 				if (p != null) key(p.id) { ProjectMenu(p, model, state, project, run, message) { section = "" } }
 				else if (view == View.Inbox) InboxMenu(model, state, run, message)
+				else if (view == View.Projects) Glyph(R.drawable.ic_plus, stringResource(R.string.new_project)) { project("0") }
 			}
 			Column(Modifier.padding(horizontal = Tokens.s20, vertical = Tokens.s8)) {
 				val progress = if (view == View.Today) todayProgress(state, model.today, TimeZone.currentSystemDefault()) else null
 				val locale = LocalConfiguration.current.locales[0]
 				var text = viewDate(model.today.toJavaLocalDate(), locale)
 				if (progress != null) text += " · ${progress.done} " + stringResource(R.string.done) + ", ${progress.open} " + stringResource(R.string.open)
+				else if (view == View.Projects) text = "${state.projects.size} " + if (state.projects.size == 1) tr("Projekt", "project") else tr("Projekte", "projects")
 				else if (view != View.Activity)
 					text += " · ${tasks.count { it.done == 0 }} " + stringResource(R.string.open)
 				Text(text, style = MaterialTheme.typography.bodyMedium, color = Tokens.muted)
@@ -172,6 +175,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 		}
 	}) { padding ->
 		if (view == View.Browse) Browse(model, state, Modifier.padding(padding), account, { notices = true }, project, message)
+		else if (view == View.Projects) Projects(model, state, status.offline, Modifier.padding(padding), project, message)
 		else Box(Modifier.fillMaxSize().padding(padding).clipToBounds()) { key(view) {
 			val list = rememberLazyListState()
 			// A view switch is always the user's own action, so the new list fades in.
@@ -179,7 +183,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 			LaunchedEffect(Unit) { fade.animateTo(1f, tween(Tokens.normal, easing = Tokens.ease)) }
 			SideEffect { drag.list = list }
 			DragScroll(drag, list)
-			LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.reorderable(drag, list, { id -> blocked ?: if (tasks.any { it.id == id && it.done != 0 }) unordered else null }, message, reorder), state = list,
+			LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.reorderable(drag, list, { id -> blocked ?: if (tasks.any { it.id == id && it.done != 0 }) unordered else null }, message, move = reorder), state = list,
 				contentPadding = PaddingValues(bottom = Tokens.s64 + Tokens.s36)) {
 				when (view) {
 					View.Calendar -> item { Calendar(model, state) }

@@ -81,4 +81,9 @@ class DropTest {
 		assertEquals(Drop(listOf(9), "", 2), planDrop(list, source, 3, 2))
 		assertEquals(Drop(listOf(1, 9, 4), ""), planDrop(list, source, 3, 0))
 	}
+
+	@Test fun aLowerLimitKeepsItHigher() {
+		assertEquals(0..2, depths(entries, 6, 2))
+		assertEquals(0..0, depths(entries, 1, 0))
+	}
 }

@@ -89,6 +89,10 @@ const de = {
     "Aufgabe verschieben und Sichtbarkeit ändern?",
   "Move cancelled": "Verschieben abgebrochen",
   "Delete task permanently?": "Aufgabe endgültig löschen?",
+  "Projects can only be nested four levels":
+    "Projekte lassen sich nur über vier Ebenen verschachteln",
+  "A project cannot be moved into itself":
+    "Ein Projekt kann nicht in sich selbst liegen",
   "Delete project permanently?": "Projekt endgültig löschen?",
   "Enable reminders": "Benachrichtigungen aktivieren",
   "Invite partner": "Partner einladen",

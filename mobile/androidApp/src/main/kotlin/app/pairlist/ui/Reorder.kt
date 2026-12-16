@@ -27,7 +27,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
+import app.pairlist.DEEPEST
 import app.pairlist.Drop
 import app.pairlist.ListEntry
 import app.pairlist.PairModel
@@ -75,6 +78,11 @@ internal class Drag {
 	private var homeDepth = 0
 	// The indentation the finger asked for. The neighbours may allow less, but only for as long as the line is between them.
 	private var wanted = 0
+	// How deep a project may go, which depends on the levels below it.
+	var limit: ((Long) -> Int)? = null
+	private var deepest = DEEPEST
+	// Held by its handle, which is at the edge already.
+	private var pulled = false
 
 	private var x by mutableFloatStateOf(0f)
 	var y by mutableFloatStateOf(0f)
@@ -150,10 +158,12 @@ internal class Drag {
 		return if (at in 0 until list.firstVisibleItemIndex) -height else info.viewportSize.height.toFloat()
 	}
 
-	fun begin(id: Long, at: Offset, scope: CoroutineScope, animated: Boolean): Boolean {
+	fun begin(id: Long, at: Offset, scope: CoroutineScope, animated: Boolean, pulled: Boolean): Boolean {
 		val from = rows.indexOfFirst { it.task?.id == id }
 		val item = list?.layoutInfo?.visibleItemsInfo?.firstOrNull { it.key == id }
 		if (from < 0 || item == null) return false
+		this.pulled = pulled
+		deepest = limit?.invoke(id) ?: DEEPEST
 		block = subtreeIds(rows.mapNotNull { it.task }, id)
 		entries = rows.filter { it.task == null || it.task.id !in block }
 		home = from
@@ -187,17 +197,18 @@ internal class Drag {
 		update()
 		val width = list?.layoutInfo?.viewportSize?.width ?: return
 		val steps = ((x - stepX) / unit).toInt()
+		val edge = if (pulled) unit / 4 else unit
 		when {
 			steps != 0 -> indent(steps)
 			// No room left to pull further.
-			x < unit -> indent(-1)
-			x > width - unit -> indent(1)
+			x < edge -> indent(-1)
+			x > width - edge -> indent(1)
 		}
 	}
 
 	private fun indent(steps: Int) {
 		stepX = x
-		val next = (depth + steps).coerceIn(depths(entries, index))
+		val next = (depth + steps).coerceIn(depths(entries, index, deepest))
 		wanted = next
 		if (next == depth) return
 		depth = next
@@ -214,10 +225,13 @@ internal class Drag {
 		val next = if (y < item.offset + item.size / 2f) at else at + 1
 		// Only with the finger's direction, or the list closing the gap at pick-up would already move the line.
 		if (next == index || sign((next - index).toFloat()) != direction) return
+		val range = depths(entries, next, deepest)
+		// No place here for a project with that many levels below it.
+		if (limit != null && range.first > deepest) return
 		// A list anchors on the first visible key, so a moving line would drag the viewport along. Keep the viewport still.
 		list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
 		index = next
-		depth = wanted.coerceIn(depths(entries, next))
+		depth = wanted.coerceIn(range)
 		stepX = x
 		haptic?.performHapticFeedback(HapticFeedbackType.SegmentTick)
 	}
@@ -314,9 +328,10 @@ internal fun reorderer(drag: Drag, model: PairModel, message: (String) -> Unit):
 	}
 }
 
-// Holding a task anywhere lifts it; a tap still opens it and a swipe still scrolls.
+// Holding a task anywhere lifts it; a tap still opens it and a swipe still scrolls. A [handle] at the end of the rows, this wide, lifts at once.
 @Composable
-internal fun Modifier.reorderable(drag: Drag, list: LazyListState, blocked: (Long) -> String?, message: (String) -> Unit, move: (Drop, Long) -> Boolean): Modifier {
+internal fun Modifier.reorderable(drag: Drag, list: LazyListState, blocked: (Long) -> String?, message: (String) -> Unit,
+	handle: Dp = 0.dp, move: (Drop, Long) -> Boolean): Modifier {
 	val latest by rememberUpdatedState(move)
 	val reason by rememberUpdatedState(blocked)
 	val tell by rememberUpdatedState(message)
@@ -328,13 +343,14 @@ internal fun Modifier.reorderable(drag: Drag, list: LazyListState, blocked: (Lon
 		awaitEachGesture {
 			val down = awaitFirstDown(requireUnconsumed = false)
 			if (drag.busy || drag.source != null) return@awaitEachGesture
-			val press = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+			val pulled = down.position.x > size.width - handle.toPx()
+			val press = if (pulled) down else awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
 			val at = press.position
 			val id = list.layoutInfo.visibleItemsInfo.firstOrNull { at.y >= it.offset && at.y < it.offset + it.size }?.key as? Long
 				?: return@awaitEachGesture
 			val why = reason(id)
 			if (why != null) tell(why)
-			else if (!drag.begin(id, at, scope, animationsOn(context))) return@awaitEachGesture
+			else if (!drag.begin(id, at, scope, animationsOn(context), pulled)) return@awaitEachGesture
 			else drag.haptic?.performHapticFeedback(HapticFeedbackType.LongPress)
 			var dropped = false
 			try {
@@ -403,13 +419,13 @@ internal fun Modifier.movable(task: Task, siblings: List<Long>, message: (String
 	}
 }
 
-// The lifted copy. The list keeps the task's own row, so the copy never depends on it being composed.
+// What makes a row the lifted copy.
 @Composable
-internal fun DragCard(task: Task, state: State, model: PairModel, message: (String) -> Unit, drag: Drag) {
+internal fun Modifier.lifted(drag: Drag): Modifier {
 	// Lighter than the list in dark, where a shadow alone does not show.
 	val raised = if (LocalDark.current) Tokens.ink.copy(alpha = .08f).compositeOver(Tokens.surface) else Tokens.bg
 	val raise = with(LocalDensity.current) { Tokens.s8.toPx() }
-	TaskRow(Modifier
+	return this
 		// Nothing under the card may react while it is held.
 		.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } } }
 		.clearAndSetSemantics {}
@@ -419,5 +435,11 @@ internal fun DragCard(task: Task, state: State, model: PairModel, message: (Stri
 			shadowElevation = raise * drag.lift
 			shape = RoundedCornerShape(Tokens.s8)
 			clip = true
-		}.drawBehind { drawRect(raised, alpha = drag.lift) }, task, 0, state, model, {}, message, divider = false)
+		}.drawBehind { drawRect(raised, alpha = drag.lift) }
+}
+
+// The lifted copy. The list keeps the task's own row, so the copy never depends on it being composed.
+@Composable
+internal fun DragCard(task: Task, state: State, model: PairModel, message: (String) -> Unit, drag: Drag) {
+	TaskRow(Modifier.lifted(drag), task, 0, state, model, {}, message, divider = false)
 }

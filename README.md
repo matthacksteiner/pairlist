@@ -8,6 +8,7 @@ Self-hosted tasks for two. Node 24, SQLite, plain browser JavaScript and a nativ
 - **Instant Android push** via a foreground "Live" service, native alarms and two home-screen widgets (a task list and an add button).
 - **Comments and file attachments** on shared tasks (up to 5 MiB, stored in SQLite).
 - **Calendar view**, **filters**, **favourite projects**, **dark mode**, **drag-to-reorder**, and an **activity report**, grouped by day with filters for project, person, kind and date.
+- **Subprojects** over four levels, as in Todoist: fold them, search and manage them on the **Projects** page, and drag them into another place or another project.
 - A **project menu** behind the three dots next to each project (or a right click in the browser): add a project above or below, edit, favourite, share, copy the link, show its completed tasks or its activity, delete. The same dots at the top of an open project also add sections.
 - **Reminders at places**: when you arrive somewhere or leave. Set and delivered by the Android app; the browser can reuse places you already have.
 - **Paste images** from the clipboard into new and existing tasks.
@@ -41,6 +42,8 @@ docker compose exec -T app node server.js invite
 3. Use the one-time invitation code privately within 24 hours. Open your HTTPS site, select **Have an invitation? Create account**, then choose your username and a unique password of at least 10 characters. Save your credentials in a password manager. There is no email reset.
 4. Select your username in the sidebar (on phones under **Browse**) and choose **Invite partner**. Send them the site address and the new code privately. Only the first account can generate codes in the UI. The server command can issue another if needed.
 5. Create a project using **New** beside Projects. Open the project, choose **Share**, and enter their exact username. Either person can add, edit, complete, move and delete tasks. **Manage** lets the owner revoke access by clearing the username. An inbox is private. A shared project has one partner at a time. Moving a task into your inbox removes it from the shared list.
+
+To create a subproject, pick a **Parent project** in the project dialog. In the browser, drag a project in the sidebar or on the **Projects** page (click the heading above the list); in the Android app, open **Browse → Manage projects** and drag the handle. Moving sideways changes the level. Each person arranges the projects for themselves, so a shared project can sit in a different place for your partner. Deleting a project moves its subprojects up one level.
 
 ## Android and reminders
 

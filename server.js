@@ -424,18 +424,65 @@ async function api(b, key, res, ip) {
     ].includes(a)
   )
     return service.handle(me, b);
-  const projects = () =>
-    all(
-      "SELECT p.*,a.name creator,b.name guest,EXISTS(SELECT 1 FROM projectFavorites f WHERE f.p=p.id AND f.u=?) favorite FROM projects p JOIN users a ON owner=a.id LEFT JOIN users b ON partner=b.id LEFT JOIN projectPositions o ON o.p=p.id AND o.u=? WHERE owner=? OR partner=? ORDER BY o.pos IS NULL,o.pos,p.id",
+  // In the order of the sidebar, every project right before its subprojects.
+  // Both the order and the parent are personal.
+  const projects = () => {
+    const rows = all(
+      "SELECT p.*,a.name creator,b.name guest,EXISTS(SELECT 1 FROM projectFavorites f WHERE f.p=p.id AND f.u=?) favorite,COALESCE(h.parent,0) parent FROM projects p JOIN users a ON owner=a.id LEFT JOIN users b ON partner=b.id LEFT JOIN projectPositions o ON o.p=p.id AND o.u=? LEFT JOIN projectParents h ON h.p=p.id AND h.u=? WHERE owner=? OR partner=? ORDER BY o.pos IS NULL,o.pos,p.id",
+      u,
       u,
       u,
       u,
       u,
     );
+    const below = (parent) =>
+      rows
+        .filter((x) => x.parent === parent)
+        .flatMap((x) => [x, ...below(x.id)]);
+    return below(0);
+  };
   const project = (id) => {
     const p = projects().find((x) => x.id === id);
     check(p, "Project unavailable", 403);
     return p;
+  };
+  // Puts a project below `parent`, 0 is the top level: before the project
+  // `above`, after the project `below`, or at the end.
+  const arrange = (id, parent, { above, below } = {}) => {
+    const list = projects(),
+      byId = new Map(list.map((x) => [x.id, x])),
+      next = above ?? below;
+    check(Number.isInteger(parent) && parent >= 0);
+    if (parent) project(parent);
+    if (next !== undefined)
+      check(project(next).parent === parent && next !== id);
+    let depth = 0;
+    for (let up = byId.get(parent); up; up = byId.get(up.parent), depth++)
+      check(up.id !== id, "A project cannot be moved into itself");
+    const height = (x) =>
+      Math.max(
+        0,
+        ...list.filter((y) => y.parent === x).map((y) => 1 + height(y.id)),
+      );
+    check(depth + height(id) < 4, "Projects can only be nested four levels");
+    if (parent)
+      run("INSERT OR REPLACE INTO projectParents VALUES(?,?,?)", u, id, parent);
+    else run("DELETE FROM projectParents WHERE u=? AND p=?", u, id);
+    const ids = list.map((x) => x.id).filter((x) => x !== id),
+      at =
+        next === undefined ? ids.length : ids.indexOf(next) + (above ? 0 : 1),
+      save = (ids) =>
+        ids.forEach((id, pos) =>
+          run(
+            "INSERT OR REPLACE INTO projectPositions VALUES(?,?,?)",
+            u,
+            id,
+            pos,
+          ),
+        );
+    save(ids.toSpliced(at, 0, id));
+    // Once more with the subprojects right behind their project.
+    save(projects().map((x) => x.id));
   };
   const notices = () =>
     all(
@@ -566,61 +613,62 @@ async function api(b, key, res, ip) {
       run("DELETE FROM sections WHERE p=? AND name=?", b.p, name);
     } else run("INSERT OR IGNORE INTO sections VALUES(?,?)", b.p, name);
   } else if (a === "project") {
-    if (!b.id) {
-      const ids = projects().map((x) => x.id),
-        next = b.above ?? b.below;
-      if (next !== undefined) project(next);
-      db.exec("BEGIN IMMEDIATE");
-      try {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      if (!b.id) {
         const { lastInsertRowid } = run(
           "INSERT INTO projects(name,owner) VALUES(?,?)",
           str(b.name),
           u,
         );
-        // The order is personal. Projects without a position come last.
-        if (next !== undefined) {
-          const at = ids.indexOf(next) + (b.above ? 0 : 1);
-          ids
-            .toSpliced(at, 0, lastInsertRowid)
-            .forEach((id, pos) =>
-              run(
-                "INSERT OR REPLACE INTO projectPositions VALUES(?,?,?)",
-                u,
-                id,
-                pos,
-              ),
-            );
-        }
-        db.exec("COMMIT");
-      } catch (e) {
-        db.exec("ROLLBACK");
-        throw e;
+        const next = b.above ?? b.below;
+        // Without a place it comes last, also after projects added later.
+        if (next !== undefined || b.parent)
+          arrange(lastInsertRowid, b.parent ?? project(next).parent, b);
+        service.notify(u);
+      } else {
+        const p = project(b.id);
+        check(p.owner === u, "Owner only", 403);
+        const guest = b.guest
+          ? one("SELECT id FROM users WHERE name=?", str(b.guest))
+          : null;
+        check(
+          !b.guest || (guest && guest.id !== u),
+          "Enter your partner’s registered username",
+        );
+        service.notify(p.owner, p.partner, guest?.id);
+        run(
+          "UPDATE projects SET name=?,partner=? WHERE id=?",
+          str(b.name),
+          guest?.id ?? null,
+          p.id,
+        );
+        run(
+          "UPDATE tasks SET assigned=0,v=v+1 WHERE p=? AND assigned NOT IN(0,?,?)",
+          p.id,
+          u,
+          guest?.id || 0,
+        );
+        if (b.parent !== undefined && b.parent !== p.parent)
+          arrange(p.id, b.parent);
       }
-      service.notify(u);
-    } else {
-      const p = project(b.id);
-      check(p.owner === u, "Owner only", 403);
-      const guest = b.guest
-        ? one("SELECT id FROM users WHERE name=?", str(b.guest))
-        : null;
-      check(
-        !b.guest || (guest && guest.id !== u),
-        "Enter your partner’s registered username",
-      );
-      service.notify(p.owner, p.partner, guest?.id);
-      run(
-        "UPDATE projects SET name=?,partner=? WHERE id=?",
-        str(b.name),
-        guest?.id ?? null,
-        p.id,
-      );
-      run(
-        "UPDATE tasks SET assigned=0,v=v+1 WHERE p=? AND assigned NOT IN(0,?,?)",
-        p.id,
-        u,
-        guest?.id || 0,
-      );
+      db.exec("COMMIT");
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
     }
+  } else if (a === "moveProject") {
+    // Personal as well, so a shared project can be moved by both.
+    const { id } = project(b.id);
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      arrange(id, b.parent, b);
+      db.exec("COMMIT");
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
+    service.notify(u);
   } else if (a === "activity") {
     return service.report(u, b);
   } else if (a === "projectActivity") {

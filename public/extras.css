@@ -49,11 +49,20 @@
   box-shadow: 0 0.3125rem 0.5rem #00000029;
   pointer-events: none;
 }
-[data-theme="dark"] .row.drag-card {
+.project.drag-card {
+  position: fixed;
+  z-index: 10;
+  margin: 0;
+  border-radius: 0.5rem;
+  background: var(--bg);
+  box-shadow: 0 0.3125rem 0.5rem #00000029;
+  pointer-events: none;
+}
+[data-theme="dark"] .drag-card {
   background: color-mix(in srgb, var(--ink) 8%, var(--surface));
   box-shadow: 0 0.3125rem 0.5rem #00000080;
 }
-.drag-card .dots {
+.drag-card :is(.dots, .fold) {
   visibility: hidden;
 }
 .drag-card.settling {

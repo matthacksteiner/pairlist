@@ -362,14 +362,44 @@ const buzz = (ms) => navigator.vibrate?.(ms);
 // { task, section, depth, hidden }: tasks, and section headers with no task.
 // `hidden` marks the subtasks of a folded task, they have no row on screen.
 const DEEPEST = 4;
+// Projects move the same way, between fewer levels.
+const PROJECT_DEEPEST = 3;
+
+// The projects in the order of the sidebar, each one right before the projects
+// below it, with their depth. `hidden` ones are inside a folded project.
+export function projectTree(projects, folded = new Set()) {
+  const below = (parent, depth, hidden) =>
+    projects
+      .filter((p) => (p.parent || 0) === parent)
+      .flatMap((p) => [
+        { p, depth, hidden },
+        ...below(p.id, depth + 1, hidden || folded.has(p.id)),
+      ]);
+  return below(0, 0, false);
+}
+const levels = (tree) =>
+  Math.max(...tree.map((x) => x.depth)) - tree[0].depth + 1;
+// Which projects can take in the project `id`: not itself, none of those below
+// it, and none so deep that the last level would be exceeded.
+export function parentChoices(projects, id) {
+  const all = projectTree(projects),
+    at = all.findIndex((x) => x.p.id === id);
+  let end = at + 1;
+  while (at >= 0 && all[end]?.depth > all[at].depth) end++;
+  const own = at < 0 ? [] : all.slice(at, end),
+    height = own.length ? levels(own) : 1;
+  return all.filter(
+    (x) => !own.includes(x) && x.depth + height <= PROJECT_DEEPEST,
+  );
+}
 
 // Between which depths a task can land at `index`. It can go one level below
 // the task above, and must not cut the task below off from its parent.
-export function depths(entries, index) {
+export function depths(entries, index, deepest = DEEPEST) {
   const above = entries[index - 1];
   if (!above?.task) return [0, 0];
   const least = entries[index]?.task ? entries[index].depth : 0;
-  return [least, Math.max(least, Math.min(above.depth + 1, DEEPEST))];
+  return [least, Math.max(least, Math.min(above.depth + 1, deepest))];
 }
 
 // Where a task lands at `index` and `depth`: its section, its parent and the
@@ -403,11 +433,14 @@ let dragActive = null;
 // True while a row is held, so polling can leave the list alone.
 export const isDragging = () => dragActive !== null;
 
-export function installDrag(container, entries, save) {
+// `projects` says that the container lists projects instead of tasks.
+export function installDrag(container, entries, save, projects = false) {
   dragCleanup.get(container)?.();
   dragCleanup.set(container, () => clear());
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   let drag, frame;
+  // The sidebar scrolls by itself, everything else with the page.
+  const sidebar = container.closest("aside");
 
   const middle = (el) => {
     const { top, height } = el.getBoundingClientRect();
@@ -436,16 +469,18 @@ export function installDrag(container, entries, save) {
     card.classList.add("drag-card");
     card.inert = true;
     delete card.dataset.task;
+    delete card.dataset.project;
     delete card.dataset.depth;
     card.style.viewTransitionName = "none";
     card.style.left = box.left + "px";
     card.style.top = box.top + "px";
     card.style.width = box.width + "px";
-    document.body.append(card);
+    (projects ? container : document.body).append(card);
 
     const slot = document.createElement("div");
     slot.className = "drag-slot";
     slot.style.height = box.height + "px";
+    slot.dataset.depth = source.depth;
     row.before(slot);
     for (const { el } of tree) el?.classList.add("drag-away");
 
@@ -454,7 +489,10 @@ export function installDrag(container, entries, save) {
       .slice(0, at)
       .filter((x) => x.el && !x.task?.done).length;
     Object.assign(drag, { source, rest, shown, spot, box, card, slot, tree });
+    // A project cannot push the ones below it past the last level.
+    if (projects) drag.deepest = PROJECT_DEEPEST + 1 - levels(tree);
     drag.from = spot;
+    drag.depth = source.depth;
     dragActive = drag;
     document.documentElement.classList.add("moving");
     container.setPointerCapture?.(pointerId);
@@ -479,7 +517,9 @@ export function installDrag(container, entries, save) {
     const indent =
       1.75 * parseFloat(getComputedStyle(document.documentElement).fontSize);
     const wanted = source.depth + Math.round((x - startX) / indent);
-    const [least, most] = depths(shown, spot);
+    const [least, most] = depths(shown, spot, drag.deepest);
+    // No place here for a project with that many levels below it.
+    if (least > drag.deepest) return;
     const depth = Math.min(most, Math.max(least, wanted));
     if (spot === drag.spot && depth === drag.depth) return;
     if (spot !== drag.spot) {
@@ -489,26 +529,29 @@ export function installDrag(container, entries, save) {
     }
     slot.dataset.depth = depth;
     // A tick each time the slot moves, like a detent under the finger.
-    if (drag.depth !== undefined) buzz(8);
+    buzz(8);
     Object.assign(drag, { spot, depth });
   }
 
   function autoscroll() {
     if (!drag.slot.isConnected) return clear();
     const bar = document.querySelector(".tabbar");
-    const bottom = bar?.offsetHeight
-      ? bar.getBoundingClientRect().top
+    // The account covers the end of the sidebar.
+    const end = sidebar?.querySelector(".account") || bar;
+    const bottom = end?.offsetHeight
+      ? end.getBoundingClientRect().top
       : document.documentElement.clientHeight;
     const edge = Math.min(64, bottom / 4);
     const distance = Math.min(drag.y, bottom - drag.y);
     if (distance < edge) {
       const speed = Math.min(20, Math.ceil((edge - distance) / 3));
-      const before = window.scrollY;
-      window.scrollBy({
+      const scroller = sidebar || document.scrollingElement;
+      const before = scroller.scrollTop;
+      scroller.scrollBy({
         top: drag.y < bottom / 2 ? -speed : speed,
         behavior: "instant",
       });
-      if (window.scrollY !== before) retarget();
+      if (scroller.scrollTop !== before) retarget();
     }
     frame = requestAnimationFrame(autoscroll);
   }
@@ -596,8 +639,8 @@ export function installDrag(container, entries, save) {
 
   container.onpointerdown = (e) => {
     if (drag || e.button !== 0 || !e.isPrimary) return;
-    const row = e.target.closest(".row");
-    const id = +row?.dataset.task;
+    const row = e.target.closest(projects ? "[data-project]" : ".row");
+    const id = +(projects ? row?.dataset.project : row?.dataset.task);
     const at = entries.findIndex((x) => x.task?.id === id);
     if (at < 0 || entries[at].task.done) return;
     const listeners = new AbortController();

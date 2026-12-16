@@ -296,4 +296,6 @@
 	<string name="place_arrive">Arriving: %1$s</string>
 	<string name="place_leave">Leaving: %1$s</string>
 	<string name="error_invalid_place">Invalid place</string>
+	<string name="error_project_levels">Projects can only be nested four levels</string>
+	<string name="error_project_into_itself">A project cannot be moved into itself</string>
 </resources>

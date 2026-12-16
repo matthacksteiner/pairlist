@@ -32,17 +32,26 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 	var error by rememberSaveable { mutableStateOf("") }
 	val snapshot by Repo.state.collectAsState()
 	val owner = project == null || project.owner == snapshot?.me?.id
+	val projects = snapshot?.projects.orEmpty()
+	// Next to a subproject means below the same project.
+	val above = rememberSaveable { project?.parent ?: projects.find { it.id == spot?.second }?.parent ?: 0 }
+	var parent by rememberSaveable { mutableLongStateOf(above) }
 	fun save(delete: Boolean = false) {
-		if (busy || !owner) return
+		if (busy) return
 		busy = true
 		scope.launch {
 			try {
 				val ids = Repo.state.value?.projects.orEmpty().map { it.id }
-				Repo.online(if (delete) "deleteProject" else "project", buildJsonObject {
+				if (delete || owner || parent != above) Repo.online(if (delete) "deleteProject" else if (owner) "project" else "moveProject", buildJsonObject {
 					project?.let { put("id", it.id) }
-					if (project == null) spot?.let { (key, id) -> put(key, id) }
-					if (!delete) { put("name", name.trim()); put("guest", guest.trim()) }
+					// In another project the place next to the sibling means nothing.
+					if (project == null && parent == above) spot?.let { (key, id) -> put(key, id) }
+					// Left alone it stays out: it may have moved on another device.
+					if (!delete && (project == null || parent != above)) put("parent", parent)
+					if (!delete && owner) { put("name", name.trim()); put("guest", guest.trim()) }
 				})
+				// Show where it went.
+				if (!delete) generateSequence(parent) { at -> projects.find { it.id == at }?.parent }.takeWhile { it != 0L }.forEach { Repo.setFolded(it, false) }
 				val fresh = Repo.refresh()
 				if (project == null) fresh?.projects?.find { it.id !in ids && it.name == name.trim() }?.let { select(it.id) }
 				close()
@@ -56,6 +65,8 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 			Text(stringResource(if (project == null) R.string.new_project else R.string.project_settings), style = MaterialTheme.typography.titleLarge)
 			OutlinedTextField(name, { name = it.take(100) }, singleLine = true, readOnly = !owner,
 				label = { Text(stringResource(R.string.project_name)) })
+			EditChoice(tr("Hauptprojekt", "Parent project"), parent, listOf(0L to tr("Kein Hauptprojekt", "No parent")) +
+				parentChoices(projects, project?.id ?: 0).map { it.project.id to "\u2003".repeat(it.depth) + it.project.name }) { parent = it }
 			if (!project?.importNotes.isNullOrBlank()) {
 				TextButton({ notes = !notes }) { Text(stringResource(R.string.todoist_project_comments)) }
 				if (notes) Text(project?.importNotes.orEmpty())
@@ -67,8 +78,8 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 				TextButton({ confirm = "delete" }, enabled = !busy) { Text(stringResource(R.string.text_delete), color = Tokens.danger) }
 			}
 			if (error.isNotEmpty()) Text(error, color = Tokens.danger)
-			if (owner) AccentButton(stringResource(R.string.save), !busy && name.isNotBlank()) {
-				if (project != null && guest.trim() != project.guest.orEmpty()) confirm = "share" else save()
+			AccentButton(stringResource(R.string.save), !busy && name.isNotBlank()) {
+				if (owner && project != null && guest.trim() != project.guest.orEmpty()) confirm = "share" else save()
 			}
 			TextButton(close) { Text(stringResource(R.string.close)) }
 		}
@@ -76,7 +87,7 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 	if (confirm.isNotEmpty()) {
 		val delete = confirm == "delete"
 		ConfirmEdit(when {
-			delete -> stringResource(R.string.delete_project_permanently)
+			delete -> deleteQuestion(project, snapshot)
 			guest.isBlank() -> stringResource(R.string.remove_access)
 			else -> stringResource(R.string.share_all_project_tasks_with).trim() + " " + guest.trim() + "?"
 		}, stringResource(if (delete) R.string.text_delete else R.string.save), { confirm = "" }) {

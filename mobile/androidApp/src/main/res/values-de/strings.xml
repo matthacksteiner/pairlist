@@ -296,4 +296,6 @@
 	<string name="place_arrive">Bei Ankunft: %1$s</string>
 	<string name="place_leave">Beim Verlassen: %1$s</string>
 	<string name="error_invalid_place">Ungültiger Ort</string>
+	<string name="error_project_levels">Projekte lassen sich nur über vier Ebenen verschachteln</string>
+	<string name="error_project_into_itself">Ein Projekt kann nicht in sich selbst liegen</string>
 </resources>

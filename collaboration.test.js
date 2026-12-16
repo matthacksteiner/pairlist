@@ -205,6 +205,78 @@ test("collaboration API with two accounts", async (t) => {
     assert.notEqual((await owner("wait")).cursor, before);
   });
 
+  await t.test("projects nest, separately for each person", async () => {
+    const list = async (account) => (await account("state")).projects;
+    const id = async (account, name) =>
+      (await list(account)).find((x) => x.name === name)?.id;
+    // The list as indented names, "A" above "-B" above "--C".
+    const tree = async (account) => {
+      const all = await list(account);
+      const depth = ({ parent }) =>
+        parent ? 1 + depth(all.find((x) => x.id === parent)) : 0;
+      return all.map((x) => "-".repeat(depth(x)) + x.name);
+    };
+    await owner("project", { name: "A" });
+    const a = await id(owner, "A");
+    await owner("project", { name: "B", parent: a });
+    const b = await id(owner, "B");
+    // Next to a subproject means below the same project.
+    await owner("project", { name: "C", below: b });
+    const c = await id(owner, "C");
+    await owner("project", { name: "D" });
+    const d = await id(owner, "D");
+    assert.deepEqual(await tree(owner), [name, "A", "-B", "-C", "D"]);
+
+    // Moving takes the subprojects along and places among the new siblings.
+    const { cursor } = await owner("wait");
+    await owner("moveProject", { id: projectId, parent: a, above: c });
+    assert.notEqual((await owner("wait")).cursor, cursor);
+    assert.deepEqual(await tree(owner), ["A", "-B", "-" + name, "-C", "D"]);
+    assert.deepEqual(await tree(partner), [name]);
+    await owner("moveProject", { id: a, parent: d });
+    await owner("moveProject", { id: c, parent: b });
+    const deep = ["D", "-A", "--B", "---C", "--" + name];
+    assert.deepEqual(await tree(owner), deep);
+
+    // Not into itself, not too deep, not next to one from elsewhere.
+    await owner("moveProject", { id: a, parent: a }, 400);
+    await owner("moveProject", { id: a, parent: c }, 400);
+    await owner("moveProject", { id: projectId, parent: c }, 400);
+    await owner("moveProject", { id: d, parent: projectId }, 400);
+    await owner("moveProject", { id: b, parent: 0, above: c }, 400);
+    await owner("moveProject", { id: b }, 400);
+    await partner("moveProject", { id: projectId, parent: a }, 403);
+    await owner("project", { name: "Lost", parent: 9999 }, 403);
+    assert.deepEqual(await tree(owner), deep);
+
+    // Editing can change the parent, and leaves it alone when not asked to.
+    await owner("project", { id: b, name: "B2" });
+    assert.deepEqual((await tree(owner))[2], "--B2");
+    await owner("project", { id: b, name: "B", parent: 0 });
+    const last = ["D", "-A", "--" + name, "B", "-C"];
+    assert.deepEqual(await tree(owner), last);
+
+    // Deleting a project moves the ones below it up in its place.
+    await owner("deleteProject", { id: a });
+    assert.deepEqual(await tree(owner), ["D", "-" + name, "B", "-C"]);
+    await owner("deleteProject", { id: d });
+    assert.deepEqual(await tree(owner), [name, "B", "-C"]);
+
+    // The partner keeps the projects below one that is no longer shared.
+    await partner("project", { name: "Own", parent: projectId });
+    assert.deepEqual(await tree(partner), [name, "-Own"]);
+    await owner("project", { id: b, name: "B", guest: "partner" });
+    await partner("moveProject", { id: projectId, parent: b });
+    assert.deepEqual(await tree(partner), ["B", "-" + name, "--Own"]);
+    await owner("project", { id: b, name: "B", guest: "" });
+    assert.deepEqual(await tree(partner), [name, "-Own"]);
+
+    await partner("deleteProject", { id: await id(partner, "Own") });
+    for (const x of await list(owner))
+      if (x.id !== projectId) await owner("deleteProject", { id: x.id });
+    assert.deepEqual(await tree(owner), [name]);
+  });
+
   await t.test("project activity covers one visible project", async () => {
     const history = await partner("projectActivity", { id: projectId });
     assert.ok(history.length);
