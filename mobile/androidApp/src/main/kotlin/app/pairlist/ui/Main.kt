@@ -37,7 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toJavaLocalDate
 
-// Every view with its title and icon. Today, Inbox, Search and Browse are the bottom bar; Browse lists the rest.
+// Every view with its title and icon. The views outside the bottom bar are listed in Browse.
 internal val tabs = listOf(
 	Triple(View.Search, R.string.search, R.drawable.ic_search),
 	Triple(View.Inbox, R.string.inbox, R.drawable.ic_inbox),
@@ -49,7 +49,7 @@ internal val tabs = listOf(
 	Triple(View.Completed, R.string.completed, R.drawable.ic_circle_check),
 	Triple(View.Activity, R.string.activity, R.drawable.ic_history),
 )
-private val bar = listOf(View.Today, View.Inbox, View.Search, View.Browse)
+private val bar = listOf(View.Inbox, View.Today, View.Upcoming, View.Browse)
 
 @Composable
 internal fun Glyph(id: Int, label: String?, click: () -> Unit) {
@@ -64,7 +64,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	val p = state.projects.find { it.id == (view as? View.ProjectView)?.id }
 	val title = p?.name ?: stringResource(tabs.find { it.first == view }?.second ?: R.string.inbox)
 	// Views opened from Browse go back to it; the three tabs keep the system's back.
-	val tab = view == View.Today || view == View.Inbox || view == View.Search
+	val tab = view != View.Browse && view in bar
 	BackHandler(!tab && view != View.Browse) { model.view = View.Browse }
 	val manual = p != null || view == View.Inbox
 	val run = actionRunner(message)
