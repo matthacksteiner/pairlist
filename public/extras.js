@@ -524,6 +524,44 @@ export function installDrag(container, entries, save) {
   container.ontouchmove = (e) => drag?.card && e.preventDefault();
   container.ondragstart = (e) => drag && e.preventDefault();
 }
+// The images of a paste. Text in the clipboard goes first: office programs add
+// a picture of what was copied.
+export function pastedImages(e) {
+  if (e.clipboardData.types.includes("text/plain")) return [];
+  const images = [...e.clipboardData.files].filter((file) =>
+    file.type.startsWith("image/"),
+  );
+  if (images.length) e.preventDefault();
+  return images.map((file, i) => {
+    // Browsers call every copied picture image.png.
+    if (!/^image\.\w+$/.test(file.name)) return file;
+    const now = new Date(),
+      time = [now.getHours(), now.getMinutes(), now.getSeconds()]
+        .map((n) => String(n).padStart(2, "0"))
+        .join("-");
+    return new File(
+      [file],
+      `${tr("Bild", "Image")} ${day(now)} ${time}${i ? " " + (i + 1) : ""}.${file.name.slice(6)}`,
+      { type: file.type },
+    );
+  });
+}
+export function checkSize(file) {
+  if (!file.size || file.size > 5242880)
+    throw Error(
+      tr("Datei leer oder größer als 5 MiB", "Empty file or larger than 5 MiB"),
+    );
+}
+export async function attach(api, id, file) {
+  checkSize(file);
+  const reader = new FileReader();
+  const data = await new Promise((resolve, reject) => {
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+  await api("upload", { id, data, name: file.name });
+}
 export async function discussion(t, user, api, refresh, native) {
   const area = document.querySelector("#discussion");
   let initial;
@@ -631,28 +669,23 @@ export async function discussion(t, user, api, refresh, native) {
       button.disabled = false;
     }
   };
-  picker.onchange = async () => {
-    const file = picker.files[0];
-    picker.value = "";
-    if (!file) return;
-    if (!file.size || file.size > 5242880)
-      throw Error(
-        tr(
-          "Datei leer oder größer als 5 MiB",
-          "Empty file or larger than 5 MiB",
-        ),
-      );
+  async function send(files) {
+    if (!files.length || upload.hasAttribute("aria-disabled")) return;
     upload.setAttribute("aria-disabled", "true");
     try {
-      const reader = new FileReader();
-      const data = await new Promise((resolve, reject) => {
-        reader.onload = () => resolve(reader.result.split(",")[1]);
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-      });
-      await update("upload", { data, name: file.name });
+      for (const file of files) {
+        await attach(api, t.id, file);
+        await reload();
+      }
     } finally {
       upload.removeAttribute("aria-disabled");
     }
+  }
+  picker.onchange = () => {
+    const files = [...picker.files];
+    picker.value = "";
+    return send(files);
   };
+  // Anywhere in the task, not only in the comment.
+  area.closest("form").onpaste = (e) => send(pastedImages(e));
 }

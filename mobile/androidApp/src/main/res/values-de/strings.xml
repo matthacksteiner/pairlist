@@ -305,4 +305,5 @@
 	<string name="favorite_add">Zu Favoriten hinzufügen</string>
 	<string name="favorite_remove">Aus Favoriten entfernen</string>
 	<string name="project_activity">Verlauf anzeigen</string>
+	<string name="image">Bild</string>
 </resources>

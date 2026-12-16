@@ -3,15 +3,22 @@ package app.pairlist.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import android.net.Uri
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.content.MediaType
+import androidx.compose.foundation.content.ReceiveContentListener
+import androidx.compose.foundation.content.consume
+import androidx.compose.foundation.content.contentReceiver
+import androidx.compose.foundation.content.hasMediaType
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -21,6 +28,7 @@ import androidx.compose.ui.res.painterResource
 import app.pairlist.R
 import app.pairlist.Repo
 import app.pairlist.readDocument
+import app.pairlist.readImage
 import app.pairlist.safeDocumentName
 import app.pairlist.saveDocument
 import app.pairlist.shared.Details
@@ -32,6 +40,19 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 
+// Takes the images the keyboard or the paste menu hands over. Text goes into the field as usual.
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun Modifier.pastesImages(paste: (Uri) -> Unit): Modifier {
+	val current by rememberUpdatedState(paste)
+	return contentReceiver(remember {
+		ReceiveContentListener { content ->
+			if (!content.hasMediaType(MediaType.Image)) content
+			else content.consume { item -> item.uri?.let(current) != null }
+		}
+	})
+}
+
 // Comments and files below [above], with the field for a new comment fixed at the bottom like Todoist's.
 @Composable
 internal fun Discussion(modifier: Modifier, task: Task, user: Long, message: (String) -> Unit, above: @Composable () -> Unit) {
@@ -41,7 +62,7 @@ internal fun Discussion(modifier: Modifier, task: Task, user: Long, message: (St
 	var details by remember { mutableStateOf<Details?>(null) }
 	var offline by remember { mutableStateOf(false) }
 	var busy by remember { mutableStateOf(false) }
-	var draft by rememberSaveable { mutableStateOf("") }
+	val draft = rememberTextFieldState()
 	var removal by remember { mutableStateOf<Pair<String, Long>?>(null) }
 	var pending by remember { mutableStateOf<String?>(null) }
 	val unavailable = tr("Datei nicht verfügbar oder größer als 5 MiB", "File unavailable or over 5 MiB")
@@ -88,6 +109,11 @@ internal fun Discussion(modifier: Modifier, task: Task, user: Long, message: (St
 			request("upload") { put("data", file.data); put("name", file.name) }
 			reload()
 		}
+	}
+	fun paste(image: Uri) = runAction {
+		val file = unavailableIfInvalid { readImage(context, image) }
+		request("upload") { put("data", file.data); put("name", file.name) }
+		reload()
 	}
 	val create = rememberLauncherForActivityResult(CreateDocument("application/octet-stream")) { uri ->
 		val encoded = pending
@@ -157,21 +183,22 @@ internal fun Discussion(modifier: Modifier, task: Task, user: Long, message: (St
 		if (entries != null) Row(Modifier.padding(Tokens.s8).fillMaxWidth().clip(RoundedCornerShape(Tokens.s28))
 			.background(Tokens.ink.copy(alpha = .1f)).heightIn(min = Tokens.s56).padding(start = Tokens.s20, end = Tokens.s4),
 			verticalAlignment = Alignment.CenterVertically) {
-			BasicTextField(draft, { draft = it.take(4000) }, Modifier.weight(1f).padding(vertical = Tokens.s12), maxLines = 5,
-				textStyle = MaterialTheme.typography.bodyLarge.copy(color = Tokens.ink), cursorBrush = SolidColor(Tokens.ink)) { field ->
-				Box {
-					if (draft.isEmpty()) Text(tr("Kommentar schreiben", "Write a comment"), color = Tokens.muted)
-					field()
-				}
-			}
+			BasicTextField(draft, Modifier.weight(1f).pastesImages(::paste).padding(vertical = Tokens.s12), inputTransformation = InputTransformation.maxLength(4000),
+				lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
+				textStyle = MaterialTheme.typography.bodyLarge.copy(color = Tokens.ink), cursorBrush = SolidColor(Tokens.ink), decorator = { field ->
+					Box {
+						if (draft.text.isEmpty()) Text(tr("Kommentar schreiben", "Write a comment"), color = Tokens.muted)
+						field()
+					}
+				})
 			IconButton({ runAction { open.launch(arrayOf("*/*")) } }, enabled = !busy) {
 				Icon(painterResource(R.drawable.ic_paperclip), tr("Datei anhängen", "Attach file") + " · 5 MiB", Modifier.size(Tokens.s22))
 			}
-			if (draft.isNotBlank()) IconButton({
-				val body = draft
+			if (draft.text.isNotBlank()) IconButton({
+				val body = draft.text.toString()
 				runAction {
 					request("comment") { put("body", body.trim()) }
-					if (body == draft) draft = ""
+					if (draft.text.contentEquals(body)) draft.clearText()
 					reload()
 				}
 			}, enabled = !busy) {

@@ -134,6 +134,34 @@ dialog:has(.compose) {
   color: var(--muted);
 }
 
+/* Pasted images waiting for the new task */
+.held {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+}
+.held[hidden] {
+  display: none;
+}
+.held button {
+  gap: 0.375rem;
+  max-width: 100%;
+  padding: 0.375rem 0.625rem;
+  background: var(--surface);
+  font-size: 0.8125rem;
+}
+.held svg {
+  flex: none;
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+.held span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Chip row */
 .chips {
   display: flex;

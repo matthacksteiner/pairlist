@@ -11,12 +11,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -46,6 +48,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import app.pairlist.PairModel
+import app.pairlist.Repo
+import app.pairlist.clipboardHasImage
+import app.pairlist.clipboardImage
+import app.pairlist.readImage
 import app.pairlist.shared.*
 import app.pairlist.shared.State
 import java.time.ZoneId
@@ -134,6 +140,23 @@ private fun Suggestions(options: List<Option>, modifier: Modifier, pick: (String
 	}
 }
 
+// The images that go with a new task. A copied one is offered here, because only the description can take it from the keyboard.
+@Composable
+private fun PastedImages(model: PairModel, busy: Boolean, paste: () -> Unit) {
+	val context = LocalContext.current
+	val focused = LocalWindowInfo.current.isWindowFocused
+	val offer = remember(focused) { clipboardHasImage(context) } && model.images.isEmpty()
+	if (offer) TextButton(paste, enabled = !busy) {
+		Icon(painterResource(R.drawable.ic_paperclip), null, Modifier.size(Tokens.s18))
+		Text(tr("Kopiertes Bild anhängen", "Attach copied image"), Modifier.padding(start = Tokens.s6))
+	}
+	FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) {
+		for (image in model.images) InputChip(false, { model.images -= image }, { Text(image.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+			enabled = !busy, leadingIcon = { Icon(painterResource(R.drawable.ic_paperclip), null, Modifier.size(Tokens.s18)) },
+			trailingIcon = { Icon(painterResource(R.drawable.ic_x), tr("Entfernen", "Remove"), Modifier.size(Tokens.s18)) })
+	}
+}
+
 @Composable
 // Editing an existing task takes the full screen, a new one (also a subtask) the quick-add sheet. Both share this state.
 fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: () -> Unit, onOpen: (Task) -> Unit, message: (String) -> Unit) =
@@ -159,7 +182,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		LaunchedEffect(model.saveDone) { if (started && model.saveDone) { started = false; model.saveDone = false; onClose() } }
 		LaunchedEffect(model.saveError) { if (started && model.saveError.isNotEmpty()) { started = false; notify(model.saveError); model.saveError = "" } }
 		// Closing the sheet asks first when something is typed.
-		val typed = draft.title.isNotBlank() || draft.notes.isNotBlank()
+		val typed = draft.title.isNotBlank() || draft.notes.isNotBlank() || (task == null && model.images.isNotEmpty())
 		val dismiss = { if (typed) confirm = "discard" else onClose() }
 		BackHandler(enabled = busy || task == null) { if (!busy) dismiss() }
 		val focus = remember { FocusRequester() }
@@ -223,6 +246,16 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			draft.repeat.isNotBlank() && draft.due.isEmpty() -> tr("Fälligkeitsdatum für die Wiederholung wählen", "Choose a due date for repetition")
 			else -> null
 		}
+		val unavailable = tr("Datei nicht verfügbar oder größer als 5 MiB", "File unavailable or over 5 MiB")
+		val disconnected = tr("Bilder brauchen eine Verbindung. Entferne sie oder versuche es später.",
+			"Images need a connection. Remove them or try again later.")
+		fun paste(image: android.net.Uri) {
+			scope.launch {
+				try { model.images += readImage(context, image) }
+				catch (e: kotlinx.coroutines.CancellationException) { throw e }
+				catch (_: Exception) { notify(unavailable) }
+			}
+		}
 		val future = tr("Erinnerung in der Zukunft wählen", "Choose a future reminder")
 		fun submit(delete: Boolean = false) {
 			if (busy) return
@@ -230,6 +263,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			confirm = ""
 			if (!delete) {
 				if (problem != null) return notify(problem)
+				if (task == null && model.images.isNotEmpty() && Repo.status.value.offline) return notify(disconnected)
 				if (task != null && original.p != draft.p && !moving) {
 					confirm = "move"
 					return
@@ -295,11 +329,15 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 								else tr("Morgen 8 Uhr Tee kochen", "Tomorrow 8am Make tea"), MaterialTheme.typography.bodyLarge, Tokens.ink,
 								Modifier.focusRequester(focus), marks) { submit() }
 							val small = MaterialTheme.typography.bodyMedium
-							BasicTextField(draft.notes, { draft = draft.copy(notes = it.take(4000)) }, Modifier.fillMaxWidth(),
-								textStyle = small.copy(color = Tokens.muted), maxLines = 4, cursorBrush = SolidColor(Tokens.ink)) {
-								Hinted(draft.notes.isEmpty(), tr("Beschreibung", "Description"), small, it)
-							}
+							val notes = rememberTextFieldState(draft.notes)
+							LaunchedEffect(notes) { snapshotFlow { notes.text.toString() }.collect { draft = draft.copy(notes = it) } }
+							BasicTextField(notes, Modifier.fillMaxWidth().pastesImages(::paste), inputTransformation = InputTransformation.maxLength(4000),
+								lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4), textStyle = small.copy(color = Tokens.muted),
+								cursorBrush = SolidColor(Tokens.ink), decorator = {
+									Hinted(notes.text.isEmpty(), tr("Beschreibung", "Description"), small, it)
+								})
 							hints()
+							PastedImages(model, busy) { clipboardImage(context)?.let(::paste) }
 							if (draft.alarm != 0L) EnableReminders()
 							var open by remember { mutableStateOf(false) }
 							Chips(state, draft, original.parent, true, ::update, where = {
