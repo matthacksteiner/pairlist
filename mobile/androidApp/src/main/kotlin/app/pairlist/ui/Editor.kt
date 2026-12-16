@@ -70,15 +70,18 @@ internal fun ConfirmEdit(question: String, confirm: String, dismiss: () -> Unit,
 private val taskSaver = Saver<Task, String>({ it.toJson().toString() }, { json.decodeFromString<Task>(it) })
 
 // Revert only fields previously populated from the title. Unrelated manual edits survive typing.
-private fun Task.previewTitle(parsed: Parsed?, previous: Parsed?, defaults: Task): Task {
+internal fun Task.previewTitle(parsed: Parsed?, previous: Parsed?, defaults: Task): Task {
 	fun field(value: String?, old: String?, fallback: String, current: String) =
 		value?.takeIf { it.isNotBlank() } ?: if (old.isNullOrBlank()) current else fallback
 	val hasRepeat = !parsed?.repeat.isNullOrEmpty()
 	val hadRepeat = !previous?.repeat.isNullOrEmpty()
+	// A section belongs to its project, so naming another project leaves it behind.
+	fun moved(title: Parsed?) = title?.project != null && title.project != defaults.p
 	return copy(
 		p = parsed?.project ?: if (previous?.project != null) defaults.p else p,
 		priority = parsed?.priority ?: if (previous?.priority != null) defaults.priority else priority,
-		section = field(parsed?.section, previous?.section, defaults.section, section),
+		section = if (moved(parsed) && parsed?.section.isNullOrBlank()) "" else if (moved(previous) && parsed?.section.isNullOrBlank()) defaults.section
+			else field(parsed?.section, previous?.section, defaults.section, section),
 		labels = field(parsed?.labels, previous?.labels, defaults.labels, labels),
 		due = field(parsed?.due, previous?.due, defaults.due, due),
 		alarm = when {
@@ -124,12 +127,13 @@ private fun List<Option>.matching(query: String): List<Option> {
 
 // The choices for # / @, like the web's #suggestions.
 @Composable
-private fun Suggestions(options: List<Option>, modifier: Modifier, pick: (String) -> Unit) {
+private fun Suggestions(title: String, options: List<Option>, modifier: Modifier, pick: (Option) -> Unit) {
 	Surface(modifier, RoundedCornerShape(Tokens.s16), if (LocalDark.current) Tokens.surface else Tokens.bg,
 		border = BorderStroke(Tokens.s1, if (LocalDark.current) Tokens.field else Tokens.line), shadowElevation = Tokens.s8) {
 		LazyColumn(contentPadding = PaddingValues(Tokens.s6)) {
+			item { Text(title, Modifier.padding(horizontal = Tokens.s10, vertical = Tokens.s8), color = Tokens.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 			items(options) { option ->
-				Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Tokens.s11)).clickable { pick(option.name) }
+				Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Tokens.s11)).clickable { pick(option) }
 					.heightIn(min = Tokens.s44).padding(horizontal = Tokens.s10), Arrangement.spacedBy(Tokens.s10), Alignment.CenterVertically) {
 					Icon(painterResource(option.icon), null, Modifier.size(Tokens.s18), tint = Tokens.muted)
 					Text(option.name, Modifier.weight(1f, false), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -219,22 +223,47 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 				for (m in parsed?.marks.orEmpty()) if (m.end <= text.length) addStyle(SpanStyle(background = mark), m.start, m.end)
 			}, OffsetMapping.Identity)
 		}
+		val noSection = Option(tr("Ohne Abschnitt", "No section"), R.drawable.ic_x)
 		val before = field.text.take(field.selection.start)
 		val token = if (parsed != null && field.selection.collapsed) marker.find(before) else null
 		val query = token?.groupValues?.get(2).orEmpty()
 		val options = when (token?.groupValues?.get(1)) {
 			"#" -> listOf(Option(inbox, R.drawable.ic_inbox)) + state.projects.map { Option(it.name, R.drawable.ic_hash, it.partner != null) }
-			"/" -> state.sections.filter { it.p == draft.p }.map { Option(it.name, R.drawable.ic_gallery_vertical) }
+			"/" -> state.sections.filter { it.p == draft.p }.map { Option(it.name, R.drawable.ic_gallery_vertical) } +
+				if (draft.section.isBlank()) emptyList() else listOf(noSection)
 			"@" -> state.tasks.flatMap { it.labels.split(" ") }.filter(String::isNotBlank).distinct().map { Option(it.removePrefix("@"), R.drawable.ic_tag) }
 			else -> emptyList()
 		}.matching(query)
 		// Replaces the word under the cursor, also when the cursor stands in its middle.
-		fun pick(choice: String) {
-			val start = before.dropLast(query.length) + choice + " "
+		fun pick(choice: Option) {
+			val none = choice.name == noSection.name && choice.icon == noSection.icon
+			val start = if (none) before.dropLast(query.length + 1) else before.dropLast(query.length) + choice.name + " "
+			if (none) defaults = defaults.copy(section = "")
 			type(TextFieldValue(start + field.text.drop(before.length).replaceFirst(Regex("""^\S*\s?"""), ""), TextRange(start.length)))
+			if (none) update(draft.copy(section = ""))
 			focus.requestFocus()
 		}
-		val name = (parsed?.title ?: draft.title).trim()
+		val choosing = token?.groupValues?.get(1).takeIf { options.isNotEmpty() }
+		// Like Todoist, the button types the symbol, and the choices appear above the sheet. A second tap takes it back.
+		fun choose(symbol: String) {
+			val open = choosing == symbol
+			var text = field.text
+			if (open) text = text.removeRange(before.length - query.length - 1, before.length)
+			// The new choice replaces the one already in the title.
+			else for (m in parsed?.marks.orEmpty().reversed()) if (m.kind == symbol || (symbol == "#" && m.kind == "/")) text = text.removeRange(m.start, m.end)
+			text = text.trim().replace(Regex("""\s+"""), " ")
+			if (!open) text = if (text.isEmpty()) symbol else "$text $symbol"
+			literal = false
+			type(TextFieldValue(text, TextRange(text.length)))
+			focus.requestFocus()
+		}
+		val heading = when (choosing) {
+			"#" -> tr("Meine Projekte", "My projects")
+			"/" -> tr("Abschnitte", "Sections")
+			else -> tr("Etiketten", "Labels")
+		}
+		// A symbol without a choice is left over from the buttons.
+		val name = (parsed?.title?.replace(Regex("""(?:^|\s)[#/]$"""), "") ?: draft.title).trim()
 		val invalid = tr("Datum, Uhrzeit oder Intervall prüfen", "Check date, time or interval")
 		// The partner may revoke the project while this is open; the draft stays and asks for a new choice.
 		val gone = draft.p != 0L && state.projects.none { it.id == draft.p }
@@ -320,7 +349,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 				Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { if (!busy) dismiss() })
 				Column(Modifier.statusBarsPadding()) {
 					SnackbarHost(host)
-					if (options.isNotEmpty()) Suggestions(options, Modifier.padding(horizontal = Tokens.s16, vertical = Tokens.s8)
+					if (options.isNotEmpty()) Suggestions(heading, options, Modifier.padding(horizontal = Tokens.s16, vertical = Tokens.s8)
 						.weight(1f, false).heightIn(max = Tokens.suggestions).fillMaxWidth(), ::pick)
 					Surface(Modifier.fillMaxWidth(), RoundedCornerShape(topStart = Tokens.s24, topEnd = Tokens.s24),
 						if (LocalDark.current) Tokens.surface else Tokens.bg, shadowElevation = Tokens.s8) {
@@ -340,28 +369,13 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 							hints()
 							PastedImages(model, busy) { clipboardImage(context)?.let(::paste) }
 							if (draft.alarm != 0L || draft.place.isNotEmpty()) EnableReminders()
-							var open by remember { mutableStateOf(false) }
 							Chips(state, draft, original.parent, true, ::update, where = {
-								Box {
-									val place = listOf(if (gone) tr("Projekt wählen", "Choose project") else projects.first { it.first == draft.p }.second, draft.section)
-										.filter(String::isNotBlank).joinToString(" / ")
-									QuickIcon(if (draft.p == 0L) R.drawable.ic_inbox else R.drawable.ic_hash, if (draft.p == 0L) "" else place,
-										tr("Projekt", "Project") + ": " + place, open) { open = true }
-									DropdownMenu(open, { open = false }) {
-										// Each project followed by its sections, like Todoist; the current choice is bold with a check.
-										for ((id, name) in projects) {
-											val here = draft.p == id && draft.section.isBlank()
-											DropdownMenuItem({ Text(name, fontWeight = if (here) FontWeight.Bold else null) }, { open = false; chooseProject(id) },
-												trailingIcon = if (here) ({ Text("✓") }) else null)
-											if (draft.parent == 0L) for (section in state.sections.filter { it.p == id && id != 0L }) {
-												val chosen = draft.p == id && draft.section == section.name
-												DropdownMenuItem({ Text(section.name, fontWeight = if (chosen) FontWeight.Bold else null) },
-													{ open = false; chooseProject(id, section.name) },
-													Modifier.padding(start = Tokens.s16), trailingIcon = if (chosen) ({ Text("✓") }) else null)
-											}
-										}
-									}
-								}
+								val place = if (gone) tr("Projekt wählen", "Choose project") else projects.first { it.first == draft.p }.second
+								QuickIcon(if (draft.p == 0L) R.drawable.ic_inbox else R.drawable.ic_hash, if (draft.p == 0L) "" else place,
+									tr("Projekt", "Project") + ": " + place, choosing == "#") { choose("#") }
+								val section = tr("Abschnitt", "Section")
+								if (draft.parent == 0L && state.sections.any { it.p == draft.p && draft.p != 0L }) QuickIcon(R.drawable.ic_gallery_vertical, draft.section,
+									if (draft.section.isEmpty()) section else "$section: ${draft.section}", choosing == "/") { choose("/") }
 							}) {
 								val ready = !busy && draft.title.isNotBlank()
 								Box(Modifier.size(Tokens.s44).alpha(if (ready) 1f else .4f).clip(CircleShape).background(Tokens.brand)
@@ -384,7 +398,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 				OutlinedTextField(field, ::type, Modifier.fillMaxWidth().focusRequester(focus),
 					label = { Text(tr("Aufgabenname", "Task name")) }, singleLine = true, visualTransformation = marks,
 					placeholder = { Text(tr("Morgen 8 Uhr Tee kochen", "Tomorrow 8am Make tea")) })
-				if (options.isNotEmpty()) Suggestions(options, Modifier.heightIn(max = Tokens.suggestions).fillMaxWidth(), ::pick)
+				if (options.isNotEmpty()) Suggestions(heading, options, Modifier.heightIn(max = Tokens.suggestions).fillMaxWidth(), ::pick)
 				OutlinedTextField(draft.notes, { draft = draft.copy(notes = it.take(4000)) }, Modifier.fillMaxWidth(),
 					label = { Text(tr("Beschreibung", "Description")) })
 				hints()
