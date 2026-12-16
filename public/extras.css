@@ -172,15 +172,17 @@
   position: relative;
   display: grid;
   justify-items: center;
-  gap: 0;
-  padding: 0.4rem 0 0.2rem;
+  padding: 0.5rem 0 0.9rem;
   border-radius: 0.9rem;
 }
-.calendar div button small {
-  min-height: 1rem;
-  padding: 0;
-  color: var(--ink);
-  font-weight: 700;
+/* A dot for a day with tasks */
+.calendar div button i {
+  position: absolute;
+  bottom: 0.45rem;
+  width: 0.3125rem;
+  height: 0.3125rem;
+  border-radius: 50%;
+  background: currentcolor;
 }
 .calendar .outside {
   opacity: 0.5;
@@ -193,9 +195,6 @@
   background: var(--accent);
   color: var(--on-accent);
   opacity: 1;
-}
-.calendar div .picked small {
-  color: var(--on-accent);
 }
 
 .filters {

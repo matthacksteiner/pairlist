@@ -6,6 +6,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.*
 import app.pairlist.*
@@ -60,7 +61,8 @@ internal fun Calendar(model: PairModel, state: State) {
 						.clickable { model.date = d.toKotlinLocalDate() },
 						horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
 						Text(d.dayOfMonth.toString(), color = color, style = MaterialTheme.typography.labelLarge)
-						counts[d.toString()]?.let { Text("· $it", color = color, style = MaterialTheme.typography.labelSmall) }
+						// A dot for a day with tasks. Its room stays free on the others, so all numbers line up.
+						Box(Modifier.padding(top = Tokens.s2).size(Tokens.s5).background(if (count > 0) color else Color.Transparent, CircleShape))
 					}
 				}
 			}

@@ -131,9 +131,8 @@ export function calendar(tasks, today) {
       n +
       '">' +
       date.getDate() +
-      "<small>" +
-      (n || "") +
-      "</small></button>"
+      (n ? "<i></i>" : "") +
+      "</button>"
     );
   }).join("");
   return `<section class="calendar"><header><strong>${caption}</strong><button data-a="date:${today}">${tr("Heute", "Today")}</button><button data-a="month:-1" aria-label="${tr("Zurück", "Previous")}">‹</button><button data-a="month:1" aria-label="${tr("Weiter", "Next")}">›</button></header><div>${tr(
