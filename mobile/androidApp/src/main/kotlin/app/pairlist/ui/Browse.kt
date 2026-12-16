@@ -17,11 +17,11 @@ import kotlinx.serialization.json.*
 // The Browse tab: account, search, the views without a tab of their own, and the projects.
 @Composable
 internal fun Browse(model: PairModel, state: State, modifier: Modifier, account: () -> Unit, notices: () -> Unit, project: (String) -> Unit,
-	open: (Task) -> Unit, message: (String) -> Unit) {
+	message: (String) -> Unit) {
 	val run = actionRunner(message)
 	@Composable fun row(destination: View, name: String, icon: Int, menu: @Composable () -> Unit = {}) {
 		val n = remember(state, destination, model.today, model.date) { count(state, destination, model.today, model.date) }
-		Row(Modifier.fillMaxWidth().heightIn(min = Tokens.navItemHeight).clickable { model.view = destination }
+		Row(Modifier.fillMaxWidth().heightIn(min = Tokens.navItemHeight).clickable { if (destination == View.Activity) model.showReport() else model.view = destination }
 			.padding(horizontal = Tokens.s20, vertical = Tokens.s6), verticalAlignment = Alignment.CenterVertically) {
 			Icon(painterResource(icon), null, Modifier.size(Tokens.s22))
 			Text(name, Modifier.weight(1f).padding(horizontal = Tokens.s16), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -29,7 +29,7 @@ internal fun Browse(model: PairModel, state: State, modifier: Modifier, account:
 			menu()
 		}
 	}
-	@Composable fun link(p: Project) = row(View.ProjectView(p.id), p.name, if (p.partner == null) R.drawable.ic_hash else R.drawable.ic_users) { ProjectMenu(p, state, project, open, run, message) }
+	@Composable fun link(p: Project) = row(View.ProjectView(p.id), p.name, if (p.partner == null) R.drawable.ic_hash else R.drawable.ic_users) { ProjectMenu(p, model, state, project, run, message) }
 	Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
 		Row(Modifier.fillMaxWidth().padding(start = Tokens.s20, end = Tokens.s6, top = Tokens.s8), verticalAlignment = Alignment.CenterVertically) {
 			Row(Modifier.weight(1f).clickable(onClick = account).heightIn(min = Tokens.s48), verticalAlignment = Alignment.CenterVertically) {
@@ -42,7 +42,7 @@ internal fun Browse(model: PairModel, state: State, modifier: Modifier, account:
 			}
 		}
 		Spacer(Modifier.height(Tokens.s8))
-		for (v in listOf(View.Search, View.Calendar, View.Filters, View.Completed, View.Activity)) {
+		for (v in listOf(View.Search, View.Calendar, View.Filters, View.Activity)) {
 			val (_, name, icon) = tabs.first { it.first == v }
 			row(v, stringResource(name), icon)
 		}

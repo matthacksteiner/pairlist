@@ -71,4 +71,14 @@ class DropTest {
 		assertNull(shift(listOf(1, 2, 3), 1, -1))
 		assertNull(shift(listOf(1, 2, 3), 3, 3))
 	}
+
+	@Test fun completedSubtasksAreNoPlaceToLandNextTo() {
+		// 1 > 2 (open), 3 (completed), then 4
+		val list = listOf(row(task(1)), row(task(2, parent = 1), 1), row(task(3, parent = 1).copy(done = 1), 1), row(task(4)))
+		assertEquals(0..2, depths(list, 3))
+		assertEquals(0..2, depths(list, 2))
+		assertEquals(Drop(listOf(2, 9), "", 1), planDrop(list, source, 3, 1))
+		assertEquals(Drop(listOf(9), "", 2), planDrop(list, source, 3, 2))
+		assertEquals(Drop(listOf(1, 9, 4), ""), planDrop(list, source, 3, 0))
+	}
 }

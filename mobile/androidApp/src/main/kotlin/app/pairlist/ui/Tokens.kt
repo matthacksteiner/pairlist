@@ -30,6 +30,8 @@ object Tokens {
 	val brand @Composable get() = if (LocalDark.current) accent else LocalTheme.current.brand
 	val onBrand @Composable get() = if (LocalDark.current) onAccent else LocalTheme.current.onBrand
 	val p2 = Color(0xfff5a524)
+	// Completed, in the report.
+	val finished @Composable get() = if (LocalDark.current) Color(0xff4fb96a) else Color(0xff23803a)
 	val ease = CubicBezierEasing(.2f, .8f, .2f, 1f)
 	const val fast = 150
 	// Rows making room while a task is dragged, and its copy lifting and landing.

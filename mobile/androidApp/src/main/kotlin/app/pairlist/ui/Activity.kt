@@ -1,48 +1,202 @@
 package app.pairlist.ui
 
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.*
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import app.pairlist.*
+import app.pairlist.R
 import app.pairlist.shared.*
 import app.pairlist.shared.State
-import kotlinx.coroutines.*
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlinx.coroutines.CancellationException
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toJavaLocalDate
 import kotlinx.serialization.json.*
-import app.pairlist.R
-import androidx.compose.foundation.lazy.*
-import java.time.*
-import java.time.format.*
 
-internal fun LazyListScope.activity(state: State, open: (Task) -> Unit) {
-	if (state.history.isEmpty()) item { Text(stringResource(R.string.no_activity_yet), Modifier.padding(Tokens.s24)) }
-	items(state.history, key = { it.id }) { h ->
-		val task = state.tasks.find { it.id == h.task }
-		val action = stringResource(when (h.action) {
-			"create" -> R.string.created
-			"edit" -> R.string.edited
-			"complete" -> R.string.completed_alt
-			"repeat" -> R.string.completed_and_repeated
-			"delete" -> R.string.deleted
-			"reopen" -> R.string.reopened
-			"comment" -> R.string.commented
-			"upload" -> R.string.file_attached
-			"removeFile" -> R.string.file_removed
-			else -> R.string.comment_removed
-		})
-		val date = Instant.ofEpochMilli(h.created).atZone(ZoneId.systemDefault())
-			.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(LocalConfiguration.current.locales[0]))
-		val name = state.projects.find { it.id == h.p }?.name ?: stringResource(R.string.inbox)
-		Column(Modifier.fillMaxWidth().clickable(enabled = task != null) { task?.let(open) }.padding(Tokens.s16)) {
-			Text("${h.actor} · $action · $date", color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
-			Text(h.title)
-			Text(name, color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
+// The loaded events for the filters of the report. Until the server answers, and offline, the newest ones that came with the state stand in.
+internal class Events(known: List<History>, private val query: (Long?) -> JsonObject) {
+	var items by mutableStateOf(known)
+		private set
+	// Null until the server has answered.
+	var more by mutableStateOf<Boolean?>(null)
+		private set
+	var loading by mutableStateOf(false)
+		private set
+
+	suspend fun load(older: Boolean = false) {
+		if (older && loading) return
+		if (older) loading = true
+		try {
+			val before = if (older) items.last().id else null
+			val page = json.decodeFromJsonElement<List<History>>(Repo.online("activity", query(before)))
+			val full = page.size == reportPage
+			if (older) {
+				// The list was replaced meanwhile, so this page no longer follows it.
+				if (items.last().id != before) return
+				items = items + page
+				more = full
+			} else {
+				more = full && (more != false || !overlaps(page, items))
+				items = newest(page, items)
+			}
+		} finally {
+			if (older) loading = false
 		}
-		HorizontalDivider(color = Tokens.line)
+	}
+}
+
+@Composable
+internal fun rememberEvents(model: PairModel, state: State, offline: Boolean, message: (String) -> Unit): Events {
+	val filter = model.report
+	// Events of a project that is gone, or no longer shared, go with it.
+	val projects = state.projects.map { it.id }
+	LaunchedEffect(state.projects) { model.report = filter.valid(state) }
+	val context = androidx.compose.ui.platform.LocalContext.current
+	val today = model.today
+	val events = remember(filter, projects, today) {
+		val zone = TimeZone.currentSystemDefault()
+		Events(state.history.filter { filter.matches(it, today, zone) }) { filter.query(today, zone, it) }
+	}
+	LaunchedEffect(events, state.history.firstOrNull()?.id, offline) {
+		if (offline) return@LaunchedEffect
+		try { events.load() }
+		catch (e: CancellationException) { throw e }
+		catch (e: Exception) { if (!isTemporary(e)) message(errorText(context, e.message ?: "Request failed")) }
+	}
+	return events
+}
+
+// One filter: its choice as a chip that opens the others. The first choice is "everything".
+@Composable
+private fun <T> Pick(selected: T, options: List<Pair<T, String>>, change: (T) -> Unit) {
+	var expanded by remember { mutableStateOf(false) }
+	Box {
+		FilterChip(selected != options[0].first, { expanded = true }, {
+			Text(options.find { it.first == selected }?.second ?: options[0].second, Modifier.widthIn(max = Tokens.suggestions), maxLines = 1, overflow = TextOverflow.Ellipsis)
+		}, trailingIcon = { Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(Tokens.s16).rotate(90f)) })
+		DropdownMenu(expanded, { expanded = false }) {
+			for ((value, name) in options) DropdownMenuItem({ Text(name) }, { expanded = false; change(value) },
+				trailingIcon = { if (value == selected) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(Tokens.s18)) })
+		}
+	}
+}
+
+@Composable
+private fun ReportFilters(model: PairModel, state: State) {
+	val filter = model.report
+	val partners = state.projects.filter { it.partner != null }
+		.flatMap { listOf(it.owner to it.creator, it.partner!! to it.guest.orEmpty()) }.distinctBy { it.first }.filter { it.first != state.me.id }
+	Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Tokens.s20, vertical = Tokens.s4), Arrangement.spacedBy(Tokens.s8)) {
+		Pick(filter.kind, listOf("" to tr("Alle Aktivitäten", "All activity"), "done" to tr("Erledigte Aufgaben", "Completed tasks"),
+			"create" to tr("Erstellte Aufgaben", "Created tasks"), "edit" to tr("Bearbeitete Aufgaben", "Edited tasks"),
+			"reopen" to tr("Wieder geöffnete Aufgaben", "Reopened tasks"), "delete" to tr("Gelöschte Aufgaben", "Deleted tasks"),
+			"talk" to tr("Kommentare und Dateien", "Comments and files"))) { model.report = filter.copy(kind = it) }
+		Pick(filter.p, listOf(null to stringResource(R.string.all_projects), 0L to stringResource(R.string.inbox)) + state.projects.map { it.id to it.name }) {
+			model.report = filter.copy(p = it)
+		}
+		if (partners.isNotEmpty()) Pick(filter.who, listOf(null to tr("Alle Personen", "Everyone"), state.me.id to tr("Ich", "Me")) + partners) {
+			model.report = filter.copy(who = it)
+		}
+		Pick(filter.days, listOf(0 to tr("Beliebiges Datum", "Any time"), 1 to stringResource(R.string.today), 7 to tr("Letzte 7 Tage", "Last 7 days"),
+			30 to tr("Letzte 30 Tage", "Last 30 days"))) { model.report = filter.copy(days = it) }
+	}
+}
+
+// The events grouped by day, below the filters.
+internal fun LazyListScope.report(events: Events, model: PairModel, state: State, offline: Boolean, open: (Task) -> Unit, older: () -> Unit) {
+	item(key = "filters") { ReportFilters(model, state) }
+	if (events.items.isEmpty()) item(key = "empty") {
+		// Nothing on the device says nothing about the server.
+		if (events.more != null || offline) Empty(View.Activity)
+	}
+	val zone = ZoneId.systemDefault()
+	val days = events.items.groupBy { Instant.ofEpochMilli(it.created).atZone(zone).toLocalDate() }.entries.toList()
+	days.forEachIndexed { i, (day, list) ->
+		// The last day may go on, so it shows no number yet.
+		item(key = "day:$day") { DayHeader(day, model.today.toJavaLocalDate(), if (events.more == true && i == days.lastIndex) null else list.size) }
+		items(list, key = { "event:${it.id}" }) { Event(it, state, open) }
+	}
+	if (events.more == true) item(key = "older") {
+		TextButton(older, Modifier.padding(horizontal = Tokens.s8, vertical = Tokens.s8), enabled = !events.loading) { Text(tr("Mehr laden", "Load more")) }
+	}
+}
+
+@Composable
+private fun DayHeader(day: LocalDate, today: LocalDate, count: Int?) {
+	val locale = LocalConfiguration.current.locales[0]
+	val near = when (day) {
+		today -> stringResource(R.string.today)
+		today.minusDays(1) -> tr("Gestern", "Yesterday")
+		else -> null
+	}
+	val text = listOfNotNull(day.format(datePattern(locale, if (day.year == today.year) "dMMM" else "dMMMyyyy")), near, day.format(datePattern(locale, "EEEE")))
+		.joinToString(" · ")
+	Row(Modifier.fillMaxWidth().padding(start = Tokens.s20, end = Tokens.s20, top = Tokens.s24, bottom = Tokens.s8), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
+		Text(text, style = MaterialTheme.typography.titleMedium)
+		if (count != null) Text("$count", color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
+	}
+	HorizontalDivider(Modifier.padding(start = Tokens.s20), color = Tokens.line)
+}
+
+// The sentence around the task name, and the icon on the avatar.
+@Composable
+private fun sentence(action: String): Pair<String, Int> = when (action) {
+	"create" -> tr("{} erstellt", "created {}") to R.drawable.ic_plus
+	"edit" -> tr("{} bearbeitet", "edited {}") to R.drawable.ic_pencil
+	"complete" -> tr("{} erledigt", "completed {}") to R.drawable.ic_check
+	"repeat" -> tr("{} erledigt", "completed {}") to R.drawable.ic_repeat
+	"delete" -> tr("{} gelöscht", "deleted {}") to R.drawable.ic_trash2
+	"reopen" -> tr("{} wieder geöffnet", "reopened {}") to R.drawable.ic_circle
+	"comment" -> tr("{} kommentiert", "commented on {}") to R.drawable.ic_message_circle
+	"upload" -> tr("eine Datei an {} angehängt", "attached a file to {}") to R.drawable.ic_paperclip
+	"removeFile" -> tr("eine Datei von {} entfernt", "removed a file from {}") to R.drawable.ic_paperclip
+	else -> tr("einen Kommentar zu {} entfernt", "removed a comment on {}") to R.drawable.ic_message_circle
+}
+
+@Composable
+private fun Event(h: History, state: State, open: (Task) -> Unit) {
+	val task = state.tasks.find { it.id == h.task }
+	val own = h.u == state.me.id
+	val (words, icon) = sentence(h.action)
+	val who = if (own) tr("Du hast", "You") else h.actor + tr(" hat", "")
+	val done = h.action == "complete" || h.action == "repeat"
+	Row(Modifier.fillMaxWidth().clickable(enabled = task != null) { task?.let(open) }.padding(horizontal = Tokens.s20, vertical = Tokens.s10), Arrangement.spacedBy(Tokens.s14)) {
+		Box(Modifier.size(Tokens.s36)) {
+			Avatar(h.actor, own)
+			Box(Modifier.align(Alignment.BottomEnd).size(Tokens.s20).background(Tokens.bg, CircleShape).padding(Tokens.s2)
+				.background(if (done) Tokens.finished else if (h.action == "delete") Tokens.danger else Tokens.ink, CircleShape), contentAlignment = Alignment.Center) {
+				Icon(painterResource(icon), null, Modifier.size(Tokens.s11), tint = Tokens.bg)
+			}
+		}
+		Column(Modifier.weight(1f), Arrangement.spacedBy(Tokens.s2)) {
+			Text(buildAnnotatedString {
+				append(who + " " + words.substringBefore("{}"))
+				withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(h.title) }
+				append(words.substringAfter("{}"))
+			})
+			Row(horizontalArrangement = Arrangement.spacedBy(Tokens.s8)) {
+				Text(state.projects.find { it.id == h.p }?.name ?: stringResource(R.string.inbox), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+					color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
+				Text(Instant.ofEpochMilli(h.created).atZone(ZoneId.systemDefault())
+					.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(LocalConfiguration.current.locales[0])), color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
+			}
+		}
 	}
 }

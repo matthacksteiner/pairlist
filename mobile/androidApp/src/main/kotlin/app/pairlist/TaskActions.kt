@@ -61,6 +61,25 @@ suspend fun changeTask(id: Long, next: Task.() -> Task) {
 	}
 }
 
+// Only the server keeps an order, so tasks it does not have yet go without.
+private suspend fun order(ids: List<Long>) {
+	if (ids.size > 1 && ids.all { it > 0 }) Repo.online("order", buildJsonObject {
+		put("accountId", Repo.state.value?.me?.id)
+		put("ids", JsonArray(ids.map { JsonPrimitive(it) }))
+	})
+}
+
+// New subtasks go to the end, in the order they were typed.
+suspend fun placeLast(id: Long) {
+	// It exists already, so a failed order only leaves it further up.
+	try {
+		val state = Repo.refresh() ?: return
+		val task = state.task(id)
+		order(sorted(state.tasks.filter { it.parent == task.parent && it.done == 0 && it.id != id }, true).map { it.id } + id)
+	} catch (e: CancellationException) { throw e }
+	catch (_: Exception) {}
+}
+
 // Copies the task with its open subtasks and puts the copy right below it. Comments and files stay behind.
 suspend fun duplicate(id: Long) {
 	val now = System.currentTimeMillis()
@@ -77,12 +96,6 @@ suspend fun duplicate(id: Long) {
 		state.task(id).let { copy(it, it.parent) }
 	}.map { it.getValue("id").jsonPrimitive.long }
 	if (ids.any { it <= 0 }) return
-	suspend fun order(next: List<Long>) {
-		if (next.size > 1 && next.all { it > 0 }) Repo.online("order", buildJsonObject {
-			put("accountId", Repo.state.value?.me?.id)
-			put("ids", JsonArray(next.map { JsonPrimitive(it) }))
-		})
-	}
 	// The copies exist already, so a failed order only leaves them further down.
 	try {
 		for (group in groups) order(group.map { ids[it] })

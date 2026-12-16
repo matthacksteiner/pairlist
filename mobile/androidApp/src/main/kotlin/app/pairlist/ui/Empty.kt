@@ -19,10 +19,10 @@ import kotlinx.serialization.json.*
 internal fun Empty(view: View) {
 	Column(Modifier.fillMaxWidth().padding(Tokens.s48), horizontalAlignment = Alignment.CenterHorizontally) {
 		Logo(Tokens.s48)
-		Text(stringResource(when (view) {
-			View.Search -> R.string.no_matching_tasks
-			View.Completed -> R.string.no_completed_tasks_yet
-			else -> R.string.all_clear
-		}), Modifier.padding(top = Tokens.s16), style = MaterialTheme.typography.titleMedium)
+		Text(when (view) {
+			View.Search -> stringResource(R.string.no_matching_tasks)
+			View.Activity -> tr("Keine Aktivitäten", "No activity")
+			else -> stringResource(R.string.all_clear)
+		}, Modifier.padding(top = Tokens.s16), style = MaterialTheme.typography.titleMedium)
 	}
 }

@@ -430,4 +430,12 @@ class OfflineTest {
 		assertEquals(listOf(5L, -3L), independentQueue(queue).map { it.target })
 		assertEquals(emptyList(), independentQueue(emptyList()))
 	}
+
+	@Test
+	fun completingRemembersWhenUntilItIsReopened() {
+		val toggle = Entry("toggle", 10, false, 1234, JsonObject(emptyMap()))
+		val done = apply(state(tasks = listOf(Task(id = 10, v = 1))), toggle, null)
+		assertEquals(1 to 1234L, done.tasks[0].let { it.done to it.doneAt })
+		assertEquals(0 to 0L, apply(done, toggle, null).tasks[0].let { it.done to it.doneAt })
+	}
 }

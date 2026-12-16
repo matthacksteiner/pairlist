@@ -11,22 +11,25 @@ data class Drop(val ids: List<Long>, val section: String, val parent: Long = 0)
 // Todoist's limit. Deeper tasks from elsewhere keep their place.
 private const val DEEPEST = 4
 
+// Completed subtasks stay below their open parent, but are no place to land next to.
+private fun open(entry: ListEntry) = entry.task?.done != 1
+
 // How far a task may be indented at [index]: at most one step below the task above it, and never less than the task
 // after it, which would otherwise end up under the wrong parent. Same rule as Todoist.
 fun depths(entries: List<ListEntry>, index: Int): IntRange {
-	val above = entries.getOrNull(index - 1)?.takeIf { it.task != null } ?: return 0..0
-	val least = entries.getOrNull(index)?.takeIf { it.task != null }?.depth ?: 0
+	val above = entries.take(index).lastOrNull(::open)?.takeIf { it.task != null } ?: return 0..0
+	val least = entries.drop(index).firstOrNull(::open)?.takeIf { it.task != null }?.depth ?: 0
 	return least..maxOf(least, minOf(above.depth + 1, DEEPEST))
 }
 
 // [entries] is the list without the dragged task and its subtasks, [index] the gap it is dropped into.
 fun planDrop(entries: List<ListEntry>, source: Task, index: Int, depth: Int): Drop {
-	val above = entries.take(index)
+	val above = entries.take(index).filter(::open)
 	val section = above.lastOrNull { it.task == null }?.section.orEmpty()
 	val parent = if (depth == 0) 0 else above.takeLastWhile { it.task != null }.lastOrNull { it.depth < depth }?.task?.id ?: 0
 	// A task whose parent is not in the list shows on root level but has other siblings, so it does not count.
 	fun siblings(list: List<ListEntry>) = list.mapNotNull { it.task }.filter { it.parent == parent && it.section == section }.map { it.id }
-	return Drop(siblings(above) + source.id + siblings(entries.drop(index)), section, parent)
+	return Drop(siblings(above) + source.id + siblings(entries.drop(index).filter(::open)), section, parent)
 }
 
 // The task and everything below it.

@@ -76,7 +76,7 @@ fun apply(state: State, entry: Entry, result: JsonObject?): State {
 			val next = result?.text("next")?.takeIf { it.isNotEmpty() }
 			val updated = if (next != null) {
 				current.copy(due = next, done = 0, alarm = result.long("nextAlarm") ?: current.alarm)
-			} else current.copy(done = if (current.done == 0) 1 else 0)
+			} else if (current.done == 0) current.copy(done = 1, doneAt = entry.created) else current.copy(done = 0, doneAt = 0)
 			val tasks = state.tasks.toMutableList()
 			tasks[index] = updated.copy(v = result?.long("v") ?: (current.v + 1))
 			return state.copy(tasks = tasks)

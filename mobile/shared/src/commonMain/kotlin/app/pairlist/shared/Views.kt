@@ -12,7 +12,6 @@ sealed interface View {
 	data object Calendar : View
 	data object Filters : View
 	data object Search : View
-	data object Completed : View
 	data object Activity : View
 	data object Browse : View
 	data class ProjectView(val id: Long) : View
@@ -58,7 +57,6 @@ private fun matches(
 	filter: Filter,
 	query: String,
 ): Boolean {
-	if (view is View.Completed) return t.done != 0
 	if (view is View.Search) {
 		return listOf(t.title, t.notes, t.section, t.labels, projectName(state, t.p))
 			.joinToString(" ").lowercase().contains(query.lowercase())
@@ -77,6 +75,7 @@ private fun matches(
 	}
 }
 
+// [withDone] adds the completed tasks of the project or the inbox.
 fun visible(
 	state: State,
 	view: View,
@@ -84,27 +83,34 @@ fun visible(
 	date: LocalDate,
 	filter: Filter,
 	query: String,
+	withDone: Boolean = false,
 ): List<Task> {
 	val t = today.toString()
 	val d = date.toString()
-	return state.tasks.filter { matches(state, it, view, t, d, filter, query) }
+	val here = projectOf(view)
+	return state.tasks.filter { matches(state, it, view, t, d, filter, query) || (withDone && it.done != 0 && it.p == here) }
 }
+
+/** The project a view shows, 0 for the inbox and null for every other view. */
+fun projectOf(view: View): Long? = if (view is View.Inbox) 0 else (view as? View.ProjectView)?.id
 
 // public/app.js sort; pos only counts in sortable views (Inbox, projects).
 fun sorted(tasks: List<Task>, manual: Boolean): List<Task> =
 	tasks.sortedWith(
 		compareBy<Task> { it.done }
+			.thenByDescending { if (it.done != 0) it.doneAt else 0 }
 			.thenBy { if (manual) (it.pos ?: Int.MAX_VALUE) else 0 }
 			.thenBy { it.due.ifEmpty { "z" } }
 			.thenBy { it.priority },
 	)
 
-// public/app.js renderRows: a parent outside the list puts the task on root level.
+// public/app.js renderRows: a parent outside the list puts the task on root level, and an open task never hangs below a completed one.
 fun tree(tasks: List<Task>): List<Node> {
-	val ids = tasks.map { it.id }.toSet()
+	val byId = tasks.associateBy { it.id }
 	val groups = LinkedHashMap<Long, MutableList<Task>>()
 	for (t in tasks) {
-		val parent = if (t.parent in ids) t.parent else 0L
+		val above = byId[t.parent]
+		val parent = if (above != null && (t.done != 0 || above.done == 0)) t.parent else 0L
 		groups.getOrPut(parent) { mutableListOf() }.add(t)
 	}
 	fun node(t: Task): Node = Node(t, groups[t.id].orEmpty().map(::node))

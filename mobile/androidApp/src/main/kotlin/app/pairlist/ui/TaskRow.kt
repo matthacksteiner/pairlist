@@ -40,15 +40,16 @@ internal fun priorityColor(priority: Int) = when (priority) {
 	else -> Tokens.check
 }
 
+// [nested] is a subtask listed in its open parent: the project is clear there, its own subtasks are only counted.
 @Composable
 internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, model: PairModel, open: (Task) -> Unit,
-	message: (String) -> Unit, divider: Boolean = true) {
+	message: (String) -> Unit, divider: Boolean = true, nested: Boolean = false) {
 	val project = state.projects.find { it.id == t.p }
 	val context = LocalContext.current
 	val pending = t.id in model.toggling
 	val checked = t.done != 0 || pending
 	val color = priorityColor(t.priority)
-	val target = if (checked) Tokens.accent else Tokens.bg
+	val target = if (checked) Tokens.accent else Tokens.accent.copy(alpha = 0f)
 	// The fill animates only for the user's own tap, a remote change just appears.
 	val animated by animateColorAsState(target, tween(Tokens.fast, easing = Tokens.ease))
 	val circle = if (pending) animated else target
@@ -70,7 +71,7 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 			}
 		}
 		Column(Modifier.weight(1f).padding(vertical = Tokens.s14)) {
-			Text(t.title, textDecoration = if (checked) TextDecoration.LineThrough else null)
+			Text(t.title, color = if (t.done != 0) Tokens.muted else Tokens.ink, textDecoration = if (checked) TextDecoration.LineThrough else null)
 			FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6), verticalArrangement = Arrangement.spacedBy(Tokens.s2)) {
 				@Composable fun meta(icon: Int, text: String = "", tint: androidx.compose.ui.graphics.Color = Tokens.muted) {
 					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s3)) {
@@ -78,12 +79,14 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 						if (text.isNotBlank()) Text(text, color = tint, style = MaterialTheme.typography.bodySmall)
 					}
 				}
+				if (t.done != 0 && t.doneAt > 0) meta(R.drawable.ic_check, tr("Erledigt", "Completed") + " " +
+					mediumDate(Instant.ofEpochMilli(t.doneAt).atZone(ZoneId.systemDefault()).toLocalDate().toString()))
 				if (t.priority < 4) meta(R.drawable.ic_flag, "P${t.priority}", color)
 				val locale = LocalConfiguration.current.locales[0]
 				if (t.due.isNotEmpty()) {
 					val due = if (t.due == model.today.toString()) stringResource(R.string.today)
 						else runCatching { formatDate(t.due, locale) }.getOrDefault(t.due)
-					meta(R.drawable.ic_calendar, due, if (t.due < model.today.toString()) Tokens.danger else Tokens.muted)
+					meta(R.drawable.ic_calendar, due, if (t.done == 0 && t.due < model.today.toString()) Tokens.danger else Tokens.muted)
 				}
 				if (t.alarm > 0) {
 					val whenDue = Instant.ofEpochMilli(t.alarm).atZone(ZoneId.systemDefault())
@@ -93,8 +96,13 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 				placeOf(t)?.let { meta(R.drawable.ic_map_pin, it.name.substringBefore(",")) }
 				if (t.repeat.isNotEmpty()) meta(R.drawable.ic_repeat, repeatText(t))
 				if (t.notes.isNotEmpty()) meta(R.drawable.ic_align_left)
-				if (project != null && model.view != View.ProjectView(t.p))
+				if (nested) {
+					val below = state.tasks.filter { it.parent == t.id }
+					if (below.isNotEmpty()) meta(R.drawable.ic_list_plus, "${below.count { it.done != 0 }}/${below.size}")
+				} else if (project != null && model.view != View.ProjectView(t.p))
 					meta(R.drawable.ic_hash, project.name + if (t.section.isEmpty()) "" else " /${t.section}")
+				// Below the open tasks it stands outside its section.
+				else if (t.done != 0 && depth == 0 && t.section.isNotEmpty()) meta(R.drawable.ic_gallery_vertical, t.section)
 				if (t.commentCount > 0) meta(R.drawable.ic_message_circle, t.commentCount.toString())
 				if (t.fileCount > 0) meta(R.drawable.ic_paperclip, t.fileCount.toString())
 				if (t.labels.isNotBlank()) Text(t.labels, style = MaterialTheme.typography.bodySmall, color = Tokens.muted)
