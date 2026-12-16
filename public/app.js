@@ -6,7 +6,12 @@ import {
   filterTask,
   calendar,
   filters,
+  avatar,
   historyList,
+  inReport,
+  reportFilters,
+  reportPrefs,
+  reportQuery,
   appearance,
   themePicker,
   installDrag,
@@ -52,6 +57,12 @@ document.addEventListener("change", (e) => {
     // still on its way with the theme before.
     void refresh().catch(() => {});
   }
+  if (e.target.dataset.report) {
+    const { report: key } = e.target.dataset;
+    reportPrefs[key] = e.target.value;
+    render();
+    $(`[data-report="${key}"]`).focus();
+  }
   if (e.target.dataset.filter) {
     prefs[e.target.dataset.filter] = e.target.value;
     list();
@@ -91,8 +102,6 @@ const brand =
 const seal = `<svg class="seal" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24"/><path d="M14 24.5l7 7 13-15"/></svg>`;
 const tick =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-const avatar = (name, who, size = "") =>
-  `<span class="avatar ${who} ${size}" role="img" title="${esc(name)}" aria-label="${esc(name)}">${esc([...(name || "?")][0])}</span>`;
 let renderedOffline,
   lastDay,
   state,
@@ -105,8 +114,11 @@ let renderedOffline,
 const selected = new Set(),
   undos = [],
   sorts = new Map(),
-  folded = new Set(JSON.parse(localStorage.getItem("folded") || "[]"));
-let cursor = 0,
+  folded = new Set(JSON.parse(localStorage.getItem("folded") || "[]")),
+  // Projects that also list their completed tasks, 0 is the inbox.
+  withDone = new Set(JSON.parse(localStorage.getItem("withDone") || "[]"));
+let allDone = false,
+  cursor = 0,
   carry = null;
 const native = window.PairAndroid;
 native?.language?.(lang);
@@ -202,6 +214,8 @@ function resetAccount() {
   carry = null;
   for (const key of Object.keys(prefs))
     prefs[key] = key === "date" ? day(new Date()) : "";
+  report = null;
+  Object.assign(reportPrefs, { p: "", who: "", kind: "done", days: "" });
   pushWarning = "";
   if (modal.open) modal.close();
   closeMenu();
@@ -280,11 +294,9 @@ const tabs = {
   Upcoming: "calendar-days",
   Calendar: "calendar-range",
   Filters: "sliders-horizontal",
-  Completed: "circle-check",
   Activity: "history",
 };
 function matches(t, v) {
-  if (v === "Completed") return t.done;
   if (v === "Search")
     return [t.title, t.notes, t.section, t.labels, title(t.p)]
       .join(" ")
@@ -297,6 +309,8 @@ function matches(t, v) {
   if (v === "Upcoming") return t.due >= today();
   return t.p === (v === "Inbox" ? 0 : v);
 }
+// The project on screen, 0 in the inbox.
+const here = () => (view === "Inbox" ? 0 : view);
 const nav = (v, label, i, extra = "") =>
   btn(
     "go:" + v,
@@ -330,6 +344,7 @@ function projectNav() {
 // Above the open project it is about what is inside, so it adds sections
 // instead of projects, and shows the shortcuts that work there.
 function projectMenu(p, button, point) {
+  if (!p) return openMenu(L("Inbox"), [doneAndHistory(0)], button, point);
   const own = p.owner === state.me.id,
     inside = button.closest(".view-top"),
     add = (spot) => () => project({}, { [spot]: p.id });
@@ -379,23 +394,23 @@ function projectMenu(p, button, point) {
         () => copyHash("project-" + p.id),
         "copyLink",
       ],
-      [
-        tr("Verlauf anzeigen", "Show activity"),
-        "history",
-        () => projectActivity(p),
-      ],
     ],
+    doneAndHistory(p.id),
     [own && [L("Delete"), "trash-2", () => act("removeProject:" + p.id)]],
   ]
     .filter(Boolean)
     .map((group) =>
-      group.filter(Boolean).map(([name, i, run, command]) => ({
-        name,
-        icon: icon(i),
-        run,
-        command: inside && command,
-        danger: i === "trash-2",
-      })),
+      group.filter(Boolean).map((x) => {
+        if (!Array.isArray(x)) return x;
+        const [name, i, run, command] = x;
+        return {
+          name,
+          icon: icon(i),
+          run,
+          command: inside && command,
+          danger: i === "trash-2",
+        };
+      }),
     )
     .filter((group) => group.length);
   openMenu(p.name, groups, button, point);
@@ -410,12 +425,37 @@ document.addEventListener("contextmenu", (e) => {
 });
 const projectOf = (dots) =>
   state.projects.find((x) => "projectMenu:" + x.id === dots.dataset.a);
-async function projectActivity(p) {
-  const history = await api("projectActivity", { id: p.id });
-  // Never replace a dialog opened while waiting.
-  if (modal.open) return;
-  dialog(esc(p.name), historyList({ ...state, history }));
+async function toggleDone(id) {
+  const show = !withDone.delete(id);
+  if (show) withDone.add(id);
+  localStorage.setItem("withDone", JSON.stringify([...withDone]));
+  if (here() === id) list();
+  else await go(id || "Inbox");
+  if (show && !state.tasks.some((t) => t.done && t.p === id))
+    message(tr("Hier ist noch nichts erledigt", "Nothing completed here yet"));
 }
+const doneAndHistory = (id) => [
+  {
+    name: withDone.has(id)
+      ? tr("Erledigte Aufgaben ausblenden", "Hide completed tasks")
+      : tr("Erledigte Aufgaben anzeigen", "Show completed tasks"),
+    icon: icon("circle-check"),
+    run: () => toggleDone(id),
+  },
+  {
+    name: tr("Verlauf anzeigen", "Show activity"),
+    icon: icon("history"),
+    run() {
+      Object.assign(reportPrefs, {
+        p: String(id),
+        who: "",
+        kind: "",
+        days: "",
+      });
+      return go("Activity");
+    },
+  },
+];
 // Phones show these four in the bottom bar. Every other view belongs to
 // "Browse": it keeps that item active and gets a back arrow.
 const barViews = {
@@ -440,7 +480,7 @@ function tabBar() {
 function browse() {
   const unread = state.notices.length;
   return `<div class="browse"><div class="browse-top"><button type="button" class="browse-account" data-a="account" aria-label="${esc(state.me.name)}">${avatar(state.me.name, "me")}<strong>${esc(state.me.name)}</strong></button>${btn("notices", L("Notifications") + (unread ? " · " + unread : ""), "bell", "only bell" + (unread ? " unread" : ""))}</div>
- <nav>${["Search", "Calendar", "Filters", "Completed", "Activity"]
+ <nav>${["Search", "Calendar", "Filters", "Activity"]
    .map((v) => nav(v, label(L(v)), tabs[v]))
    .join("")}</nav>
  ${projectNav()}</div>`;
@@ -495,6 +535,14 @@ function render() {
     prefs.tag = "";
   if (typeof view === "number" && !state.projects.some((p) => p.id === view))
     view = "Inbox";
+  if (+reportPrefs.p && !state.projects.some((p) => p.id === +reportPrefs.p))
+    reportPrefs.p = "";
+  if (
+    ![state.me.id, ...state.projects.flatMap((x) => [x.owner, x.partner])]
+      .map(String)
+      .includes(reportPrefs.who)
+  )
+    reportPrefs.who = "";
   const p = state.projects.find((x) => x.id === view);
   const people = p?.partner
     ? '<span class="avatars">' +
@@ -511,12 +559,12 @@ function render() {
  ${projectNav()}
  ${btn("account", esc(state.me.name), "circle-user-round", "account")}</aside>
  <main><header class="view-head"><div class="view-top">${view in barViews ? "" : btn("go:Browse", L("Back"), "arrow-left", "only mobile")}<h1>${esc(p ? p.name : label(L(view)))}</h1>
- ${p ? `<div class="view-actions">${people}<button type="button" class="only favorite" data-a="favorite:${p.id}" aria-pressed="${!!p.favorite}" aria-label="${tr("Favorit", "Favorite")}" title="${p.favorite ? tr("Aus Favoriten entfernen", "Remove from favorites") : tr("Zu Favoriten hinzufügen", "Add to favorites")}">${icon("star")}</button>${p.owner === state.me.id ? btn("editProject", p.partner ? L("Manage") : L("Share"), "users") : ""}${projectDots(p)}</div>` : ""}</div><p class="view-meta"></p><button type="button" class="sorted" data-a="unsort" hidden></button><div class="progress" hidden><i></i></div></header>
+ ${p ? `<div class="view-actions">${people}<button type="button" class="only favorite" data-a="favorite:${p.id}" aria-pressed="${!!p.favorite}" aria-label="${tr("Favorit", "Favorite")}" title="${p.favorite ? tr("Aus Favoriten entfernen", "Remove from favorites") : tr("Zu Favoriten hinzufügen", "Add to favorites")}">${icon("star")}</button>${p.owner === state.me.id ? btn("editProject", p.partner ? L("Manage") : L("Share"), "users") : ""}${projectDots(p)}</div>` : view === "Inbox" ? `<div class="view-actions">${projectDots({ id: 0, name: L("Inbox") })}</div>` : ""}</div><p class="view-meta"></p><button type="button" class="sorted" data-a="unsort" hidden></button><div class="progress" hidden><i></i></div></header>
  ${view === "Search" ? '<input id="query" placeholder="' + L("Search tasks, notes and projects") + '"  type="search" value="' + esc(query) + '">' : ""}
  <button id="sync-status" data-a="sync" hidden></button>
- ${view === "Calendar" ? calendar(state.tasks, today()) : view === "Filters" ? filters(state) : ""}
+ ${view === "Calendar" ? calendar(state.tasks, today()) : view === "Filters" ? filters(state) : view === "Activity" ? reportFilters(state) : ""}
  <button id="push-status" type="button" data-a="notify" hidden></button>
- <article></article>${!["Search", "Completed", "Activity"].includes(view) ? btn("add", L("Add task"), "plus", "add") + btn("add", L("Add task"), "plus", "fab only") : ""}</main>${tabBar()}${selectionBar()}`;
+ <article></article>${!["Search", "Activity"].includes(view) ? btn("add", L("Add task"), "plus", "add") + btn("add", L("Add task"), "plus", "fab only") : ""}</main>${tabBar()}${selectionBar()}`;
   showPushStatus();
   syncStatus();
   if ($("#query"))
@@ -567,8 +615,59 @@ const sortings = {
     (a, b) => personName(a).localeCompare(personName(b), lang),
   ],
 };
+// The loaded events for the filters of the report. Until the server answers,
+// and offline, the newest ones that came with the state stand in.
+let report = null;
+async function loadReport(before) {
+  const current = report,
+    query = reportQuery(reportPrefs);
+  let page;
+  try {
+    page = await api("activity", { ...query, before });
+  } catch (e) {
+    // The next redraw tries again.
+    current.latest = null;
+    if (e instanceof TypeError && !before) return;
+    throw e;
+  }
+  if (report !== current) return;
+  const last = page.at(-1)?.id,
+    full = page.length === 50;
+  if (before) {
+    // The button may have been pressed twice.
+    current.items.push(
+      ...page.filter((h) => h.id < (current.items.at(-1)?.id ?? before)),
+    );
+    current.more = full;
+  } else {
+    const older = full ? current.items.filter((h) => h.id < last) : [];
+    current.items = [...page, ...older];
+    current.more = full && (current.more ?? true);
+  }
+  if (view === "Activity") list();
+}
+function showReport() {
+  const query = reportQuery(reportPrefs),
+    // Events of a project that is gone, or no longer shared, go with it.
+    key = JSON.stringify([query, state.projects.map((p) => p.id)]),
+    latest = state.history?.[0]?.id ?? 0;
+  if (report?.key !== key)
+    report = {
+      key,
+      items: (state.history || []).filter((h) => inReport(h, query)),
+    };
+  const { items, more } = report;
+  $("article").innerHTML =
+    historyList(items, state, more) +
+      (more ? btn("older", tr("Mehr laden", "Load more"), "", "older") : "") ||
+    `<div class="empty">${seal}<h3>${tr("Keine Aktivitäten", "No activity")}</h3></div>`;
+  if (report.latest === latest) return;
+  report.latest = latest;
+  void loadReport();
+}
 function list() {
   const restoreFocus = holdFocus();
+  redrawTask?.();
   if (view === "Browse") {
     $("article").innerHTML = browse();
     viewMeta();
@@ -577,16 +676,26 @@ function list() {
     return;
   }
   if (view === "Activity") {
-    $("article").innerHTML = historyList(state);
+    showReport();
     viewMeta();
     lucide.createIcons();
+    restoreFocus();
     return;
   }
   const sorting = sortable() && sortings[sorts.get(view)];
   const order = sorting?.[2] || (sortable() ? byPosition : byUrgency);
   const items = state.tasks
-    .filter((t) => matches(t, view))
-    .sort((a, b) => a.done - b.done || order(a, b) || byPosition(a, b));
+    .filter(
+      (t) =>
+        matches(t, view) || (t.done && t.p === here() && withDone.has(t.p)),
+    )
+    .sort(
+      (a, b) =>
+        a.done - b.done ||
+        (a.done && b.doneAt - a.doneAt) ||
+        order(a, b) ||
+        byPosition(a, b),
+    );
   const sorted = $(".sorted");
   sorted.hidden = !sorting;
   if (sorting)
@@ -704,7 +813,9 @@ async function place({ ids, id, section, parent }, { dragged = false } = {}) {
 }
 let lastRatio = null,
   growBar = false;
-const toggling = new Set();
+// The tasks being completed or reopened. The value says whether the check
+// shows as ticked, which ends once the server has answered.
+const toggling = new Map();
 // Date line under the heading; in "Today" also the progress bar.
 function viewMeta(items) {
   const meta = $(".view-meta"),
@@ -735,7 +846,7 @@ function viewMeta(items) {
       progress.open +
       " " +
       L("open");
-  else if (items && view !== "Completed")
+  else if (items)
     text += " · " + items.filter((t) => !t.done).length + " " + L("open");
   meta.textContent = text;
   bar.hidden = !progress;
@@ -820,9 +931,11 @@ async function refresh(force = false, animate = false) {
     openLink();
   } else syncStatus();
 }
+// Set while a task is open, to follow changes of its subtasks.
+let redrawTask = null;
 function dialog(title, html, save, extra = "") {
   // The quick-add sheet sets these for its own session only.
-  modal.oncancel = modal.onclick = modal.onpointerdown = null;
+  modal.oncancel = modal.onclick = modal.onpointerdown = redrawTask = null;
   modal.removeAttribute("aria-label");
   modal.innerHTML = `<form><header><h2>${title}</h2>${btn("close", L("Close"), "x", "only")}</header>${html}<footer>${extra}${save ? '<button class="primary">' + L("Save") + "</button>" : ""}</footer></form>`;
   modal.showModal();
@@ -911,6 +1024,7 @@ document.onclick = (e) => {
 };
 async function go(next) {
   selected.clear();
+  allDone = false;
   // The new list starts at its top. Focus in the sidebar stays there.
   cursor = 0;
   if (document.activeElement.closest("article")) document.activeElement.blur();
@@ -1056,6 +1170,19 @@ async function act(action, button) {
     case "menu":
       taskMenu(t, button.closest(".row"));
       break;
+    case "hideDone":
+      await toggleDone(here());
+      break;
+    case "allDone":
+      allDone = true;
+      list();
+      break;
+    case "older":
+      button.disabled = true;
+      await loadReport(report.items.at(-1).id).finally(
+        () => (button.disabled = false),
+      );
+      break;
     case "projectMenu":
       projectMenu(projectOf(button), button);
       break;
@@ -1107,9 +1234,6 @@ async function act(action, button) {
     case "addSection":
       task({ section: state.sections[id].name, p: view });
       break;
-    case "child":
-      task({ p: t.p, parent: t.id, section: t.section });
-      break;
     case "add":
       task();
       break;
@@ -1126,9 +1250,11 @@ async function act(action, button) {
     case "toggle": {
       // One request per task, even if the row was redrawn meanwhile.
       if (toggling.has(id)) return;
-      toggling.add(id);
+      toggling.set(id, true);
       // Completing fills the check at once; the list moves after the tick.
       const row = button?.closest(".row"),
+        // Ticking a subtask in an open task keeps that task open.
+        inside = modal.contains(row),
         before = t && fields(t),
         known = new Set(state.tasks.map((x) => x.id)),
         tick =
@@ -1152,12 +1278,13 @@ async function act(action, button) {
         }
         if (before) undos.push(() => untoggle(before, result.next, known));
         if (result.next) message(L("Next") + " · " + formatDate(result.next));
-        if (modal.open) modal.close();
+        if (modal.open && !inside) modal.close();
         if (tick)
           await new Promise((done) =>
             setTimeout(done, 300 - (Date.now() - started)),
           );
-        await refresh(false, !!row);
+        toggling.set(id, false);
+        await refresh(false, !!row && !inside);
       } finally {
         toggling.delete(id);
       }
@@ -1351,7 +1478,9 @@ function renderRows(items) {
   const groups = new Map(),
     byId = new Map(items.map((t) => [t.id, t]));
   for (const t of items) {
-    const parent = byId.has(t.parent) ? t.parent : 0;
+    const above = byId.get(t.parent),
+      // An open task never hangs below a completed one.
+      parent = above && (t.done || !above.done) ? t.parent : 0;
     if (!groups.has(parent)) groups.set(parent, []);
     groups.get(parent).push(t);
   }
@@ -1382,21 +1511,26 @@ function renderRows(items) {
       : "";
     const spot = placeOf(t);
     if (hidden) return "";
-    return `<section data-task="${t.id}" data-depth="${Math.min(depth, 4)}" class="row pr${t.priority} ${t.done ? "done" : toggling.has(t.id) ? "ticked" : ""} ${carry?.id === t.id ? "carried" : ""}"><button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}">${tick}</button>
+    return `<section data-task="${t.id}" data-depth="${Math.min(depth, 4)}" class="row pr${t.priority} ${t.done ? "done" : toggling.get(t.id) ? "ticked" : ""} ${carry?.id === t.id ? "carried" : ""}"><button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}">${tick}</button>
  <button type="button" class="dots" data-a="menu:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${tr("Weitere Aktionen", "More actions")}: ${esc(t.title)}">${icon("ellipsis")}</button>
  ${children.length ? `<button type="button" class="fold" data-a="fold:${t.id}" aria-expanded="${!folded.has(t.id)}" aria-label="${tr("Unteraufgaben", "Subtasks")}">${children.length}${icon("chevron-down")}</button>` : ""}
  <button class="body" data-a="task:${t.id}"><span>${esc(t.title)}</span><small>
+ ${t.done && t.doneAt ? icon("check") + tr("Erledigt ", "Completed ") + mediumDate(day(new Date(t.doneAt))) : ""}
  ${t.priority < 4 ? '<b class="flag">P' + t.priority + "</b>" : ""}
- ${date ? '<em class="' + (t.due < today() ? "late" : "") + '">' + icon("calendar") + date + "</em>" : ""}
+ ${date ? '<em class="' + (t.due < today() && !t.done ? "late" : "") + '">' + icon("calendar") + date + "</em>" : ""}
  ${reminder ? icon("bell") + reminder : ""}
  ${spot ? icon("map-pin") + esc(spot.name.split(",")[0]) : ""}
  ${t.repeat ? icon("repeat") + repeatText(t) : ""}
   ${t.notes ? icon("align-left") : ""}
- ${view !== t.p && t.p ? " #" + esc(title(t.p)) + (t.section ? " /" + esc(t.section) : "") : ""}
+ ${view !== t.p && t.p ? " #" + esc(title(t.p)) + (t.section ? " /" + esc(t.section) : "") : t.done && !depth && t.section ? " /" + esc(t.section) : ""}
  ${t.commentCount ? icon("message-circle") + t.commentCount : ""}${t.fileCount ? icon("paperclip") + t.fileCount : ""}
  ${esc(t.labels)}</small></button>${t.assigned ? (t.assigned === state.me.id ? avatar(state.me.name, "me", "small") : avatar(owner, "partner", "small")) : ""}</section>${below}`;
   }
-  const roots = groups.get(0) || [];
+  // Completed tasks of a project or the inbox follow below all open ones.
+  // A completed subtask stays with its open parent.
+  const top = groups.get(0) || [],
+    finished = sortable() ? top.filter((t) => t.done) : [],
+    roots = sortable() ? top.filter((t) => !t.done) : top;
   let html = "";
   if (typeof view === "number") {
     html = roots
@@ -1421,9 +1555,18 @@ function renderRows(items) {
           .join("");
     });
   } else html = roots.map((t) => row(t)).join("");
+  if (finished.length) {
+    const shown = allDone ? finished : finished.slice(0, 50);
+    html +=
+      `<header class="section finished"><strong>${tr("Erledigt", "Completed")} <small>${finished.length}</small></strong>${btn("hideDone", tr("Ausblenden", "Hide"), "", "quiet")}</header>` +
+      shown.map((t) => row(t)).join("") +
+      (shown.length < finished.length
+        ? btn("allDone", tr("Alle anzeigen", "Show all"), "", "older")
+        : "");
+  }
   $("article").innerHTML =
     html.replace(/<small>\s*<\/small>/g, "") ||
-    `<div class="empty">${seal}<h3>${L(view === "Search" ? "No matching tasks" : view === "Completed" ? "No completed tasks yet" : "All clear")}</h3></div>`;
+    `<div class="empty">${seal}<h3>${L(view === "Search" ? "No matching tasks" : "All clear")}</h3></div>`;
   return entries;
 }
 // Phones get a compact bottom sheet for new tasks (CSS does the layout).
@@ -1606,7 +1749,8 @@ function suggestions(input, options) {
 // With `chain`, Enter saves and opens the next one. `comment` starts there,
 // `panel` opens the field behind that chip.
 function task(t = {}, { spot, chain, comment, panel } = {}) {
-  let then = "";
+  let then = "",
+    untouched;
   const held = [];
   const open = rows().map((row) => row.dataset.task);
   const p = t.p ?? (typeof view === "number" ? view : 0);
@@ -1629,33 +1773,18 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
   );
   let parsed;
   // Only title and description are always visible. Every other field sits
-  // behind a chip and opens on demand, so a quick task stays one line.
+  // behind a chip and opens on demand, so a quick task stays one line. An
+  // open task lists the same fields by name in a column of their own.
   const chip = (name, i, label) =>
-    `<button type="button" class="chip" data-panel="${name}" aria-expanded="false" aria-controls="panel-${name}" aria-label="${label}">${icon(i)}<span></span></button>`;
+    `<button type="button" class="chip" data-panel="${name}" aria-expanded="false" aria-controls="panel-${name}" aria-label="${label}">${icon(i)}${t.id ? `<b>${label}</b>` : ""}<span></span>${t.id ? icon("plus") : ""}</button>`;
   const flags = ["Urgent", "High", "Medium", "Normal"]
     .map(
       (s, i) =>
         `<label class="pr${i + 1}"><input type="radio" name="priority" value="${i + 1}" ${(t.priority || 4) === i + 1 ? "checked" : ""}>${icon("flag")}P${i + 1}<span>${L(s)}</span></label>`,
     )
     .join("");
-  dialog(
-    L(t.id ? "Edit task" : t.parent ? "Add subtask" : "New task"),
-    `
- <div class="title-field"><div class="marks" aria-hidden="true"><span></span></div><input class="title" aria-label="${L("Task name")}" name="title" placeholder="${L("Tomorrow 8am Make tea")}" value="${esc(t.title)}" maxlength="300" required autofocus autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions"></div>
- <div id="suggestions" role="listbox" popover="manual" aria-label="${L("Suggestions")}"></div>
- <textarea class="description" name="notes" rows="1" aria-label="${L("Notes")}" placeholder="${L("Description")}" maxlength="4000">${esc(t.notes)}</textarea>
- <div id="preview" hidden></div>
- <label class="literal" hidden><input type="checkbox" id="literal" ${t.id ? "checked" : ""}>${L("Use exact title")}</label>
- <div class="held" hidden></div>
- <div class="chips">
- ${chip("due", "calendar", L("Due date"))}
- ${chip("priority", "flag", L("Priority"))}
- ${chip("alarm", "alarm-clock", L("Remind at"))}
- ${t.done ? "" : chip("repeat", "repeat", L("Repeat"))}
- ${chip("assigned", "user", L("Assigned to"))}
- ${chip("more", "ellipsis", L("More"))}
- </div>
- <div class="panel" id="panel-due" hidden>
+  const panels = {
+    due: `<div class="panel" id="panel-due" hidden>
  <div class="quick">${[
    ["Today", 0],
    ["Tomorrow", 1],
@@ -1665,29 +1794,88 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
    .map(([s, v]) => `<button type="button" data-due="${v}">${L(s)}</button>`)
    .join("")}</div>
  <input name="due" type="date" aria-label="${L("Due date")}" value="${due}">
- </div>
- <div class="panel flags" id="panel-priority" role="radiogroup" aria-label="${L("Priority")}" hidden>${flags}</div>
- <div class="panel" id="panel-alarm" hidden><input name="alarm" type="datetime-local" aria-label="${L("Remind at")}" value="${initialAlarm}">
+ </div>`,
+    priority: `<div class="panel flags" id="panel-priority" role="radiogroup" aria-label="${L("Priority")}" hidden>${flags}</div>`,
+    alarm: `<div class="panel" id="panel-alarm" hidden><input name="alarm" type="datetime-local" aria-label="${L("Remind at")}" value="${initialAlarm}">
  <select name="place" aria-label="${tr("Ort", "Place")}" ${spots.size ? "" : "hidden"}>${opt("", tr("Kein Ort", "No place"), "") + [...spots].map(([key, name]) => opt(key, name, at ? spotKey(at) : "")).join("")}</select>
  <select name="leaving" aria-label="${tr("Wann am Ort", "When at the place")}" hidden>${opt("", tr("Bei Ankunft", "Arriving"), at?.leave ? "1" : "") + opt("1", tr("Beim Verlassen", "Leaving"), at?.leave ? "1" : "")}</select>
- <small>${tr("Neue Orte legst du in der Android-App an. Von dort kommt auch die Erinnerung.", "Add new places in the Android app. It also sends the reminder.")}</small></div>
- <div class="panel repeat" id="panel-repeat" hidden>
+ <small>${tr("Neue Orte legst du in der Android-App an. Von dort kommt auch die Erinnerung.", "Add new places in the Android app. It also sends the reminder.")}</small></div>`,
+    repeat: `<div class="panel repeat" id="panel-repeat" hidden>
  <select name="repeat" aria-label="${L("Repeat")}">${Object.entries(repeats)
    .map(([v, s]) => opt(v, L(s), t.repeat || ""))
    .join("")}</select>
  <label class="every">${L("Every")}<input type="number" min="1" max="365" name="interval" aria-label="${L("Interval")}" value="${t.interval || 1}"></label>
  <select name="basis" aria-label="${lang === "de" ? "Berechnungsgrundlage" : "Repeat from"}">${opt(0, L("From due date"), t.fromDone || 0) + opt(1, L("From completion"), t.fromDone || 0)}</select>
  <label class="every">${tr("Bis", "Until")}<input type="date" name="until" value="${t.until || ""}"></label>
+ </div>`,
+    assigned: `<div class="panel" id="panel-assigned" hidden><select name="assigned" aria-label="${L("Assigned to")}"></select></div>`,
+  };
+  const labelsField = `<input name="labels" maxlength="500" placeholder="@…" aria-label="${L("Labels")}" value="${esc(t.labels)}">`,
+    parentField = `<select name="parent" aria-label="${L("Parent task")}"></select>`,
+    where = `<div class="where">${icon("hash")}<select name="p" aria-label="${L("Project")}">${opt(0, L("Inbox"), p) + state.projects.map((x) => opt(x.id, x.name, p)).join("")}</select>
+ <input name="section" list="sections" maxlength="80" aria-label="${L("Section")}" placeholder="/${L("Section")}" value="${esc(t.section)}"><datalist id="sections"></datalist></div>`,
+    // With a mouse the title is ready to edit. On a phone that would open
+    // the keyboard over the task.
+    ready = !t.id || matchMedia("(pointer: fine)").matches;
+  const basics = `
+ <div class="title-field"><div class="marks" aria-hidden="true"><span></span></div><input class="title" aria-label="${L("Task name")}" name="title" placeholder="${L("Tomorrow 8am Make tea")}" value="${esc(t.title)}" maxlength="300" required ${ready ? "autofocus" : ""} autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions"></div>
+ <div id="suggestions" role="listbox" popover="manual" aria-label="${L("Suggestions")}"></div>
+ <textarea class="description" name="notes" rows="1" aria-label="${L("Notes")}" placeholder="${L("Description")}" maxlength="4000">${esc(t.notes)}</textarea>
+ <div id="preview" hidden></div>
+ <label class="literal" hidden><input type="checkbox" id="literal" ${t.id ? "checked" : ""}>${L("Use exact title")}</label>
+ <div class="held" hidden></div>`;
+  const reminders = btn("notify", L("Enable reminders"), "bell", "inline");
+  const fresh = () => `${basics}
+ <div class="chips">
+ ${chip("due", "calendar", L("Due date"))}
+ ${chip("priority", "flag", L("Priority"))}
+ ${chip("alarm", "alarm-clock", L("Remind at"))}
+ ${chip("repeat", "repeat", L("Repeat"))}
+ ${chip("assigned", "user", L("Assigned to"))}
+ ${chip("more", "ellipsis", L("More"))}
  </div>
- <div class="panel" id="panel-assigned" hidden><select name="assigned" aria-label="${L("Assigned to")}"></select></div>
+ ${Object.values(panels).join("")}
  <div class="panel more" id="panel-more" hidden>
- <label>${L("Labels")}<input name="labels" maxlength="500" placeholder="@…" value="${esc(t.labels)}"></label>
- <label>${L("Parent task")}<select name="parent"></select></label>
+ <label>${L("Labels")}${labelsField}</label>
+ <label>${L("Parent task")}${parentField}</label>
  <small class="syntax">${lang === "de" ? "Im Titel: #Projekt · /Abschnitt · @Etikett · p1–p4 · morgen 8 Uhr · in 3 Monaten · jeden 1. Montag" : "In the title: #project · /section · @label · p1–p4 · tomorrow 8am · in 3 months · every 1st monday"}</small>
  </div>
- ${btn("notify", L("Enable reminders"), "bell", "inline")}
- ${t.id ? btn("child:" + t.id, L("Add subtask"), "list-plus", "inline") : ""}
- ${t.id > 0 ? '<section id="discussion"></section>' : ""}`,
+ ${reminders}`;
+  // An open task: what it is on the left, its fields on the right.
+  const prop = (name, i, label, panel = panels[name]) =>
+    `<div class="prop">${chip(name, i, label)}${panel}</div>`;
+  const extra = (name, field) =>
+    `<div class="panel" id="panel-${name}" hidden>${field}</div>`;
+  const parent = byId(t.parent);
+  const opened = () => `
+ <div class="about ${t.done ? "done" : ""}">
+ <button type="button" class="check" data-leave="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}">${tick}</button>
+ <div>${parent ? `<button type="button" class="up" data-leave="task:${parent.id}" title="${L("Parent task")}">${icon("arrow-up")}<span>${esc(parent.title)}</span></button>` : ""}${basics}</div>
+ </div>
+ <div class="props">
+ <div class="prop home"><strong>${L("Project")}</strong>${where}</div>
+ ${prop("assigned", "user", L("Assigned to"))}
+ ${prop("due", "calendar", L("Date"))}
+ ${t.done ? panels.repeat : prop("repeat", "repeat", L("Repeat"))}
+ ${prop("priority", "flag", L("Priority"))}
+ ${prop("alarm", "alarm-clock", L("Reminder"), panels.alarm + reminders)}
+ ${prop("labels", "tag", L("Labels"), extra("labels", labelsField))}
+ ${prop("parent", "list-plus", L("Parent task"), extra("parent", parentField))}
+ </div>
+ <div class="inner">
+ <section class="subtasks"><h3 hidden>${tr("Unteraufgaben", "Subtasks")} <small></small></h3>
+ <div class="list"></div>
+ <button type="button" class="sub-add">${icon("plus")}${L("Add subtask")}</button>
+ <div class="sub-new" hidden><div class="title-field"><div class="marks" aria-hidden="true"><span></span></div><input class="title" aria-label="${L("Add subtask")}" placeholder="${tr("Name der Unteraufgabe", "Subtask name")}" maxlength="300" autocomplete="off" enterkeyhint="done"></div><button type="button">${tr("Hinzufügen", "Add")}</button></div>
+ <label class="literal" hidden><input type="checkbox">${L("Use exact title")}</label>
+ </section>
+ ${t.id > 0 ? '<section id="discussion"></section>' : ""}
+ </div>`;
+  dialog(
+    t.id
+      ? '<span class="crumbs"></span>'
+      : L(t.parent ? "Add subtask" : "New task"),
+    t.id ? opened() : fresh(),
     async (d) => {
       if (parsed?.section && !+d.p)
         throw Error(L("Select a project for this section"));
@@ -1789,19 +1977,10 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
         if (spot) await arrange(saved.id, spot);
       };
     },
-    `<div class="where">${icon("hash")}<select name="p" aria-label="${L("Project")}">${opt(0, L("Inbox"), p) + state.projects.map((x) => opt(x.id, x.name, p)).join("")}</select>
- <input name="section" list="sections" maxlength="80" aria-label="${L("Section")}" placeholder="/${L("Section")}" value="${esc(t.section)}"><datalist id="sections"></datalist></div>` +
-      (t.id
-        ? btn(
-            "delete:" + t.id + ":" + t.v,
-            L("Delete"),
-            "trash-2",
-            "danger only",
-          )
-        : ""),
+    t.id ? btn("close", tr("Verwerfen", "Discard")) : where,
   );
   if (t.id > 0)
-    void discussion(t, state.me.id, api, refresh, native).then(() => {
+    void discussion(t, state.me, api, refresh, native).then(() => {
       if (comment) $("#discussion textarea")?.focus();
     });
   const form = modal.querySelector("form"),
@@ -1845,6 +2024,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     ]),
   );
   function toggle(name, open) {
+    if (!chips[name]) name = "labels";
     for (const [key, el] of Object.entries(chips)) {
       const show = key === name && (open ?? el.ariaExpanded !== "true");
       el.ariaExpanded = String(show);
@@ -1857,6 +2037,13 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
   }
   for (const el of Object.values(chips))
     el.onclick = () => toggle(el.dataset.panel);
+  // After a choice a new task goes on with its title, an open one stays at
+  // the field.
+  function chosen(name) {
+    update();
+    toggle(name, false);
+    (t.id ? chips[name] : f.title).focus();
+  }
   for (const el of form.querySelectorAll("[data-due]"))
     el.onclick = () => {
       const day = new Date(),
@@ -1866,15 +2053,9 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       else day.setDate(day.getDate() + +v);
       f.due.value = v === "" ? "" : local(day).slice(0, 10);
       if (!f.due.value) f.repeat.value = "";
-      update();
-      toggle("due", false);
-      f.title.focus();
+      chosen("due");
     };
-  form.querySelector(".flags").onchange = () => {
-    update();
-    toggle("priority", false);
-    f.title.focus();
-  };
+  form.querySelector(".flags").onchange = () => chosen("priority");
   function members() {
     const project = state.projects.find((x) => x.id === +f.p.value);
     const chosen = f.assigned.options.length
@@ -1946,6 +2127,15 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
   }
   offerRule(defaults.repeat);
   f.repeat.value = defaults.repeat;
+  const people = () =>
+    state.projects.flatMap((x) =>
+      x.partner
+        ? [
+            { p: x.id, id: x.owner, name: x.creator },
+            { p: x.id, id: x.partner, name: x.guest },
+          ]
+        : [],
+    );
   let previous = {};
   function preview() {
     const raw = f.title.value;
@@ -1955,14 +2145,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       new Date(),
       state.sections,
       defaults.p,
-      state.projects.flatMap((x) =>
-        x.partner
-          ? [
-              { p: x.id, id: x.owner, name: x.creator },
-              { p: x.id, id: x.partner, name: x.guest },
-            ]
-          : [],
-      ),
+      people(),
     );
     parsed = $("#literal").checked ? null : candidate;
     // The literal switch only matters once the title contains something the
@@ -2031,7 +2214,8 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     const el = chips[name];
     if (!el) return;
     el.classList.toggle("set", !!value);
-    el.querySelector("span").textContent = value || empty;
+    el.querySelector("span").textContent = value || (t.id ? "" : empty);
+    if (t.id) el.ariaLabel = empty + (value ? ": " + value : "");
   }
   function update() {
     f.repeat.querySelector('[value="last"]').textContent = lastDayLabel(
@@ -2046,7 +2230,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       priority = +f.priority.value || 4;
     show("due", due && shortDate(due), L("Date"));
     chips.due.classList.toggle("late", !!due && due < today());
-    show("priority", priority < 4 && "P" + priority, L("Priority"));
+    show("priority", (t.id || priority < 4) && "P" + priority, L("Priority"));
     for (let i = 1; i < 5; i++)
       chips.priority.classList.toggle("pr" + i, i === priority);
     const when =
@@ -2071,19 +2255,24 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     show(
       "assigned",
       +f.assigned.value && f.assigned.selectedOptions[0]?.textContent,
-      L("Assign"),
+      L(t.id ? "Assigned to" : "Assign"),
     );
-    show("more", f.labels.value.trim(), "");
-    chips.more.classList.toggle(
-      "set",
-      !!(f.labels.value.trim() || +f.parent.value),
+    const labels = f.labels.value.trim();
+    show("labels", labels, L("Labels"));
+    show(
+      "parent",
+      +f.parent.value && f.parent.selectedOptions[0]?.textContent,
+      L("Parent task"),
     );
+    show("more", labels, "");
+    chips.more?.classList.toggle("set", !!(labels || +f.parent.value));
     form.classList.toggle("untitled", !f.title.value.trim());
     form.querySelector('[data-a="notify"]').hidden = !(
       alarm &&
       (native || window.Notification?.permission !== "granted")
     );
     for (const el of form.querySelectorAll("[data-due='']")) el.hidden = !due;
+    changed();
   }
   f.title.onscroll = () => paintMarks(f.title);
   const suggest = suggestions(f.title, (symbol) => {
@@ -2107,10 +2296,10 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
         ? [x.creator, x.guest].map((name) => ({ name, icon: "user" }))
         : [];
     }
-    if (symbol === "!") return reminders();
+    if (symbol === "!") return reminderChoices();
     return allLabels().map((x) => ({ name: x.slice(1), icon: "tag" }));
   });
-  const reminders = () => [
+  const reminderChoices = () => [
     ...reminderTimes().map(({ name, when }) => ({
       name,
       icon: "bell",
@@ -2147,8 +2336,11 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
   };
   update();
   if (panel) toggle(panel, true);
-  const values = () => JSON.stringify([...new FormData(form)]);
-  const untouched = values();
+  if (t.id) openedTask();
+  untouched = values();
+  form.addEventListener("input", changed);
+  form.addEventListener("change", changed);
+  changed();
   form.onkeydown = (e) => {
     if (e.defaultPrevented || e.isComposing) return;
     const press = combo(e),
@@ -2168,18 +2360,189 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       then = "below";
       return;
     } else if (t.id && step) {
-      const next = open[open.indexOf(String(t.id)) + step];
-      if (!next || !open.includes(String(t.id))) return;
-      if (values() === untouched) {
-        modal.close();
-        void act("task:" + next);
-      } else {
-        then = "task:" + next;
-        form.requestSubmit();
-      }
+      const next = neighbour(step);
+      if (!next) return;
+      leave("task:" + next);
     } else return;
     e.preventDefault();
   };
+  function values() {
+    return JSON.stringify([...new FormData(form)]);
+  }
+  // The buttons to save only show once there is something to save.
+  function changed() {
+    if (!t.id || untouched === undefined) return;
+    const section = f.section.value.trim();
+    form.querySelector(".crumbs").textContent =
+      title(+f.p.value) + (section ? " / " + section : "");
+    form.querySelector("footer").hidden = values() === untouched;
+  }
+  function neighbour(by) {
+    const at = open.indexOf(String(t.id));
+    return at < 0 ? undefined : open[at + by];
+  }
+  // Goes on to another task or completes this one, after saving the changes.
+  function leave(action) {
+    if (values() === untouched) {
+      modal.close();
+      return act(action);
+    }
+    then = action;
+    form.requestSubmit();
+  }
+  function openedTask() {
+    form.classList.add("opened");
+    modal.ariaLabel = L("Edit task");
+    const go = (by, label, c) =>
+      `<button type="button" class="only ${c}" data-leave="task:${neighbour(by)}" aria-label="${label}" title="${label}" ${neighbour(by) ? "" : "disabled"}>${icon("chevron-down")}</button>`;
+    form
+      .querySelector("header .only")
+      .insertAdjacentHTML(
+        "beforebegin",
+        `<span class="tools">${go(-1, tr("Vorherige Aufgabe", "Previous task"), "previous")}${go(1, tr("Nächste Aufgabe", "Next task"), "")}${btn("delete:" + t.id + ":" + t.v, L("Delete"), "trash-2", "only")}</span>`,
+      );
+    lucide.createIcons();
+    form.addEventListener("click", (e) => {
+      const button = e.target.closest("[data-leave]");
+      then = "";
+      if (button) return leave(button.dataset.leave);
+    });
+    subtasks(t, form, people);
+  }
+}
+// The subtasks of an open task. They are saved on their own, right away.
+function subtasks(t, form, people) {
+  const area = form.querySelector(".subtasks"),
+    list = area.querySelector(".list"),
+    add = area.querySelector(".sub-add"),
+    line = area.querySelector(".sub-new"),
+    input = line.querySelector("input"),
+    literal = area.querySelector(".literal"),
+    exact = literal.querySelector("input");
+  let drawn;
+  function draw() {
+    if (!form.isConnected) return;
+    const children = (id) => state.tasks.filter((x) => x.parent === id),
+      done = (all) => all.filter((x) => x.done).length,
+      all = children(t.id).sort(
+        (a, b) =>
+          a.done - b.done ||
+          (a.done && b.doneAt - a.doneAt) ||
+          byPosition(a, b),
+      );
+    const html = all
+      .map((x) => {
+        const below = children(x.id),
+          project = state.projects.find((y) => y.id === x.p),
+          own = x.assigned === state.me.id,
+          name =
+            x.assigned === project?.owner ? project.creator : project?.guest;
+        const about = [
+          x.priority < 4 && `<b class="flag">P${x.priority}</b>`,
+          x.due &&
+            `<em class="${x.due < today() && !x.done ? "late" : ""}">${icon("calendar")}${x.due === today() ? L("Today") : formatDate(x.due)}</em>`,
+          x.repeat && icon("repeat") + repeatText(x),
+          below.length && icon("list-plus") + done(below) + "/" + below.length,
+          x.commentCount && icon("message-circle") + x.commentCount,
+        ]
+          .filter(Boolean)
+          .join(" ");
+        return `<div class="row pr${x.priority} ${x.done ? "done" : toggling.get(x.id) ? "ticked" : ""}"><button type="button" class="check" data-a="toggle:${x.id}" aria-label="${L(x.done ? "Reopen" : "Complete")}: ${esc(x.title)}">${tick}</button><button type="button" class="body" data-leave="task:${x.id}"><span>${esc(x.title)}</span>${about && `<small>${about}</small>`}</button>${x.assigned ? avatar(own ? state.me.name : name, own ? "me" : "partner", "small") : ""}</div>`;
+      })
+      .join("");
+    if (html === drawn) return;
+    const { a, leave } = document.activeElement.dataset,
+      focused = list.contains(document.activeElement);
+    drawn = html;
+    list.innerHTML = html;
+    area.querySelector("h3").hidden = !all.length;
+    area.querySelector("h3 small").textContent = done(all) + "/" + all.length;
+    lucide.createIcons();
+    if (focused)
+      list
+        .querySelector(a ? `[data-a="${a}"]` : `[data-leave="${leave}"]`)
+        ?.focus({ preventScroll: true });
+  }
+  // Dates, priorities, labels and people count here as in a new task. The
+  // project and the section are those of the task above.
+  function read() {
+    const title = input.value.trim(),
+      x = parseTask(input.value, [], new Date(), [], t.p, people());
+    // Like in a new task the switch only shows once something is recognized.
+    literal.hidden =
+      !title || (!x.invalid && x.title === title.replace(/\s+/g, " "));
+    return exact.checked && !literal.hidden ? { title } : x;
+  }
+  const paint = () => paintMarks(input, read().marks || []);
+  function clear() {
+    input.value = "";
+    exact.checked = false;
+    paint();
+  }
+  function show(open) {
+    add.hidden = open;
+    line.hidden = !open;
+    (open ? input : add).focus();
+  }
+  let saving = false;
+  async function save() {
+    if (saving || !input.value.trim()) return;
+    const x = read(),
+      typed = input.value;
+    if (x.invalid) throw Error(L("Check date, time or interval"));
+    if (!x.title) throw Error(L("Enter a task name"));
+    const alarm = x.alarm ? Date.parse(x.alarm) : 0;
+    if (alarm && alarm <= Date.now())
+      throw Error(L("Choose a future reminder"));
+    saving = true;
+    try {
+      const { id } = await api("save", {
+        title: x.title,
+        notes: "",
+        p: t.p,
+        parent: t.id,
+        section: t.section,
+        due: x.due || "",
+        alarm,
+        priority: x.priority || 4,
+        assigned: x.assigned || 0,
+        labels: x.labels || "",
+        repeat: x.repeat || "",
+        interval: x.interval || 1,
+        fromDone: +!!x.fromDone,
+        until: x.until || "",
+        zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      });
+      // The next one may already be in the field.
+      if (input.value === typed) clear();
+      await refresh();
+      // New ones go to the end, in the order they were typed.
+      await arrange(id, { last: true });
+    } finally {
+      saving = false;
+    }
+  }
+  add.onclick = () => show(true);
+  line.querySelector("button").onclick = () =>
+    save().finally(() => input.focus());
+  input.oninput = exact.onchange = paint;
+  input.onscroll = () => paintMarks(input);
+  input.onkeydown = (e) => {
+    if (e.isComposing) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      // The task itself stays open and unsaved.
+      e.stopPropagation();
+      return save();
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      clear();
+      show(false);
+    }
+  };
+  redrawTask = draw;
+  draw();
 }
 
 // Keyboard shortcuts. keys.js lists them, `commands` below runs them.
@@ -2721,7 +3084,7 @@ async function indent() {
     row = activeRow();
   // The task above on the same level, past the subtasks of that task.
   let above = row.previousElementSibling;
-  while (above?.dataset.depth > row.dataset.depth)
+  while (above?.dataset.depth > row.dataset.depth || above?.matches(".done"))
     above = above.previousElementSibling;
   const parent =
     above?.dataset.depth === row.dataset.depth && byId(above.dataset.task);
@@ -2748,6 +3111,13 @@ async function outdent() {
 // saved before it is dropped.
 function pickUp() {
   const t = activeTask();
+  if (t.done)
+    return message(
+      tr(
+        "Erledigte Aufgaben haben keine eigene Reihenfolge",
+        "Completed tasks have no order of their own",
+      ),
+    );
   if (!movable() || t.id < 0)
     return message(
       tr(

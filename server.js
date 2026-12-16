@@ -31,6 +31,10 @@ CREATE TABLE IF NOT EXISTS projects(id INTEGER PRIMARY KEY AUTOINCREMENT,name TE
 CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT,notes TEXT,p INTEGER,u INTEGER,due TEXT,alarm INTEGER,priority INTEGER,assigned INTEGER,done INTEGER DEFAULT 0,sent INTEGER DEFAULT 0,v INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS devices(endpoint TEXT PRIMARY KEY,u INTEGER,sub TEXT,s TEXT);
 CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
+// Tasks completed before this column existed get their time from the history.
+const undated = !one(
+  "SELECT name FROM pragma_table_info('tasks') WHERE name='doneAt'",
+);
 for (const [field, type] of Object.entries({
   repeat: "TEXT DEFAULT ''",
   zone: "TEXT DEFAULT 'UTC'",
@@ -44,6 +48,8 @@ for (const [field, type] of Object.entries({
   labels: "TEXT DEFAULT ''",
   // Reminder at a place: {name,lat,lon,radius,leave} as JSON
   place: "TEXT DEFAULT ''",
+  // When the task was completed, 0 while it is open or if unknown
+  doneAt: "INTEGER DEFAULT 0",
 })) {
   if (
     !one("SELECT name FROM pragma_table_info(?) WHERE name=?", "tasks", field)
@@ -74,6 +80,10 @@ db.exec(
   "CREATE TABLE IF NOT EXISTS todoistUndo(batch TEXT PRIMARY KEY,u INTEGER,expires INTEGER,projects TEXT,snapshot TEXT)",
 );
 const service = setup({ db, run, one, all, check, str });
+if (undated)
+  run(
+    "UPDATE tasks SET doneAt=COALESCE((SELECT max(created) FROM history WHERE task=tasks.id AND action='complete'),0) WHERE done=1",
+  );
 function sendPush(users, payload) {
   for (const d of all(
     "SELECT * FROM devices JOIN sessions ON s=key WHERE expires>?",
@@ -611,6 +621,8 @@ async function api(b, key, res, ip) {
         guest?.id || 0,
       );
     }
+  } else if (a === "activity") {
+    return service.report(u, b);
   } else if (a === "projectActivity") {
     return all(
       "SELECT * FROM history WHERE p=? ORDER BY id DESC LIMIT 150",
@@ -686,7 +698,8 @@ async function api(b, key, res, ip) {
       // After its last day a repeating task is completed like any other.
       if (next && (!t.until || next.due <= t.until)) {
         run(
-          "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,done,sent) SELECT title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,1,1 FROM tasks WHERE id=?",
+          "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,done,sent,doneAt) SELECT title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,1,1,? FROM tasks WHERE id=?",
+          now,
           t.id,
         );
         run(
@@ -698,7 +711,11 @@ async function api(b, key, res, ip) {
         service.record(me, t, "repeat");
         return { next: next.due, nextAlarm: next.alarm, id: t.id, v: t.v + 1 };
       } else if (a === "toggle" && t) {
-        run("UPDATE tasks SET done=1-done,v=v+1 WHERE id=?", t.id);
+        run(
+          "UPDATE tasks SET done=1-done,doneAt=?,v=v+1 WHERE id=?",
+          t.done ? 0 : now,
+          t.id,
+        );
         service.record(me, t, t.done ? "reopen" : "complete");
         return { id: t.id, v: t.v + 1 };
       } else {

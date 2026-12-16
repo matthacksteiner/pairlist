@@ -117,7 +117,10 @@ function apply(state, { action, target, data }, result = {}) {
       t.due = result.next;
       t.done = 0;
       if (result.nextAlarm !== undefined) t.alarm = result.nextAlarm;
-    } else t.done = Number(!t.done);
+    } else {
+      t.done = Number(!t.done);
+      t.doneAt = t.done ? Date.now() : 0;
+    }
     t.v = result.v ?? t.v + 1;
   } else {
     const { op, accountId, ...fields } = data;

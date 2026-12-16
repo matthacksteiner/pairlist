@@ -212,6 +212,51 @@ test("collaboration API with two accounts", async (t) => {
     await partner("projectActivity", { id: projectId + 99 }, 403);
   });
 
+  await t.test("the report filters and pages visible events", async () => {
+    const all = await partner("activity");
+    assert.ok(all.length && all.length <= 50);
+    assert.ok(all.every((h) => h.p === projectId || h.u === partnerId));
+    assert.ok(!all.some((h) => h.task === privateTask.id));
+    assert.deepEqual(
+      (await owner("activity", { p: 0 })).map((h) => h.task),
+      [privateTask.id],
+    );
+    const done = await partner("activity", {
+      p: projectId,
+      actions: ["complete", "repeat"],
+    });
+    assert.deepEqual(
+      done.map((h) => [h.task, h.action]),
+      [[completed.id, "complete"]],
+    );
+    assert.deepEqual(
+      await partner("activity", { before: all[0].id }),
+      all.slice(1),
+    );
+    assert.ok(
+      (await owner("activity", { who: partnerId })).every(
+        (h) => h.u === partnerId,
+      ),
+    );
+    assert.deepEqual(await owner("activity", { since: Date.now() + 1e6 }), []);
+    await owner("activity", { p: "1 OR 1=1" }, 400);
+    await owner("activity", { actions: [] }, 400);
+  });
+
+  await t.test(
+    "a completed task knows when, until it is reopened",
+    async () => {
+      const read = async () =>
+        (await owner("state")).tasks.find((x) => x.id === completed.id);
+      const before = await read();
+      assert.ok(Math.abs(Date.now() - before.doneAt) < 60000);
+      const { v } = await owner("toggle", { id: before.id, v: before.v });
+      assert.equal((await read()).doneAt, 0);
+      await owner("toggle", { id: before.id, v });
+      assert.ok((await read()).doneAt >= before.doneAt);
+    },
+  );
+
   await t.test("ordering stays personal", async () => {
     await owner("order", { ids: [assigned.id, shared.id] });
     await partner("order", { ids: [shared.id, assigned.id] });
