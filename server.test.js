@@ -170,15 +170,40 @@ test("private inbox, partner editing, conflicts and revocation", async (t) => {
     priority: 2,
     alarm: Date.now() + 60000,
   };
+  const place = {
+    name: "Shop",
+    lat: 47.26,
+    lon: 11.39,
+    radius: 250,
+    leave: false,
+  };
+  for (const bad of [
+    "x",
+    "null",
+    JSON.stringify({ ...place, lat: 91 }),
+    JSON.stringify({ ...place, lon: "11" }),
+    JSON.stringify({ ...place, radius: 5 }),
+    JSON.stringify({ ...place, name: "" }),
+    JSON.stringify({ ...place, leave: 1 }),
+  ])
+    await a("save", { ...draft, place: bad }, 400);
   await a("save", draft);
-  await a("save", { ...draft, p: 1 });
+  await a("save", {
+    ...draft,
+    p: 1,
+    place: JSON.stringify({ ...place, extra: 1 }),
+  });
   assert.equal((await b("state")).tasks.length, 0);
   await b("toggle", { id: 2, v: 1 }, 403);
   await a("project", { id: 1, name: "Home", guest: "two" });
   const { tasks } = await b("state");
   assert.equal(tasks.length, 1);
   assert.equal(tasks[0].alarm, draft.alarm);
-  await b("save", { ...tasks[0], assigned: 2, title: "Milk" });
+  assert.deepEqual(JSON.parse(tasks[0].place), place);
+  // An app that does not know places yet keeps them.
+  const { place: kept, ...older } = tasks[0];
+  await b("save", { ...older, assigned: 2, title: "Milk" });
+  assert.equal((await b("state")).tasks[0].place, kept);
   assert.equal((await b("alarms"))[0].title, "Milk");
   assert.equal((await a("alarms")).length, 1);
   await a("toggle", tasks[0], 409);

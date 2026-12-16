@@ -26,7 +26,9 @@ import app.pairlist.shared.State
 import app.pairlist.shared.Task
 import java.time.*
 import kotlinx.datetime.TimeZone
+import app.pairlist.shared.encoded
 import app.pairlist.shared.localAlarmMillis
+import app.pairlist.shared.placeOf
 
 internal fun pickDate(context: Context, current: String, onPick: (String) -> Unit) {
 	val day = current.takeIf(String::isNotBlank)?.let(LocalDate::parse) ?: LocalDate.now()
@@ -88,6 +90,8 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 	val alarm = if (task.alarm == 0L) null else Instant.ofEpochMilli(task.alarm).atZone(ZoneId.systemDefault())
 	val time = alarm?.toLocalTime()?.withNano(0)?.withSecond(0) ?: LocalTime.of(9, 0)
 	val date = alarm?.toLocalDate()?.toString() ?: due
+	val place = placeOf(task)
+	var placing by remember { mutableStateOf(false) }
 	val reminder = tr("Erinnerung", "Reminder")
 	val priority = tr("Priorität", "Priority")
 	val repeat = tr("Wiederholung", "Repeat")
@@ -107,7 +111,8 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 			if (task.due.isNotEmpty() && task.due < today.toString()) Tokens.danger else Color.Unspecified)
 		chip("priority", R.drawable.ic_flag, priority, if (task.priority < 4) "P${task.priority}" else priority, task.priority < 4,
 			when (task.priority) { 1 -> Tokens.danger; 2 -> Tokens.p2; 3 -> Tokens.p3; else -> Color.Unspecified })
-		chip("alarm", R.drawable.ic_alarm_clock, reminder, if (alarm == null) reminder else if (date == task.due) "$time" else shortDate(date, today) + " $time", alarm != null)
+		chip("alarm", R.drawable.ic_alarm_clock, reminder, listOfNotNull(if (alarm == null) null else if (date == task.due) "$time" else shortDate(date, today) + " $time",
+			place?.name?.substringBefore(",")).joinToString(" · ").ifEmpty { reminder }, alarm != null || place != null)
 		if (task.done == 0) chip("repeat", R.drawable.ic_repeat, repeat, if (task.repeat.isEmpty()) repeat else
 			repeatText(task.copy(interval = task.interval.coerceAtLeast(1), due = due)), task.repeat.isNotEmpty())
 		if (project != null) chip("assigned", R.drawable.ic_users, assign, assignees.find { it.first == task.assigned && it.first != 0L }?.second ?: assign,
@@ -137,6 +142,7 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 				}
 			}) { Text(tr("Erinnern am", "Remind at")) }
 			if (alarm != null) TextButton({ edit(task.copy(alarm = 0)); panel = "" }) { Text(tr("Entfernen", "Remove")) }
+			TextButton({ placing = true }) { Text(place?.let { placeText(it) } ?: tr("An einem Ort", "At a place"), maxLines = 1, overflow = TextOverflow.Ellipsis) }
 		}
 		"repeat" -> {
 			EditChoice(repeat, task.repeat, repeatOptions) {
@@ -162,6 +168,11 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 			Text(tr("Im Titel: #Projekt · /Abschnitt · @Etikett · p1–p4 · morgen 8 Uhr",
 				"In the title: #project · /section · @label · p1–p4 · tomorrow 8am"), style = MaterialTheme.typography.bodySmall)
 		}
+	}
+	if (placing) PlaceDialog(state, place, { placing = false }) {
+		placing = false
+		panel = ""
+		edit(task.copy(place = it?.encoded().orEmpty()))
 	}
 	// Below the open panel, so the icons stay under the thumb.
 	if (quick) Row(verticalAlignment = Alignment.CenterVertically) {

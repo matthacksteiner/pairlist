@@ -17,6 +17,7 @@ fun taskPayload(task: Task): JsonObject = buildJsonObject {
 	put("title", task.title)
 	put("notes", task.notes)
 	put("labels", task.labels)
+	put("place", task.place)
 	put("p", task.p)
 	put("section", task.section)
 	put("parent", task.parent)

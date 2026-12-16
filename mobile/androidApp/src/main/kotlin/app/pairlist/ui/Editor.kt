@@ -285,6 +285,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 					put("due", draft.due)
 					put("alarm", draft.alarm)
 					put("repeat", draft.repeat)
+					put("place", draft.place)
 					put("interval", if (draft.repeat.isBlank()) 1 else draft.interval)
 					put("fromDone", draft.fromDone)
 					put("zone", if (original.repeat.isNotBlank() && original.alarm == draft.alarm) original.zone else ZoneId.systemDefault().id)
@@ -338,7 +339,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 								})
 							hints()
 							PastedImages(model, busy) { clipboardImage(context)?.let(::paste) }
-							if (draft.alarm != 0L) EnableReminders()
+							if (draft.alarm != 0L || draft.place.isNotEmpty()) EnableReminders()
 							var open by remember { mutableStateOf(false) }
 							Chips(state, draft, original.parent, true, ::update, where = {
 								Box {
@@ -388,7 +389,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 					label = { Text(tr("Beschreibung", "Description")) })
 				hints()
 				Chips(state, draft, original.parent, false, ::update)
-				if (draft.alarm != 0L) EnableReminders()
+				if (draft.alarm != 0L || draft.place.isNotEmpty()) EnableReminders()
 				EditChoice(tr("Projekt", "Project"), draft.p, projects, ::chooseProject)
 				if (draft.p != 0L) {
 					OutlinedTextField(draft.section, { draft = draft.copy(section = it.take(80)) }, Modifier.fillMaxWidth(),

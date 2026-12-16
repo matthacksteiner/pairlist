@@ -25,6 +25,7 @@ const de = {
   "Notifications could not be restored. Tap to retry.":
     "Benachrichtigungen konnten nicht wieder aktiviert werden. Tippe hier für einen neuen Versuch.",
   "Invalid time zone": "Ungültige Zeitzone",
+  "Invalid place": "Ungültiger Ort",
   "Invalid date": "Ungültiges Datum",
   "Select a project for this section":
     "Wähle für den Abschnitt ein Projekt aus",

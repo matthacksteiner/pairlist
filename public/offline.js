@@ -126,6 +126,7 @@ function apply(state, { action, target, data }, result = {}) {
       parent: 0,
       section: "",
       labels: "",
+      place: "",
       repeat: "",
       notes: "",
     };

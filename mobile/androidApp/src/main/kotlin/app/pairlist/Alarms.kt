@@ -54,14 +54,14 @@ private fun legacyIds(context: Context): Set<String> {
 }
 
 @SuppressLint("MissingPermission")
-private fun show(context: Context, id: Long, title: String): Boolean {
+internal fun show(context: Context, id: Long, title: String, heading: String = "Pairlist"): Boolean {
 	val manager = context.getSystemService(NotificationManager::class.java)
 	if (!manager.areNotificationsEnabled()) return false
 	manager.createNotificationChannel(NotificationChannel("tasks", context.getString(R.string.reminders), NotificationManager.IMPORTANCE_HIGH))
 	if (manager.getNotificationChannel("tasks").importance == NotificationManager.IMPORTANCE_NONE) return false
 	val message = Notification.Builder(context, "tasks")
 		.setSmallIcon(R.drawable.ic_launcher_monochrome)
-		.setContentTitle("Pairlist")
+		.setContentTitle(heading)
 		.setContentText(title)
 		.setVisibility(Notification.VISIBILITY_PRIVATE)
 		.setContentIntent(openApp(context))
@@ -104,6 +104,7 @@ internal suspend fun replan(context: Context) = planMutex.withLock {
 	for (item in plan.cancel) manager.cancel(alarm(context, item.id))
 	for (item in plan.schedule) manager.schedule(context, item)
 	context.preferences.edit { it[alarmIds] = ids }
+	watchPlaces(context, state)
 	// The old app's task list has been consumed; drop it so it cannot be replanned later.
 	context.getSharedPreferences("pair", Context.MODE_PRIVATE).edit().remove("tasks").apply()
 	if (state == null) {

@@ -58,6 +58,7 @@ data class Task(
 	val parent: Long = 0,
 	val section: String = "",
 	val labels: String = "",
+	val place: String = "",
 	val pos: Int? = null,
 	val commentCount: Int = 0,
 	val fileCount: Int = 0,

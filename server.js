@@ -39,6 +39,8 @@ for (const [field, type] of Object.entries({
   parent: "INTEGER DEFAULT 0",
   section: "TEXT DEFAULT ''",
   labels: "TEXT DEFAULT ''",
+  // Reminder at a place: {name,lat,lon,radius,leave} as JSON
+  place: "TEXT DEFAULT ''",
 })) {
   if (
     !one("SELECT name FROM pragma_table_info(?) WHERE name=?", "tasks", field)
@@ -132,6 +134,28 @@ push.setVapidDetails(
 );
 function check(ok, message = "Invalid request", status = 400) {
   if (!ok) throw Object.assign(new Error(message), { status });
+}
+// Stored as it was checked, so every device reads the same five fields.
+function checkPlace(json) {
+  if (!json) return "";
+  let place;
+  try {
+    place = JSON.parse(str(json, 500));
+  } catch {
+    check(false, "Invalid place");
+  }
+  const { name, lat, lon, radius, leave } = place ?? {};
+  check(
+    Math.abs(lat) <= 90 &&
+      Math.abs(lon) <= 180 &&
+      [lat, lon].every(Number.isFinite) &&
+      Number.isInteger(radius) &&
+      radius >= 100 &&
+      radius <= 10000 &&
+      typeof leave === "boolean",
+    "Invalid place",
+  );
+  return JSON.stringify({ name: str(name, 120), lat, lon, radius, leave });
 }
 function str(s, max = 100) {
   check(typeof s === "string" && s.trim() && s.length <= max);
@@ -656,7 +680,7 @@ async function api(b, key, res, ip) {
       } else if (a === "toggle" && t?.repeat && !t.done) {
         const next = nextOccurrence(t, now);
         run(
-          "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,section,labels,parent,done,sent) SELECT title,notes,p,u,due,alarm,priority,assigned,section,labels,parent,1,1 FROM tasks WHERE id=?",
+          "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,done,sent) SELECT title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,1,1 FROM tasks WHERE id=?",
           t.id,
         );
         run(
@@ -732,6 +756,7 @@ async function api(b, key, res, ip) {
         let section = (b.section ?? t?.section ?? "").trim();
         const labels = (b.labels ?? t?.labels ?? "").trim();
         check(section.length <= 80 && labels.length <= 500);
+        const place = checkPlace(b.place ?? t?.place);
         if (t && t.p !== b.p)
           check(
             !one("SELECT id FROM tasks WHERE parent=?", t.id),
@@ -773,17 +798,18 @@ async function api(b, key, res, ip) {
           parent,
           section,
           labels,
+          place,
         ];
         if (t)
           run(
-            "UPDATE tasks SET title=?,notes=?,p=?,u=?,due=?,alarm=?,priority=?,assigned=?,repeat=?,zone=?,anchor=?,interval=?,fromDone=?,parent=?,section=?,labels=?,sent=CASE WHEN alarm=? THEN sent ELSE 0 END,v=v+1 WHERE id=?",
+            "UPDATE tasks SET title=?,notes=?,p=?,u=?,due=?,alarm=?,priority=?,assigned=?,repeat=?,zone=?,anchor=?,interval=?,fromDone=?,parent=?,section=?,labels=?,place=?,sent=CASE WHEN alarm=? THEN sent ELSE 0 END,v=v+1 WHERE id=?",
             ...args,
             b.alarm,
             t.id,
           );
         else
           run(
-            "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,repeat,zone,anchor,interval,fromDone,parent,section,labels) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,repeat,zone,anchor,interval,fromDone,parent,section,labels,place) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             ...args,
           );
         const taskId = t?.id ?? one("SELECT last_insert_rowid() AS id").id;
