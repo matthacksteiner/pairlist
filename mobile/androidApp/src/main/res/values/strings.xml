@@ -306,4 +306,7 @@
 	<string name="favorite_remove">Remove from favorites</string>
 	<string name="project_activity">Show activity</string>
 	<string name="image">Image</string>
+	<string name="place_arrive">Arriving: %1$s</string>
+	<string name="place_leave">Leaving: %1$s</string>
+	<string name="error_invalid_place">Invalid place</string>
 </resources>

@@ -90,6 +90,7 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 					meta(R.drawable.ic_bell, whenDue.format(if (whenDue.toLocalDate().toString() == t.due)
 						DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT) else DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)))
 				}
+				placeOf(t)?.let { meta(R.drawable.ic_map_pin, it.name.substringBefore(",")) }
 				if (t.repeat.isNotEmpty()) meta(R.drawable.ic_repeat, repeatText(t))
 				if (t.notes.isNotEmpty()) meta(R.drawable.ic_align_left)
 				if (project != null && model.view != View.ProjectView(t.p))

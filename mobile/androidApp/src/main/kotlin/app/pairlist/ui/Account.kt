@@ -30,6 +30,7 @@ import app.pairlist.Repo
 import app.pairlist.shared.normalizeServer
 import app.pairlist.setLiveService
 import app.pairlist.shared.State
+import app.pairlist.shared.watched
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
@@ -143,6 +144,8 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 			}, enabled = !busy)
 		}
 		EnableReminders()
+		// The other person may have set a place this device cannot notice yet.
+		if (watched(state).isNotEmpty()) EnablePlaces()
 		HorizontalDivider()
 		TextButton({ dialog = "recovery" }, enabled = !busy) { Text(recovery) }
 		TextButton(onTodoist, enabled = !busy) { Text(tr("Aus Todoist importieren", "Import from Todoist")) }

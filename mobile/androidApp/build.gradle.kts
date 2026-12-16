@@ -52,6 +52,7 @@ dependencies {
 	implementation(libs.androidx.navigation.compose)
 	implementation(libs.androidx.work.runtime.ktx)
 	implementation(libs.glance.appwidget)
+	implementation(libs.play.services.location)
 	implementation(libs.ktor.client.okhttp)
 	implementation(libs.ktor.client.core)
 	implementation(libs.kotlinx.serialization.json)

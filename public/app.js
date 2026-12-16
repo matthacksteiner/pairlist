@@ -612,9 +612,10 @@ function list() {
 function fields(t) {
   const { id, v, title, notes, p, due, alarm, priority, assigned } = t;
   const { repeat, zone, interval, fromDone, parent, labels, section } = t;
+  const { place = "" } = t;
   return {
     ...{ id, v, title, notes, p, due, alarm, priority, assigned },
-    ...{ repeat, zone, interval, fromDone, parent, labels, section },
+    ...{ repeat, zone, interval, fromDone, parent, labels, section, place },
   };
 }
 // The open tasks next to `t`, in their own order.
@@ -631,6 +632,8 @@ const siblings = (t) =>
     .map((x) => x.id);
 // Puts the task `id` where `ids` says, after dragging or moving it with the
 // keys. Dragging can also give it another parent.
+// A place is stored as text: { name, lat, lon, radius, leave }.
+const placeOf = (t) => (t.place ? JSON.parse(t.place) : null);
 async function place({ ids, id, section, parent }, { dragged = false } = {}) {
   if (ids.some((id) => id < 0))
     return message(tr("Bitte zuerst synchronisieren", "Sync first"));
@@ -1363,6 +1366,7 @@ function renderRows(items) {
           timeStyle: "short",
         })
       : "";
+    const spot = placeOf(t);
     if (hidden) return "";
     return `<section data-task="${t.id}" data-depth="${Math.min(depth, 4)}" class="row pr${t.priority} ${t.done ? "done" : toggling.has(t.id) ? "ticked" : ""} ${carry?.id === t.id ? "carried" : ""}"><button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}">${tick}</button>
  <button type="button" class="dots" data-a="menu:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${tr("Weitere Aktionen", "More actions")}: ${esc(t.title)}">${icon("ellipsis")}</button>
@@ -1371,6 +1375,7 @@ function renderRows(items) {
  ${t.priority < 4 ? '<b class="flag">P' + t.priority + "</b>" : ""}
  ${date ? '<em class="' + (t.due < today() ? "late" : "") + '">' + icon("calendar") + date + "</em>" : ""}
  ${reminder ? icon("bell") + reminder : ""}
+ ${spot ? icon("map-pin") + esc(spot.name.split(",")[0]) : ""}
  ${t.repeat ? icon("repeat") + repeatText(t) : ""}
   ${t.notes ? icon("align-left") : ""}
  ${view !== t.p && t.p ? " #" + esc(title(t.p)) + (t.section ? " /" + esc(t.section) : "") : ""}
@@ -1600,6 +1605,14 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
         : "");
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const initialAlarm = t.alarm ? local(new Date(t.alarm)).slice(0, 16) : "";
+  // Places come from the Android app, here any place already in use can be chosen.
+  const at = placeOf(t);
+  const spotKey = ({ leave, ...rest }) => JSON.stringify(rest);
+  const spots = new Map(
+    [at, ...state.tasks.map(placeOf)]
+      .filter(Boolean)
+      .map((x) => [spotKey(x), x.name]),
+  );
   let parsed;
   // Only title and description are always visible. Every other field sits
   // behind a chip and opens on demand, so a quick task stays one line.
@@ -1640,7 +1653,10 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
  <input name="due" type="date" aria-label="${L("Due date")}" value="${due}">
  </div>
  <div class="panel flags" id="panel-priority" role="radiogroup" aria-label="${L("Priority")}" hidden>${flags}</div>
- <div class="panel" id="panel-alarm" hidden><input name="alarm" type="datetime-local" aria-label="${L("Remind at")}" value="${initialAlarm}"></div>
+ <div class="panel" id="panel-alarm" hidden><input name="alarm" type="datetime-local" aria-label="${L("Remind at")}" value="${initialAlarm}">
+ <select name="place" aria-label="${tr("Ort", "Place")}" ${spots.size ? "" : "hidden"}>${opt("", tr("Kein Ort", "No place"), "") + [...spots].map(([key, name]) => opt(key, name, at ? spotKey(at) : "")).join("")}</select>
+ <select name="leaving" aria-label="${tr("Wann am Ort", "When at the place")}" hidden>${opt("", tr("Bei Ankunft", "Arriving"), at?.leave ? "1" : "") + opt("1", tr("Beim Verlassen", "Leaving"), at?.leave ? "1" : "")}</select>
+ <small>${tr("Neue Orte legst du in der Android-App an. Sie erinnert dich auch dort.", "Add new places in the Android app. It also sends the reminder there.")}</small></div>
  <div class="panel repeat" id="panel-repeat" hidden>
  <select name="repeat" aria-label="${L("Repeat")}">${Object.entries(repeats)
    .map(([v, s]) => opt(v, L(s), t.repeat || ""))
@@ -1716,6 +1732,9 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
         assigned: +d.assigned,
         zone: t.repeat && d.alarm === initialAlarm ? t.zone : zone,
         alarm,
+        place: d.place
+          ? JSON.stringify({ ...JSON.parse(d.place), leave: !!d.leaving })
+          : "",
       });
       const silent =
         alarm && !native && window.Notification?.permission !== "granted";
@@ -2001,14 +2020,13 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     show("priority", priority < 4 && "P" + priority, L("Priority"));
     for (let i = 1; i < 5; i++)
       chips.priority.classList.toggle("pr" + i, i === priority);
-    show(
-      "alarm",
+    const when =
       alarm &&
-        (alarm.slice(0, 10) === due
-          ? ""
-          : shortDate(alarm.slice(0, 10)) + " ") + alarm.slice(11, 16),
-      L("Reminder"),
-    );
+      (alarm.slice(0, 10) === due ? "" : shortDate(alarm.slice(0, 10)) + " ") +
+        alarm.slice(11, 16);
+    const where = f.place.value && JSON.parse(f.place.value).name.split(",")[0];
+    show("alarm", [when, where].filter(Boolean).join(" · "), L("Reminder"));
+    f.leaving.hidden = !where;
     show(
       "repeat",
       repeating &&
@@ -2090,7 +2108,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     if (!f.due.value && f.alarm.value) f.due.value = f.alarm.value.slice(0, 10);
     update();
   };
-  f.due.onchange = update;
+  f.place.onchange = f.due.onchange = update;
   f.interval.oninput = f.basis.onchange = f.assigned.onchange = update;
   f.labels.oninput = update;
   f.parent.onchange = () => {

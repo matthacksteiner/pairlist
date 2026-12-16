@@ -122,6 +122,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 	val priorities = listOf(R.string.urgent, R.string.high, R.string.medium, R.string.normal).mapIndexed { i, name -> "P${i + 1} · " + stringResource(name) }
 	val people = members(project).zip(listOf(project?.creator.orEmpty(), project?.guest.orEmpty()))
 	val alarm = if (task.alarm == 0L) null else Instant.ofEpochMilli(task.alarm).atZone(ZoneId.systemDefault())
+	val place = placeOf(task)
 	val time: (ZonedDateTime) -> String = { it.format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT).withLocale(locale)) }
 	val dark = LocalDark.current
 	val ground = if (dark) Tokens.surface else Tokens.bg
@@ -176,12 +177,13 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 			if (task.priority < 4) Entry(R.drawable.ic_flag, priorities[task.priority - 1], part, priorityColor(task.priority)) { show("priority") }
 			if (alarm != null) Entry(R.drawable.ic_alarm_clock, (if (alarm.toLocalDate().toString() == task.due) "" else shortDate(alarm.toLocalDate().toString(), today) + " ") + time(alarm),
 				part) { show("alarm") }
+			place?.let { Entry(R.drawable.ic_map_pin, placeText(it), part) { show("alarm") } }
 			if (task.labels.isNotBlank()) Entry(R.drawable.ic_tag, task.labels, part) { leave { edit(task) } }
 			Row(part.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(Tokens.s14), Arrangement.spacedBy(Tokens.s8)) {
 				if (task.notes.isEmpty()) chip(R.drawable.ic_align_left, stringResource(R.string.description)) { leave { edit(task) } }
 				if (task.due.isEmpty()) chip(R.drawable.ic_calendar, stringResource(R.string.date)) { show("date") }
 				if (task.priority == 4) chip(R.drawable.ic_flag, stringResource(R.string.priority)) { show("priority") }
-				if (alarm == null && task.done == 0) chip(R.drawable.ic_alarm_clock, stringResource(R.string.reminder)) { show("alarm") }
+				if (alarm == null && place == null && task.done == 0) chip(R.drawable.ic_alarm_clock, stringResource(R.string.reminder)) { show("alarm") }
 				if (people.isNotEmpty() && task.assigned == 0L) chip(R.drawable.ic_user, stringResource(R.string.assign)) { show("assign") }
 			}
 		}
@@ -243,9 +245,12 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 			pickAlarm(context, alarm?.toLocalDate()?.toString() ?: task.due, alarm?.toLocalTime() ?: LocalTime.of(9, 0), ::set)
 		}
 		if (alarm != null) Entry(R.drawable.ic_x, tr("Keine Erinnerung", "No reminder")) { change { copy(alarm = 0) } }
+		line()
+		Entry(R.drawable.ic_map_pin, place?.let { placeText(it) } ?: tr("An einem Ort …", "At a place…")) { confirm = "place" }
+		if (place != null) Box(Modifier.padding(horizontal = Tokens.s18)) { EnablePlaces() }
 		Box(Modifier.padding(horizontal = Tokens.s8)) { EnableReminders() }
 	}
-	@Composable fun places() {
+	@Composable fun projects() {
 		fun move(to: Project?, section: String) {
 			if ((to?.id ?: 0) != task.p) target = to to section
 			else if (section == task.section) page = ""
@@ -304,7 +309,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 							"assign" -> (listOf(0L to stringResource(R.string.both)) + people).forEach { (who, name) ->
 								Entry(if (who == 0L) R.drawable.ic_users else R.drawable.ic_user, name, chosen = task.assigned == who) { change { copy(assigned = who) } }
 							}
-							"move" -> places()
+							"move" -> projects()
 						}
 					}
 				}
@@ -316,6 +321,10 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 		confirm = ""
 		// The sheet closes once the task is gone. With open subtasks it stays and shows why.
 		model.change(notify) { Repo.write("delete", buildJsonObject { put("id", task.id); put("v", task.v) }) }
+	}
+	if (confirm == "place") PlaceDialog(state, place, { confirm = "" }) {
+		confirm = ""
+		change { copy(place = it?.encoded().orEmpty()) }
 	}
 	target?.let { (to, section) ->
 		ConfirmEdit(stringResource(R.string.move_the_task_comments_and_files_and_change_who_can_see), tr("Verschieben", "Move"), { target = null }) {

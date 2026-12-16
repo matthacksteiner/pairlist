@@ -217,6 +217,10 @@ dialog:has(.compose) {
   padding: 0.5rem 0.625rem;
   font-size: 0.9375rem;
 }
+#panel-alarm:not([hidden]) {
+  display: grid;
+  gap: 0.5rem;
+}
 .quick {
   display: flex;
   flex-wrap: wrap;

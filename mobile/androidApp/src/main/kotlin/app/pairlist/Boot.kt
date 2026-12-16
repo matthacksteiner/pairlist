@@ -15,6 +15,7 @@ class Boot : BroadcastReceiver() {
 		background.launch {
 			try {
 				Repo.init(context)
+				if (intent.action != "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED") forgetWatched(context)
 				replan(context)
 				syncSoon(context)
 			} finally {

@@ -306,4 +306,7 @@
 	<string name="favorite_remove">Aus Favoriten entfernen</string>
 	<string name="project_activity">Verlauf anzeigen</string>
 	<string name="image">Bild</string>
+	<string name="place_arrive">Bei Ankunft: %1$s</string>
+	<string name="place_leave">Beim Verlassen: %1$s</string>
+	<string name="error_invalid_place">Ungültiger Ort</string>
 </resources>
