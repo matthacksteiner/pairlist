@@ -1954,6 +1954,9 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     const values = {};
     if (parsed) {
       if (parsed.project) values.p = parsed.project.id;
+      // A section belongs to its project, so naming another one leaves it behind.
+      if (parsed.project && parsed.project.id !== defaults.p)
+        values.section = "";
       for (const key of [
         "priority",
         "section",
