@@ -3,6 +3,7 @@ import { setup } from "./service.js";
 import { promisify } from "node:util";
 import { isIP } from "node:net";
 import { nextOccurrence } from "./recurrence.js";
+import { validRule } from "./public/input.js";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
@@ -36,6 +37,8 @@ for (const [field, type] of Object.entries({
   anchor: "INTEGER DEFAULT 1",
   interval: "INTEGER DEFAULT 1",
   fromDone: "INTEGER DEFAULT 0",
+  // Last day of a repetition, empty when it never ends
+  until: "TEXT DEFAULT ''",
   parent: "INTEGER DEFAULT 0",
   section: "TEXT DEFAULT ''",
   labels: "TEXT DEFAULT ''",
@@ -677,8 +680,11 @@ async function api(b, key, res, ip) {
         service.record(me, t, "delete");
         run("DELETE FROM tasks WHERE id=?", t.id);
         return { id: t.id, v: t.v + 1 };
-      } else if (a === "toggle" && t?.repeat && !t.done) {
-        const next = nextOccurrence(t, now);
+      }
+      const next =
+        a === "toggle" && t?.repeat && !t.done && nextOccurrence(t, now);
+      // After its last day a repeating task is completed like any other.
+      if (next && (!t.until || next.due <= t.until)) {
         run(
           "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,done,sent) SELECT title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,1,1 FROM tasks WHERE id=?",
           t.id,
@@ -704,7 +710,11 @@ async function api(b, key, res, ip) {
             b.notes.length <= 4000 &&
             [1, 2, 3, 4].includes(b.priority),
         );
-        check(b.due === "" || /^\d{4}-\d\d-\d\d$/.test(b.due));
+        const isDate = (day) =>
+          /^\d{4}-\d\d-\d\d$/.test(day) &&
+          Number.isFinite(Date.parse(day)) &&
+          new Date(day).toISOString().slice(0, 10) === day;
+        check(b.due === "" || isDate(b.due), "Invalid date");
         check(
           Number.isSafeInteger(b.alarm) &&
             b.alarm >= 0 &&
@@ -712,32 +722,22 @@ async function api(b, key, res, ip) {
         );
         const repeat = b.repeat ?? t?.repeat ?? "";
         check(
-          [
-            "",
-            "daily",
-            "weekdays",
-            "weekly",
-            "monthly",
-            "yearly",
-            "last",
-          ].includes(repeat),
+          typeof repeat === "string" &&
+            repeat.length <= 200 &&
+            validRule.test(repeat),
         );
+        const until = repeat ? (b.until ?? t?.until ?? "") : "";
+        check(until === "" || isDate(until), "Invalid date");
         const zone = b.zone ?? t?.zone ?? "UTC";
         check(typeof zone === "string" && zone.length <= 80);
         if (repeat) {
-          check(b.due && !t?.done, "Choose a due date for repetition");
+          check(b.due, "Choose a due date for repetition");
           try {
             new Intl.DateTimeFormat("en", { timeZone: zone });
           } catch {
             check(false, "Invalid time zone");
           }
         }
-        if (b.due)
-          check(
-            Number.isFinite(Date.parse(b.due)) &&
-              new Date(b.due).toISOString().slice(0, 10) === b.due,
-            "Invalid date",
-          );
         const anchor =
           t?.repeat === repeat && t.due === b.due
             ? t.anchor
@@ -795,6 +795,7 @@ async function api(b, key, res, ip) {
           anchor,
           interval,
           fromDone,
+          until,
           parent,
           section,
           labels,
@@ -802,14 +803,14 @@ async function api(b, key, res, ip) {
         ];
         if (t)
           run(
-            "UPDATE tasks SET title=?,notes=?,p=?,u=?,due=?,alarm=?,priority=?,assigned=?,repeat=?,zone=?,anchor=?,interval=?,fromDone=?,parent=?,section=?,labels=?,place=?,sent=CASE WHEN alarm=? THEN sent ELSE 0 END,v=v+1 WHERE id=?",
+            "UPDATE tasks SET title=?,notes=?,p=?,u=?,due=?,alarm=?,priority=?,assigned=?,repeat=?,zone=?,anchor=?,interval=?,fromDone=?,until=?,parent=?,section=?,labels=?,place=?,sent=CASE WHEN alarm=? THEN sent ELSE 0 END,v=v+1 WHERE id=?",
             ...args,
             b.alarm,
             t.id,
           );
         else
           run(
-            "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,repeat,zone,anchor,interval,fromDone,parent,section,labels,place) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,repeat,zone,anchor,interval,fromDone,until,parent,section,labels,place) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             ...args,
           );
         const taskId = t?.id ?? one("SELECT last_insert_rowid() AS id").id;

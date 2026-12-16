@@ -219,7 +219,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 		Entry(R.drawable.ic_trash2, tr("Aufgabe löschen", "Delete task"), tint = Tokens.danger, color = Tokens.danger) { confirm = "delete" }
 	}
 	@Composable fun dates() {
-		fun set(day: String) = change { copy(due = day, repeat = if (day.isEmpty()) "" else repeat) }
+		fun set(day: String) = change { copy(due = day, repeat = if (day.isEmpty()) "" else repeat, until = if (day.isEmpty()) "" else until) }
 		@Composable fun day(icon: Int, name: String, on: LocalDate) =
 			Entry(icon, name, value = on.format(datePattern(locale, "EEEdMMM")), chosen = task.due == on.toString()) { set(on.toString()) }
 		day(R.drawable.ic_calendar, stringResource(R.string.today), today)

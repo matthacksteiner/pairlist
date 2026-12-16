@@ -28,6 +28,7 @@ fun taskPayload(task: Task): JsonObject = buildJsonObject {
 	put("repeat", task.repeat)
 	put("interval", task.interval)
 	put("fromDone", task.fromDone)
+	put("until", task.until)
 	put("zone", task.zone)
 }
 
@@ -96,7 +97,7 @@ suspend fun duplicate(id: Long) {
 // Ends the repetition first, otherwise completing only moves the task to its next date.
 suspend fun completeForGood(id: Long) {
 	Repo.writeAll { state, add ->
-		val saved = add("save", taskPayload(state.task(id).copy(repeat = "", interval = 1, fromDone = 0)))
+		val saved = add("save", taskPayload(state.task(id).copy(repeat = "", interval = 1, fromDone = 0, until = "")))
 		add("toggle", saved)
 	}
 }

@@ -104,6 +104,7 @@ const de = {
     "Synchronisierung fehlgeschlagen. Neuer Versuch …",
   Repeat: "Wiederholung",
   None: "Keine",
+  Hourly: "Stündlich",
   Daily: "Täglich",
   Weekdays: "Mo–Fr",
   Weekly: "Wöchentlich",

@@ -304,6 +304,9 @@ dialog:has(.compose) {
 .every input {
   width: 4.5rem;
 }
+.every [type="date"] {
+  width: auto;
+}
 .more {
   display: grid;
   gap: 0.625rem;

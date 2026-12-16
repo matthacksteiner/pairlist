@@ -17,6 +17,7 @@ class TaskActionsTest {
 		assertEquals("\"Rollos ölen\"", payload["title"].toString())
 		assertEquals("\"Europe/Vienna\"", payload["zone"].toString())
 		assertNull(payload["anchor"])
+		assertEquals("\"2027-01-31\"", taskPayload(task.copy(repeat = "daily", until = "2027-01-31"))["until"].toString())
 	}
 
 	@Test fun copyIsANewTaskWithoutPastReminder() {

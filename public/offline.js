@@ -128,6 +128,7 @@ function apply(state, { action, target, data }, result = {}) {
       labels: "",
       place: "",
       repeat: "",
+      until: "",
       notes: "",
     };
     const oldSection = task.section;

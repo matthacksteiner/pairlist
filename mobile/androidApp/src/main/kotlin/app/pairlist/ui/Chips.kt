@@ -77,12 +77,13 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 	val context = LocalContext.current
 	val today = LocalDate.now()
 	val due = task.due.ifEmpty { today.toString() }
+	// A rule with named days has no entry of its own until a task uses it.
 	val repeatOptions = listOf(
-		"" to tr("Keine", "None"), "daily" to tr("Täglich", "Daily"),
+		"" to tr("Keine", "None"), "hourly" to tr("Stündlich", "Hourly"), "daily" to tr("Täglich", "Daily"),
 		"weekdays" to tr("Werktags", "Weekdays"), "weekly" to tr("Wöchentlich", "Weekly"),
 		"monthly" to tr("Monatlich", "Monthly"), "yearly" to tr("Jährlich", "Yearly"),
 		"last" to lastDayLabel(due),
-	)
+	) + if (":" in task.repeat) listOf(task.repeat to repeatText(Task(0, repeat = task.repeat))) else emptyList()
 	val project = state.projects.find { it.id == task.p && it.partner != null }
 	val assignees = if (project == null) emptyList() else listOf(
 		0L to tr("Beide", "Both"), project.owner to project.creator, requireNotNull(project.partner) to project.guest.orEmpty()
@@ -98,7 +99,7 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 	val assign = tr("Zuweisen", "Assign")
 	val calendar = tr("Datum", "Date")
 	fun setDate(day: String) {
-		edit(task.copy(due = day, repeat = if (day.isEmpty()) "" else task.repeat))
+		edit(task.copy(due = day, repeat = if (day.isEmpty()) "" else task.repeat, until = if (day.isEmpty()) "" else task.until))
 		panel = ""
 	}
 	@Composable fun chip(id: String, icon: Int, name: String, label: String, set: Boolean, tint: Color = Color.Unspecified) {
@@ -146,7 +147,8 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 		}
 		"repeat" -> {
 			EditChoice(repeat, task.repeat, repeatOptions) {
-				edit(task.copy(repeat = it, due = if (it.isEmpty()) task.due else due, interval = task.interval.coerceAtLeast(1)))
+				edit(task.copy(repeat = it, due = if (it.isEmpty()) task.due else due, interval = task.interval.coerceAtLeast(1),
+					until = if (it.isEmpty()) "" else task.until))
 			}
 			if (task.repeat.isNotEmpty()) {
 				OutlinedTextField(if (task.interval == 0) "" else task.interval.toString(), {
@@ -156,6 +158,10 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 				EditChoice(tr("Berechnungsgrundlage", "Repeat from"), task.fromDone, listOf(
 					0 to tr("Ab Fälligkeit", "From due date"), 1 to tr("Ab Erledigung", "From completion")
 				)) { edit(task.copy(fromDone = it)) }
+				OutlinedButton({ pickDate(context, task.until.ifEmpty { due }) { edit(task.copy(until = it)) } }) {
+					Text(if (task.until.isEmpty()) tr("Enddatum", "End date") else tr("Bis", "Until") + " " + mediumDate(task.until))
+				}
+				if (task.until.isNotEmpty()) TextButton({ edit(task.copy(until = "")) }) { Text(tr("Ohne Ende", "No end")) }
 			}
 		}
 		"assigned" -> if (project != null) EditChoice(assign, task.assigned, assignees) { edit(task.copy(assigned = it)) }
