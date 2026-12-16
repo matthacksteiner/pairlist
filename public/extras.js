@@ -6,6 +6,8 @@ export const esc = (v) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+export const avatar = (name, who, size = "") =>
+  `<span class="avatar ${who} ${size}" role="img" title="${esc(name)}" aria-label="${esc(name)}">${esc([...(name || "?")][0])}</span>`;
 export const names = {
   Calendar: ["Kalender", "Calendar"],
   Activity: ["Verlauf", "Activity"],
@@ -40,12 +42,15 @@ export function filterTask(t, user, today) {
     (!prefs.due || (prefs.due === "late" ? t.due && t.due < today : !t.due))
   );
 }
-function options(key, items) {
+function options(key, items, values = prefs, name = "filter") {
   return (
     '<select aria-label="' +
     esc(items[0][1]) +
-    '" data-filter="' +
+    '" data-' +
+    name +
+    '="' +
     key +
+    (values[key] && name === "report" ? '" class="set' : "") +
     '">' +
     items
       .map(
@@ -53,7 +58,7 @@ function options(key, items) {
           '<option value="' +
           esc(v) +
           '" ' +
-          (prefs[key] === v ? "selected" : "") +
+          (values[key] === v ? "selected" : "") +
           ">" +
           esc(s) +
           "</option>",
@@ -145,48 +150,150 @@ export function calendar(tasks, today) {
       "",
     )}${days}</div></section><h3>${d.toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" })}</h3>`;
 }
+// The sentence around the task name, and the icon on the avatar.
 const events = {
-  create: ["erstellt", "created"],
-  edit: ["bearbeitet", "edited"],
-  complete: ["erledigt", "completed"],
-  repeat: ["erledigt und wiederholt", "completed and repeated"],
-  delete: ["gelöscht", "deleted"],
-  reopen: ["wieder geöffnet", "reopened"],
-  comment: ["kommentiert", "commented"],
-  upload: ["Datei hinzugefügt", "file attached"],
-  removeFile: ["Datei entfernt", "file removed"],
-  removeComment: ["Kommentar entfernt", "comment removed"],
+  create: ["{} erstellt", "created {}", "plus"],
+  edit: ["{} bearbeitet", "edited {}", "pencil"],
+  complete: ["{} erledigt", "completed {}", "check"],
+  repeat: ["{} erledigt", "completed {}", "repeat"],
+  delete: ["{} gelöscht", "deleted {}", "trash-2"],
+  reopen: ["{} wieder geöffnet", "reopened {}", "circle"],
+  comment: ["{} kommentiert", "commented on {}", "message-circle"],
+  upload: ["eine Datei an {} angehängt", "attached a file to {}", "paperclip"],
+  removeFile: [
+    "eine Datei von {} entfernt",
+    "removed a file from {}",
+    "paperclip",
+  ],
+  removeComment: [
+    "einen Kommentar zu {} entfernt",
+    "removed a comment on {}",
+    "message-circle",
+  ],
 };
+// What the report can be narrowed down to, with the events behind each choice.
+const kinds = {
+  done: [["complete", "repeat"], "Erledigte Aufgaben", "Completed tasks"],
+  create: [["create"], "Erstellte Aufgaben", "Created tasks"],
+  edit: [["edit"], "Bearbeitete Aufgaben", "Edited tasks"],
+  reopen: [["reopen"], "Wieder geöffnete Aufgaben", "Reopened tasks"],
+  delete: [["delete"], "Gelöschte Aufgaben", "Deleted tasks"],
+  talk: [
+    ["comment", "upload", "removeFile", "removeComment"],
+    "Kommentare und Dateien",
+    "Comments and files",
+  ],
+};
+// Like in Todoist the report starts with the completed tasks of everyone.
+export const reportPrefs = { p: "", who: "", kind: "done", days: "" };
+// The same filters for the server and for the events already on the device.
+export function reportQuery({ p, who, kind, days }) {
+  const since = new Date();
+  since.setHours(0, 0, 0, 0);
+  since.setDate(since.getDate() - days + 1);
+  return {
+    ...(p !== "" && { p: +p }),
+    ...(who !== "" && { who: +who }),
+    ...(kind && { actions: kinds[kind][0] }),
+    ...(days && { since: +since }),
+  };
+}
+export const inReport = (h, { p, who, actions, since }) =>
+  (p === undefined || h.p === p) &&
+  (who === undefined || h.u === who) &&
+  (!actions || actions.includes(h.action)) &&
+  (!since || h.created >= since);
+export function reportFilters(state) {
+  const people = new Map();
+  for (const x of state.projects) {
+    if (!x.partner) continue;
+    people.set(x.owner, x.creator).set(x.partner, x.guest);
+  }
+  people.delete(state.me.id);
+  const pick = (key, items) => options(key, items, reportPrefs, "report");
+  return (
+    '<div class="filters">' +
+    pick("p", [
+      ["", tr("Alle Projekte", "All projects")],
+      ["0", tr("Eingang", "Inbox")],
+      ...state.projects.map((x) => [String(x.id), x.name]),
+    ]) +
+    (people.size
+      ? pick("who", [
+          ["", tr("Alle Personen", "Everyone")],
+          [String(state.me.id), tr("Ich", "Me")],
+          ...[...people].map(([id, name]) => [String(id), name]),
+        ])
+      : "") +
+    pick("kind", [
+      ["", tr("Alle Aktivitäten", "All activity")],
+      ...Object.entries(kinds).map(([key, [, de, en]]) => [key, tr(de, en)]),
+    ]) +
+    pick("days", [
+      ["", tr("Beliebiges Datum", "Any date")],
+      ["1", tr("Heute", "Today")],
+      ["7", tr("Letzte 7 Tage", "Last 7 days")],
+      ["30", tr("Letzte 30 Tage", "Last 30 days")],
+    ]) +
+    "</div>"
+  );
+}
 const stamp = (ms) =>
   new Date(ms).toLocaleString(lang, {
     dateStyle: "medium",
     timeStyle: "short",
   });
-export function historyList(state) {
-  return (
-    (state.history || [])
-      .map((h) => {
-        const current = state.tasks.find((t) => t.id === h.task);
-        const project = state.projects.find((p) => p.id === h.p);
-        return (
-          '<button class="event" ' +
-          (current ? 'data-a="task:' + h.task + '"' : "disabled") +
-          "><small>" +
-          esc(h.actor) +
-          " · " +
-          tr(...events[h.action]) +
-          " · " +
-          stamp(h.created) +
-          "</small>" +
-          esc(h.title) +
-          "<small>" +
-          esc(project?.name || tr("Eingang", "Inbox")) +
-          "</small></button>"
-        );
-      })
-      .join("") ||
-    "<p>" + tr("Noch keine Aktivitäten", "No activity yet") + "</p>"
-  );
+const dayHeading = (ms) => {
+  const date = new Date(ms),
+    yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const key = day(date),
+    near =
+      key === day(new Date())
+        ? tr("Heute", "Today")
+        : key === day(yesterday)
+          ? tr("Gestern", "Yesterday")
+          : "";
+  return [
+    date.toLocaleDateString(lang, {
+      day: "numeric",
+      month: "short",
+      ...(date.getFullYear() !== new Date().getFullYear() && {
+        year: "numeric",
+      }),
+    }),
+    near,
+    date.toLocaleDateString(lang, { weekday: "long" }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+};
+// The events grouped by day. With `more` the last day may go on, so it shows
+// no number yet.
+export function historyList(items, state, more) {
+  const days = new Map();
+  for (const h of items) {
+    const key = day(new Date(h.created));
+    if (!days.has(key)) days.set(key, []);
+    days.get(key).push(h);
+  }
+  const event = (h) => {
+    const current = state.tasks.some((t) => t.id === h.task),
+      project = state.projects.find((p) => p.id === h.p),
+      own = h.u === state.me.id,
+      [de, en, icon] = events[h.action],
+      [before, after] = tr(de, en).split("{}");
+    return `<button type="button" class="event" ${current ? `data-a="task:${h.task}"` : "disabled"}>
+ <span class="actor ${h.action}">${avatar(h.actor, own ? "me" : "partner")}<i data-lucide="${icon}"></i></span>
+ <span class="what">${own ? tr("Du hast", "You") : esc(h.actor) + tr(" hat", "")} ${before}<strong>${esc(h.title)}</strong>${after}</span>
+ <small><span>${esc(project?.name || tr("Eingang", "Inbox"))}</span><time>${new Date(h.created).toLocaleTimeString(lang, { timeStyle: "short" })}</time></small></button>`;
+  };
+  return [...days.values()]
+    .map(
+      (list, i) =>
+        `<section class="day"><h2>${dayHeading(list[0].created)}${more && i === days.size - 1 ? "" : `<small>${list.length}</small>`}</h2>${list.map(event).join("")}</section>`,
+    )
+    .join("");
 }
 // The ids match the data-palette rules in themes.css.
 const themes = [
@@ -321,7 +428,8 @@ export function installDrag(container, entries, save) {
       el: x.hidden ? null : els.shift(),
     }));
     const tree = listed.slice(at, end);
-    const rest = listed.toSpliced(at, end - at);
+    // Completed tasks stay where they are and are no place to land next to.
+    const rest = listed.filter((x, i) => (i < at || i >= end) && !x.task?.done);
     const box = row.getBoundingClientRect();
 
     const card = row.cloneNode(true);
@@ -342,7 +450,9 @@ export function installDrag(container, entries, save) {
     for (const { el } of tree) el?.classList.add("drag-away");
 
     const shown = rest.filter((x) => x.el);
-    const spot = rest.slice(0, at).filter((x) => x.el).length;
+    const spot = listed
+      .slice(0, at)
+      .filter((x) => x.el && !x.task?.done).length;
     Object.assign(drag, { source, rest, shown, spot, box, card, slot, tree });
     drag.from = spot;
     dragActive = drag;
@@ -374,6 +484,7 @@ export function installDrag(container, entries, save) {
     if (spot === drag.spot && depth === drag.depth) return;
     if (spot !== drag.spot) {
       if (shown[spot]) shown[spot].el.before(slot);
+      else if (shown.length) shown.at(-1).el.after(slot);
       else container.append(slot);
     }
     slot.dataset.depth = depth;
@@ -488,7 +599,7 @@ export function installDrag(container, entries, save) {
     const row = e.target.closest(".row");
     const id = +row?.dataset.task;
     const at = entries.findIndex((x) => x.task?.id === id);
-    if (at < 0) return;
+    if (at < 0 || entries[at].task.done) return;
     const listeners = new AbortController();
     const { signal } = listeners;
     drag = {
@@ -562,7 +673,7 @@ export async function attach(api, id, file) {
   });
   await api("upload", { id, data, name: file.name });
 }
-export async function discussion(t, user, api, refresh, native) {
+export async function discussion(t, me, api, refresh, native) {
   const area = document.querySelector("#discussion");
   let initial;
   try {
@@ -577,16 +688,22 @@ export async function discussion(t, user, api, refresh, native) {
   if (!area.isConnected) return;
 
   const writeComment = tr("Kommentar schreiben", "Write a comment");
+  const attachFile = tr(
+    "Datei anhängen, bis 5 MiB",
+    "Attach a file, up to 5 MiB",
+  );
   area.innerHTML = `
-    <h3>${tr("Kommentare und Dateien", "Comments and files")}</h3>
-    <article></article>
-    <textarea maxlength="4000" aria-label="${writeComment}" placeholder="${writeComment}"></textarea>
-    <div>
-      <button type="button" data-comment>${tr("Kommentieren", "Comment")}</button>
-      <button type="button" data-upload>${tr("Datei anhängen", "Attach file")} · 5 MiB</button>
+    <h3>${tr("Kommentare und Dateien", "Comments and files")} <small></small></h3>
+    <div class="entries"></div>
+    <div class="write">${avatar(me.name, "me")}
+      <div>
+        <textarea rows="1" maxlength="4000" aria-label="${writeComment}" placeholder="${writeComment}"></textarea>
+        <button type="button" class="only" data-upload aria-label="${attachFile}" title="${attachFile}"><i data-lucide="paperclip"></i></button>
+        <button type="button" class="only" data-comment aria-label="${tr("Kommentieren", "Comment")}"><i data-lucide="arrow-up"></i></button>
+      </div>
       <input type="file" hidden>
     </div>`;
-  const entries = area.querySelector("article");
+  const entries = area.querySelector(".entries");
   const draft = area.querySelector("textarea");
   const picker = area.querySelector("input[type=file]");
   const upload = area.querySelector("[data-upload]");
@@ -596,26 +713,31 @@ export async function discussion(t, user, api, refresh, native) {
   };
 
   function removeButton(item, action) {
-    return item.u === user
-      ? `<button type="button" class="danger" data-remove="${action}" data-id="${item.id}" aria-label="${tr("Entfernen", "Remove")}">×</button>`
+    return item.u === me.id
+      ? `<button type="button" class="only" data-remove="${action}" data-id="${item.id}" aria-label="${tr("Entfernen", "Remove")}"><i data-lucide="x"></i></button>`
       : "";
   }
 
   function renderEntries(data) {
     if (!entries.isConnected) return;
-    entries.innerHTML =
-      data.comments
-        .map(
-          (item) => `
-      <section><div><small>${esc(item.author)} · ${stamp(item.created)}</small><p>${esc(item.body)}</p></div>${removeButton(item, "removeComment")}</section>`,
-        )
-        .join("") +
-      data.files
-        .map(
-          (item) => `
-      <section><button type="button" data-file="${item.id}">↓ ${esc(item.name)} · ${Math.ceil(item.size / 1024)} KB</button>${removeButton(item, "removeFile")}</section>`,
-        )
-        .join("");
+    // Comments and files in one thread, oldest first.
+    const thread = [
+      ...data.comments.map((x) => ({ ...x, action: "removeComment" })),
+      ...data.files.map((x) => ({ ...x, action: "removeFile" })),
+    ].sort((a, b) => a.created - b.created);
+    area.querySelector("h3").hidden = !thread.length;
+    area.querySelector("h3 small").textContent = thread.length;
+    entries.innerHTML = thread
+      .map(
+        (item) => `
+      <section>${avatar(item.author, item.u === me.id ? "me" : "partner")}<div><small><b>${esc(item.author)}</b> ${stamp(item.created)}</small>${
+        item.action === "removeFile"
+          ? `<button type="button" class="file" data-file="${item.id}"><i data-lucide="paperclip"></i><span>${esc(item.name)}</span><small>${Math.ceil(item.size / 1024)} KB</small></button>`
+          : `<p>${esc(item.body)}</p>`
+      }</div>${removeButton(item, item.action)}</section>`,
+      )
+      .join("");
+    lucide.createIcons();
   }
 
   async function reload() {

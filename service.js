@@ -78,6 +78,39 @@ export function setup({ db, run, one, all, check, str }) {
       u,
     );
   }
+  // One page of the history, newest first, with the filters of the report.
+  function report(u, { p, who, actions, since, before }) {
+    const where = [
+        "((p=0 AND u=?) OR p IN (SELECT id FROM projects WHERE owner=? OR partner=?))",
+      ],
+      values = [u, u, u];
+    const filter = (sql, value) => {
+      if (value === undefined) return;
+      check(Number.isSafeInteger(value) && value >= 0);
+      where.push(sql);
+      values.push(value);
+    };
+    filter("p=?", p);
+    filter("u=?", who);
+    filter("created>=?", since);
+    filter("id<?", before);
+    if (actions !== undefined) {
+      check(
+        Array.isArray(actions) &&
+          actions.length > 0 &&
+          actions.length <= 20 &&
+          actions.every((x) => typeof x === "string"),
+      );
+      where.push("action IN (" + actions.map(() => "?").join() + ")");
+      values.push(...actions);
+    }
+    return all(
+      "SELECT * FROM history WHERE " +
+        where.join(" AND ") +
+        " ORDER BY id DESC LIMIT 50",
+      ...values,
+    );
+  }
   function record(me, t, action) {
     run(
       "INSERT INTO history(u,p,actor,action,task,title,created) VALUES(?,?,?,?,?,?,?)",
@@ -195,5 +228,5 @@ export function setup({ db, run, one, all, check, str }) {
     record(me, t, a);
     return {};
   }
-  return { wait, notify, tasks, widget, activity, record, handle };
+  return { wait, notify, tasks, widget, activity, report, record, handle };
 }

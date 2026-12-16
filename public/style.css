@@ -610,6 +610,20 @@ main > .add {
   overflow-wrap: anywhere;
 }
 
+.finished strong {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.finished small {
+  font-variant-numeric: tabular-nums;
+}
+.quiet {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
 /* Empty state: one big check in the accent color */
 .empty {
   display: grid;

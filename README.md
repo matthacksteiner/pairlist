@@ -7,8 +7,8 @@ Self-hosted tasks for two. Node 24, SQLite, plain browser JavaScript and a nativ
 - **Offline mode** with automatic re-sync, a UUID-keyed write queue and conflict detection.
 - **Instant Android push** via a foreground "Live" service, native alarms and two home-screen widgets (a task list and an add button).
 - **Comments and file attachments** on shared tasks (up to 5 MiB, stored in SQLite).
-- **Calendar view**, **filters**, **favourite projects**, **dark mode**, **drag-to-reorder**, and an **activity history**.
-- A **project menu** behind the three dots next to each project (or a right click in the browser): add a project above or below, edit, favourite, share, copy the link, show its activity, delete. The same dots at the top of an open project also add sections.
+- **Calendar view**, **filters**, **favourite projects**, **dark mode**, **drag-to-reorder**, and an **activity report**, grouped by day with filters for project, person, kind and date.
+- A **project menu** behind the three dots next to each project (or a right click in the browser): add a project above or below, edit, favourite, share, copy the link, show its completed tasks or its activity, delete. The same dots at the top of an open project also add sections.
 - **Reminders at places**: when you arrive somewhere or leave. Set and delivered by the Android app; the browser can reuse places you already have.
 - **Paste images** from the clipboard into new and existing tasks.
 - **German and English** interface, switchable in the account menu.
@@ -86,7 +86,7 @@ Choose the language when signing in or in the account menu. The input understand
 
 Recognized parts are highlighted while you type. After #, / and @ a list of projects, sections or labels appears. Tap an entry or choose it with the arrow keys and Enter. `#Inbox` (or `#Eingang`, depending on the interface language) puts the task into the inbox. Recognition is rule-based. Dates such as 31.12.2027 and 2027-12-31 work as well. It understands the German and English date phrases of Todoist, apart from durations such as `for 45 min` and relative reminders such as `!30 min before`. A bare number like `3.` or `24.12` counts as a date only at the end of the title or after a word such as `am` or `on`. A recognized time sets a reminder. Choose an existing project with # and an existing section of that project with /. Add new sections through the **Section** field. Unknown parts such as #123 or /milk stay in the title. Search finds @labels. P1 is the highest priority, P4 the lowest.
 
-Completing a recurring task keeps the finished date in the history and calculates the next future one. Missed dates are skipped. A repetition ends when you select **None**, or after its end date under **Until**. **Add subtask** lets you divide tasks to any depth. Subtasks inherit project and section. Move or detach subtasks before deleting their parent.
+Completing a recurring task keeps the finished date in the history and calculates the next future one. Missed dates are skipped. A repetition ends when you select **None**, or after its end date under **Until**. **Add subtask** in an open task lets you divide it to any depth; on the web you type one after the other and tick them off right there. Subtasks inherit project and section. Move or detach subtasks before deleting their parent.
 
 Assigning a task to the other person shows it in their notifications. Enable notifications on each device. Web push is triggered right away. Android uses locally planned reminders and shows new assignments at the next sync, which Android's power saving can delay while the app is closed. Allow alarms and reminders for precise timing.
 
