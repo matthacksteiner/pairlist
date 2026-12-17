@@ -20,7 +20,8 @@ Read `offlineStatus()` after each refresh, even if the task list is unchanged.
 - `conflict` is null or a message to render as plain text. Show the server
   version while replay is blocked. After confirmation, await `resolveOffline()`
   and refresh. This discards the failed operation, dependent versions of
-  that task, and writes requiring a discarded local parent. Independent
+  that task and of the subtasks it took along, and writes requiring a discarded
+  local parent. Independent
   operations resume on refresh. Immediate online validation errors are
   returned directly to the form.
 
@@ -29,8 +30,11 @@ Retries preserve the UUID, accountId and original version. New tasks get
 negative IDs until acknowledged. Pending edits and parent links are then
 rewritten to the server ID. The server retains receipts for 90 days. After
 89 days the client requires manual reconciliation to avoid duplicate writes.
+Completing a task takes its open subtasks along, deleting it needs all of them
+in `below`, a list of ids. With `below` a toggle takes along exactly those.
 Recurring completions display as done offline. The server determines the next
-date, alarm and history on synchronization. Other actions require connectivity.
+date, alarm, history and which subtasks it reopens on synchronization. Until
+then the task and its subtasks cannot be changed, nor a task above it deleted. Other actions require connectivity.
 
 ## Device and account boundaries
 

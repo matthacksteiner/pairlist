@@ -133,7 +133,10 @@ private fun Routes(model: PairModel, state: State) {
 		} else sheet = it.id
 	}
 	// An open sheet covers this screen and shows the message itself.
-	if (sheet == null) AddedMessage(model, state, host, open)
+	if (sheet == null) {
+		AddedMessage(model, state, host, open)
+		CompletedMessage(model, host, message)
+	}
 	val addSubtask: (Task) -> Unit = { open(it.copy(due = model.newTask().due)) }
 	LaunchedEffect(model.launch) {
 		val launch = model.launch ?: return@LaunchedEffect

@@ -7,6 +7,8 @@ const current = () => read(active);
 let session;
 let generation = 0;
 let disconnected = false;
+// What tasks created offline are called since they were synced.
+export const serverIds = new Map();
 let tail = Promise.resolve();
 
 function uuid() {
@@ -35,6 +37,7 @@ function detach() {
   localStorage.removeItem(active);
   session = null;
   disconnected = false;
+  serverIds.clear();
 }
 
 export function forgetOffline() {
@@ -77,15 +80,24 @@ function writeRecord(record) {
 }
 
 function independentQueue([head, ...remaining]) {
-  const blocked = new Set([head.target]);
-  // Subsequent versions of this task depend on the discarded write. A child
-  // referencing a discarded local parent cannot be uploaded independently.
-  return remaining.filter(({ target, data }) => {
+  const blocked = new Set([head.target, ...(head.below || [])]);
+  // Subsequent versions of this task and of the subtasks it took along depend
+  // on the discarded write. A child referencing a discarded local parent
+  // cannot be uploaded independently.
+  return remaining.filter(({ target, data, below = [] }) => {
     if (!blocked.has(target) && !(data.parent < 0 && blocked.has(data.parent)))
       return true;
-    blocked.add(target);
+    for (const id of [target, ...below]) blocked.add(id);
     return false;
   });
+}
+// Every task below this one, on all levels.
+export function descendants(tasks, id) {
+  const ids = new Set([id]);
+  for (const above of ids)
+    for (const t of tasks) if (t.parent === above) ids.add(t.id);
+  ids.delete(id);
+  return tasks.filter((t) => ids.has(t.id));
 }
 
 function discard(record) {
@@ -105,21 +117,35 @@ export function resolveOffline() {
   });
 }
 
-function apply(state, { action, target, data, created }, result = {}) {
+function apply(state, { action, target, data, created, below }, result = {}) {
   const t = state.tasks.find((x) => x.id === target);
+  // What the server took along, or what it is expected to.
+  const along = new Set(result.below ?? below);
   if (action === "delete") {
-    state.tasks = state.tasks.filter((x) => x.id !== target);
+    const gone = (id) => id === target || along.has(id);
+    state.tasks = state.tasks.filter((x) => !gone(x.id));
     if (state.notices)
-      state.notices = state.notices.filter((n) => n.task !== target);
+      state.notices = state.notices.filter((n) => !gone(n.task));
   } else if (action === "toggle") {
     if (!t) return;
+    const done = result.next ? 0 : Number(!t.done);
+    const moved = new Map(result.moved?.map((x) => [x.id, x]));
+    for (const x of state.tasks) {
+      if (!along.has(x.id)) continue;
+      x.done = done;
+      x.doneAt = done ? created : 0;
+      if (x.past) x.past = 0;
+      Object.assign(x, moved.get(x.id));
+      x.v++;
+    }
     if (result.next) {
       t.due = result.next;
       t.done = 0;
       if (result.nextAlarm !== undefined) t.alarm = result.nextAlarm;
     } else {
-      t.done = Number(!t.done);
-      t.doneAt = t.done ? created : 0;
+      t.done = done;
+      t.doneAt = done ? created : 0;
+      if (t.past) t.past = 0;
     }
     t.v = result.v ?? t.v + 1;
   } else {
@@ -193,24 +219,49 @@ function enqueue(record, action, data) {
       Error("Task changed. Reopen it to see the latest version."),
       { status: 409 },
     );
-  if (action === "delete" && state.tasks.some((x) => x.parent === data.id))
+  const tree = create ? [] : descendants(state.tasks, data.id);
+  const named = data.below && new Set(data.below);
+  if (action === "delete" && !tree.every((x) => named?.has(x.id)))
     throw Error("Move or delete subtasks first");
   // Only the server computes the next occurrence. Later edits to a recurring
   // task must wait until its completion has synced.
   const repeat = action === "toggle" && !!task.repeat && !task.done;
-  if (record.queue.some((e) => e.repeat && e.target === data.id))
+  // The same goes for its subtasks, which it may reopen, and for deleting a
+  // task above it, which has to name the finished copy it leaves behind.
+  if (
+    record.queue.some(
+      (e) =>
+        e.repeat &&
+        (e.target === data.id ||
+          (action === "delete" && tree.some((x) => x.id === e.target)) ||
+          descendants(state.tasks, e.target).some((x) => x.id === data.id)),
+    )
+  )
     throw Error("Sync first");
+  // Which subtasks the server will take along, by the same rule.
+  let below = [];
+  if (action === "delete") below = tree;
+  else if (action === "toggle" && !repeat)
+    below = tree.filter(
+      (x) => x.done === task.done && (named ? named.has(x.id) : !task.done),
+    );
+  below = below.map((x) => x.id);
   const target = create ? record.next-- : data.id;
   const entry = {
     action,
     target,
     repeat,
+    below,
     created: Date.now(),
     data: { ...data, op: uuid(), accountId: state.me.id },
   };
   record.queue.push(entry);
   persist(record);
-  return { id: target, v: (task?.v ?? 0) + 1 };
+  return {
+    id: target,
+    v: (task?.v ?? 0) + 1,
+    ...(action === "toggle" && { below }),
+  };
 }
 
 async function flush(record, request, direct = false) {
@@ -253,10 +304,16 @@ async function flush(record, request, direct = false) {
     record.queue.shift();
     apply(record.base, entry, result);
     if (entry.action === "save" && !entry.data.id) {
+      serverIds.set(entry.target, result.id);
       for (const next of record.queue) {
         if (next.target === entry.target)
           next.target = next.data.id = result.id;
         if (next.data.parent === entry.target) next.data.parent = result.id;
+        for (const holder of [next, next.data])
+          if (holder.below)
+            holder.below = holder.below.map((id) =>
+              id === entry.target ? result.id : id,
+            );
       }
     }
     persist(record);

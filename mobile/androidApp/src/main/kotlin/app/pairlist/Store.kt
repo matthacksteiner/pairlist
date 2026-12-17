@@ -29,10 +29,14 @@ data class Settings(
 	val withDone: Set<String> = emptySet(),
 	// Projects whose subprojects are hidden, as "server id".
 	val folded: Set<String> = emptySet(),
+	// Tasks whose subtasks are hidden, as "server id".
+	val foldedTasks: Set<String> = emptySet(),
 	// Minutes until a snoozed reminder comes back.
 	val snooze: Int = 30,
 ) {
-	fun foldedProjects(): Set<Long> = folded.filter { it.startsWith("$server ") }.mapNotNull { it.substringAfterLast(' ').toLongOrNull() }.toSet()
+	private fun here(keys: Set<String>): Set<Long> = keys.filter { it.startsWith("$server ") }.mapNotNull { it.substringAfterLast(' ').toLongOrNull() }.toSet()
+	fun foldedProjects() = here(folded)
+	fun foldedTasks() = here(foldedTasks)
 	fun showsDone(view: View) = doneKey(view)?.let { "$server $it" in withDone } == true
 }
 
@@ -49,6 +53,7 @@ internal val liveKey = booleanPreferencesKey("live")
 internal val seenKey = stringSetPreferencesKey("seenIds")
 internal val withDoneKey = stringSetPreferencesKey("withDone")
 internal val foldedKey = stringSetPreferencesKey("foldedProjects")
+internal val foldedTasksKey = stringSetPreferencesKey("foldedTasks")
 internal val snoozeKey = intPreferencesKey("snooze")
 internal val migratedKey = booleanPreferencesKey("migrated")
 internal fun cookieKey(origin: String) = stringPreferencesKey("cookie:$origin")
@@ -56,7 +61,7 @@ internal fun accountKey(origin: String) = longPreferencesKey("account:$origin")
 
 internal fun Preferences.settings() = Settings(
 	this[serverKey].orEmpty(), this[languageKey].orEmpty(), this[appearanceKey] ?: "system", this[themeKey] ?: "lemon",
-	this[liveKey] ?: false, this[seenKey].orEmpty(), this[withDoneKey].orEmpty(), this[foldedKey].orEmpty(),
+	this[liveKey] ?: false, this[seenKey].orEmpty(), this[withDoneKey].orEmpty(), this[foldedKey].orEmpty(), this[foldedTasksKey].orEmpty(),
 	this[snoozeKey] ?: 30,
 )
 

@@ -51,6 +51,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import app.pairlist.PairModel
+import app.pairlist.deletion
 import app.pairlist.Repo
 import app.pairlist.clipboardHasImage
 import app.pairlist.clipboardImage
@@ -370,27 +371,25 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 				}
 				if (draft.alarm != 0L && draft.alarm != original.alarm && draft.alarm <= System.currentTimeMillis()) return notify(future)
 			}
-			val payload = buildJsonObject {
+			val payload = if (delete) deletion(state, original) else buildJsonObject {
 				if (task != null) { put("id", original.id); put("v", original.v) }
-				if (!delete) {
-					put("title", name)
-					put("notes", draft.notes)
-					put("labels", draft.labels.split(Regex("""[\s,]+""")).filter(String::isNotBlank)
-						.map { "@" + it.trimStart('@') }.distinct().joinToString(" "))
-					put("p", draft.p)
-					put("section", draft.section)
-					put("parent", draft.parent)
-					put("assigned", draft.assigned)
-					put("priority", draft.priority)
-					put("due", draft.due)
-					put("alarm", draft.alarm)
-					put("repeat", draft.repeat)
-					put("place", draft.place)
-					put("interval", if (draft.repeat.isBlank()) 1 else draft.interval)
-					put("fromDone", draft.fromDone)
-					put("until", if (draft.repeat.isBlank()) "" else draft.until)
-					put("zone", if (original.repeat.isNotBlank() && original.alarm == draft.alarm) original.zone else ZoneId.systemDefault().id)
-				}
+				put("title", name)
+				put("notes", draft.notes)
+				put("labels", draft.labels.split(Regex("""[\s,]+""")).filter(String::isNotBlank)
+					.map { "@" + it.trimStart('@') }.distinct().joinToString(" "))
+				put("p", draft.p)
+				put("section", draft.section)
+				put("parent", draft.parent)
+				put("assigned", draft.assigned)
+				put("priority", draft.priority)
+				put("due", draft.due)
+				put("alarm", draft.alarm)
+				put("repeat", draft.repeat)
+				put("place", draft.place)
+				put("interval", if (draft.repeat.isBlank()) 1 else draft.interval)
+				put("fromDone", draft.fromDone)
+				put("until", if (draft.repeat.isBlank()) "" else draft.until)
+				put("zone", if (original.repeat.isNotBlank() && original.alarm == draft.alarm) original.zone else ZoneId.systemDefault().id)
 			}
 			started = true
 			sent = draft.title + "\n" + draft.notes
@@ -497,7 +496,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		}
 		LaunchedEffect(Unit) { if (task == null) focus.requestFocus() }
 		if (confirm == "discard") ConfirmEdit(tr("Entwurf verwerfen?", "Discard draft?"), tr("Verwerfen", "Discard"), { confirm = "" }, onClose)
-		if (confirm == "delete") ConfirmEdit(tr("Aufgabe endgültig löschen?", "Delete task permanently?"), delete, { confirm = "" }) { submit(true) }
+		if (confirm == "delete") ConfirmEdit(deleteQuestion(state, original), delete, { confirm = "" }) { submit(true) }
 		if (confirm == "move") ConfirmEdit(tr("Aufgabe inklusive Kommentaren und Dateien verschieben und Sichtbarkeit ändern?",
 			"Move the task, comments and files and change who can see them?"), save, { confirm = "" }) { submit() }
 	}

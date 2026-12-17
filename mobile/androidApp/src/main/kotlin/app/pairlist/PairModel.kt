@@ -42,6 +42,7 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		saveDone = false
 		saveError = ""
 		added = null
+		completed = null
 		images.clear()
 	}
 
@@ -196,6 +197,9 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 	// Shown once by the UI after a failed poll, like the web's "Could not sync. Retrying…".
 	var syncFailed by mutableStateOf(false)
 
+	// A task just completed and the number of subtasks it took along, for the message that offers to undo it. Consumed once.
+	var completed by mutableStateOf<Pair<Long, Int>?>(null)
+
 	fun toggle(task: Task, context: android.content.Context, message: (String) -> Unit) {
 		if (task.id in toggling) return
 		toggling.add(task.id)
@@ -212,6 +216,8 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 					val date = runCatching { formatDate(it, context.resources.configuration.locales[0]) }.getOrDefault(it)
 					message(context.getString(R.string.next) + " · " + date)
 				}
+				val below = result["below"]?.jsonArray.orEmpty().size
+				if (task.done == 0 && "next" !in result && below > 0) completed = result.getValue("id").jsonPrimitive.long to below
 				// The request is already on its way. Only the list redraw waits out the tick.
 				if (tick) delay(Tokens.normal - (System.currentTimeMillis() - started))
 				if (!Repo.status.value.offline) Repo.refresh()

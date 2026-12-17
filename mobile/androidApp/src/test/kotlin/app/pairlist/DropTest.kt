@@ -66,6 +66,11 @@ class DropTest {
 		assertEquals(setOf(3L, 5L, 6L), subtreeIds(entries.mapNotNull { it.task }, 3))
 	}
 
+	@Test fun underAFoldedTaskItGoesToTheEnd() {
+		val tasks = listOf(task(1), task(2, parent = 1).copy(pos = 1), task(3, parent = 1).copy(pos = 0), task(4, parent = 1).copy(done = 1), task(9))
+		assertEquals(listOf<Long>(3, 2, 9), behind(tasks, 1, 9))
+	}
+
 	@Test fun shiftsByOneStep() {
 		assertEquals(listOf(2L, 1L, 3L), shift(listOf(1, 2, 3), 1, 1))
 		assertNull(shift(listOf(1, 2, 3), 1, -1))

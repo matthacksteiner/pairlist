@@ -24,7 +24,13 @@ import {
   attach,
 } from "./extras.js";
 import { importTodoist } from "./todoist.js";
-import { offlineApi, offlineStatus, resolveOffline } from "./offline.js";
+import {
+  descendants,
+  offlineApi,
+  offlineStatus,
+  resolveOffline,
+  serverIds,
+} from "./offline.js";
 import { transition, nameRows, todayProgress, dueTone } from "./motion.js";
 if ("serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -185,8 +191,9 @@ async function checkPush(manual = false) {
   }
 }
 modal.onclose = () => document.body.append(toast);
-// `open` adds a button that opens this task.
-function message(s, open) {
+// `open` adds a button that opens this task, `back` one that undoes this step.
+let offered;
+function message(s, open, back) {
   (modal.open ? modal : document.body).append(toast);
   toast.hidden = false;
   toast.textContent = L(s);
@@ -194,6 +201,12 @@ function message(s, open) {
     toast.insertAdjacentHTML(
       "beforeend",
       `<button type="button" data-a="task:${open}">${tr("Öffnen", "Open")}</button>`,
+    );
+  offered = back;
+  if (back)
+    toast.insertAdjacentHTML(
+      "beforeend",
+      `<button type="button" data-a="undo">${tr("Rückgängig", "Undo")}</button>`,
     );
   clearTimeout(timer);
   timer = setTimeout(() => (toast.hidden = true), 4500);
@@ -1422,7 +1435,7 @@ async function act(action, button) {
       const row = button?.closest(".row"),
         // Ticking a subtask in an open task keeps that task open.
         inside = modal.contains(row),
-        before = t && fields(t),
+        before = t && withSubtasks(t),
         known = new Set(state.tasks.map((x) => x.id)),
         tick =
           row &&
@@ -1443,9 +1456,14 @@ async function act(action, button) {
           if (state) list();
           throw err;
         }
-        if (before) undos.push(() => untoggle(before, result.next, known));
-        if (result.next) message(L("Next") + " · " + formatDate(result.next));
+        const back = async () => {
+          await latest();
+          return untoggle(before, known);
+        };
+        if (before) undos.push(back);
         if (modal.open && !inside) modal.close();
+        if (result.next) message(L("Next") + " · " + formatDate(result.next));
+        else if (before && !t.done) tookAlong(result.below, back);
         if (tick)
           await new Promise((done) =>
             setTimeout(done, 300 - (Date.now() - started)),
@@ -1457,17 +1475,32 @@ async function act(action, button) {
       }
       break;
     }
-    case "delete":
+    case "undo":
+      toast.hidden = true;
+      return undo(offered);
+    case "delete": {
+      const below = descendants(state.tasks, id).map((x) => x.id);
+      if (
+        !confirm(
+          below.length
+            ? tr(
+                `Aufgabe mit ${subtaskCount(below)} endgültig löschen?`,
+                `Delete task with ${subtaskCount(below)} permanently?`,
+              )
+            : L("Delete task permanently?"),
+        )
+      )
+        return;
+      await api("delete", { id, v: Number(version), below });
+      if (modal.open) modal.close();
+      await refresh();
+      break;
+    }
     case "removeProject":
       if (
         !confirm(
-          L(
-            a === "delete"
-              ? "Delete task permanently?"
-              : "Delete project permanently?",
-          ) +
-            (a === "removeProject" &&
-            state.projects.some((x) => x.parent === id)
+          L("Delete project permanently?") +
+            (state.projects.some((x) => x.parent === id)
               ? tr(
                   " Seine Unterprojekte rücken eine Ebene nach oben.",
                   " Its subprojects move up one level.",
@@ -1476,10 +1509,7 @@ async function act(action, button) {
         )
       )
         return;
-      await api(a === "removeProject" ? "deleteProject" : a, {
-        id,
-        v: a === "delete" ? Number(version) : undefined,
-      });
+      await api("deleteProject", { id });
       if (modal.open) modal.close();
       await refresh();
       break;
@@ -1664,6 +1694,18 @@ function repeatText(t) {
     .filter(Boolean)
     .join(" · ");
 }
+const subtaskCount = ({ length }) =>
+  length +
+  " " +
+  (length === 1
+    ? tr("Unteraufgabe", "subtask")
+    : tr("Unteraufgaben", "subtasks"));
+// How many of these subtasks are done. The finished dates of one that repeats
+// do not count, they would only ever add up.
+function progress(children) {
+  const own = children.filter((t) => !t.past);
+  return own.length && own.filter((t) => t.done).length + "/" + own.length;
+}
 // Draws the tasks and returns what it drew as a flat list, for dragging:
 // tasks with their depth, section headers without a task.
 function renderRows(items) {
@@ -1676,6 +1718,12 @@ function renderRows(items) {
     if (!groups.has(parent)) groups.set(parent, []);
     groups.get(parent).push(t);
   }
+  // Also the subtasks that this view does not list.
+  const all = new Map();
+  for (const t of state.tasks) {
+    if (!all.has(t.parent)) all.set(t.parent, []);
+    all.get(t.parent).push(t);
+  }
   const entries = [];
   function row(t, depth = 0, hidden = false) {
     const p = state.projects.find((x) => x.id === t.p);
@@ -1685,7 +1733,8 @@ function renderRows(items) {
         : p?.owner === t.assigned
           ? p.creator
           : p?.guest;
-    const children = groups.get(t.id) || [];
+    const children = groups.get(t.id) || [],
+      count = progress(all.get(t.id) || []) || "";
     entries.push({ task: t, section: t.section, depth, hidden });
     const below = children
       .map((x) => row(x, depth + 1, hidden || folded.has(t.id)))
@@ -1705,7 +1754,7 @@ function renderRows(items) {
     if (hidden) return "";
     return `<section data-task="${t.id}" data-depth="${Math.min(depth, 4)}" class="row pr${t.priority} ${t.done ? "done" : toggling.get(t.id) ? "ticked" : ""} ${carry?.id === t.id ? "carried" : ""}"><button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}: ${esc(t.title)}">${tick}</button>
  <button type="button" class="dots" data-a="menu:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${tr("Weitere Aktionen", "More actions")}: ${esc(t.title)}">${icon("ellipsis")}</button>
- ${children.length ? `<button type="button" class="fold" data-a="fold:${t.id}" aria-expanded="${!folded.has(t.id)}" aria-label="${tr("Unteraufgaben", "Subtasks")} (${children.length}): ${esc(t.title)}">${children.length}${icon("chevron-down")}</button>` : ""}
+ ${children.length ? `<button type="button" class="fold" data-a="fold:${t.id}" aria-expanded="${!folded.has(t.id)}" aria-label="${tr("Unteraufgaben", "Subtasks")} (${count}): ${esc(t.title)}">${count}${icon("chevron-down")}</button>` : ""}
  <button class="body" data-a="task:${t.id}"><span>${esc(t.title)}</span><small>
  ${t.done && t.doneAt ? "<span>" + icon("check") + tr("Erledigt ", "Completed ") + mediumDate(day(new Date(t.doneAt))) + "</span>" : ""}
  ${t.priority < 4 ? '<b class="flag">P' + t.priority + "</b>" : ""}
@@ -1714,6 +1763,7 @@ function renderRows(items) {
  ${spot ? "<span>" + icon("map-pin") + esc(spot.name.split(",")[0]) + "</span>" : ""}
  ${t.repeat ? "<span>" + icon("repeat") + repeatText(t) + "</span>" : ""}
   ${t.notes ? icon("align-left") : ""}
+ ${count && !children.length ? "<span>" + icon("list-plus") + count + "</span>" : ""}
  ${view !== t.p && t.p ? "<span>#" + esc(title(t.p)) + (t.section ? " /" + esc(t.section) : "") + "</span>" : t.done && !depth && t.section ? "<span>/" + esc(t.section) + "</span>" : ""}
  ${t.commentCount ? "<span>" + icon("message-circle") + t.commentCount + "</span>" : ""}${t.fileCount ? "<span>" + icon("paperclip") + t.fileCount + "</span>" : ""}
  ${t.labels ? "<span>" + esc(t.labels) + "</span>" : ""}</small></button>${t.assigned ? (t.assigned === state.me.id ? avatar(state.me.name, "me", "small") : avatar(owner, "partner", "small")) : ""}</section>${below}`;
@@ -2002,7 +2052,9 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     assigned: `<div class="panel" id="panel-assigned" hidden><select name="assigned" aria-label="${L("Assigned to")}"></select></div>`,
   };
   const labelsField = `<input name="labels" maxlength="500" placeholder="@…" aria-label="${L("Labels")}" value="${esc(t.labels)}">`,
-    parentField = `<select name="parent" aria-label="${L("Parent task")}"></select>`,
+    parentField = t.id
+      ? `<select name="parent" aria-label="${L("Parent task")}"></select>`
+      : `<input type="hidden" name="parent">`,
     where = `<div class="where">${icon("hash")}<select name="p" aria-label="${L("Project")}">${opt(0, L("Inbox"), p) + state.projects.map((x) => opt(x.id, x.name, p)).join("")}</select>
  <input name="section" list="sections" maxlength="80" aria-label="${L("Section")}" placeholder="/${L("Section")}" value="${esc(t.section)}"><datalist id="sections"></datalist></div>`,
     // With a mouse the title is ready to edit. On a phone that would open
@@ -2027,10 +2079,9 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
  ${Object.values(panels).join("")}
  <div class="panel more" id="panel-more" hidden>
  <label>${L("Labels")}${labelsField}</label>
- <label>${L("Parent task")}${parentField}</label>
  <small class="syntax">${lang === "de" ? "Im Titel: #Projekt · /Abschnitt · @Etikett · p1–p4 · morgen 8 Uhr · in 3 Monaten · jeden 1. Montag" : "In the title: #project · /section · @label · p1–p4 · tomorrow 8am · in 3 months · every 1st monday"}</small>
  </div>
- ${reminders}`;
+ ${parentField}${reminders}`;
   // An open task: what it is on the left, its fields on the right.
   const prop = (name, i, label, panel = panels[name] || "") =>
     `<div class="prop">${chip(name, i, label)}${panel}</div>`;
@@ -2320,17 +2371,20 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       for (const x of state.tasks)
         if (excluded.has(x.parent)) excluded.add(x.id);
     }
-    f.parent.innerHTML =
-      opt(0, L("None"), t.parent || 0) +
-      state.tasks
-        .filter(
-          (x) =>
-            x.p === +f.p.value &&
-            !excluded.has(x.id) &&
-            (!x.done || x.id === t.parent),
-        )
-        .map((x) => opt(x.id, x.title, t.parent))
-        .join("");
+    if (t.id)
+      f.parent.innerHTML =
+        opt(0, L("None"), t.parent || 0) +
+        state.tasks
+          .filter(
+            (x) =>
+              x.p === +f.p.value &&
+              !excluded.has(x.id) &&
+              (!x.done || x.id === t.parent),
+          )
+          .map((x) => opt(x.id, x.title, t.parent))
+          .join("");
+    // A new subtask stays one only in the project of the task above it.
+    else f.parent.value = byId(t.parent)?.p === +f.p.value ? t.parent : 0;
     $("#sections").innerHTML = state.sections
       .filter((x) => x.p === +f.p.value)
       .map((x) => opt(x.name, x.name))
@@ -2492,13 +2546,13 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     );
     const labels = f.labels.value.trim();
     show("labels", labels, L("Labels"));
-    show(
-      "parent",
-      +f.parent.value && f.parent.selectedOptions[0]?.textContent,
-      L("Parent task"),
-    );
+    if (t.id)
+      show(
+        "parent",
+        +f.parent.value && f.parent.selectedOptions[0]?.textContent,
+        L("Parent task"),
+      );
     show("more", labels, "");
-    chips.more?.classList.toggle("set", !!(labels || +f.parent.value));
     form.classList.toggle("untitled", !f.title.value.trim());
     form.querySelector('[data-a="notify"]').hidden = !(
       alarm &&
@@ -2651,7 +2705,6 @@ function subtasks(t, form, people) {
   function draw() {
     if (!form.isConnected) return;
     const children = (id) => state.tasks.filter((x) => x.parent === id),
-      done = (all) => all.filter((x) => x.done).length,
       all = children(t.id).sort(
         (a, b) =>
           a.done - b.done ||
@@ -2660,7 +2713,7 @@ function subtasks(t, form, people) {
       );
     const html = all
       .map((x) => {
-        const below = children(x.id),
+        const below = progress(children(x.id)),
           project = state.projects.find((y) => y.id === x.p),
           own = x.assigned === state.me.id,
           name =
@@ -2670,8 +2723,7 @@ function subtasks(t, form, people) {
           x.due &&
             `<em class="${x.done ? "" : dueTone(x.due, x.alarm ? local(new Date(x.alarm)).slice(0, 16) : "", local(new Date()).slice(0, 16))}">${icon("calendar")}${x.due === today() ? L("Today") : formatDate(x.due)}</em>`,
           x.repeat && `<span>${icon("repeat")}${repeatText(x)}</span>`,
-          below.length &&
-            `<span>${icon("list-plus")}${done(below)}/${below.length}</span>`,
+          below && `<span>${icon("list-plus")}${below}</span>`,
           x.commentCount &&
             `<span>${icon("message-circle")}${x.commentCount}</span>`,
         ]
@@ -2686,7 +2738,7 @@ function subtasks(t, form, people) {
     drawn = html;
     list.innerHTML = html;
     area.querySelector("h3").hidden = !all.length;
-    area.querySelector("h3 small").textContent = done(all) + "/" + all.length;
+    area.querySelector("h3 small").textContent = progress(all) || "";
     lucide.createIcons();
     if (focused)
       list
@@ -2903,14 +2955,55 @@ async function restore(before) {
   }
   return before[0].id;
 }
-async function untoggle(before, repeated, known) {
-  const now = byId(before.id);
+// The task and its subtasks as they are now, for undoing.
+const withSubtasks = (t) =>
+  [t, ...descendants(state.tasks, t.id)].map((x) => ({ ...x }));
+// Waits until the list shows the last completion, also when another refresh
+// takes over from this one.
+async function latest() {
+  let mine;
+  do {
+    mine = revision + 1;
+    await refresh(true);
+  } while (revision !== mine);
+}
+async function untoggle([before, ...subtasks], known) {
+  // A task made offline got another id when it was synced.
+  const current = ({ id }) => byId(serverIds.get(id) ?? id);
+  const now = current(before);
+  // Another tab may have synced it.
+  if (!now && before.id < 0)
+    throw Error(
+      tr(
+        "Die Aufgabe ist schon synchronisiert. Bitte öffne sie von Hand wieder.",
+        "The task has synced already. Please reopen it yourself.",
+      ),
+    );
   if (!now) return;
-  if (!repeated) {
-    await api("toggle", { id: now.id, v: now.v });
+  if (now.done !== before.done) {
+    // Those completed along carry the same time.
+    const below = descendants(state.tasks, now.id)
+      .filter((x) => now.done && x.done && x.doneAt === now.doneAt)
+      .map((x) => x.id);
+    await api("toggle", { id: now.id, v: now.v, below });
     return now.id;
   }
-  await api("save", { ...before, v: now.v });
+  if (!before.repeat) return now.id;
+  // It went on to its next date, and its subtasks with it.
+  const values = (old, { id, parent, v }) => ({
+    ...fields(old),
+    id,
+    parent,
+    v,
+  });
+  await api("save", values(before, now));
+  for (const old of subtasks) {
+    const x = current(old);
+    if (!x || old.past || old.repeat) continue;
+    if (["done", "due", "alarm"].every((key) => x[key] === old[key])) continue;
+    const { v } = await api("save", values(old, x));
+    if (old.done && !x.done) await api("toggle", { id: x.id, v, below: [] });
+  }
   // Completing a recurring task leaves a finished copy behind.
   const copy = state.tasks.find(
     (t) => t.done && !known.has(t.id) && t.title === before.title,
@@ -2918,10 +3011,22 @@ async function untoggle(before, repeated, known) {
   if (copy) await api("delete", { id: copy.id, v: copy.v });
   return now.id;
 }
-async function undo() {
-  const last = undos.pop();
-  if (!last)
-    return message(tr("Nichts zum Rückgängigmachen", "Nothing to undo"));
+// Says so when subtasks were completed along, and offers to undo that.
+function tookAlong(below, back) {
+  if (below?.length)
+    message(
+      tr(
+        `Mit ${subtaskCount(below)} erledigt`,
+        `Completed with ${subtaskCount(below)}`,
+      ),
+      0,
+      back,
+    );
+}
+async function undo(last = undos.at(-1)) {
+  const at = undos.indexOf(last);
+  if (at >= 0) undos.splice(at, 1);
+  else return message(tr("Nichts zum Rückgängigmachen", "Nothing to undo"));
   let id;
   try {
     id = await last();
@@ -3259,7 +3364,8 @@ async function duplicate(tasks) {
   message(tr("Dupliziert", "Duplicated"));
 }
 async function completeAll(tasks) {
-  const open = tasks.filter((t) => !t.done);
+  // Open subtasks come along with their parent.
+  const open = topmost(tasks.filter((t) => !t.done));
   if (tasks.length === 1) {
     const [{ id }] = tasks;
     return act(
@@ -3268,39 +3374,56 @@ async function completeAll(tasks) {
     );
   }
   const known = new Set(state.tasks.map((t) => t.id)),
-    steps = [];
+    steps = [],
+    along = [];
+  const back = async () => {
+    await latest();
+    let id;
+    for (const step of steps) id = await step();
+    return id;
+  };
   try {
     for (const t of open) {
-      const before = fields(t),
-        { next } = await api("toggle", { id: t.id, v: t.v });
-      steps.push(() => untoggle(before, next, known));
+      const before = withSubtasks(t),
+        { next, below } = await api("toggle", { id: t.id, v: t.v });
+      steps.push(() => untoggle(before, known));
+      if (!next && below) along.push(...below);
     }
   } finally {
-    if (steps.length)
-      undos.push(async () => {
-        let id;
-        for (const back of steps) id = await back();
-        return id;
-      });
+    if (steps.length) undos.push(back);
     selected.clear();
     if (state) await refresh(true, true);
   }
+  tookAlong(along, back);
 }
 async function removeAll(tasks) {
   if (tasks.length === 1)
     return act("delete:" + tasks[0].id + ":" + tasks[0].v);
+  // Subtasks go along with their parent, also those not selected.
+  const trees = topmost(tasks).map((t) => ({
+    id: t.id,
+    v: t.v,
+    below: descendants(state.tasks, t.id).map((x) => x.id),
+  }));
+  const count = trees.length,
+    below = trees.flatMap((tree) => tree.below),
+    along = below.length ? tr(" mit ", " with ") + subtaskCount(below) : "";
   if (
     !confirm(
-      tasks.length +
-        tr(" Aufgaben endgültig löschen?", " tasks: delete permanently?"),
+      count === 1
+        ? tr(
+            `Aufgabe${along} endgültig löschen?`,
+            `Delete task${along} permanently?`,
+          )
+        : tr(
+            `${count} Aufgaben${along} endgültig löschen?`,
+            `Delete ${count} tasks${along} permanently?`,
+          ),
     )
   )
     return;
-  const depth = (t) => (t ? 1 + depth(byId(t.parent)) : 0);
   try {
-    // Subtasks first, the server keeps a parent that still has some.
-    for (const t of tasks.toSorted((a, b) => depth(b) - depth(a)))
-      await api("delete", { id: t.id, v: t.v });
+    for (const tree of trees) await api("delete", tree);
   } finally {
     if (state) await refresh(true, true);
   }

@@ -28,6 +28,35 @@ internal fun actionRunner(message: (String) -> Unit): (suspend () -> Unit) -> Un
 	}
 }
 
+@Composable
+internal fun subtaskCount(n: Int): String = "$n " + if (n == 1) tr("Unteraufgabe", "subtask") else tr("Unteraufgaben", "subtasks")
+
+@Composable
+internal fun deleteQuestion(state: State, task: Task): String {
+	val n = remember(state.tasks, task.id) { descendants(state.tasks, task.id).size }
+	if (n == 0) return stringResource(R.string.delete_task_permanently)
+	val count = subtaskCount(n)
+	return tr("Aufgabe mit $count endgültig löschen?", "Delete task with $count permanently?")
+}
+
+// Says that subtasks were completed along with their task, and offers to undo it.
+@Composable
+internal fun CompletedMessage(model: PairModel, host: SnackbarHostState, message: (String) -> Unit) {
+	val completed = model.completed
+	val scope = rememberCoroutineScope()
+	val count = subtaskCount(completed?.second ?: 0)
+	val text = tr("Mit $count erledigt", "Completed with $count")
+	val action = tr("Rückgängig", "Undo")
+	LaunchedEffect(completed) {
+		val (id) = completed ?: return@LaunchedEffect
+		model.completed = null
+		host.currentSnackbarData?.dismiss()
+		scope.launch {
+			if (host.showSnackbar(text, action, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) model.change(message) { reopen(id) }
+		}
+	}
+}
+
 // Says where a new task went and opens it on request. Like in Todoist, only if the current view does not show it.
 @Composable
 internal fun AddedMessage(model: PairModel, state: State, host: SnackbarHostState, open: (Task) -> Unit) {

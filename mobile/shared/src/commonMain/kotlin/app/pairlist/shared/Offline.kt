@@ -2,6 +2,7 @@ package app.pairlist.shared
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -22,6 +23,8 @@ data class Entry(
 	val repeat: Boolean,
 	val created: Long,
 	val data: JsonObject,
+	/** The subtasks a toggle or delete takes along. */
+	val below: List<Long> = emptyList(),
 )
 
 @Serializable
@@ -34,20 +37,29 @@ data class Record(
 
 private fun JsonObject.long(key: String): Long? = (this[key] as? JsonPrimitive)?.longOrNull
 
+private fun JsonObject.ids(key: String): List<Long>? = (this[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.longOrNull }
+
 private fun JsonObject.text(key: String): String? =
 	(this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
 
+/** Every task below this one, on all levels. */
+fun descendants(tasks: List<Task>, id: Long): List<Task> {
+	val ids = mutableSetOf(id)
+	while (ids.addAll(tasks.filter { it.parent in ids }.map { it.id })) Unit
+	return tasks.filter { it.id != id && it.id in ids }
+}
+
 /**
  * Drops the head of the queue plus everything that depends on it: later writes to the same task
- * and children that reference a discarded local (negative) parent. Independent writes remain.
+ * and to the subtasks it took along, and children that reference a discarded local (negative) parent. Independent writes remain.
  */
 fun independentQueue(queue: List<Entry>): List<Entry> {
 	val head = queue.firstOrNull() ?: return emptyList()
-	val blocked = mutableSetOf(head.target)
+	val blocked = (head.below + head.target).toMutableSet()
 	return queue.drop(1).filter { entry ->
 		val parent = entry.data.long("parent")
 		val keep = entry.target !in blocked && !(parent != null && parent < 0 && parent in blocked)
-		if (!keep) blocked += entry.target
+		if (!keep) blocked += entry.below + entry.target
 		keep
 	}
 }
@@ -59,6 +71,8 @@ fun resolve(record: Record): Record =
 // SQLite NOCASE folds only ASCII letters.
 private fun fold(s: String) = s.map { if (it in 'A'..'Z') it + 32 else it }.joinToString("")
 
+fun idArray(ids: List<Long>) = JsonArray(ids.map { JsonPrimitive(it) })
+
 private fun newTask(id: Long) = Task(id = id)
 
 /** Applies one queued write to [state]; [result] is the server's reply, or null for an optimistic preview. */
@@ -66,18 +80,27 @@ fun apply(state: State, entry: Entry, result: JsonObject?): State {
 	val target = entry.target
 	val index = state.tasks.indexOfFirst { it.id == target }
 	val current = state.tasks.getOrNull(index)
+	// What the server took along, or what it is expected to.
+	val along = (result?.ids("below") ?: entry.below).toSet()
 	when (entry.action) {
 		"delete" -> return state.copy(
-			tasks = state.tasks.filter { it.id != target },
-			notices = state.notices.filter { it.task != target },
+			tasks = state.tasks.filter { it.id != target && it.id !in along },
+			notices = state.notices.filter { it.task != target && it.task !in along },
 		)
 		"toggle" -> {
 			if (current == null) return state
 			val next = result?.text("next")?.takeIf { it.isNotEmpty() }
 			val updated = if (next != null) {
 				current.copy(due = next, done = 0, alarm = result.long("nextAlarm") ?: current.alarm)
-			} else if (current.done == 0) current.copy(done = 1, doneAt = entry.created) else current.copy(done = 0, doneAt = 0)
-			val tasks = state.tasks.toMutableList()
+			} else if (current.done == 0) current.copy(done = 1, doneAt = entry.created, past = 0) else current.copy(done = 0, doneAt = 0, past = 0)
+			// The subtasks that went on to the next date with it.
+			val moved = (result?.get("moved") as? JsonArray).orEmpty().filterIsInstance<JsonObject>().associateBy { it.long("id") }
+			val tasks = state.tasks.map {
+				if (it.id !in along) return@map it
+				val dates = moved[it.id]
+				it.copy(done = updated.done, doneAt = if (updated.done == 0) 0 else entry.created, past = 0, v = it.v + 1,
+					due = dates?.text("due") ?: it.due, alarm = dates?.long("alarm") ?: it.alarm)
+			}.toMutableList()
 			tasks[index] = updated.copy(v = result?.long("v") ?: (current.v + 1))
 			return state.copy(tasks = tasks)
 		}
@@ -136,8 +159,8 @@ fun preview(record: Record): State? {
  * so callers (and tests) control the clock and the operation IDs.
  *
  * Throws [ApiError]: the open conflict message (409), "Task changed..." (409) for a missing or
- * stale task, "Move or delete subtasks first" (400), and "Sync first" (409) while a recurring
- * completion of the same task has not synced.
+ * stale task, "Move or delete subtasks first" (400) for a delete whose `below` misses one, and
+ * "Sync first" (409) while a recurring completion of the same task or one above it has not synced.
  */
 fun enqueue(record: Record, action: String, data: JsonObject, now: Long, uuid: () -> String): Pair<Record, JsonObject> {
 	record.conflict?.let { throw ApiError(409, it) }
@@ -148,11 +171,23 @@ fun enqueue(record: Record, action: String, data: JsonObject, now: Long, uuid: (
 	if (!create && (task == null || task.v != data.long("v"))) {
 		throw ApiError(409, "Task changed. Reopen it to see the latest version.")
 	}
-	if (action == "delete" && state.tasks.any { it.parent == id }) throw ApiError(400, "Move or delete subtasks first")
+	val tree = if (id == null) emptyList() else descendants(state.tasks, id)
+	val named = data.ids("below")?.toSet()
+	if (action == "delete" && tree.any { named == null || it.id !in named }) throw ApiError(400, "Move or delete subtasks first")
 	// Only the server computes the next occurrence. Later edits to a recurring
 	// task must wait until its completion has synced.
 	val repeat = action == "toggle" && task != null && task.repeat.isNotEmpty() && task.done == 0
-	if (id != null && record.queue.any { it.repeat && it.target == id }) throw ApiError(409, "Sync first")
+	// The same goes for its subtasks, which it may reopen, and for deleting a
+	// task above it, which has to name the finished copy it leaves behind.
+	if (id != null && record.queue.any { e -> e.repeat && (e.target == id || action == "delete" && tree.any { it.id == e.target } || descendants(state.tasks, e.target).any { it.id == id }) })
+		throw ApiError(409, "Sync first")
+	// Which subtasks the server will take along, by the same rule.
+	val below = when {
+		action == "delete" -> tree
+		action == "toggle" && task != null && !repeat ->
+			tree.filter { it.done == task.done && if (named == null) task.done == 0 else it.id in named }
+		else -> emptyList()
+	}.map { it.id }
 	val target = id ?: record.next
 	val entry = Entry(
 		action = action,
@@ -160,9 +195,11 @@ fun enqueue(record: Record, action: String, data: JsonObject, now: Long, uuid: (
 		repeat = repeat,
 		created = now,
 		data = JsonObject(data + mapOf("op" to JsonPrimitive(uuid()), "accountId" to JsonPrimitive(state.me.id))),
+		below = below,
 	)
 	val updated = record.copy(queue = record.queue + entry, next = if (create) record.next - 1 else record.next)
-	val local = JsonObject(mapOf("id" to JsonPrimitive(target), "v" to JsonPrimitive((task?.v ?: 0) + 1)))
+	val local = JsonObject(mapOf("id" to JsonPrimitive(target), "v" to JsonPrimitive((task?.v ?: 0) + 1)) +
+		if (action == "toggle") mapOf("below" to idArray(below)) else emptyMap())
 	return updated to local
 }
 
@@ -171,7 +208,7 @@ fun enqueue(record: Record, action: String, data: JsonObject, now: Long, uuid: (
  * a conflict is recorded, or the server is unreachable. Returns the new record and whether it
  * stopped because the server was unreachable (network failure, 5xx, 408/425/429, anything that
  * is not a 4xx ApiError); the entry then stays queued and is retried later with the same `op`.
- * After a create, later entries get the server ID in `target`, `data.id` and `data.parent`. An
+ * After a create, later entries get the server ID in `target`, `data.id`, `data.parent` and `below`. An
  * entry older than 89 days is never sent: it becomes a conflict.
  *
  * [persist] is called exactly where public/offline.js calls persist(record): after every
@@ -241,7 +278,9 @@ suspend fun flush(
 					data = JsonObject(data + ("id" to JsonPrimitive(created)))
 				}
 				if (data.long("parent") == entry.target) data = JsonObject(data + ("parent" to JsonPrimitive(created)))
-				if (target == next.target && data === next.data) next else next.copy(target = target, data = data)
+				fun renamed(ids: List<Long>) = ids.map { if (it == entry.target) created else it }
+				data.ids("below")?.let { data = JsonObject(data + ("below" to idArray(renamed(it)))) }
+				next.copy(target = target, data = data, below = renamed(next.below))
 			}
 		}
 		current = current.copy(queue = queue, base = current.base?.let { apply(it, entry, result) })

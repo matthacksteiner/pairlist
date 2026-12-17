@@ -1,6 +1,8 @@
 package app.pairlist
 
+import app.pairlist.shared.Me
 import app.pairlist.shared.Project
+import app.pairlist.shared.State
 import app.pairlist.shared.Task
 import java.time.ZonedDateTime
 import kotlin.test.assertEquals
@@ -18,6 +20,11 @@ class TaskActionsTest {
 		assertEquals("\"Europe/Vienna\"", payload["zone"].toString())
 		assertNull(payload["anchor"])
 		assertEquals("\"2027-01-31\"", taskPayload(task.copy(repeat = "daily", until = "2027-01-31"))["until"].toString())
+	}
+
+	@Test fun deletingNamesEverySubtask() {
+		val state = State(Me(1, "Me"), tasks = listOf(task, Task(10, parent = 9), Task(11, parent = 10, done = 1), Task(12)))
+		assertEquals("""{"id":9,"v":4,"below":[10,11]}""", deletion(state, task).toString())
 	}
 
 	@Test fun copyIsANewTaskWithoutPastReminder() {

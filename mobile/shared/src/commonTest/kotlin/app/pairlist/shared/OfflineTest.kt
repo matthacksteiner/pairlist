@@ -2,6 +2,7 @@ package app.pairlist.shared
 
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -23,6 +24,7 @@ private fun obj(vararg pairs: Pair<String, Any?>): JsonObject = buildJsonObject 
 			null -> JsonNull
 			is Boolean -> JsonPrimitive(v)
 			is Number -> JsonPrimitive(v)
+			is List<*> -> JsonArray(v.map { it as? JsonObject ?: JsonPrimitive(it as Long) })
 			else -> JsonPrimitive(v.toString())
 		},
 	)
@@ -230,7 +232,7 @@ class OfflineTest {
 	@Test
 	fun recurringToggleReturnsAndCachesTheServerOccurrenceIncludingClearedAlarm() = runTest {
 		val (record, local) = add(fresh(recurringState()), "toggle", obj("id" to 10, "v" to 1), uuids())
-		assertEquals(obj("id" to 10L, "v" to 2L), local)
+		assertEquals(obj("id" to 10L, "v" to 2L, "below" to emptyList<Long>()), local)
 		val result = obj("id" to 10, "v" to 2, "next" to "2030-01-03", "nextAlarm" to 0)
 		var last: JsonObject? = null
 		val (done) = flush(record, { _, _ -> result.also { last = it } }, now = 0, direct = true, persist = {})
@@ -437,5 +439,91 @@ class OfflineTest {
 		val done = apply(state(tasks = listOf(Task(id = 10, v = 1))), toggle, null)
 		assertEquals(1 to 1234L, done.tasks[0].let { it.done to it.doneAt })
 		assertEquals(0 to 0L, apply(done, toggle, null).tasks[0].let { it.done to it.doneAt })
+	}
+
+	// Trip: Hotel: Pay, and Train, which is done.
+	private fun family(repeat: String = "") = state(tasks = listOf(
+		Task(id = 1, v = 1, repeat = repeat, due = "2031-01-01"), Task(id = 2, v = 1, parent = 1), Task(id = 3, v = 1, parent = 2), Task(id = 4, v = 1, parent = 1, done = 1),
+	))
+
+	private fun brief(record: Record) = preview(record)!!.tasks.map { Triple(it.id, it.done, it.v) }
+	private fun JsonObject.below() = (getValue("below") as JsonArray).map { it.jsonPrimitive.longOrNull!! }
+
+	@Test
+	fun completingTakesTheOpenSubtasksAlongAndUndoOnlyThose() {
+		val uuid = uuids()
+		val (done, reply) = add(fresh(family()), "toggle", obj("id" to 1, "v" to 1), uuid)
+		assertEquals(listOf(2L, 3L), reply.below())
+		assertEquals(listOf(Triple(1L, 1, 2L), Triple(2L, 1, 2L), Triple(3L, 1, 2L), Triple(4L, 1, 1L)), brief(done))
+		val (undone) = add(done, "toggle", obj("id" to 1, "v" to 2, "below" to reply.below()), uuid)
+		assertEquals(listOf(Triple(1L, 0, 3L), Triple(2L, 0, 3L), Triple(3L, 0, 3L), Triple(4L, 1, 1L)), brief(undone))
+		// On its own a task is reopened alone.
+		val (alone) = add(done, "toggle", obj("id" to 1, "v" to 2), uuid)
+		assertEquals(listOf(0, 1, 1, 1), brief(alone).map { it.second })
+	}
+
+	@Test
+	fun deletingTakesAllSubtasksAlongIfAllAreNamed() {
+		val uuid = uuids()
+		val e = assertFailsWith<ApiError> { add(fresh(family()), "delete", obj("id" to 1, "v" to 1, "below" to listOf(2L, 3L)), uuid) }
+		assertEquals("Move or delete subtasks first", e.message)
+		val (record) = add(fresh(family()), "delete", obj("id" to 2, "v" to 1, "below" to listOf(3L)), uuid)
+		assertEquals(listOf(1L, 4L), preview(record)!!.tasks.map { it.id })
+	}
+
+	@Test
+	fun subtasksMadeOfflineAreNamedByTheirNewId() = runTest {
+		val uuid = uuids()
+		val (created) = add(fresh(family()), "save", obj("title" to "New", "parent" to 1), uuid)
+		val (done, reply) = add(created, "toggle", obj("id" to 1, "v" to 1), uuid)
+		val (undone) = add(done, "toggle", obj("id" to 1, "v" to 2, "below" to reply.below()), uuid)
+		val sent = mutableListOf<JsonObject>()
+		flush(undone, { _, data ->
+			sent += data
+			obj("id" to (data.long("id") ?: 50L), "v" to (data.long("v") ?: 0) + 1)
+		}, now = 0, direct = false, persist = {})
+		assertNull(sent[1]["below"])
+		assertEquals(setOf(2L, 3L, 50L), sent[2].below().toSet())
+	}
+
+	@Test
+	fun anUnsyncedRepeatingCompletionAlsoHoldsBackItsSubtasks() = runTest {
+		val uuid = uuids()
+		val (record) = add(fresh(family("daily")), "toggle", obj("id" to 1, "v" to 1), uuid)
+		for (id in 2..4) assertEquals("Sync first", assertFailsWith<ApiError> { add(record, "toggle", obj("id" to id, "v" to 1), uuid) }.message)
+		// The server says which ones the next date reopens.
+		val (synced) = flush(record, { _, _ -> obj("id" to 1, "v" to 2, "next" to "2031-01-02", "below" to listOf(4L),
+			"moved" to listOf(obj("id" to 4, "due" to "2031-01-03", "alarm" to 7))) }, now = 0, direct = true, persist = {})
+		assertEquals(listOf(Triple(1L, 0, 2L), Triple(2L, 0, 1L), Triple(3L, 0, 1L), Triple(4L, 0, 2L)), brief(synced))
+		assertEquals("2031-01-03" to 7L, synced.base!!.tasks[3].let { it.due to it.alarm })
+	}
+
+	@Test
+	fun aTaskStaysWhileARepeatingOneBelowItWaitsToBeSynced() {
+		val uuid = uuids()
+		val tasks = family().tasks.map { if (it.id == 2L) it.copy(repeat = "daily", due = "2031-01-01") else it }
+		val (record) = add(fresh(state(tasks = tasks)), "toggle", obj("id" to 2, "v" to 1), uuid)
+		val e = assertFailsWith<ApiError> { add(record, "delete", obj("id" to 1, "v" to 1, "below" to listOf(2L, 3L, 4L)), uuid) }
+		assertEquals("Sync first", e.message)
+	}
+
+	@Test
+	fun aDiscardedCompletionTakesLaterEditsOfItsSubtasksWithIt() {
+		val uuid = uuids()
+		val (first) = add(fresh(family()), "toggle", obj("id" to 1, "v" to 1), uuid)
+		val (second) = add(first, "toggle", obj("id" to 2, "v" to 2, "below" to listOf(3L)), uuid)
+		val (third) = add(second, "toggle", obj("id" to 3, "v" to 3), uuid)
+		val (fourth) = add(third, "toggle", obj("id" to 4, "v" to 1), uuid)
+		assertEquals(listOf(4L), independentQueue(fourth.queue).map { it.target })
+	}
+
+	@Test
+	fun finishedDatesDoNotCountAsSubtasks() {
+		assertEquals("", progress(emptyList()))
+		val tasks = listOf(Task(1), Task(2, done = 1), Task(3, v = 1, done = 1, past = 1))
+		assertEquals("1/2", progress(tasks))
+		// Reopened by hand it counts again.
+		val (record) = add(fresh(state(tasks = tasks)), "toggle", obj("id" to 3, "v" to 1), uuids())
+		assertEquals("1/3", progress(preview(record)!!.tasks))
 	}
 }

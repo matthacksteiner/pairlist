@@ -133,7 +133,7 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 			place?.name?.substringBefore(",")).joinToString(" · ").ifEmpty { reminder }, alarm != null || place != null)
 		if (project != null) chip("assigned", R.drawable.ic_users, assign, assignees.find { it.first == task.assigned && it.first != 0L }?.second ?: assign,
 			task.assigned != 0L)
-		chip("more", R.drawable.ic_ellipsis, tr("Mehr", "More"), task.labels.ifBlank { tr("Mehr", "More") }, task.labels.isNotBlank() || task.parent != 0L)
+		chip("more", R.drawable.ic_ellipsis, tr("Mehr", "More"), task.labels.ifBlank { tr("Mehr", "More") }, task.labels.isNotBlank() || (!quick && task.parent != 0L))
 	}
 	if (!quick) FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) { chips() }
 	when (panel) {
@@ -146,9 +146,12 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 		"more" -> {
 			OutlinedTextField(task.labels, { edit(task.copy(labels = it.take(500))) }, Modifier.fillMaxWidth(),
 				label = { Text(tr("Etiketten", "Labels")) }, singleLine = true)
-			val parents = remember(state.tasks, task.id, task.p) { validParents(state, task, originalParent) }
-			EditChoice(tr("Übergeordnete Aufgabe", "Parent task"), task.parent,
-				listOf(0L to tr("Keine", "None")) + parents.map { it.id to it.title }) { edit(task.copy(parent = it)) }
+			// Like in Todoist, a new task is no subtask. Those are added in the task above them or indented in the list.
+			if (!quick) {
+				val parents = remember(state.tasks, task.id, task.p) { validParents(state, task, originalParent) }
+				EditChoice(tr("Übergeordnete Aufgabe", "Parent task"), task.parent,
+					listOf(0L to tr("Keine", "None")) + parents.map { it.id to it.title }) { edit(task.copy(parent = it)) }
+			}
 			Text(tr("Im Titel: #Projekt · /Abschnitt · @Etikett · p1–p4 · morgen 8 Uhr",
 				"In the title: #project · /section · @label · p1–p4 · tomorrow 8am"), style = MaterialTheme.typography.bodySmall)
 		}

@@ -107,6 +107,26 @@ suspend fun duplicate(id: Long) {
 	catch (_: Exception) {}
 }
 
+// The server deletes a task only with all its subtasks, so they have to be named.
+fun deletion(state: State, task: Task): JsonObject = buildJsonObject {
+	put("id", task.id)
+	put("v", task.v)
+	put("below", idArray(descendants(state.tasks, task.id).map { it.id }))
+}
+
+// Opens the task and the subtasks that were completed along with it. They carry
+// the same time, while the ids of those made offline change in a sync.
+suspend fun reopen(id: Long) {
+	Repo.writeAll { state, add ->
+		val task = state.task(id)
+		if (task.done != 0) add("toggle", buildJsonObject {
+			put("id", id)
+			put("v", task.v)
+			put("below", idArray(descendants(state.tasks, id).filter { it.done != 0 && it.doneAt == task.doneAt }.map { it.id }))
+		})
+	}
+}
+
 // Ends the repetition first, otherwise completing only moves the task to its next date.
 suspend fun completeForGood(id: Long) {
 	Repo.writeAll { state, add ->

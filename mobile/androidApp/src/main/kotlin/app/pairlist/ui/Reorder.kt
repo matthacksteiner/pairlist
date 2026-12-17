@@ -36,6 +36,7 @@ import app.pairlist.ListEntry
 import app.pairlist.PairModel
 import app.pairlist.R
 import app.pairlist.Repo
+import app.pairlist.behind
 import app.pairlist.depths
 import app.pairlist.planDrop
 import app.pairlist.shared.State
@@ -278,10 +279,12 @@ internal fun reorderer(drag: Drag, model: PairModel, message: (String) -> Unit):
 	val context = LocalContext.current.applicationContext
 	val syncFirst = stringResource(R.string.error_sync_first)
 	return move@{ drop, id ->
-		val next = drop.ids
 		val state = Repo.state.value
 		val owner = state?.me?.id
 		val task = state?.tasks?.firstOrNull { it.id == id }
+		// The list does not show the subtasks of a folded task, so the new one goes behind them.
+		val unfold = task != null && drop.parent != task.parent && drop.parent in Repo.settings.value.foldedTasks()
+		val next = if (unfold) behind(state.tasks, drop.parent, id) else drop.ids
 		if (owner == null || task == null || drag.busy || id !in next) return@move false
 		if (drop.parent < 0 || next.any { it <= 0 }) {
 			message(syncFirst)
@@ -301,6 +304,7 @@ internal fun reorderer(drag: Drag, model: PairModel, message: (String) -> Unit):
 		// In the ViewModel scope: opening a task right after the drop must not cancel the request.
 		model.viewModelScope.launch {
 			try {
+				if (unfold) Repo.setTaskFolded(drop.parent, false)
 				if (section || drop.parent != task.parent)
 					Repo.write("save", taskPayload(task.copy(section = drop.section, parent = drop.parent)))
 				Repo.online("order", buildJsonObject {

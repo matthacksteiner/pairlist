@@ -558,3 +558,152 @@ test("a push reads like in Todoist and opens its task", async () => {
   assert.deepEqual(moves, ["focus", "/#task-5"]);
   assert.equal(opened.length, 1);
 });
+
+const family = () => ({
+  me: { id: 1 },
+  tasks: [
+    { id: 1, v: 1, title: "Trip", done: 0, parent: 0 },
+    { id: 2, v: 1, title: "Hotel", done: 0, parent: 1 },
+    { id: 3, v: 1, title: "Pay", done: 0, parent: 2 },
+    { id: 4, v: 1, title: "Train", done: 1, parent: 1 },
+  ],
+  sections: [],
+});
+async function startFamily(change = () => {}) {
+  storage.clear();
+  const app = await tab(),
+    state = family();
+  change(state.tasks);
+  await app.offlineApi("state", {}, async () => structuredClone(state));
+  return app;
+}
+const brief = async (app, request = down) =>
+  (await app.offlineApi("state", {}, request)).tasks.map((t) => [
+    t.id,
+    t.done,
+    t.v,
+  ]);
+
+test("completing offline takes the open subtasks along, undo only those", async () => {
+  const app = await startFamily();
+  const { below } = await app.offlineApi("toggle", { id: 1, v: 1 }, down);
+  assert.deepEqual(below, [2, 3]);
+  assert.deepEqual(await brief(app), [
+    [1, 1, 2],
+    [2, 1, 2],
+    [3, 1, 2],
+    [4, 1, 1],
+  ]);
+  await app.offlineApi("toggle", { id: 1, v: 2, below }, down);
+  assert.deepEqual(await brief(app), [
+    [1, 0, 3],
+    [2, 0, 3],
+    [3, 0, 3],
+    [4, 1, 1],
+  ]);
+  // On its own a task is reopened alone.
+  await app.offlineApi("toggle", { id: 4, v: 1 }, down);
+  await app.offlineApi("toggle", { id: 2, v: 3 }, down);
+  await app.offlineApi("toggle", { id: 2, v: 4 }, down);
+  assert.deepEqual(
+    (await brief(app)).map(([, done]) => done),
+    [0, 0, 1, 0],
+  );
+});
+
+test("a finished date reopened by hand counts again", async () => {
+  const app = await startFamily((tasks) => (tasks[3].past = 1));
+  await app.offlineApi("toggle", { id: 4, v: 1 }, down);
+  const { tasks } = await app.offlineApi("state", {}, down);
+  assert.equal(tasks[3].past, 0);
+});
+
+test("deleting offline takes all subtasks along, if all are named", async () => {
+  const app = await startFamily();
+  await assert.rejects(
+    app.offlineApi("delete", { id: 1, v: 1, below: [2, 3] }, down),
+    { message: "Move or delete subtasks first" },
+  );
+  await app.offlineApi("delete", { id: 2, v: 1, below: [3] }, down);
+  assert.deepEqual(
+    (await brief(app)).map(([id]) => id),
+    [1, 4],
+  );
+});
+
+test("subtasks made offline are named by their new id", async () => {
+  const app = await startFamily();
+  const made = await app.offlineApi(
+    "save",
+    { title: "New", done: 0, parent: 1 },
+    down,
+  );
+  const { below } = await app.offlineApi("toggle", { id: 1, v: 1 }, down);
+  assert.ok(below.includes(made.id));
+  await app.offlineApi("toggle", { id: 1, v: 2, below }, down);
+  const sent = [];
+  await app.offlineApi("state", {}, async (action, data) => {
+    if (action === "state") return family();
+    sent.push(data);
+    return { id: data.id || 50, v: (data.v || 0) + 1, below: data.below };
+  });
+  assert.equal(sent[1].below, undefined);
+  assert.deepEqual(sent[2].below.toSorted(), [2, 3, 50]);
+  assert.equal(app.serverIds.get(made.id), 50);
+});
+
+test("an unsynced repeating completion also holds back its subtasks", async () => {
+  const app = await startFamily(([trip]) => (trip.repeat = "daily"));
+  await app.offlineApi("toggle", { id: 1, v: 1 }, down);
+  for (const id of [2, 3, 4])
+    await assert.rejects(app.offlineApi("toggle", { id, v: 1 }, down), {
+      message: "Sync first",
+    });
+});
+
+test("a task stays while a repeating one below it waits to be synced", async () => {
+  const app = await startFamily((tasks) => (tasks[1].repeat = "daily"));
+  await app.offlineApi("toggle", { id: 2, v: 1 }, down);
+  await assert.rejects(
+    app.offlineApi("delete", { id: 1, v: 1, below: [2, 3, 4] }, down),
+    { message: "Sync first" },
+  );
+});
+
+test("the next date reopens the subtasks the server names", async () => {
+  const app = await startFamily(([trip]) => (trip.repeat = "daily"));
+  await app.offlineApi("toggle", { id: 1, v: 1 }, async () => ({
+    id: 1,
+    v: 2,
+    next: "2031-01-02",
+    nextAlarm: 0,
+    below: [4],
+    moved: [{ id: 4, due: "2031-01-03", alarm: 7 }],
+  }));
+  const train = (await app.offlineApi("state", {}, down)).tasks[3];
+  assert.deepEqual([train.due, train.alarm], ["2031-01-03", 7]);
+  assert.deepEqual(await brief(app), [
+    [1, 0, 2],
+    [2, 0, 1],
+    [3, 0, 1],
+    [4, 0, 2],
+  ]);
+});
+
+test("a discarded completion takes later edits of its subtasks with it", async () => {
+  const app = await startFamily();
+  await app.offlineApi("toggle", { id: 1, v: 1 }, down);
+  // Reopens Hotel, then completes it again along with Pay.
+  await app.offlineApi("toggle", { id: 2, v: 2, below: [3] }, down);
+  await app.offlineApi("toggle", { id: 3, v: 3 }, down);
+  await app.offlineApi("toggle", { id: 4, v: 1 }, down);
+  await app.offlineApi("state", {}, async (action) =>
+    action === "state" ? family() : denied(409)(),
+  );
+  await app.resolveOffline();
+  assert.equal(app.offlineStatus().pending, 1);
+  assert.deepEqual(
+    (await brief(app)).map(([, done]) => done),
+    [0, 0, 0, 0],
+  );
+});

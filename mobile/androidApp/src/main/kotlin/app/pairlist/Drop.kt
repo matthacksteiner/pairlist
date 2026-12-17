@@ -1,6 +1,8 @@
 package app.pairlist
 
 import app.pairlist.shared.Task
+import app.pairlist.shared.descendants
+import app.pairlist.shared.sorted
 
 // A line of the list from top to bottom: a task with its depth, or a section header (no task).
 data class ListEntry(val task: Task?, val section: String, val depth: Int = 0)
@@ -32,12 +34,12 @@ fun planDrop(entries: List<ListEntry>, source: Task, index: Int, depth: Int): Dr
 	return Drop(siblings(above) + source.id + siblings(entries.drop(index).filter(::open)), section, parent)
 }
 
+// The order of the open subtasks of [parent] with the task [id] as the last one.
+fun behind(tasks: List<Task>, parent: Long, id: Long): List<Long> =
+	sorted(tasks.filter { it.parent == parent && it.done == 0 && it.id != id }, true).map { it.id } + id
+
 // The task and everything below it.
-fun subtreeIds(tasks: List<Task>, root: Long): Set<Long> {
-	val ids = mutableSetOf(root)
-	while (ids.addAll(tasks.filter { it.parent in ids }.map { it.id })) Unit
-	return ids
-}
+fun subtreeIds(tasks: List<Task>, root: Long): Set<Long> = descendants(tasks, root).map { it.id }.toSet() + root
 
 // Keyboard and accessibility move by one step within the sibling group.
 fun shift(ids: List<Long>, id: Long, to: Int): List<Long>? {

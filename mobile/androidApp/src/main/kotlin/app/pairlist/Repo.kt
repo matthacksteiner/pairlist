@@ -125,6 +125,10 @@ object Repo {
 		val key = "$origin $project"
 		it[foldedKey] = it[foldedKey].orEmpty().let { all -> if (on) all + key else all - key }
 	}
+	suspend fun setTaskFolded(task: Long, on: Boolean) = setting {
+		val key = "$origin $task"
+		it[foldedTasksKey] = it[foldedTasksKey].orEmpty().let { all -> if (on) all + key else all - key }
+	}
 	suspend fun setSeenIds(value: Set<String>) = setting { it[seenKey] = value }
 
 	private suspend fun <T> locked(block: suspend () -> T): T {

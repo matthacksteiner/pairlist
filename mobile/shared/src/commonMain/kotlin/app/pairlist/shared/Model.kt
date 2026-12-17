@@ -67,6 +67,8 @@ data class Task(
 	val fileCount: Int = 0,
 	// When it was completed, 0 while it is open or if unknown.
 	val doneAt: Long = 0,
+	// 1 for the copy that a repeating task leaves behind for each finished date.
+	val past: Int = 0,
 )
 
 @Serializable

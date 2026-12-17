@@ -2,7 +2,7 @@ import { todoist } from "./todoist.js";
 import { setup } from "./service.js";
 import { promisify } from "node:util";
 import { isIP } from "node:net";
-import { nextOccurrence } from "./recurrence.js";
+import { nextOccurrence, shifted } from "./recurrence.js";
 import { validRule } from "./public/input.js";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
@@ -36,6 +36,10 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
 const undated = !one(
   "SELECT name FROM pragma_table_info('tasks') WHERE name='doneAt'",
 );
+// Finished occurrences from before this column existed are marked below.
+const unmarked = !one(
+  "SELECT name FROM pragma_table_info('tasks') WHERE name='past'",
+);
 for (const [field, type] of Object.entries({
   repeat: "TEXT DEFAULT ''",
   zone: "TEXT DEFAULT 'UTC'",
@@ -51,6 +55,8 @@ for (const [field, type] of Object.entries({
   place: "TEXT DEFAULT ''",
   // When the task was completed, 0 while it is open or if unknown
   doneAt: "INTEGER DEFAULT 0",
+  // 1 for the copy that a repeating task leaves behind for each finished date
+  past: "INTEGER DEFAULT 0",
 })) {
   if (
     !one("SELECT name FROM pragma_table_info(?) WHERE name=?", "tasks", field)
@@ -84,6 +90,14 @@ const service = setup({ db, run, one, all, check, str });
 if (undated)
   run(
     "UPDATE tasks SET doneAt=COALESCE((SELECT max(created) FROM history WHERE task=tasks.id AND action='complete'),0) WHERE done=1",
+  );
+// Such a copy stands next to its repeating task. Unlike any other task the
+// history knows neither its creation nor its completion.
+if (unmarked)
+  run(
+    `UPDATE tasks SET past=1 WHERE done=1 AND repeat=''
+ AND EXISTS (SELECT 1 FROM tasks o WHERE o.repeat<>'' AND o.id<tasks.id AND o.title=tasks.title AND o.p=tasks.p AND o.parent=tasks.parent)
+ AND NOT EXISTS (SELECT 1 FROM history WHERE task=tasks.id AND action IN ('create','complete'))`,
   );
 function sendPush(users, payload) {
   for (const d of all(
@@ -722,8 +736,18 @@ async function api(b, key, res, ip) {
       db.exec("ROLLBACK");
       throw e;
     }
+    // Every task below this one, on all levels.
+    function descendants(id) {
+      return all(
+        "WITH RECURSIVE tree(id) AS (SELECT id FROM tasks WHERE parent=? UNION SELECT tasks.id FROM tasks JOIN tree ON tasks.parent=tree.id) SELECT tasks.* FROM tasks JOIN tree ON tasks.id=tree.id",
+        id,
+      );
+    }
     function mutate() {
       let t;
+      // The subtasks the client means, all of them if it does not say.
+      check(b.below === undefined || Array.isArray(b.below));
+      const named = b.below && new Set(b.below);
       if (b.id) {
         t = one("SELECT * FROM tasks WHERE id=?", b.id);
         check(t && (t.p ? project(t.p) : t.u === u), "Task unavailable", 403);
@@ -734,12 +758,18 @@ async function api(b, key, res, ip) {
         );
       }
       if (a === "delete" && t) {
+        const tree = descendants(t.id);
+        check(named || !tree.length, "Move or delete subtasks first");
+        // Someone may have added one since the question was answered.
         check(
-          !one("SELECT id FROM tasks WHERE parent=?", t.id),
-          "Move or delete subtasks first",
+          tree.every((x) => named.has(x.id)),
+          "Task changed. Reopen it to see the latest version.",
+          409,
         );
-        service.record(me, t, "delete");
-        run("DELETE FROM tasks WHERE id=?", t.id);
+        for (const x of [t, ...tree]) {
+          service.record(me, x, "delete");
+          run("DELETE FROM tasks WHERE id=?", x.id);
+        }
         return { id: t.id, v: t.v + 1 };
       }
       const next =
@@ -747,7 +777,7 @@ async function api(b, key, res, ip) {
       // After its last day a repeating task is completed like any other.
       if (next && (!t.until || next.due <= t.until)) {
         run(
-          "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,done,sent,doneAt) SELECT title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,1,1,? FROM tasks WHERE id=?",
+          "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,done,sent,doneAt,past) SELECT title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,1,1,?,1 FROM tasks WHERE id=?",
           now,
           t.id,
         );
@@ -758,15 +788,48 @@ async function api(b, key, res, ip) {
           t.id,
         );
         service.record(me, t, "repeat");
-        return { next: next.due, nextAlarm: next.alarm, id: t.id, v: t.v + 1 };
-      } else if (a === "toggle" && t) {
-        run(
-          "UPDATE tasks SET done=1-done,doneAt=?,v=v+1 WHERE id=?",
-          t.done ? 0 : now,
-          t.id,
+        // The subtasks are open again for the next date and move along with
+        // it. Those that repeat themselves keep their own rhythm.
+        const again = descendants(t.id).filter(
+          (x) => !x.past && !x.repeat && (!named || named.has(x.id)),
         );
-        service.record(me, t, t.done ? "reopen" : "complete");
-        return { id: t.id, v: t.v + 1 };
+        const moved = [];
+        for (const x of again) {
+          // Those still open count as done for the date that is over.
+          if (!x.done) service.record(me, x, "complete");
+          if (!x.done && !x.due && !x.alarm) continue;
+          const { due, alarm } = shifted(x, t.due, next.due);
+          moved.push({ id: x.id, due, alarm });
+          run(
+            "UPDATE tasks SET done=0,doneAt=0,due=?,alarm=?,sent=CASE WHEN alarm=? THEN sent ELSE 0 END,v=v+1 WHERE id=?",
+            due,
+            alarm,
+            alarm,
+            x.id,
+          );
+        }
+        return {
+          next: next.due,
+          nextAlarm: next.alarm,
+          id: t.id,
+          v: t.v + 1,
+          below: moved.map((x) => x.id),
+          moved,
+        };
+      } else if (a === "toggle" && t) {
+        // Completing takes the open subtasks along, reopening only named ones.
+        const along = descendants(t.id).filter(
+          (x) => x.done === t.done && (named ? named.has(x.id) : !t.done),
+        );
+        for (const x of [t, ...along]) {
+          run(
+            "UPDATE tasks SET done=1-done,doneAt=?,past=0,v=v+1 WHERE id=?",
+            t.done ? 0 : now,
+            x.id,
+          );
+          service.record(me, x, t.done ? "reopen" : "complete");
+        }
+        return { id: t.id, v: t.v + 1, below: along.map((x) => x.id) };
       } else {
         check(a === "save");
         const p = b.p === 0 ? null : project(b.p);

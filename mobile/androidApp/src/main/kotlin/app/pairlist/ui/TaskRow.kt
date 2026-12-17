@@ -18,7 +18,12 @@ import app.pairlist.shared.State
 import kotlinx.coroutines.*
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.shape.CircleShape
@@ -42,10 +47,12 @@ internal fun priorityColor(priority: Int) = when (priority) {
 	else -> Tokens.check
 }
 
-// [nested] is a subtask listed in its open parent: the project is clear there, its own subtasks are only counted.
+// [nested] is a subtask listed in its open parent: the project is clear there.
+// [count] says how many of its subtasks are done. With [fold] they follow in the list and can be hidden.
 @Composable
 internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, model: PairModel, open: (Task) -> Unit,
-	message: (String) -> Unit, divider: Boolean = true, nested: Boolean = false) {
+	message: (String) -> Unit, divider: Boolean = true, nested: Boolean = false,
+	count: String = "", folded: Boolean = false, fold: (() -> Unit)? = null) {
 	val project = state.projects.find { it.id == t.p }
 	val context = LocalContext.current
 	val pending = t.id in model.toggling
@@ -100,16 +107,24 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 				placeOf(t)?.let { meta(R.drawable.ic_map_pin, it.name.substringBefore(",")) }
 				if (t.repeat.isNotEmpty()) meta(R.drawable.ic_repeat, repeatText(t))
 				if (t.notes.isNotEmpty()) meta(R.drawable.ic_align_left)
-				if (nested) {
-					val below = state.tasks.filter { it.parent == t.id }
-					if (below.isNotEmpty()) meta(R.drawable.ic_list_plus, "${below.count { it.done != 0 }}/${below.size}")
-				} else if (project != null && model.view != View.ProjectView(t.p))
+				if (count.isNotEmpty() && fold == null) meta(R.drawable.ic_list_plus, count)
+				if (nested) Unit
+				else if (project != null && model.view != View.ProjectView(t.p))
 					meta(R.drawable.ic_hash, project.name + if (t.section.isEmpty()) "" else " /${t.section}")
 				// Below the open tasks it stands outside its section.
 				else if (t.done != 0 && depth == 0 && t.section.isNotEmpty()) meta(R.drawable.ic_gallery_vertical, t.section)
 				if (t.commentCount > 0) meta(R.drawable.ic_message_circle, t.commentCount.toString())
 				if (t.fileCount > 0) meta(R.drawable.ic_paperclip, t.fileCount.toString())
 				if (t.labels.isNotBlank()) Text(t.labels, style = MaterialTheme.typography.bodySmall, color = Tokens.muted)
+			}
+		}
+		if (fold != null) {
+			val label = (if (folded) tr("Unteraufgaben anzeigen", "Show subtasks") else tr("Unteraufgaben ausblenden", "Hide subtasks")) + " ($count): " + t.title
+			Row(Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = fold).semantics { contentDescription = label }
+				.heightIn(min = Tokens.s48).padding(horizontal = Tokens.s10), Arrangement.spacedBy(Tokens.s4), Alignment.CenterVertically) {
+				Text(count, color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
+				// Like the web: down while they are shown, right while folded.
+				Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(Tokens.s18).rotate(if (folded) 0f else 90f), tint = Tokens.muted)
 			}
 		}
 		if (t.assigned != 0L) {

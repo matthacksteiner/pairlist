@@ -102,9 +102,18 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	}
 	// Upcoming stands in one group per due day, headed by the day instead of a section name. The order stays as sorted.
 	val days = view == View.Upcoming
-	val live = remember(groups, days) {
+	val folded = remember(settings) { settings.foldedTasks() }
+	// Also the subtasks this view does not list.
+	val counts = remember(shown.tasks) { shown.tasks.groupBy { it.parent }.mapValues { progress(it.value) } }
+	// The tasks with subtasks below them here.
+	val above = remember(finished, unfinished) {
+		fun List<Node>.above(): List<Long> = flatMap { if (it.children.isEmpty()) emptyList() else it.children.above() + it.task.id }
+		(finished + unfinished).above().toSet()
+	}
+	fun fold(id: Long): (() -> Unit)? = if (id in above) { { run { Repo.setTaskFolded(id, id !in folded) } } } else null
+	val live = remember(groups, days, folded) {
 		(if (days) unfinished.groupBy { it.task.due }.toList() else groups).flatMap { (name, nodes) ->
-			(if (name.isBlank()) emptyList() else listOf(ListEntry(null, name))) + nodes.flatMap { n -> flat(n, 0).map { (t, depth) -> ListEntry(t, t.section, depth) } }
+			(if (name.isBlank()) emptyList() else listOf(ListEntry(null, name))) + nodes.flatMap { n -> flat(n, 0, folded).map { (t, depth) -> ListEntry(t, t.section, depth) } }
 		}
 	}
 	SideEffect { if (!drag.active) drag.rows = if (view == View.Activity) emptyList() else live }
@@ -211,7 +220,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 							else if (task == null) SectionHeader(entry.section, divider, placed, { open(model.newTask(entry.section)) }, { section = entry.section })
 							else TaskRow(placed.graphicsLayer { alpha = drag.alpha(task.id) }
 								.movable(task, if (blocked != null || task.done != 0) emptyList() else siblings[Triple(task.p, task.parent, task.section)].orEmpty(), message, reorder),
-								task, entry.depth, state, model, open, message, divider)
+								task, entry.depth, state, model, open, message, divider, count = counts[task.id].orEmpty(), folded = task.id in folded, fold = fold(task.id))
 						}
 					}
 					if (drag.active && drag.index == entries.size) line()
@@ -221,11 +230,12 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 								run { Repo.setShowsDone(view, false) }
 							}
 						}
-						for ((task, depth) in finished.take(if (allDone) finished.size else finishedShown).flatMap { flat(it, 0) }) {
+						for ((task, depth) in finished.take(if (allDone) finished.size else finishedShown).flatMap { flat(it, 0, folded) }) {
 							// Completed elsewhere while a task is held, it still stands among the frozen entries.
 							if (drag.active && entries.any { it.task?.id == task.id }) continue
 							item(key = task.id) {
-								TaskRow(Modifier.animateItem(fadeInSpec = null, placementSpec = move, fadeOutSpec = null), task, depth, state, model, open, message)
+								TaskRow(Modifier.animateItem(fadeInSpec = null, placementSpec = move, fadeOutSpec = null), task, depth, state, model, open, message,
+									count = counts[task.id].orEmpty(), folded = task.id in folded, fold = fold(task.id))
 							}
 						}
 						if (!allDone && finished.size > finishedShown) item(key = "allDone") {
@@ -279,4 +289,5 @@ private fun FinishedHeader(count: Int, modifier: Modifier, hide: () -> Unit) =
 		TextButton(hide) { Text(tr("Ausblenden", "Hide"), color = Tokens.muted) }
 	}
 
-private fun flat(node: Node, depth: Int): List<Pair<Task, Int>> = listOf(node.task to depth) + node.children.flatMap { flat(it, depth + 1) }
+private fun flat(node: Node, depth: Int, folded: Set<Long>): List<Pair<Task, Int>> =
+	listOf(node.task to depth) + if (node.task.id in folded) emptyList() else node.children.flatMap { flat(it, depth + 1, folded) }

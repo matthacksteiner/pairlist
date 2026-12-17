@@ -395,4 +395,24 @@ class RepoTest {
 		assertTrue(Repo.settings.value.showsDone(View.Inbox))
 		assertFalse(Repo.settings.value.copy(server = "https://other.test").showsDone(View.Inbox))
 	}
+
+	@Test fun foldedTasksAreKeptPerServer() = runBlocking {
+		Repo.setTaskFolded(4, true)
+		Repo.setTaskFolded(5, true)
+		Repo.setTaskFolded(5, false)
+		assertEquals(setOf(4L), Repo.settings.value.foldedTasks())
+		assertTrue(Repo.settings.value.foldedProjects().isEmpty())
+		assertTrue(Repo.settings.value.copy(server = "https://other.test").foldedTasks().isEmpty())
+	}
+
+	@Test fun undoReopensOnlyWhatCameAlong() = runBlocking {
+		Repo.writeAll { _, add ->
+			val trip = add("save", taskPayload(Task(0, "Trip"))).getValue("id").jsonPrimitive.long
+			val hotel = add("save", taskPayload(Task(0, "Hotel", parent = trip)))
+			add("save", taskPayload(Task(0, "Train", parent = trip))).let { add("toggle", it) }
+			val below = add("toggle", buildJsonObject { put("id", trip); put("v", 1) }).getValue("below").jsonArray.map { it.jsonPrimitive.long }
+			assertEquals(listOf(hotel.getValue("id").jsonPrimitive.long), below)
+		}
+		Unit
+	}
 }

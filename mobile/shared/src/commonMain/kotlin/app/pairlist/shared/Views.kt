@@ -112,6 +112,15 @@ fun sorted(tasks: List<Task>, manual: Boolean): List<Task> =
 			.thenBy { it.priority },
 	)
 
+/**
+ * How many of these subtasks are done, as "1/3". Empty without any. The finished dates of one that repeats
+ * do not count, they would only ever add up. Like progress in public/app.js.
+ */
+fun progress(subtasks: List<Task>): String {
+	val own = subtasks.filter { it.past == 0 }
+	return if (own.isEmpty()) "" else "${own.count { it.done != 0 }}/${own.size}"
+}
+
 // public/app.js renderRows: a parent outside the list puts the task on root level, and an open task never hangs below a completed one.
 fun tree(tasks: List<Task>): List<Node> {
 	val byId = tasks.associateBy { it.id }

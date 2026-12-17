@@ -115,6 +115,8 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 		}
 	}
 	AddedMessage(model, state, host, open)
+	// Completing this task closes the sheet, then the screen behind says it.
+	if (!closing) CompletedMessage(model, host, notify)
 	fun show(next: String) {
 		focus.clearFocus()
 		page = next
@@ -220,10 +222,11 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 		if (subtasks.isNotEmpty()) {
 			Row(Modifier.padding(start = Tokens.s20, end = Tokens.s20, top = Tokens.s20, bottom = Tokens.s8), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
 				Text(tr("Unteraufgaben", "Subtasks"), style = MaterialTheme.typography.titleMedium)
-				Text("${subtasks.count { it.done != 0 }}/${subtasks.size}", color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
+				Text(progress(subtasks), color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
 			}
 			Column(Modifier.padding(horizontal = Tokens.s8).clip(RoundedCornerShape(Tokens.s20)).background(card)) {
-				subtasks.forEachIndexed { i, t -> key(t.id) { TaskRow(Modifier, t, 0, state, model, open, notify, i < subtasks.lastIndex, nested = true) } }
+				subtasks.forEachIndexed { i, t -> key(t.id) { TaskRow(Modifier, t, 0, state, model, open, notify, i < subtasks.lastIndex, nested = true,
+					count = progress(state.tasks.filter { it.parent == t.id })) } }
 			}
 		}
 		Row(Modifier.padding(horizontal = Tokens.s8, vertical = Tokens.s12).fillMaxWidth().clip(RoundedCornerShape(Tokens.s12)).background(card)
@@ -350,10 +353,10 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 			SnackbarHost(host, Modifier.align(Alignment.BottomCenter))
 		}
 	}
-	if (confirm == "delete") ConfirmEdit(stringResource(R.string.delete_task_permanently), stringResource(R.string.text_delete), { confirm = "" }) {
+	if (confirm == "delete") ConfirmEdit(deleteQuestion(state, task), stringResource(R.string.text_delete), { confirm = "" }) {
 		confirm = ""
-		// The sheet closes once the task is gone. With open subtasks it stays and shows why.
-		model.change(notify) { Repo.write("delete", buildJsonObject { put("id", task.id); put("v", task.v) }) }
+		// The sheet closes once the task is gone.
+		model.change(notify) { Repo.write("delete", deletion(state, task)) }
 	}
 	if (confirm == "place") PlaceDialog(state, place, { confirm = "" }) {
 		confirm = ""

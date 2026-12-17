@@ -101,3 +101,16 @@ export function nextOccurrence(task, now) {
     : 0;
   return { due: next.toString(), alarm };
 }
+
+// Moves a subtask as many days as the task above it went from `from` to `to`.
+export function shifted({ due, alarm, zone }, from, to) {
+  const days = Temporal.PlainDate.from(from).until(to).days;
+  return {
+    due: due && Temporal.PlainDate.from(due).add({ days }).toString(),
+    alarm:
+      alarm &&
+      Temporal.Instant.fromEpochMilliseconds(alarm)
+        .toZonedDateTimeISO(zone)
+        .add({ days }).epochMilliseconds,
+  };
+}
