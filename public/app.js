@@ -1686,16 +1686,16 @@ function renderRows(items) {
  <button type="button" class="dots" data-a="menu:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${tr("Weitere Aktionen", "More actions")}: ${esc(t.title)}">${icon("ellipsis")}</button>
  ${children.length ? `<button type="button" class="fold" data-a="fold:${t.id}" aria-expanded="${!folded.has(t.id)}" aria-label="${tr("Unteraufgaben", "Subtasks")} (${children.length}): ${esc(t.title)}">${children.length}${icon("chevron-down")}</button>` : ""}
  <button class="body" data-a="task:${t.id}"><span>${esc(t.title)}</span><small>
- ${t.done && t.doneAt ? icon("check") + tr("Erledigt ", "Completed ") + mediumDate(day(new Date(t.doneAt))) : ""}
+ ${t.done && t.doneAt ? "<span>" + icon("check") + tr("Erledigt ", "Completed ") + mediumDate(day(new Date(t.doneAt))) + "</span>" : ""}
  ${t.priority < 4 ? '<b class="flag">P' + t.priority + "</b>" : ""}
  ${date ? '<em class="' + (t.due < today() && !t.done ? "late" : "") + '">' + icon("calendar") + date + "</em>" : ""}
- ${reminder ? icon("bell") + reminder : ""}
- ${spot ? icon("map-pin") + esc(spot.name.split(",")[0]) : ""}
- ${t.repeat ? icon("repeat") + repeatText(t) : ""}
+ ${reminder ? "<span>" + icon("bell") + reminder + "</span>" : ""}
+ ${spot ? "<span>" + icon("map-pin") + esc(spot.name.split(",")[0]) + "</span>" : ""}
+ ${t.repeat ? "<span>" + icon("repeat") + repeatText(t) + "</span>" : ""}
   ${t.notes ? icon("align-left") : ""}
- ${view !== t.p && t.p ? " #" + esc(title(t.p)) + (t.section ? " /" + esc(t.section) : "") : t.done && !depth && t.section ? " /" + esc(t.section) : ""}
- ${t.commentCount ? icon("message-circle") + t.commentCount : ""}${t.fileCount ? icon("paperclip") + t.fileCount : ""}
- ${esc(t.labels)}</small></button>${t.assigned ? (t.assigned === state.me.id ? avatar(state.me.name, "me", "small") : avatar(owner, "partner", "small")) : ""}</section>${below}`;
+ ${view !== t.p && t.p ? "<span>#" + esc(title(t.p)) + (t.section ? " /" + esc(t.section) : "") + "</span>" : t.done && !depth && t.section ? "<span>/" + esc(t.section) + "</span>" : ""}
+ ${t.commentCount ? "<span>" + icon("message-circle") + t.commentCount + "</span>" : ""}${t.fileCount ? "<span>" + icon("paperclip") + t.fileCount + "</span>" : ""}
+ ${t.labels ? "<span>" + esc(t.labels) + "</span>" : ""}</small></button>${t.assigned ? (t.assigned === state.me.id ? avatar(state.me.name, "me", "small") : avatar(owner, "partner", "small")) : ""}</section>${below}`;
   }
   // Completed tasks of a project, the inbox or Today follow below all open ones.
   // A completed subtask stays with its open parent.
@@ -2628,9 +2628,11 @@ function subtasks(t, form, people) {
           x.priority < 4 && `<b class="flag">P${x.priority}</b>`,
           x.due &&
             `<em class="${x.due < today() && !x.done ? "late" : ""}">${icon("calendar")}${x.due === today() ? L("Today") : formatDate(x.due)}</em>`,
-          x.repeat && icon("repeat") + repeatText(x),
-          below.length && icon("list-plus") + done(below) + "/" + below.length,
-          x.commentCount && icon("message-circle") + x.commentCount,
+          x.repeat && `<span>${icon("repeat")}${repeatText(x)}</span>`,
+          below.length &&
+            `<span>${icon("list-plus")}${done(below)}/${below.length}</span>`,
+          x.commentCount &&
+            `<span>${icon("message-circle")}${x.commentCount}</span>`,
         ]
           .filter(Boolean)
           .join(" ");

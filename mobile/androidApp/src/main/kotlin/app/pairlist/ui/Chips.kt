@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -30,8 +31,11 @@ import app.pairlist.shared.placeOf
 internal fun <T> EditChoice(label: String, selected: T, options: List<Pair<T, String>>, change: (T) -> Unit) {
 	var expanded by remember { mutableStateOf(false) }
 	Box {
-		OutlinedButton({ expanded = true }) {
-			Text(label + " · " + options.firstOrNull { it.first == selected }?.second.orEmpty().trim() + " ▾")
+		// Less room behind the arrow than in front of the text, as it is lighter than a letter.
+		OutlinedButton({ expanded = true }, contentPadding = PaddingValues(start = Tokens.s24, top = Tokens.s8, end = Tokens.s14, bottom = Tokens.s8)) {
+			// The text gives way first, so the arrow stays even when both fill the button.
+			Text(label + " · " + options.firstOrNull { it.first == selected }?.second.orEmpty().trim(), Modifier.weight(1f, false))
+			Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.padding(start = Tokens.s4).size(Tokens.s16).rotate(90f))
 		}
 		DropdownMenu(expanded, { expanded = false }) {
 			for ((value, name) in options) DropdownMenuItem({ Text(name) }, {

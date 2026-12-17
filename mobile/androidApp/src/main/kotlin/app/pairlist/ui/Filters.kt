@@ -25,21 +25,19 @@ internal fun Filters(model: PairModel, state: State) {
 			tag = f.tag.takeIf { it in tags }.orEmpty(),
 		)
 	}
-	FlowRow(Modifier.padding(horizontal = Tokens.s14), horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) {
-		EditChoice(stringResource(R.string.project), f.scope,
-			listOf(null to stringResource(R.string.all_projects), 0L to stringResource(R.string.inbox)) +
-				state.projects.map { it.id to it.name }) { model.filter = f.copy(scope = it) }
-		EditChoice(stringResource(R.string.priority), f.priority,
-			listOf(null to stringResource(R.string.any_priority)) + (1..4).map { it to "P$it" }) { model.filter = f.copy(priority = it) }
-		EditChoice(stringResource(R.string.assigned_to), f.person,
-			listOf("" to stringResource(R.string.anyone), "me" to stringResource(R.string.assigned_to_me),
-				"other" to stringResource(R.string.other_person), "none" to stringResource(R.string.unassigned))) {
-			model.filter = f.copy(person = it)
-		}
-		EditChoice(stringResource(R.string.labels), f.tag, listOf("" to stringResource(R.string.all_labels)) +
-			tags.map { it to it }) { model.filter = f.copy(tag = it) }
-		EditChoice(stringResource(R.string.due_date), f.due, listOf("" to stringResource(R.string.any_date),
-			"overdue" to stringResource(R.string.overdue), "none" to stringResource(R.string.no_date))) { model.filter = f.copy(due = it) }
-		TextButton({ model.filter = Filter() }) { Text(stringResource(R.string.reset)) }
+	// The same chips as in the report. Each one names its choice, so it needs no label in front.
+	FlowRow(Modifier.padding(horizontal = Tokens.s20), horizontalArrangement = Arrangement.spacedBy(Tokens.s8)) {
+		Pick(f.scope, listOf(null to stringResource(R.string.all_projects), 0L to stringResource(R.string.inbox)) +
+			state.projects.map { it.id to it.name }, stringResource(R.string.project)) { model.filter = f.copy(scope = it) }
+		Pick(f.priority, listOf(null to stringResource(R.string.any_priority)) + (1..4).map { it to "P$it" },
+			stringResource(R.string.priority)) { model.filter = f.copy(priority = it) }
+		Pick(f.person, listOf("" to stringResource(R.string.anyone), "me" to stringResource(R.string.assigned_to_me),
+			"other" to stringResource(R.string.other_person), "none" to stringResource(R.string.unassigned)),
+			stringResource(R.string.assigned_to)) { model.filter = f.copy(person = it) }
+		Pick(f.tag, listOf("" to stringResource(R.string.all_labels)) + tags.map { it to it },
+			stringResource(R.string.labels)) { model.filter = f.copy(tag = it) }
+		Pick(f.due, listOf("" to stringResource(R.string.any_date), "overdue" to stringResource(R.string.overdue),
+			"none" to stringResource(R.string.no_date)), stringResource(R.string.due_date)) { model.filter = f.copy(due = it) }
+		TextButton({ model.filter = Filter() }, Modifier.align(Alignment.CenterVertically)) { Text(stringResource(R.string.reset)) }
 	}
 }

@@ -5,7 +5,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -44,6 +46,8 @@ fun PairTheme(appearance: String, id: String, content: @Composable () -> Unit) {
 				error = danger, outline = field, outlineVariant = line,
 			)
 		}
-		MaterialTheme(colorScheme = colors, typography = remember(theme) { pairType(theme.font) }, content = content)
+		// Text fields and menus are as round as in the browser.
+		MaterialTheme(colorScheme = colors, shapes = Shapes(extraSmall = RoundedCornerShape(Tokens.s14)),
+			typography = remember(theme) { pairType(theme.font) }, content = content)
 	}
 }

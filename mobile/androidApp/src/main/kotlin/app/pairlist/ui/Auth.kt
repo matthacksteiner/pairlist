@@ -31,11 +31,14 @@ fun Auth() {
 		key(register) {
 			Credentials(if (register) "register" else "login")
 		}
-		if (!register) TextButton({ reset = true }) { Text(stringResource(R.string.forgot_password)) }
-		TextButton({ register = !register }) {
-			Text(stringResource(if (register) R.string.already_registered_sign_in else R.string.have_an_invitation_create_account))
+		// Moved by the inner edge of the buttons, so their text starts where the fields do.
+		Column(Modifier.offset(x = -Tokens.s12)) {
+			if (!register) TextButton({ reset = true }) { Text(stringResource(R.string.forgot_password)) }
+			TextButton({ register = !register }) {
+				Text(stringResource(if (register) R.string.already_registered_sign_in else R.string.have_an_invitation_create_account))
+			}
+			TextButton({ scope.launch { Repo.changeServer("") } }) { Text(stringResource(R.string.change_server)) }
 		}
-		TextButton({ scope.launch { Repo.changeServer("") } }) { Text(stringResource(R.string.change_server)) }
 	}
 	if (reset) AlertDialog(
 		onDismissRequest = { reset = false },

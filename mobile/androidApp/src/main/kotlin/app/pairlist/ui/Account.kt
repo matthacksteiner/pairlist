@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -21,6 +22,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.res.stringResource
@@ -39,8 +45,37 @@ import kotlinx.serialization.json.*
 private fun Context.needsNotifications() = Build.VERSION.SDK_INT >= 33 &&
 	checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
 
+// An action of the account: a row with its icon, starting at the edge of the text around it.
 @Composable
-internal fun EnableReminders() {
+private fun Act(icon: Int, name: String, enabled: Boolean = true, color: Color = Tokens.ink, click: () -> Unit) =
+	Row(Modifier.fillMaxWidth().clickable(enabled, role = Role.Button, onClick = click).heightIn(min = Tokens.s48).alpha(if (enabled) 1f else .38f),
+		verticalAlignment = Alignment.CenterVertically) {
+		Icon(painterResource(icon), null, Modifier.size(Tokens.s22), tint = color)
+		Text(name, Modifier.padding(start = Tokens.s16), color = color)
+	}
+
+// A setting: its name on the left and the choice on the right, which opens the others.
+@Composable
+private fun <T> Setting(label: String, selected: T, options: List<Pair<T, String>>, change: (T) -> Unit) {
+	var expanded by remember { mutableStateOf(false) }
+	Row(Modifier.fillMaxWidth().clickable(role = Role.DropdownList) { expanded = true }.heightIn(min = Tokens.s48), verticalAlignment = Alignment.CenterVertically) {
+		Text(label, Modifier.weight(1f))
+		Box {
+			Row(verticalAlignment = Alignment.CenterVertically) {
+				Text(options.firstOrNull { it.first == selected }?.second.orEmpty(), color = Tokens.muted)
+				Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.padding(start = Tokens.s6).size(Tokens.s16).rotate(90f), tint = Tokens.muted)
+			}
+			DropdownMenu(expanded, { expanded = false }) {
+				for ((value, name) in options) DropdownMenuItem({ Text(name) }, { expanded = false; change(value) },
+					trailingIcon = { if (value == selected) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(Tokens.s18)) })
+			}
+		}
+	}
+}
+
+// As a row with its icon in the account, as a plain button below the reminders of a task.
+@Composable
+internal fun EnableReminders(row: Boolean = false) {
 	val context = LocalContext.current
 	val enabled = tr("Benachrichtigungen aktiviert", "Reminders enabled")
 	val denied = tr("Benachrichtigungen in den Einstellungen erlauben", "Allow notifications in settings")
@@ -57,10 +92,12 @@ internal fun EnableReminders() {
 	val permission = rememberLauncherForActivityResult(RequestPermission()) {
 		if (it) exact() else Toast.makeText(context, denied, Toast.LENGTH_SHORT).show()
 	}
-	TextButton({
+	val name = tr("Erinnerungen aktivieren", "Enable reminders")
+	val click = {
 		if (Build.VERSION.SDK_INT >= 33 && context.needsNotifications()) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
 		else exact()
-	}) { Text(tr("Erinnerungen aktivieren", "Enable reminders")) }
+	}
+	if (row) Act(R.drawable.ic_bell, name, click = click) else TextButton(click) { Text(name) }
 }
 
 @Composable
@@ -117,7 +154,7 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 		HorizontalDivider()
 		val system = tr("System", "System")
 		// Android's own settings can change it too.
-		EditChoice(tr("Sprache", "Language"), AppCompatDelegate.getApplicationLocales().toLanguageTags().take(2), listOf("" to system, "de" to "Deutsch", "en" to "English")) {
+		Setting(tr("Sprache", "Language"), AppCompatDelegate.getApplicationLocales().toLanguageTags().take(2), listOf("" to system, "de" to "Deutsch", "en" to "English")) {
 			perform { changeLanguage(it) }
 		}
 		ThemePicker(settings.theme) {
@@ -127,7 +164,7 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 				Repo.refresh()
 			}
 		}
-		EditChoice(tr("Darstellung", "Appearance"), settings.appearance,
+		Setting(tr("Darstellung", "Appearance"), settings.appearance,
 			listOf("system" to system, "light" to tr("Hell", "Light"), "dark" to tr("Dunkel", "Dark"))) {
 			perform { Repo.setAppearance(it) }
 		}
@@ -145,28 +182,26 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 				else live(on)
 			}, enabled = !busy)
 		}
-		EnableReminders()
-		EditChoice(tr("Schlummer-Pause", "When snoozed"), settings.snooze, listOf(
+		EnableReminders(true)
+		Setting(tr("Schlummer-Pause", "When snoozed"), settings.snooze, listOf(
 			5 to tr("5 Minuten", "5 minutes"), 15 to tr("15 Minuten", "15 minutes"), 30 to tr("30 Minuten", "30 minutes"), 60 to tr("1 Stunde", "1 hour"),
 			360 to tr("6 Stunden", "6 hours"), 720 to tr("12 Stunden", "12 hours"), 1440 to tr("1 Tag", "1 day"),
 		)) { perform { Repo.setSnooze(it) } }
 		// The other person may have set a place this device cannot notice yet.
 		if (watched(state).isNotEmpty()) EnablePlaces()
 		HorizontalDivider()
-		TextButton({ dialog = "recovery" }, enabled = !busy) { Text(recovery) }
-		TextButton(onTodoist, enabled = !busy) { Text(tr("Aus Todoist importieren", "Import from Todoist")) }
-		if (state.me.id == 1L) TextButton({
+		Act(R.drawable.ic_key_round, recovery, !busy) { dialog = "recovery" }
+		Act(R.drawable.ic_list_plus, tr("Aus Todoist importieren", "Import from Todoist"), !busy, click = onTodoist)
+		if (state.me.id == 1L) Act(R.drawable.ic_user_plus, invite, !busy) {
 			perform {
 				error = ""
 				code = Repo.online("invite").jsonObject.getValue("code").jsonPrimitive.content
 				dialog = "invite"
 			}
-		}, enabled = !busy) { Text(invite) }
-		HorizontalDivider()
-		TextButton({ dialog = "server" }, enabled = !busy) { Text(tr("Server wechseln", "Change server")) }
-		TextButton({ if (status.pending > 0) message(sync) else perform { Repo.signOut() } }, enabled = !busy) {
-			Text(tr("Abmelden", "Sign out"), color = Tokens.danger)
 		}
+		HorizontalDivider()
+		Act(R.drawable.ic_server, tr("Server wechseln", "Change server"), !busy) { dialog = "server" }
+		Act(R.drawable.ic_log_out, tr("Abmelden", "Sign out"), !busy, Tokens.danger) { if (status.pending > 0) message(sync) else perform { Repo.signOut() } }
 		if (busy) LinearProgressIndicator()
 	}
 	if (dialog == "server") ChangeServerDialog(settings.server, status.pending, ::dismiss)

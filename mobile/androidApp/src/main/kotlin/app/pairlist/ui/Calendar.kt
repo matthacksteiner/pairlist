@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.*
@@ -34,11 +35,15 @@ internal fun Calendar(model: PairModel, state: State) {
 	val next = tr("Nächster Monat", "Next month")
 	val counts = remember(state) { state.tasks.filter { it.done == 0 }.groupingBy { it.due }.eachCount() }
 	Column(Modifier.padding(horizontal = Tokens.s10)) {
-		Row(verticalAlignment = Alignment.CenterVertically) {
-			TextButton({ model.date = month.minusMonths(1).toKotlinLocalDate() }, Modifier.semantics { contentDescription = previous }) { Text("‹") }
+		Row(Modifier.padding(start = Tokens.s10), verticalAlignment = Alignment.CenterVertically) {
 			Text(date.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
 			TextButton({ model.date = model.today }) { Text(stringResource(R.string.today)) }
-			TextButton({ model.date = month.plusMonths(1).toKotlinLocalDate() }, Modifier.semantics { contentDescription = next }) { Text("›") }
+			IconButton({ model.date = month.minusMonths(1).toKotlinLocalDate() }) {
+				Icon(painterResource(R.drawable.ic_chevron_right), previous, Modifier.size(Tokens.s20).rotate(180f), tint = Tokens.muted)
+			}
+			IconButton({ model.date = month.plusMonths(1).toKotlinLocalDate() }) {
+				Icon(painterResource(R.drawable.ic_chevron_right), next, Modifier.size(Tokens.s20), tint = Tokens.muted)
+			}
 		}
 		Row {
 			repeat(7) { day ->
@@ -59,7 +64,7 @@ internal fun Calendar(model: PairModel, state: State) {
 						this.selected = selected
 					}
 						.background(if (selected) Tokens.accent else Tokens.bg, CircleShape)
-						.then(if (today) Modifier.border(Tokens.s1, Tokens.partner, CircleShape) else Modifier)
+						.then(if (today) Modifier.border(Tokens.s1, Tokens.ink, CircleShape) else Modifier)
 						.clickable { model.date = d.toKotlinLocalDate() },
 						horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
 						Text(d.dayOfMonth.toString(), color = color, style = MaterialTheme.typography.labelLarge)

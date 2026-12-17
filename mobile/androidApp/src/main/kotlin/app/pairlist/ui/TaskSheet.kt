@@ -55,8 +55,9 @@ private fun Entry(icon: Int, name: String, modifier: Modifier = Modifier, tint: 
 		.semantics { if (chosen != null) selected = chosen }, verticalAlignment = Alignment.CenterVertically) {
 		Icon(painterResource(icon), null, Modifier.size(Tokens.s24), tint = tint)
 		Text(name, Modifier.weight(1f).padding(start = Tokens.s18, top = Tokens.s8, bottom = Tokens.s8), color = color)
+		// The check mark stands in front of the value, so the values end at the same edge.
+		if (chosen == true) Icon(painterResource(R.drawable.ic_check), null, Modifier.padding(horizontal = Tokens.s8).size(Tokens.s20))
 		if (value.isNotEmpty()) Text(value, color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
-		if (chosen == true) Icon(painterResource(R.drawable.ic_check), null, Modifier.padding(start = Tokens.s8).size(Tokens.s20))
 	}
 }
 
@@ -66,13 +67,14 @@ internal fun DateChoices(task: Task, set: (String) -> Unit, pick: (LocalDate, Lo
 	var picking by remember { mutableStateOf(false) }
 	val locale = LocalConfiguration.current.locales[0]
 	val today = LocalDate.now()
-	@Composable fun day(icon: Int, name: String, on: LocalDate) =
-		Entry(icon, name, value = on.format(datePattern(locale, "EEEdMMM")), chosen = task.due == on.toString()) { set(on.toString()) }
-	day(R.drawable.ic_calendar, stringResource(R.string.today), today)
-	day(R.drawable.ic_sun, stringResource(R.string.tomorrow), today.plusDays(1))
-	day(R.drawable.ic_sofa, if (today.dayOfWeek >= DayOfWeek.SATURDAY) tr("Nächstes Wochenende", "Next weekend") else tr("Dieses Wochenende", "This weekend"),
+	// The icons have the colors of the menu in the browser.
+	@Composable fun day(icon: Int, tint: Color, name: String, on: LocalDate) =
+		Entry(icon, name, tint = tint, value = on.format(datePattern(locale, "EEEdMMM")), chosen = task.due == on.toString()) { set(on.toString()) }
+	day(R.drawable.ic_calendar, Tokens.today, stringResource(R.string.today), today)
+	day(R.drawable.ic_sun, Tokens.p2, stringResource(R.string.tomorrow), today.plusDays(1))
+	day(R.drawable.ic_sofa, Tokens.p3, if (today.dayOfWeek >= DayOfWeek.SATURDAY) tr("Nächstes Wochenende", "Next weekend") else tr("Dieses Wochenende", "This weekend"),
 		today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY)))
-	day(R.drawable.ic_calendar_days, stringResource(R.string.next_week), today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)))
+	day(R.drawable.ic_calendar_days, Tokens.week, stringResource(R.string.next_week), today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)))
 	if (task.due.isNotEmpty()) Entry(R.drawable.ic_ban, stringResource(R.string.no_date)) { set("") }
 	HorizontalDivider(Modifier.padding(vertical = Tokens.s8), color = if (LocalDark.current) Tokens.field else Tokens.line)
 	Entry(R.drawable.ic_alarm_clock, tr("Datum und Uhrzeit …", "Date and time…")) { picking = true }

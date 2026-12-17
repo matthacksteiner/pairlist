@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.*
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -83,12 +85,12 @@ internal fun rememberEvents(model: PairModel, state: State, offline: Boolean, me
 	return events
 }
 
-// One filter: its choice as a chip that opens the others. The first choice is "everything".
+// One filter: its choice as a chip that opens the others. The first choice is "everything". The name is only read aloud.
 @Composable
-private fun <T> Pick(selected: T, options: List<Pair<T, String>>, change: (T) -> Unit) {
+internal fun <T> Pick(selected: T, options: List<Pair<T, String>>, name: String = "", change: (T) -> Unit) {
 	var expanded by remember { mutableStateOf(false) }
 	Box {
-		FilterChip(selected != options[0].first, { expanded = true }, {
+		FilterChip(selected != options[0].first, { expanded = true }, modifier = Modifier.semantics { if (name.isNotEmpty()) stateDescription = name }, label = {
 			Text(options.find { it.first == selected }?.second ?: options[0].second, Modifier.widthIn(max = Tokens.suggestions), maxLines = 1, overflow = TextOverflow.Ellipsis)
 		}, trailingIcon = { Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(Tokens.s16).rotate(90f)) })
 		DropdownMenu(expanded, { expanded = false }) {

@@ -177,6 +177,10 @@ aside nav {
 aside nav + nav {
   margin-top: 1.25rem;
 }
+/* Scrolled to the end, the last project keeps its distance from the account */
+aside nav:last-of-type {
+  padding-bottom: 1rem;
+}
 /* Brand and notifications share the top row, the account stays at the bottom */
 aside .top {
   display: flex;
@@ -327,6 +331,10 @@ aside header button,
   border-radius: 0;
   background: var(--bg);
   font-weight: 600;
+}
+/* The row fills the sidebar, so a ring around it would be cut off on three sides */
+.account:focus-visible {
+  outline-offset: -0.3rem;
 }
 .bell {
   position: relative;
@@ -536,9 +544,20 @@ article > .browse > .projects {
 }
 .row small {
   margin-top: 0.15rem;
-  column-gap: 0.5rem;
-  line-height: 1.55;
+  column-gap: 0.625rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
   font-weight: 400;
+}
+/* An icon and its text stay together, with the same gap everywhere */
+.row small > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.row small em {
+  font-size: inherit;
 }
 .done .body > span,
 .ticked .body > span {
@@ -679,6 +698,19 @@ main > .add {
   font-weight: 700;
   overflow-wrap: anywhere;
 }
+/* The name leads. Adding and deleting stay quiet, and with a mouse deleting
+   only shows on the section it belongs to. */
+.section .only {
+  color: var(--muted);
+}
+.section .only:hover {
+  color: var(--ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .section:not(:hover, :focus-within) [data-a^="removeSection"] {
+    opacity: 0;
+  }
+}
 
 .finished strong {
   display: flex;
@@ -794,9 +826,10 @@ main > .add {
   color: var(--muted);
 }
 .welcome #language {
+  --arrow: 0.75rem;
   width: auto;
   margin: 0;
-  padding: 0.4rem 0.75rem;
+  padding: 0.4rem calc(var(--arrow) + 1.2rem) 0.4rem 0.75rem;
   font-size: 0.9rem;
 }
 
@@ -824,6 +857,25 @@ select {
     border-color 0.15s,
     box-shadow 0.15s;
 }
+/* The arrow is drawn by hand, so it keeps its distance from the edge in every
+   browser: two diagonal strokes in --muted (the CSP blocks data: images).
+   --arrow is that distance. A rule that sets its own padding or background
+   takes var(--chevron) along. */
+select {
+  appearance: none;
+  --arrow: 0.95rem;
+  --stroke:
+    transparent calc(50% - 0.06rem), var(--muted) 0 calc(50% + 0.06rem),
+    transparent 0;
+  --chevron:
+    linear-gradient(to top right, var(--stroke)) right
+      calc(var(--arrow) + 0.35rem) center / 0.4rem 0.4rem no-repeat,
+    linear-gradient(to top left, var(--stroke)) right var(--arrow) center /
+      0.4rem 0.4rem no-repeat;
+  padding-right: calc(var(--arrow) + 1.35rem);
+  background: var(--chevron), var(--bg);
+  text-overflow: ellipsis;
+}
 :is(input:not([type="checkbox"]), textarea, select):focus {
   outline: 0;
   border-color: var(--ink);
@@ -833,6 +885,9 @@ input:disabled,
 select:disabled {
   background: var(--surface);
   color: var(--muted);
+}
+select:disabled {
+  background: var(--chevron), var(--surface);
 }
 textarea {
   resize: vertical;
@@ -906,6 +961,10 @@ footer {
 }
 footer .primary {
   margin-left: auto;
+}
+/* A dialog without buttons keeps the same space below as above */
+footer:empty {
+  display: none;
 }
 
 /* Toast */

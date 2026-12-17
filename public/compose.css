@@ -1,6 +1,7 @@
 /* Task dialog: title and description up front, everything else behind chips. */
+/* Wide enough for the chips of a shared project in one row, in German too */
 dialog:has(.compose) {
-  width: min(36rem, 94vw);
+  width: min(40rem, 94vw);
 }
 .compose {
   padding: 1.25rem 1.25rem 0;
@@ -232,6 +233,10 @@ dialog:has(.compose) {
   padding: 0.5rem 0.625rem;
   font-size: 0.9375rem;
 }
+.panel select {
+  --arrow: 0.7rem;
+  padding-right: calc(var(--arrow) + 1.2rem);
+}
 #panel-alarm:not([hidden]) {
   display: grid;
   gap: 0.5rem;
@@ -377,14 +382,20 @@ dialog:has(.compose) {
   font-size: 0.875rem;
 }
 .where select {
+  --arrow: 0.55rem;
   max-width: 12rem;
+  padding-right: calc(var(--arrow) + 1.1rem);
+  background: var(--chevron), transparent;
   font-weight: 600;
 }
 .where input {
   width: 8rem;
 }
-.where :is(select, input):hover {
+.where input:hover {
   background: var(--hover);
+}
+.where select:hover {
+  background: var(--chevron), var(--hover);
 }
 /* These fields have no border that could turn dark on focus. */
 .where :is(select, input):focus-visible {
