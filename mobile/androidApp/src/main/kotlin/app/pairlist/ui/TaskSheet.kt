@@ -38,6 +38,7 @@ import app.pairlist.R
 import app.pairlist.shared.*
 import app.pairlist.shared.State
 import java.time.*
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -59,10 +60,10 @@ private fun Entry(icon: Int, name: String, modifier: Modifier = Modifier, tint: 
 	}
 }
 
-// The days to choose from. With [moment] also one with a time, as milliseconds and its day.
+// The days to choose from. The last entry opens the picker for any day, which can have a time.
 @Composable
-internal fun DateChoices(task: Task, set: (String) -> Unit, moment: ((Long, String) -> Unit)? = null) {
-	val context = LocalContext.current
+internal fun DateChoices(task: Task, set: (String) -> Unit, pick: (LocalDate, LocalTime?) -> Unit) {
+	var picking by remember { mutableStateOf(false) }
 	val locale = LocalConfiguration.current.locales[0]
 	val today = LocalDate.now()
 	@Composable fun day(icon: Int, name: String, on: LocalDate) =
@@ -74,11 +75,9 @@ internal fun DateChoices(task: Task, set: (String) -> Unit, moment: ((Long, Stri
 	day(R.drawable.ic_calendar_days, stringResource(R.string.next_week), today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)))
 	if (task.due.isNotEmpty()) Entry(R.drawable.ic_ban, stringResource(R.string.no_date)) { set("") }
 	HorizontalDivider(Modifier.padding(vertical = Tokens.s8), color = if (LocalDark.current) Tokens.field else Tokens.line)
-	Entry(R.drawable.ic_ellipsis, tr("Anderes Datum …", "Another date…")) { pickDate(context, task.due, set) }
-	if (moment != null) Entry(R.drawable.ic_alarm_clock, tr("Datum und Uhrzeit …", "Date and time…")) {
-		val time = if (task.alarm == 0L) LocalTime.of(9, 0) else Instant.ofEpochMilli(task.alarm).atZone(ZoneId.systemDefault()).toLocalTime()
-		pickAlarm(context, task.due, time, moment)
-	}
+	Entry(R.drawable.ic_alarm_clock, tr("Datum und Uhrzeit …", "Date and time…")) { picking = true }
+	if (picking) WhenPicker(stringResource(R.string.date), dayOr(task.due, today), dueAt(task, ZoneId.systemDefault())?.toLocalTime()?.truncatedTo(ChronoUnit.MINUTES),
+		AskTime.Optional, { picking = false }, pick)
 }
 
 // An existing task as a sheet from below. Every change is written at once; title, description and repetition open the full editor.
@@ -259,7 +258,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 	}
 	@Composable fun dates() = DateChoices(task, { day ->
 		change { copy(due = day, repeat = if (day.isEmpty()) "" else repeat, until = if (day.isEmpty()) "" else until) }
-	})
+	}) { day, at -> change { dated(day, at, ZoneId.systemDefault()) } }
 	@Composable fun alarms() {
 		val future = stringResource(R.string.choose_a_future_reminder)
 		fun set(at: Long, day: String) {
@@ -270,8 +269,11 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 		reminderTimes(ZonedDateTime.now()).forEachIndexed { i, at ->
 			if (at != null) Entry(R.drawable.ic_bell, names[i], value = time(at)) { set(at.toInstant().toEpochMilli(), at.toLocalDate().toString()) }
 		}
-		Entry(R.drawable.ic_alarm_clock, tr("Andere Zeit …", "Another time…")) {
-			pickAlarm(context, alarm?.toLocalDate()?.toString() ?: task.due, alarm?.toLocalTime() ?: LocalTime.of(9, 0), ::set)
+		var picking by remember { mutableStateOf(false) }
+		Entry(R.drawable.ic_alarm_clock, tr("Andere Zeit …", "Another time…")) { picking = true }
+		if (picking) WhenPicker(stringResource(R.string.reminder), (alarm?.toLocalDate() ?: dayOr(task.due, today)).coerceAtLeast(today),
+			alarm?.toLocalTime()?.truncatedTo(ChronoUnit.MINUTES), AskTime.Required, { picking = false }) { day, at ->
+			set(task.dated(day, at, ZoneId.systemDefault()).alarm, day.toString())
 		}
 		if (alarm != null) Entry(R.drawable.ic_x, tr("Keine Erinnerung", "No reminder")) { change { copy(alarm = 0) } }
 		line()

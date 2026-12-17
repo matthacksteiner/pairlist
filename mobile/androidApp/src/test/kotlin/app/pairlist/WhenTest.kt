@@ -1,0 +1,48 @@
+package app.pairlist
+
+import app.pairlist.shared.Task
+import app.pairlist.ui.clock
+import app.pairlist.ui.dated
+import app.pairlist.ui.typedWhen
+import java.time.*
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class WhenTest {
+	private val zone = ZoneId.of("Europe/Vienna")
+	private val now = LocalDateTime.parse("2026-12-17T16:00")
+	private fun at(time: String) = LocalDateTime.parse(time).atZone(zone).toInstant().toEpochMilli()
+
+	@Test fun digitsBecomeATime() {
+		for ((text, time) in listOf("9" to "09:00", "18" to "18:00", "930" to "09:30", "0930" to "09:30", "1845" to "18:45", "18:45" to "18:45",
+			"8.15" to "08:15", "8,15" to "08:15", "0" to "00:00", "6:30 pm" to "18:30", "630p" to "18:30", "12 am" to "00:00", "12 PM" to "12:00"))
+			assertEquals(LocalTime.parse(time), clock(text), text)
+		for (text in listOf("", "24", "184", "1860", "12345", "13 pm", "0 am", "1m", "abc")) assertNull(clock(text), text)
+	}
+
+	@Test fun textSetsDayAndTime() {
+		fun typed(text: String) = typedWhen(text, now)?.let { it.day.toString() + " " + (it.time ?: "") }
+		assertEquals("2026-12-18 08:00", typed("morgen 8 Uhr"))
+		assertEquals("2026-12-18 08:00", typed("tomorrow at 8am"))
+		assertEquals("2026-12-21 ", typed("Montag"))
+		assertEquals("2026-12-31 ", typed("31.12."))
+		assertEquals("2026-12-17 18:00", typed("18 Uhr"))
+		assertEquals("2026-12-18 08:00", typed("8 Uhr"))
+	}
+
+	@Test fun unclearTextSetsNothing() {
+		for (text in listOf("", "xyz", "jeden Montag", "31.02.2027", "kein Datum", "p1")) assertNull(typedWhen(text, now), text)
+	}
+
+	@Test fun aTimeOnTheDueDayIsTheReminder() {
+		val task = Task(1, due = "2026-12-18", alarm = at("2026-12-18T08:00"))
+		val day = LocalDate.parse("2026-12-20")
+		assertEquals(task.copy(due = "2026-12-20", alarm = at("2026-12-20T09:30"), zone = zone.id), task.dated(day, LocalTime.of(9, 30), zone))
+		// Taken out in the picker.
+		assertEquals(task.copy(due = "2026-12-20", alarm = 0), task.dated(day, null, zone))
+		// On another day it was not shown, so it stays.
+		val apart = task.copy(alarm = at("2026-12-17T20:00"))
+		assertEquals(apart.copy(due = "2026-12-20"), apart.dated(day, null, zone))
+	}
+}

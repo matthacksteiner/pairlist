@@ -240,7 +240,11 @@ fun Todoist(state: State, onClose: () -> Unit, message: (String) -> Unit, model:
 							if (task.field("raw").isNotEmpty()) {
 								val day = row.dates[index].orEmpty()
 								FlowRow {
-									TextButton({ pickDate(context, day) { row.dates[index] = it } }, enabled = !busy) {
+									var picking by remember { mutableStateOf(false) }
+									if (picking) WhenPicker(tr("Datum", "Date"), dayOr(day, java.time.LocalDate.now()), null, AskTime.No, { picking = false }) { on, _ ->
+										row.dates[index] = on.toString()
+									}
+									TextButton({ picking = true }, enabled = !busy) {
 										Text(task.field("raw") + " · " + day.ifEmpty {
 											if (task.field("repeat").isNotBlank()) tr("Nächste Wiederholung", "Next occurrence") else tr("Datum", "Date")
 										})

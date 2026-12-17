@@ -100,6 +100,19 @@ internal fun Task.previewTitle(parsed: Parsed?, previous: Parsed?, defaults: Tas
 	)
 }
 
+// Shows the recognized parts of a text.
+@Composable
+internal fun highlight(marks: List<Mark>): VisualTransformation {
+	// Text in ink is hard to read on a full accent in dark and on purple.
+	val mark = if (LocalDark.current || Tokens.onAccent == Color.White) Tokens.accent.copy(alpha = .28f) else Tokens.accent
+	return VisualTransformation { text ->
+		TransformedText(buildAnnotatedString {
+			append(text)
+			for (m in marks) if (m.end <= text.length) addStyle(SpanStyle(background = mark), m.start, m.end)
+		}, OffsetMapping.Identity)
+	}
+}
+
 // Fields without border or label, for the quick-add sheet.
 @Composable
 private fun Hinted(empty: Boolean, hint: String, style: TextStyle, field: @Composable () -> Unit) =
@@ -253,14 +266,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			field = TextFieldValue("")
 			notes.clearText()
 		}
-		// Text in ink is hard to read on a full accent in dark and on purple.
-		val mark = if (LocalDark.current || Tokens.onAccent == Color.White) Tokens.accent.copy(alpha = .28f) else Tokens.accent
-		val marks = VisualTransformation { text ->
-			TransformedText(buildAnnotatedString {
-				append(text)
-				for (m in parsed?.marks.orEmpty()) if (m.end <= text.length) addStyle(SpanStyle(background = mark), m.start, m.end)
-			}, OffsetMapping.Identity)
-		}
+		val marks = highlight(parsed?.marks.orEmpty())
 		val noSection = Option(tr("Ohne Abschnitt", "No section"), R.drawable.ic_x)
 		val before = field.text.take(field.selection.start)
 		val token = if (parsed != null && field.selection.collapsed) marker.find(before) else null

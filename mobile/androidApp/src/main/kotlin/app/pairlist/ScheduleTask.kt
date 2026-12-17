@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import app.pairlist.shared.Task
 import app.pairlist.ui.*
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -76,9 +77,7 @@ private fun Dates(task: Task, close: () -> Unit, save: (Task.() -> Task) -> Unit
 		Text(task.title, Modifier.padding(horizontal = Tokens.s18, vertical = Tokens.s8), maxLines = 2, overflow = TextOverflow.Ellipsis,
 			style = MaterialTheme.typography.titleMedium)
 		Column(Modifier.verticalScroll(rememberScrollState())) {
-			DateChoices(task, { day -> pick { scheduled(this, day, ZonedDateTime.now()) } }) { at, day ->
-				pick { copy(alarm = at, due = day, zone = java.time.ZoneId.systemDefault().id) }
-			}
+			DateChoices(task, { day -> pick { scheduled(this, day, ZonedDateTime.now()) } }) { day, at -> pick { dated(day, at, ZoneId.systemDefault()) } }
 		}
 	}
 }

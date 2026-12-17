@@ -1,8 +1,5 @@
 package app.pairlist.ui
 
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
-import android.content.Context
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -17,7 +14,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import app.pairlist.R
-import androidx.compose.ui.platform.LocalContext
+import app.pairlist.dueAt
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.text.input.KeyboardType
@@ -25,22 +22,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import app.pairlist.shared.State
 import app.pairlist.shared.Task
 import java.time.*
-import kotlinx.datetime.TimeZone
 import app.pairlist.shared.encoded
-import app.pairlist.shared.localAlarmMillis
 import app.pairlist.shared.placeOf
-
-internal fun pickDate(context: Context, current: String, onPick: (String) -> Unit) {
-	val day = current.takeIf(String::isNotBlank)?.let(LocalDate::parse) ?: LocalDate.now()
-	DatePickerDialog(context, { _, y, m, d -> onPick(LocalDate.of(y, m + 1, d).toString()) },
-		day.year, day.monthValue - 1, day.dayOfMonth).show()
-}
-
-// Day, then time. Gives the moment and its day.
-internal fun pickAlarm(context: Context, current: String, time: LocalTime, onPick: (Long, String) -> Unit) = pickDate(context, current) { day ->
-	TimePickerDialog(context, { _, h, m -> onPick(localAlarmMillis(day + "T" + LocalTime.of(h, m), TimeZone.currentSystemDefault()), day) },
-		time.hour, time.minute, android.text.format.DateFormat.is24HourFormat(context)).show()
-}
 
 @Composable
 internal fun <T> EditChoice(label: String, selected: T, options: List<Pair<T, String>>, change: (T) -> Unit) {
@@ -74,7 +57,9 @@ internal fun validParents(state: State, task: Task, originalParent: Long): List<
 internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolean, edit: (Task) -> Unit,
 	where: @Composable () -> Unit = {}, send: @Composable () -> Unit = {}) {
 	var panel by remember { mutableStateOf("") }
-	val context = LocalContext.current
+	// "due", "alarm" or "until" while the picker is open.
+	var picking by remember { mutableStateOf("") }
+	val zone = ZoneId.systemDefault()
 	val today = LocalDate.now()
 	val due = task.due.ifEmpty { today.toString() }
 	// A rule with named days has no entry of its own until a task uses it.
@@ -89,7 +74,7 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 		0L to tr("Beide", "Both"), project.owner to project.creator, requireNotNull(project.partner) to project.guest.orEmpty()
 	)
 	val alarm = if (task.alarm == 0L) null else Instant.ofEpochMilli(task.alarm).atZone(ZoneId.systemDefault())
-	val time = alarm?.toLocalTime()?.withNano(0)?.withSecond(0) ?: LocalTime.of(9, 0)
+	val time = alarm?.toLocalTime()?.withNano(0)?.withSecond(0)
 	val date = alarm?.toLocalDate()?.toString() ?: due
 	val place = placeOf(task)
 	var placing by remember { mutableStateOf(false) }
@@ -126,7 +111,7 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 			TextButton({ setDate(today.toString()) }) { Text(tr("Heute", "Today")) }
 			TextButton({ setDate(today.plusDays(1).toString()) }) { Text(tr("Morgen", "Tomorrow")) }
 			TextButton({ setDate(today.plusDays(8L - today.dayOfWeek.value).toString()) }) { Text(tr("Nächste Woche", "Next week")) }
-			TextButton({ pickDate(context, due, ::setDate) }) { Text(tr("Datum wählen", "Choose date")) }
+			TextButton({ picking = "due" }) { Text(tr("Datum und Uhrzeit", "Date and time")) }
 			if (task.due.isNotBlank()) TextButton({ setDate("") }) { Text(tr("Kein Datum", "No date")) }
 		}
 		"priority" -> FlowRow {
@@ -136,12 +121,7 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 				}
 		}
 		"alarm" -> FlowRow {
-			OutlinedButton({
-				pickAlarm(context, date, time) { stamp, day ->
-					edit(task.copy(alarm = stamp, due = task.due.ifEmpty { day }))
-					panel = ""
-				}
-			}) { Text(tr("Erinnern am", "Remind at")) }
+			OutlinedButton({ picking = "alarm" }) { Text(tr("Erinnern am", "Remind at")) }
 			if (alarm != null) TextButton({ edit(task.copy(alarm = 0)); panel = "" }) { Text(tr("Entfernen", "Remove")) }
 			TextButton({ placing = true }) { Text(place?.let { placeText(it) } ?: tr("An einem Ort", "At a place"), maxLines = 1, overflow = TextOverflow.Ellipsis) }
 		}
@@ -158,7 +138,7 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 				EditChoice(tr("Berechnungsgrundlage", "Repeat from"), task.fromDone, listOf(
 					0 to tr("Ab Fälligkeit", "From due date"), 1 to tr("Ab Erledigung", "From completion")
 				)) { edit(task.copy(fromDone = it)) }
-				OutlinedButton({ pickDate(context, task.until.ifEmpty { due }) { edit(task.copy(until = it)) } }) {
+				OutlinedButton({ picking = "until" }) {
 					Text(if (task.until.isEmpty()) tr("Enddatum", "End date") else tr("Bis", "Until") + " " + mediumDate(task.until))
 				}
 				if (task.until.isNotEmpty()) TextButton({ edit(task.copy(until = "")) }) { Text(tr("Ohne Ende", "No end")) }
@@ -173,6 +153,19 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 				listOf(0L to tr("Keine", "None")) + parents.map { it.id to it.title }) { edit(task.copy(parent = it)) }
 			Text(tr("Im Titel: #Projekt · /Abschnitt · @Etikett · p1–p4 · morgen 8 Uhr",
 				"In the title: #project · /section · @label · p1–p4 · tomorrow 8am"), style = MaterialTheme.typography.bodySmall)
+		}
+	}
+	when (picking) {
+		"due" -> WhenPicker(calendar, dayOr(task.due, today), dueAt(task, zone)?.let { time }, AskTime.Optional, { picking = "" }) { day, at ->
+			edit(task.dated(day, at, zone))
+			panel = ""
+		}
+		"alarm" -> WhenPicker(reminder, dayOr(date, today).coerceAtLeast(today), time, AskTime.Required, { picking = "" }) { day, at ->
+			edit(task.copy(alarm = task.dated(day, at, zone).alarm, due = task.due.ifEmpty { day.toString() }))
+			panel = ""
+		}
+		"until" -> WhenPicker(tr("Enddatum", "End date"), dayOr(task.until.ifEmpty { due }, today), null, AskTime.No, { picking = "" }) { day, _ ->
+			edit(task.copy(until = day.toString()))
 		}
 	}
 	if (placing) PlaceDialog(state, place, { placing = false }) {
