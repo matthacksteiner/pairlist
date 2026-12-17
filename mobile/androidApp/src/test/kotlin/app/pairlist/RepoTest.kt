@@ -382,12 +382,17 @@ class RepoTest {
 	}
 
 	@Test fun completedTasksAreShownPerProjectAndServer() = runBlocking {
-		Repo.setShowsDone(0, true)
-		Repo.setShowsDone(10, true)
-		Repo.setShowsDone(10, false)
-		assertTrue(Repo.settings.value.showsDone(0))
-		assertFalse(Repo.settings.value.showsDone(10))
-		assertFalse(Repo.settings.value.showsDone(null))
-		assertFalse(Repo.settings.value.copy(server = "https://other.test").showsDone(0))
+		Repo.setShowsDone(View.Inbox, true)
+		Repo.setShowsDone(View.ProjectView(10), true)
+		Repo.setShowsDone(View.ProjectView(10), false)
+		assertTrue(Repo.settings.value.showsDone(View.Inbox))
+		assertFalse(Repo.settings.value.showsDone(View.ProjectView(10)))
+		assertFalse(Repo.settings.value.showsDone(View.Today))
+		Repo.setShowsDone(View.Today, true)
+		assertTrue(Repo.settings.value.showsDone(View.Today))
+		Repo.setShowsDone(View.Today, false)
+		assertFalse(Repo.settings.value.showsDone(View.Today))
+		assertTrue(Repo.settings.value.showsDone(View.Inbox))
+		assertFalse(Repo.settings.value.copy(server = "https://other.test").showsDone(View.Inbox))
 	}
 }

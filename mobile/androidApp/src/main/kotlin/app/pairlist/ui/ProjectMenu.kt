@@ -23,28 +23,29 @@ private fun MenuEntry(name: String, icon: Int, close: () -> Unit, color: Color =
 	DropdownMenuItem({ Text(name, color = color) }, { close(); action() },
 		leadingIcon = { Icon(painterResource(icon), null, Modifier.size(Tokens.s20), tint = color) })
 
-// What has been going on in a project, 0 is the inbox.
+// What has been going on in a project, in the inbox or today.
 @Composable
-private fun DoneAndHistory(id: Long, model: PairModel, state: State, run: (suspend () -> Unit) -> Unit, message: (String) -> Unit, close: () -> Unit) {
+private fun DoneAndHistory(view: View, model: PairModel, state: State, run: (suspend () -> Unit) -> Unit, message: (String) -> Unit, close: () -> Unit) {
 	val settings by Repo.settings.collectAsStateWithLifecycle()
-	val shown = settings.showsDone(id)
+	val shown = settings.showsDone(view)
 	val none = tr("Hier ist noch nichts erledigt", "Nothing completed here yet")
 	MenuEntry(if (shown) tr("Erledigte Aufgaben ausblenden", "Hide completed tasks") else tr("Erledigte Aufgaben anzeigen", "Show completed tasks"),
 		R.drawable.ic_circle_check, close) {
 		run {
-			Repo.setShowsDone(id, !shown)
-			model.view = if (id == 0L) View.Inbox else View.ProjectView(id)
-			if (!shown && state.tasks.none { it.p == id && it.done != 0 }) message(none)
+			Repo.setShowsDone(view, !shown)
+			if (!shown && visible(state, view, model.today, model.today, Filter(), "", withDone = true).none { it.done != 0 }) message(none)
 		}
 	}
-	MenuEntry(tr("Verlauf anzeigen", "Show activity"), R.drawable.ic_history, close) { model.showReport(id) }
+	MenuEntry(tr("Verlauf anzeigen", "Show activity"), R.drawable.ic_history, close) {
+		model.showReport(Report(p = projectOf(view), kind = "", days = if (view == View.Today) 1 else 0))
+	}
 }
 
 @Composable
-internal fun InboxMenu(model: PairModel, state: State, run: (suspend () -> Unit) -> Unit, message: (String) -> Unit) = Box {
+internal fun ViewMenu(view: View, name: String, model: PairModel, state: State, run: (suspend () -> Unit) -> Unit, message: (String) -> Unit) = Box {
 	var expanded by remember { mutableStateOf(false) }
-	Glyph(R.drawable.ic_ellipsis, stringResource(R.string.project_options, stringResource(R.string.inbox))) { expanded = true }
-	DropdownMenu(expanded, { expanded = false }) { DoneAndHistory(0, model, state, run, message) { expanded = false } }
+	Glyph(R.drawable.ic_ellipsis, stringResource(R.string.project_options, name)) { expanded = true }
+	DropdownMenu(expanded, { expanded = false }) { DoneAndHistory(view, model, state, run, message) { expanded = false } }
 }
 
 @Composable
@@ -80,7 +81,7 @@ internal fun ProjectMenu(p: Project, model: PairModel, state: State, project: (S
 			if (Build.VERSION.SDK_INT < 33) message(copied)
 		}
 		HorizontalDivider(color = Tokens.line)
-		DoneAndHistory(p.id, model, state, run, message) { expanded = false }
+		DoneAndHistory(View.ProjectView(p.id), model, state, run, message) { expanded = false }
 		if (own) {
 			HorizontalDivider(color = Tokens.line)
 			item(stringResource(R.string.text_delete), R.drawable.ic_trash2, Tokens.danger) { delete = true }

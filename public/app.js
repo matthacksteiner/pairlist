@@ -319,6 +319,9 @@ function matches(t, v) {
 }
 // The project on screen, 0 in the inbox.
 const here = () => (view === "Inbox" ? 0 : view);
+// Completed tasks of a project, of the inbox (0) or of "Today".
+const finishedIn = (t, id) =>
+  t.done && (id === "Today" ? day(new Date(t.doneAt)) === today() : t.p === id);
 const nav = (v, label, i, extra = "") =>
   btn(
     "go:" + v,
@@ -436,7 +439,10 @@ async function moveProject({ id, ids, parent }) {
 // Above the open project it is about what is inside, so it adds sections
 // instead of projects, and shows the shortcuts that work there.
 function projectMenu(p, button, point) {
-  if (!p) return openMenu(L("Inbox"), [doneAndHistory(0)], button, point);
+  if (!p) {
+    const id = button.dataset.a === "projectMenu:Today" ? "Today" : 0;
+    return openMenu(L(id || "Inbox"), [doneAndHistory(id)], button, point);
+  }
   const own = p.owner === state.me.id,
     inside = button.closest(".view-top"),
     add = (spot) => () => project({}, { [spot]: p.id });
@@ -524,7 +530,7 @@ async function toggleDone(id) {
   localStorage.setItem("withDone", JSON.stringify([...withDone]));
   if (here() === id) list();
   else await go(id || "Inbox");
-  if (show && !state.tasks.some((t) => t.done && t.p === id))
+  if (show && !state.tasks.some((t) => finishedIn(t, id)))
     message(tr("Hier ist noch nichts erledigt", "Nothing completed here yet"));
 }
 const doneAndHistory = (id) => [
@@ -540,10 +546,10 @@ const doneAndHistory = (id) => [
     icon: icon("history"),
     run() {
       Object.assign(reportPrefs, {
-        p: String(id),
+        p: id === "Today" ? "" : String(id),
         who: "",
         kind: "",
-        days: "",
+        days: id === "Today" ? "1" : "",
       });
       return go("Activity");
     },
@@ -652,7 +658,7 @@ function render() {
  ${projectNav()}
  ${btn("account", esc(state.me.name), "circle-user-round", "account")}</aside>
  <main><header class="view-head"><div class="view-top">${view in barViews ? "" : btn("go:Browse", L("Back"), "arrow-left", "only mobile")}<h1>${esc(p ? p.name : label(L(view)))}</h1>
- ${p ? `<div class="view-actions">${people}<button type="button" class="only favorite" data-a="favorite:${p.id}" aria-pressed="${!!p.favorite}" aria-label="${tr("Favorit", "Favorite")}" title="${p.favorite ? tr("Aus Favoriten entfernen", "Remove from favorites") : tr("Zu Favoriten hinzufügen", "Add to favorites")}">${icon("star")}</button>${p.owner === state.me.id ? btn("editProject", p.partner ? L("Manage") : L("Share"), "users") : ""}${projectDots(p)}</div>` : view === "Inbox" ? `<div class="view-actions">${projectDots({ id: 0, name: L("Inbox") })}</div>` : ""}</div><p class="view-meta"></p><button type="button" class="sorted" data-a="unsort" hidden></button><div class="progress" hidden><i></i></div></header>
+ ${p ? `<div class="view-actions">${people}<button type="button" class="only favorite" data-a="favorite:${p.id}" aria-pressed="${!!p.favorite}" aria-label="${tr("Favorit", "Favorite")}" title="${p.favorite ? tr("Aus Favoriten entfernen", "Remove from favorites") : tr("Zu Favoriten hinzufügen", "Add to favorites")}">${icon("star")}</button>${p.owner === state.me.id ? btn("editProject", p.partner ? L("Manage") : L("Share"), "users") : ""}${projectDots(p)}</div>` : view === "Inbox" || view === "Today" ? `<div class="view-actions">${projectDots({ id: here(), name: L(view) })}</div>` : ""}</div><p class="view-meta"></p><button type="button" class="sorted" data-a="unsort" hidden></button><div class="progress" hidden><i></i></div></header>
  ${view === "Search" ? '<input id="query" placeholder="' + L("Search tasks, notes and projects") + '"  type="search" value="' + esc(query) + '">' : view === "Projects" ? `<input id="project-query" type="search" aria-label="${tr("Projekte durchsuchen", "Search projects")}" placeholder="${tr("Projekte durchsuchen", "Search projects")}" value="${esc(projectQuery)}">` : ""}
  <button id="sync-status" data-a="sync" hidden></button>
  ${view === "Calendar" ? calendar(state.tasks, today()) : view === "Filters" ? filters(state) : view === "Activity" ? reportFilters(state) : ""}
@@ -795,7 +801,7 @@ function list() {
   const items = state.tasks
     .filter(
       (t) =>
-        matches(t, view) || (t.done && t.p === here() && withDone.has(t.p)),
+        matches(t, view) || (withDone.has(here()) && finishedIn(t, here())),
     )
     .sort(
       (a, b) =>
@@ -937,10 +943,10 @@ function viewMeta(items) {
   let progress = null;
   if (view === "Today") {
     // A reopened task counts as open, not as done.
-    const open = new Set(items.map((t) => t.id));
+    const open = new Set(items.filter((t) => !t.done).map((t) => t.id));
     progress = todayProgress(
       (state.history || []).filter((h) => !open.has(h.task)),
-      items.length,
+      open.size,
       today(),
     );
   }
@@ -1674,11 +1680,12 @@ function renderRows(items) {
  ${t.commentCount ? icon("message-circle") + t.commentCount : ""}${t.fileCount ? icon("paperclip") + t.fileCount : ""}
  ${esc(t.labels)}</small></button>${t.assigned ? (t.assigned === state.me.id ? avatar(state.me.name, "me", "small") : avatar(owner, "partner", "small")) : ""}</section>${below}`;
   }
-  // Completed tasks of a project or the inbox follow below all open ones.
+  // Completed tasks of a project, the inbox or Today follow below all open ones.
   // A completed subtask stays with its open parent.
   const top = groups.get(0) || [],
-    finished = sortable() ? top.filter((t) => t.done) : [],
-    roots = sortable() ? top.filter((t) => !t.done) : top;
+    split = sortable() || view === "Today",
+    finished = split ? top.filter((t) => t.done) : [],
+    roots = split ? top.filter((t) => !t.done) : top;
   let html = "";
   if (typeof view === "number") {
     html = roots

@@ -117,8 +117,8 @@ object Repo {
 			}
 		}
 	}
-	suspend fun setShowsDone(project: Long, on: Boolean) = setting {
-		val key = "$origin $project"
+	suspend fun setShowsDone(view: View, on: Boolean) = setting {
+		val key = "$origin ${doneKey(view) ?: return@setting}"
 		it[withDoneKey] = it[withDoneKey].orEmpty().let { all -> if (on) all + key else all - key }
 	}
 	suspend fun setFolded(project: Long, on: Boolean) = setting {

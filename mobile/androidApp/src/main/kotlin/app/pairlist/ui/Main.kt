@@ -83,15 +83,15 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	// A dropped task shows in its new place at once, like the web, until the server answer replaces it.
 	val shown = remember(state, drag.optimistic, drag.sections, drag.parents) { drag.preview(state) }
 	val settings by Repo.settings.collectAsStateWithLifecycle()
-	val withDone = settings.showsDone(projectOf(view))
+	val withDone = settings.showsDone(view)
 	val tasks = remember(shown, view, model.today, model.date, model.filter, model.query, withDone) {
 		sorted(visible(shown, view, model.today, model.date, model.filter, model.query, withDone), manual)
 	}
 	val siblings = remember(tasks, manual) {
 		if (manual) tasks.filter { it.done == 0 }.groupBy({ Triple(it.p, it.parent, it.section) }, { it.id }) else emptyMap()
 	}
-	// Completed tasks of a project or the inbox follow below all open ones. A completed subtask stays with its open parent.
-	val (finished, unfinished) = remember(tasks, manual) { tree(tasks).partition { manual && it.task.done != 0 } }
+	// Completed tasks of a project, the inbox or Today follow below all open ones. A completed subtask stays with its open parent.
+	val (finished, unfinished) = remember(tasks, view) { tree(tasks).partition { doneKey(view) != null && it.task.done != 0 } }
 	var allDone by remember(view) { mutableStateOf(false) }
 	val groups = remember(unfinished, p, state.sections) {
 		val nodes = unfinished
@@ -148,7 +148,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 				}
 				if (state.notices.isNotEmpty()) Glyph(R.drawable.ic_bell, stringResource(R.string.notifications)) { notices = true }
 				if (p != null) key(p.id) { ProjectMenu(p, model, state, project, run, message) { section = "" } }
-				else if (view == View.Inbox) InboxMenu(model, state, run, message)
+				else if (view == View.Inbox || view == View.Today) key(view) { ViewMenu(view, title, model, state, run, message) }
 				else if (view == View.Projects) Glyph(R.drawable.ic_plus, stringResource(R.string.new_project)) { project("0") }
 			}
 			Column(Modifier.padding(horizontal = Tokens.s20, vertical = Tokens.s8)) {
@@ -212,7 +212,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 					if (finished.isNotEmpty()) {
 						item(key = "finished") {
 							FinishedHeader(finished.size, Modifier.animateItem(fadeInSpec = null, placementSpec = move, fadeOutSpec = null)) {
-								run { projectOf(view)?.let { Repo.setShowsDone(it, false) } }
+								run { Repo.setShowsDone(view, false) }
 							}
 						}
 						for ((task, depth) in finished.take(if (allDone) finished.size else finishedShown).flatMap { flat(it, 0) }) {

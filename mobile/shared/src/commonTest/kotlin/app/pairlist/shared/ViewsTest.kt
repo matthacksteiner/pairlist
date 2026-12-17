@@ -239,6 +239,18 @@ class ViewsTest {
 	}
 
 	@Test
+	fun todayListsWhatWasCompletedToday() {
+		val zone = TimeZone.of("Europe/Vienna")
+		val noon = 1797246000000L
+		val midnight = noon - 12L * 3600_000
+		val s = state(listOf(Task(1, due = "2026-12-14"), Task(2, p = 10, done = 1, doneAt = midnight), Task(3, due = "2026-12-14", done = 1, doneAt = midnight - 1),
+			Task(4, due = "2026-12-20", done = 1, doneAt = noon), Task(5, due = "2026-12-14", done = 1)))
+		fun ids(withDone: Boolean) = visible(s, View.Today, today, today, Filter(), "", withDone, zone).map { it.id }
+		assertEquals(listOf(1L, 2L, 4L), ids(true))
+		assertEquals(listOf(1L), ids(false))
+	}
+
+	@Test
 	fun completedTasksComeLastWithTheNewestFirst() {
 		val tasks = listOf(Task(1, done = 1, doneAt = 5, pos = 0), Task(2, pos = 1), Task(3, done = 1, doneAt = 9, pos = 2), Task(4, pos = 0))
 		assertEquals(listOf(4L, 2L, 3L, 1L), sorted(tasks, true).map { it.id })

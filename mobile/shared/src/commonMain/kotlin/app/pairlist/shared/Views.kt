@@ -76,7 +76,7 @@ private fun matches(
 	}
 }
 
-// [withDone] adds the completed tasks of the project or the inbox.
+// [withDone] adds the completed tasks of the project or the inbox, and in Today those completed today.
 fun visible(
 	state: State,
 	view: View,
@@ -85,11 +85,14 @@ fun visible(
 	filter: Filter,
 	query: String,
 	withDone: Boolean = false,
+	zone: TimeZone = TimeZone.currentSystemDefault(),
 ): List<Task> {
 	val t = today.toString()
 	val d = date.toString()
 	val here = projectOf(view)
-	return state.tasks.filter { matches(state, it, view, t, d, filter, query) || (withDone && it.done != 0 && it.p == here) }
+	fun finished(x: Task) = x.done != 0 &&
+		if (view is View.Today) Instant.fromEpochMilliseconds(x.doneAt).toLocalDateTime(zone).date == today else x.p == here
+	return state.tasks.filter { matches(state, it, view, t, d, filter, query) || (withDone && finished(it)) }
 }
 
 /** Whether the view lists [task], which [state] may not have yet. */

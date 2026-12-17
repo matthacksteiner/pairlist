@@ -9,7 +9,7 @@ Self-hosted tasks for two. Node 24, SQLite, plain browser JavaScript and a nativ
 - **Comments and file attachments** on shared tasks (up to 5 MiB, stored in SQLite).
 - **Calendar view**, **filters**, **favourite projects**, **dark mode**, **drag-to-reorder**, and an **activity report**, grouped by day with filters for project, person, kind and date.
 - **Subprojects** over four levels, as in Todoist: fold them, search and manage them on the **Projects** page, and drag them into another place or another project.
-- A **project menu** behind the three dots at the top of an open project: edit, favourite, add a section, share, copy the link, show its completed tasks or its activity, delete. In the browser the same dots (or a right click) also sit next to each project in the sidebar, where they add a project above or below.
+- A **project menu** behind the three dots at the top of an open project: edit, favourite, add a section, share, copy the link, show its completed tasks or its activity, delete. The Inbox and Today have one for their completed tasks and activity, in Today those of the day. In the browser the same dots (or a right click) also sit next to each project in the sidebar, where they add a project above or below.
 - **Reminders at places**: when you arrive somewhere or leave. Set and delivered by the Android app; the browser can reuse places you already have.
 - **Paste images** from the clipboard into new and existing tasks.
 - **German and English** interface, switchable in the account menu.

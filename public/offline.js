@@ -105,7 +105,7 @@ export function resolveOffline() {
   });
 }
 
-function apply(state, { action, target, data }, result = {}) {
+function apply(state, { action, target, data, created }, result = {}) {
   const t = state.tasks.find((x) => x.id === target);
   if (action === "delete") {
     state.tasks = state.tasks.filter((x) => x.id !== target);
@@ -119,7 +119,7 @@ function apply(state, { action, target, data }, result = {}) {
       if (result.nextAlarm !== undefined) t.alarm = result.nextAlarm;
     } else {
       t.done = Number(!t.done);
-      t.doneAt = t.done ? Date.now() : 0;
+      t.doneAt = t.done ? created : 0;
     }
     t.v = result.v ?? t.v + 1;
   } else {

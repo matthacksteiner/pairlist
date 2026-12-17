@@ -375,6 +375,15 @@ function recurringState() {
   return snapshot;
 }
 
+test("a task completed offline keeps the time it was completed", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1000 });
+  const app = await start();
+  await app.offlineApi("toggle", { id: 10, v: 1 }, down);
+  t.mock.timers.setTime(90000000);
+  const cached = await app.offlineApi("state", {}, down);
+  assert.equal(cached.tasks[0].doneAt, 1000);
+});
+
 test("recurring toggle returns and caches the server occurrence, including a cleared alarm", async () => {
   const app = await start();
   await app.offlineApi("state", {}, async () => recurringState());

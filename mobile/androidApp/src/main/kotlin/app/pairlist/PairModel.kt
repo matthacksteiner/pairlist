@@ -59,10 +59,10 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 
 	init { start() }
 
-	// From Browse, or with a [project] from its menu. Then it starts with everything that happened there.
-	fun showReport(project: Long? = null) {
-		if (project != null) report = Report(p = project, kind = "")
-		back = if (project == null) View.Browse else view
+	// From Browse, or with what to show from the menu of a list.
+	fun showReport(about: Report? = null) {
+		if (about != null) report = about
+		back = if (about == null) View.Browse else view
 		view = View.Activity
 	}
 

@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import app.pairlist.shared.Record
 import app.pairlist.shared.json
+import app.pairlist.shared.View
+import app.pairlist.shared.projectOf
 import kotlinx.coroutines.flow.first
 import java.io.File
 import java.nio.file.Files
@@ -23,7 +25,7 @@ data class Settings(
 	val theme: String = "lemon",
 	val live: Boolean = false,
 	val seenIds: Set<String> = emptySet(),
-	// Projects that also list their completed tasks, as "server id". 0 is the inbox.
+	// Views that also list their completed tasks, as "server id" of the project. 0 is the inbox, "today" is Today.
 	val withDone: Set<String> = emptySet(),
 	// Projects whose subprojects are hidden, as "server id".
 	val folded: Set<String> = emptySet(),
@@ -31,8 +33,11 @@ data class Settings(
 	val snooze: Int = 30,
 ) {
 	fun foldedProjects(): Set<Long> = folded.filter { it.startsWith("$server ") }.mapNotNull { it.substringAfterLast(' ').toLongOrNull() }.toSet()
-	fun showsDone(project: Long?) = project != null && "$server $project" in withDone
+	fun showsDone(view: View) = doneKey(view)?.let { "$server $it" in withDone } == true
 }
+
+// Null for a view that cannot list completed tasks.
+internal fun doneKey(view: View) = if (view is View.Today) "today" else projectOf(view)?.toString()
 
 internal val serverKey = stringPreferencesKey("server")
 internal val languageKey = stringPreferencesKey("language")
