@@ -6,6 +6,7 @@ import {
   transition,
   localDay,
   todayProgress,
+  dueTone,
 } from "./public/motion.js";
 
 function fakeDocument({ reduced = false, finished } = {}) {
@@ -143,4 +144,18 @@ test("nameRows gives each task one unique name", () => {
     rows.map((r) => r.style.viewTransitionName),
     ["task-5", "task-tmp2", "none"],
   );
+});
+
+test("the color of a due date says how close it is", () => {
+  const tone = (due, alarm = "") => dueTone(due, alarm, "2026-12-17T16:00");
+  assert.equal(tone(""), "");
+  assert.equal(tone("2026-12-16"), "late");
+  assert.equal(tone("2026-12-17"), "today");
+  assert.equal(tone("2026-12-18"), "tomorrow");
+  assert.equal(tone("2026-12-19"), "week");
+  assert.equal(tone("2026-12-23"), "week");
+  assert.equal(tone("2026-12-24"), "");
+  assert.equal(tone("2026-12-17", "2026-12-17T15:00"), "late");
+  assert.equal(tone("2026-12-17", "2026-12-17T18:00"), "today");
+  assert.equal(tone("2026-12-17", "2026-12-16T15:00"), "today");
 });

@@ -9,6 +9,13 @@
   background: var(--hover);
   color: var(--ink);
 }
+@media (pointer: coarse) {
+  .row .dots {
+    justify-content: center;
+    min-width: var(--tap);
+    margin-right: -0.625rem;
+  }
+}
 [data-theme="dark"] .row .dots[aria-expanded="true"] {
   background: var(--line);
 }
@@ -19,8 +26,6 @@
 }
 
 .menu {
-  --today: #23803a;
-  --next: #7c4ddb;
   position: fixed;
   inset: auto;
   width: max-content;
@@ -36,10 +41,6 @@
   background: var(--bg);
   color: var(--ink);
   box-shadow: 0 1rem 2.5rem -0.75rem #12172666;
-}
-[data-theme="dark"] .menu {
-  --today: #4fb96a;
-  --next: #a98bff;
 }
 .menu:popover-open {
   animation: reveal 120ms var(--ease);
@@ -132,7 +133,7 @@
   color: var(--p3);
 }
 .menu [role="group"] .next {
-  color: var(--next);
+  color: var(--week);
 }
 .menu .flagged {
   display: grid;
@@ -163,8 +164,12 @@
 
 /* Phones: bigger targets, no shortcuts */
 @media (max-width: 46.25rem) {
-  .menu > button {
-    min-height: 2.75rem;
+  .menu > button,
+  .menu [role="group"] button {
+    min-height: 3rem;
+  }
+  .menu [role="group"] button {
+    width: auto;
   }
   .menu small {
     display: none;

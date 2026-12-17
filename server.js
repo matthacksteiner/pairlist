@@ -8,6 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { mkdirSync, readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import * as push from "web-push";
 const derive = promisify(scrypt);
 const secure =
@@ -963,6 +964,13 @@ const files = {
   "/icons.1.7.0.js": ["public/icons.min.js", "text/javascript"],
   "/icons-license.txt": ["public/icons-license.txt", "text/plain"],
 };
+// The compressed files, each with the version it was made from.
+const packed = new Map();
+function gzip(file, etag, body) {
+  if (packed.get(file)?.etag !== etag)
+    packed.set(file, { etag, body: gzipSync(body) });
+  return packed.get(file).body;
+}
 const server = createServer(async (req, res) => {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -976,11 +984,30 @@ const server = createServer(async (req, res) => {
   );
   try {
     if (req.method === "GET" && Object.hasOwn(files, req.url)) {
-      if (req.url.startsWith("/icons.") || req.url.endsWith(".woff2"))
-        res.setHeader("Cache-Control", "public,max-age=31536000,immutable");
-      const [file, type] = files[req.url];
+      const [file, type] = files[req.url],
+        font = type === "font/woff2",
+        body = readFileSync(file),
+        etag = `W/"${hash(body).slice(0, 32)}"`;
+      // The browser keeps the other files too, but asks each time if they changed.
+      res.setHeader(
+        "Cache-Control",
+        font || req.url.startsWith("/icons.")
+          ? "public,max-age=31536000,immutable"
+          : "no-cache",
+      );
+      res.setHeader("ETag", etag);
+      res.setHeader("Vary", "Accept-Encoding");
+      if (req.headers["if-none-match"]?.includes(etag)) {
+        res.removeHeader("Content-Type");
+        res.statusCode = 304;
+        return res.end();
+      }
       res.setHeader("Content-Type", type + "; charset=utf-8");
-      return res.end(readFileSync(file));
+      // Fonts are compressed already.
+      if (font || !/\bgzip\b/.test(req.headers["accept-encoding"] || ""))
+        return res.end(body);
+      res.setHeader("Content-Encoding", "gzip");
+      return res.end(gzip(file, etag, body));
     }
     check(req.url === "/api", "Not found", 404);
     check(req.method === "POST" && req.headers["x-pairlist"] === "1");

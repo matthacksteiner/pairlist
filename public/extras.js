@@ -130,10 +130,15 @@ export function calendar(tasks, today) {
       ].join(" ") +
       '" aria-pressed="' +
       selected +
+      (key === today ? '" aria-current="date' : "") +
       '" aria-label="' +
-      key +
-      " · " +
-      n +
+      date.toLocaleDateString(lang, { dateStyle: "full" }) +
+      (n
+        ? ", " +
+          n +
+          " " +
+          (n === 1 ? tr("Aufgabe", "task") : tr("Aufgaben", "tasks"))
+        : "") +
       '">' +
       date.getDate() +
       (n ? "<i></i>" : "") +
@@ -148,7 +153,7 @@ export function calendar(tasks, today) {
     .map((x) => "<small>" + x + "</small>")
     .join(
       "",
-    )}${days}</div></section><h3>${d.toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" })}</h3>`;
+    )}${days}</div></section><h2>${d.toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" })}</h2>`;
 }
 // The sentence around the task name, and the icon on the avatar.
 const events = {
@@ -291,7 +296,7 @@ export function historyList(items, state, more) {
   return [...days.values()]
     .map(
       (list, i) =>
-        `<section class="day"><h2>${dayHeading(list[0].created)}${more && i === days.size - 1 ? "" : `<small>${list.length}</small>`}</h2>${list.map(event).join("")}</section>`,
+        `<section class="report-day"><h2>${dayHeading(list[0].created)}${more && i === days.size - 1 ? "" : `<small>${list.length}</small>`}</h2>${list.map(event).join("")}</section>`,
     )
     .join("");
 }

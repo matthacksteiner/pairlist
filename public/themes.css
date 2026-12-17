@@ -54,7 +54,7 @@
   --muted: light-dark(#676c7a, #8c93a8);
   --line: light-dark(#eeeef0, #232a3d);
   --field: light-dark(#cfd2d9, #39415a);
-  --check: light-dark(#676c7a, #4b5470);
+  --check: light-dark(#676c7a, #676f88);
   --accent: #fff46b;
   /* The line while moving a task. A bright accent is hard to see on white. */
   --marker: light-dark(var(--brand), var(--accent));
@@ -78,7 +78,7 @@
   --muted: light-dark(#66626f, #928e9f);
   --line: light-dark(#ecebf1, #221f29);
   --field: light-dark(#cdc9d8, #3a3645);
-  --check: light-dark(#66626f, #524d60);
+  --check: light-dark(#66626f, #686375);
   --accent: #c6ff33;
   --on-accent: #000000;
   --partner: #7d39eb;
@@ -100,7 +100,7 @@
   --muted: light-dark(#5f624c, #999c85);
   --line: light-dark(#efefbd, #262a1e);
   --field: light-dark(#c9ca88, #3e4232);
-  --check: light-dark(#5f624c, #575b47);
+  --check: light-dark(#5f624c, #686c57);
   --accent: #ff2070;
   --marker: var(--accent);
   --on-accent: #0c0e09;
@@ -123,7 +123,7 @@
   --muted: light-dark(#595959, #989898);
   --line: light-dark(#d8d8d8, #2a2a2a);
   --field: light-dark(#b4b4b4, #424242);
-  --check: light-dark(#6a6a6a, #5a5a5a);
+  --check: light-dark(#6a6a6a, #6d6d6d);
   --accent: light-dark(#7e49b3, #8f58c7);
   --marker: var(--accent);
   --on-accent: #ffffff;
@@ -146,7 +146,7 @@
   --muted: light-dark(#66645a, #a5a394);
   --line: light-dark(#edebce, #383834);
   --field: light-dark(#cfcca9, #4e4d46);
-  --check: light-dark(#66645a, #69675d);
+  --check: light-dark(#66645a, #7c7a6e);
   --accent: #cac426;
   --on-accent: #222222;
   --partner: #86aea6;
@@ -168,7 +168,7 @@
   --muted: light-dark(#4c6765, #8fb0ac);
   --line: light-dark(#cdeee7, #1f4343);
   --field: light-dark(#9fcac2, #355959);
-  --check: light-dark(#4c6765, #4c7572);
+  --check: light-dark(#4c6765, #5f8682);
   --accent: #00bfa6;
   --marker: var(--accent);
   --on-accent: #0f2a2a;
@@ -191,7 +191,7 @@
   --muted: light-dark(#526077, #8fa1b9);
   --line: light-dark(#dae2eb, #1d3656);
   --field: light-dark(#b5c2d1, #344b6c);
-  --check: light-dark(#526077, #4d6788);
+  --check: light-dark(#526077, #627a98);
   --accent: #ff6b5b;
   --marker: var(--accent);
   --on-accent: #0b1f3a;

@@ -59,6 +59,76 @@ test("text stays readable in every theme, light and dark", () => {
       }
 });
 
+test("the circle to complete a task stands out in every theme", () => {
+  for (const [id, colors] of Object.entries(themes))
+    for (const mode of [0, 1])
+      // Open tasks in the dark sit on the surface color.
+      for (const back of ["bg", "surface"]) {
+        const ratio = contrast(colors.check[mode], colors[back][mode]);
+        assert.ok(
+          ratio >= 3,
+          `${id} ${["light", "dark"][mode]}: check on ${back} is ${ratio.toFixed(2)}`,
+        );
+      }
+});
+
+test("orange and the borders of text fields stand out in every theme", () => {
+  const style = read("./public/style.css"),
+    orange = style.match(/--p2: light-dark\(([^)]+)\)/)[1].split(", "),
+    part = style.match(/var\(--field\) (\d+)%, var\(--check\)/)[1] / 100,
+    mix = (a, b) =>
+      "#" +
+      [1, 3, 5]
+        .map((i) =>
+          Math.round(
+            parseInt(a.slice(i, i + 2), 16) * part +
+              parseInt(b.slice(i, i + 2), 16) * (1 - part),
+          )
+            .toString(16)
+            .padStart(2, "0"),
+        )
+        .join("");
+  for (const [id, colors] of Object.entries(themes)) {
+    const edge = contrast(mix(colors.field[0], colors.check[0]), colors.bg[0]);
+    assert.ok(edge >= 3, `${id} light: field border is ${edge.toFixed(2)}`);
+    for (const mode of [0, 1])
+      for (const back of ["bg", "surface"]) {
+        const ratio = contrast(orange[mode], colors[back][mode]);
+        assert.ok(
+          ratio >= 3,
+          `${id} ${["light", "dark"][mode]}: orange on ${back} is ${ratio.toFixed(2)}`,
+        );
+      }
+  }
+  const tokens = read(
+    "./mobile/androidApp/src/main/kotlin/app/pairlist/ui/Tokens.kt",
+  );
+  assert.deepEqual(
+    [...tokens.matchAll(/val p2(?:Light|Dark) = Color\(0xff(\w+)\)/g)].map(
+      (m) => "#" + m[1],
+    ),
+    orange,
+  );
+});
+
+test("due dates stay readable in every theme, light and dark", () => {
+  const style = read("./public/style.css");
+  for (const name of ["today", "tomorrow", "week"]) {
+    const tones = style
+      .match(new RegExp(`--${name}: light-dark\\(([^)]+)\\)`))[1]
+      .split(", ");
+    for (const [id, colors] of Object.entries(themes))
+      for (const mode of [0, 1])
+        for (const back of ["bg", "surface"]) {
+          const ratio = contrast(tones[mode], colors[back][mode]);
+          assert.ok(
+            ratio >= 4.5,
+            `${id} ${["light", "dark"][mode]}: ${name} on ${back} is ${ratio.toFixed(2)}`,
+          );
+        }
+  }
+});
+
 test("every theme can be picked and its font is served and kept offline", () => {
   const picker = read("./public/extras.js").match(
     /const themes = \[(.+?)\n\]/s,

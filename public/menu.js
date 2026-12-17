@@ -70,7 +70,7 @@ const fit = (at, flipped, size, room) =>
     at + size <= room - edge
       ? at
       : flipped >= edge
-        ? flipped
+        ? Math.min(flipped, room - size - edge)
         : room - size - edge,
   );
 function place(el, [x, flippedX], [y, flippedY]) {

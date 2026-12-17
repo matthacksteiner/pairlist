@@ -3,7 +3,7 @@ import { scryptSync } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { randomUUID, randomBytes, createECDH } from "node:crypto";
 
@@ -56,6 +56,25 @@ test("private inbox, partner editing, conflicts and revocation", async (t) => {
   assert.match(missing.headers.get("content-type"), /application\/json/);
   assert.equal(missing.headers.get("x-content-type-options"), "nosniff");
   assert.ok(missing.headers.has("strict-transport-security"));
+  // The app shell is kept by the browser, checked each time and sent compressed.
+  const script = await fetch(url + "/app.js"),
+    etag = script.headers.get("etag");
+  assert.equal(script.headers.get("cache-control"), "no-cache");
+  assert.equal(script.headers.get("content-encoding"), "gzip");
+  assert.equal(await script.text(), readFileSync("public/app.js", "utf8"));
+  const cached = await fetch(url + "/app.js", {
+    headers: { "if-none-match": etag },
+  });
+  assert.equal(cached.status, 304);
+  assert.equal(await cached.text(), "");
+  const plain = await fetch(url + "/style.css", {
+    headers: { "accept-encoding": "identity" },
+  });
+  assert.equal(plain.headers.get("content-encoding"), null);
+  assert.equal(await plain.text(), readFileSync("public/style.css", "utf8"));
+  const font = await fetch(url + "/fonts/outfit.5.3.1.woff2");
+  assert.match(font.headers.get("cache-control"), /immutable/);
+  assert.equal(font.headers.get("content-encoding"), null);
   const anonymousUpload = await fetch(url + "/api", {
     method: "POST",
     headers: { "x-pairlist": "1", "x-attachment": "1" },

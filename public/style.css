@@ -5,7 +5,16 @@
    dark) and data-palette on <html>; without it the system decides. */
 :root {
   color-scheme: light dark;
-  --p2: #f5a524;
+  --p2: light-dark(#b86500, #f5a524);
+  /* How close a due date is. Android has the same colors in Tokens.kt. */
+  --today: light-dark(#1e6f32, #4fb96a);
+  --tomorrow: light-dark(#915200, #f5a524);
+  --week: light-dark(#7146c7, #a98bff);
+  /* Border of a text field, the only thing that shows where it is */
+  --edge: light-dark(
+    color-mix(in srgb, var(--field) 30%, var(--check)),
+    var(--check)
+  );
   --hover: var(--surface);
   --scrim: light-dark(#12172659, #000000a6);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -248,6 +257,7 @@ aside .active ~ :is(.dots, .fold) {
 }
 .project :is(.dots, .fold) {
   position: absolute;
+  align-self: stretch;
   inset: 0 0.25rem 0 auto;
   justify-content: center;
   width: 2.25rem;
@@ -693,9 +703,10 @@ main > .add {
   color: var(--muted);
   text-align: center;
 }
-.empty h3 {
+.empty h2 {
   font-size: 1.15rem;
   font-weight: 600;
+  letter-spacing: 0;
 }
 .seal {
   width: 5.5rem;
@@ -766,6 +777,16 @@ main > .add {
   font-size: 1.05rem;
   font-weight: 600;
 }
+/* Always there, so screen readers notice the text that comes in */
+.welcome .problem {
+  margin: 0;
+  color: var(--danger);
+  font-weight: 500;
+  line-height: 1.45;
+}
+.welcome .problem:not(:empty) {
+  margin-top: 1rem;
+}
 .welcome label:has(#language) {
   display: flex;
   align-items: center;
@@ -794,7 +815,7 @@ select {
   width: 100%;
   margin-top: 0.4rem;
   padding: 0.75rem 0.9rem;
-  border: 1px solid var(--field);
+  border: 1px solid var(--edge);
   border-radius: 0.9rem;
   background: var(--bg);
   font-size: 1rem;
@@ -1025,7 +1046,8 @@ main > article {
     gap: 0.25rem;
     padding: 0;
     background: transparent;
-    font-size: 0.75rem;
+    font-size: min(0.75rem, 5vw);
+    white-space: nowrap;
     font-weight: 500;
     color: var(--muted);
     text-align: center;
@@ -1033,7 +1055,7 @@ main > article {
   .tabbar .pill {
     display: grid;
     place-items: center;
-    width: 3.5rem;
+    width: min(3.5rem, 100%);
     height: 2rem;
     border-radius: 1rem;
     transition: background 0.2s;
@@ -1091,6 +1113,42 @@ main > article {
   .welcome header label:has(#language) {
     font-size: 0;
     gap: 0;
+  }
+}
+/* Fingers: 1rem is 15px here, so 3rem make a target of 45px */
+@media (pointer: coarse) {
+  :root {
+    /* With large text the targets must not take the width from the text */
+    --tap: min(3rem, 14vw);
+  }
+  button,
+  select,
+  input:not([type="checkbox"], [type="radio"], .title) {
+    min-height: 3rem;
+  }
+  .only {
+    justify-content: center;
+    min-width: var(--tap);
+  }
+  .check {
+    width: var(--tap);
+    height: 3rem;
+    margin-left: calc((1.75rem - var(--tap)) / 2);
+  }
+  .row .body {
+    align-self: stretch;
+  }
+  .project :is(.dots, .fold) {
+    right: 0;
+  }
+  .project.parent .dots {
+    right: 3rem;
+  }
+  .project > :first-child {
+    padding-right: 3.25rem;
+  }
+  .project.parent > :first-child {
+    padding-right: 6.25rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

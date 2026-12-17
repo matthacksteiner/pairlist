@@ -194,8 +194,23 @@ dialog:has(.compose) {
 .chip.set[data-panel="priority"] svg {
   color: var(--priority);
 }
-.chip.set.late {
-  color: var(--danger);
+.chip.set[data-panel="due"] {
+  color: var(--tone, var(--ink));
+}
+.chip.set[data-panel="due"] svg:first-child rect {
+  fill: color-mix(in srgb, currentColor 25%, transparent);
+}
+.chip.late {
+  --tone: var(--danger);
+}
+.chip.today {
+  --tone: var(--today);
+}
+.chip.tomorrow {
+  --tone: var(--tomorrow);
+}
+.chip.week {
+  --tone: var(--week);
 }
 .chip[aria-expanded="true"].set {
   border-color: var(--ink);
@@ -275,6 +290,9 @@ dialog:has(.compose) {
 .flags label:has(:checked) {
   border-color: var(--priority);
   background: color-mix(in srgb, var(--priority) 14%, var(--bg));
+}
+.flags label:has(:checked) span {
+  color: var(--ink);
 }
 .flags label:has(:focus-visible) {
   outline: 2px solid var(--ink);
@@ -368,6 +386,12 @@ dialog:has(.compose) {
 .where :is(select, input):hover {
   background: var(--hover);
 }
+/* These fields have no border that could turn dark on focus. */
+.where :is(select, input):focus-visible {
+  outline: 0.15rem solid var(--ink);
+  outline-offset: -0.15rem;
+  box-shadow: none;
+}
 .compose footer .danger {
   padding: 0.5rem;
 }
@@ -435,15 +459,17 @@ dialog:has(.compose) {
   }
 
   /* New tasks: no heading, one line each for title and description, then one
-     row of plain icons with project and send. An open panel sits above that
-     row, so the icons stay under the thumb. */
+     row of plain icons with project and send. These two move to a line of
+     their own if the icons would not fit next to them. An open panel sits
+     above that row, so the icons stay under the thumb. */
   .compose.sheet {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
+    flex-wrap: wrap;
     padding-top: 0.75rem;
   }
   .sheet > * {
-    grid-column: 1 / -1;
+    flex: 0 0 100%;
+    min-width: 0;
   }
   .sheet > header {
     display: none;
@@ -454,10 +480,11 @@ dialog:has(.compose) {
   .sheet .chips {
     position: sticky;
     bottom: 0;
-    grid-column: 1;
+    flex: 1 0 auto;
     order: 1;
     flex-wrap: nowrap;
     gap: 0;
+    max-width: calc(100% + 0.625rem);
     margin: 0.25rem 0 0 -0.625rem;
     padding-block: 0.375rem max(0.5rem, env(safe-area-inset-bottom));
     overflow-x: auto;
@@ -468,7 +495,6 @@ dialog:has(.compose) {
     flex: none;
     justify-content: center;
     min-width: 2.625rem;
-    min-height: 2.75rem;
     border: 0;
   }
   .sheet .chip svg {
@@ -485,8 +511,9 @@ dialog:has(.compose) {
     display: none;
   }
   .sheet footer {
-    grid-column: 2;
+    flex: 1 0 auto;
     order: 1;
+    max-width: 100%;
     flex-wrap: nowrap;
     margin: 0.25rem 0 0;
     padding: 0.375rem 0 max(0.5rem, env(safe-area-inset-bottom));
@@ -499,7 +526,7 @@ dialog:has(.compose) {
     flex: 0 1 auto;
     field-sizing: content;
     max-width: 8rem;
-    min-height: 2.75rem;
+    min-height: 3rem;
     text-overflow: ellipsis;
   }
   /* Without sections in the project the field only shows once it is set. */
@@ -508,15 +535,15 @@ dialog:has(.compose) {
     field-sizing: content;
     width: auto;
     max-width: 6rem;
-    min-height: 2.75rem;
+    min-height: 3rem;
   }
   .sheet .where:has(#sections:empty) input:placeholder-shown {
     display: none;
   }
   .sheet footer .primary {
     flex: none;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 3rem;
+    height: 3rem;
     padding: 0;
     background: var(--brand);
     color: var(--on-brand);
@@ -710,7 +737,7 @@ dialog:has(.opened) {
   gap: 0.5rem;
   margin-top: 0.5rem;
   padding: 0.25rem 0.25rem 0.25rem 0.875rem;
-  border: 0.0625rem solid var(--field);
+  border: 0.0625rem solid var(--edge);
   border-radius: 99rem;
   animation: reveal 200ms var(--ease);
 }
@@ -797,9 +824,6 @@ dialog:has(.opened) {
 }
 .prop .chip.set svg:last-child {
   display: none;
-}
-.prop .chip.late span {
-  color: var(--danger);
 }
 .prop .panel {
   margin: 0.25rem 0 0.5rem;
@@ -933,6 +957,16 @@ dialog:has(.opened) {
   }
   .prop .inline {
     order: 1;
+  }
+}
+@media (pointer: coarse) {
+  .prop .chip {
+    min-height: 3rem;
+  }
+  .subtasks .check {
+    width: var(--tap);
+    height: 3rem;
+    margin-left: calc((1.25rem - var(--tap)) / 2);
   }
 }
 @keyframes reveal {

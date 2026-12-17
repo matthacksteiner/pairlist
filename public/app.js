@@ -25,7 +25,7 @@ import {
 } from "./extras.js";
 import { importTodoist } from "./todoist.js";
 import { offlineApi, offlineStatus, resolveOffline } from "./offline.js";
-import { transition, nameRows, todayProgress } from "./motion.js";
+import { transition, nameRows, todayProgress, dueTone } from "./motion.js";
 if ("serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 import { reconcilePush } from "./push.js";
@@ -111,6 +111,7 @@ let renderedOffline,
   query = "",
   projectQuery = "",
   timer,
+  searching,
   revision = 0;
 // Keyboard: the selected tasks, the row focused last, steps to undo, the sort
 // order per view, tasks with hidden subtasks and the task being moved.
@@ -273,21 +274,30 @@ async function request(action, data = {}) {
   return result;
 }
 function auth(register = false) {
-  root.innerHTML = `<section class="welcome"><header>${brand}${language()}</header><form><div>${seal}<h1>${register ? L("Create your account") : L("Welcome back")}</h1>
+  root.innerHTML = `<section class="welcome" role="main"><header>${brand}${language()}</header><form><div>${seal}<h1>${register ? L("Create your account") : L("Welcome back")}</h1>
  <label>${L("Username")}<input name="name" autocomplete="username" required autofocus></label>
  <label>${L("Password")}<input name="password" type="password" minlength="10" autocomplete="${register ? "new" : "current"}-password" required></label>
  ${register ? "<label>" + L("Invitation code") + '<input name="code" required></label>' : ""}
  ${!register ? btn("reset", tr("Passwort vergessen?", "Forgot password?")) : ""}
+ <p class="problem" aria-live="assertive"></p>
  <button class="primary">${register ? L("Create account") : L("Sign in")}</button>
  ${btn(register ? "login" : "register", register ? L("Already registered? Sign in") : L("Have an invitation? Create account"))}
  ${native ? btn("server", L("Change server"), "server") : ""}</div></form></section>`;
   lucide.createIcons();
   $("form").onsubmit = async (e) => {
     e.preventDefault();
-    await api(
-      register ? "register" : "login",
-      Object.fromEntries(new FormData(e.target)),
-    );
+    const problem = e.target.querySelector(".problem");
+    problem.textContent = "";
+    try {
+      await api(
+        register ? "register" : "login",
+        Object.fromEntries(new FormData(e.target)),
+      );
+    } catch (err) {
+      // Stays until the next try, unlike a toast.
+      problem.textContent = L(err.message);
+      return;
+    }
     await refresh(true);
   };
 }
@@ -322,26 +332,19 @@ const here = () => (view === "Inbox" ? 0 : view);
 // Completed tasks of a project, of the inbox (0) or of "Today".
 const finishedIn = (t, id) =>
   t.done && (id === "Today" ? day(new Date(t.doneAt)) === today() : t.p === id);
-const nav = (v, label, i, extra = "") =>
-  btn(
-    "go:" + v,
-    `<span class="name">${esc(label)}</span>` +
-      extra +
-      "<small>" +
-      (["Activity", "Filters", "Search"].includes(v)
-        ? ""
-        : state.tasks.filter((t) => matches(t, v)).length || "") +
-      "</small>",
-    i,
-    v === view ? "active" : "",
-  );
+const nav = (v, label, i, extra = "") => {
+  const count = ["Activity", "Filters", "Search"].includes(v)
+    ? ""
+    : state.tasks.filter((t) => matches(t, v)).length || "";
+  return `<button type="button" ${v === view ? 'class="active" aria-current="page"' : ""} data-a="go:${v}" aria-label="${esc(label)}${count && ", " + count}">${icon(i)}<span class="name">${esc(label)}</span>${extra}<small>${count}</small></button>`;
+};
 const projectDots = (p) =>
   `<button type="button" class="only dots" data-a="projectMenu:${p.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${tr("Optionen für", "Options for")} ${esc(p.name)}">${icon("ellipsis")}</button>`;
 const projectRow = (p) =>
   nav(p.id, p.name, "hash", p.partner ? icon("users") : "") + projectDots(p);
 // The projects as a tree. Holding one moves it, see installProjectDrag().
-function projectList(tree, foldable) {
-  return `<nav class="projects">${tree
+function projectList(tree, foldable, label = L("Projects")) {
+  return `<nav class="projects" aria-label="${label}">${tree
     .filter((x) => !x.hidden)
     .map(({ p, depth }) => {
       const parent =
@@ -353,8 +356,8 @@ function projectList(tree, foldable) {
 // Favorite projects come first in a group of their own and stay in the full list.
 function projectNav() {
   const favorites = state.projects.filter((x) => x.favorite);
-  return `${favorites.length ? `<header>${tr("Favoriten", "Favorites")}</header><nav>${favorites.map((x) => `<div class="project">${projectRow(x)}</div>`).join("")}</nav>` : ""}
- <header>${btn("go:Projects", L("Projects"), "", view === "Projects" ? "heading active" : "heading")}${btn("new", L("New"), "plus", "only")}</header>
+  return `${favorites.length ? `<header>${tr("Favoriten", "Favorites")}</header><nav aria-label="${tr("Favoriten", "Favorites")}">${favorites.map((x) => `<div class="project">${projectRow(x)}</div>`).join("")}</nav>` : ""}
+ <header><button type="button" data-a="go:Projects" ${view === "Projects" ? 'class="heading active" aria-current="page"' : 'class="heading"'}>${L("Projects")}</button>${btn("new", L("New"), "plus", "only")}</header>
  ${projectList(projectTree(state.projects, foldedProjects), true)}`;
 }
 // All projects on a page of their own, to find, add and arrange them.
@@ -367,7 +370,7 @@ function showProjects() {
           .map((x) => ({ ...x, depth: 0 }))
       : tree;
   $("article").innerHTML =
-    `<div class="browse">${found.length ? projectList(found) : `<div class="empty">${seal}<h3>${tr("Keine Projekte", "No projects")}</h3></div>`}${btn("new", tr("Projekt hinzufügen", "Add project"), "plus", "add")}</div>`;
+    `<div class="browse">${found.length ? projectList(found, false, tr("Alle Projekte", "All projects")) : `<div class="empty">${seal}<h2>${tr("Keine Projekte", "No projects")}</h2></div>`}${btn("new", tr("Projekt hinzufügen", "Add project"), "plus", "add")}</div>`;
   $(".view-meta").textContent =
     found.length +
     " " +
@@ -566,7 +569,7 @@ const barViews = {
 function tabBar() {
   const current = view in barViews ? view : "Browse";
   return (
-    '<nav class="tabbar">' +
+    `<nav class="tabbar" aria-label="${tr("Hauptnavigation", "Main navigation")}">` +
     Object.entries(barViews)
       .map(
         ([v, [i, name]]) =>
@@ -579,7 +582,12 @@ function tabBar() {
 function browse() {
   const unread = state.notices.length;
   return `<div class="browse"><div class="browse-top"><button type="button" class="browse-account" data-a="account" aria-label="${esc(state.me.name)}">${avatar(state.me.name, "me")}<strong>${esc(state.me.name)}</strong></button>${btn("notices", L("Notifications") + (unread ? " · " + unread : ""), "bell", "only bell" + (unread ? " unread" : ""))}</div>
- <nav>${["Search", "Calendar", "Filters", "Activity"]
+ <nav aria-label="${tr("Ansichten", "Views")}">${[
+   "Search",
+   "Calendar",
+   "Filters",
+   "Activity",
+ ]
    .map((v) => nav(v, label(L(v)), tabs[v]))
    .join("")}</nav>
  ${projectNav()}${btn("go:Projects", tr("Projekte verwalten", "Manage projects"), "pencil", "quiet manage")}</div>`;
@@ -652,7 +660,7 @@ function render() {
   const unread = state.notices.length;
   root.innerHTML = `<aside><div class="top">${brand}${btn("notices", L("Notifications") + (unread ? " · " + unread : ""), "bell", "only bell" + (unread ? " unread" : ""))}</div>
  ${btn("add", L("Add task"), "plus", "add")}
- <nav>${Object.entries(tabs)
+ <nav aria-label="${tr("Ansichten", "Views")}">${Object.entries(tabs)
    .map(([v, i]) => nav(v, label(L(v)), i))
    .join("")}</nav>
  ${projectNav()}
@@ -669,7 +677,8 @@ function render() {
   if ($("#query"))
     $("#query").oninput = (e) => {
       query = e.target.value;
-      list();
+      clearTimeout(searching);
+      searching = setTimeout(() => view === "Search" && state && list(), 120);
     };
   if ($("#project-query"))
     $("#project-query").oninput = (e) => {
@@ -765,7 +774,7 @@ function showReport() {
   $("article").innerHTML =
     historyList(items, state, more) +
       (more ? btn("older", tr("Mehr laden", "Load more"), "", "older") : "") ||
-    `<div class="empty">${seal}<h3>${tr("Keine Aktivitäten", "No activity")}</h3></div>`;
+    `<div class="empty">${seal}<h2>${tr("Keine Aktivitäten", "No activity")}</h2></div>`;
   if (report.latest === latest) return;
   report.latest = latest;
   void loadReport();
@@ -1006,8 +1015,6 @@ async function refresh(force = false, animate = false) {
   ) {
     if (state && state.me.id !== next.me.id) resetAccount();
     lastDay = today();
-    const { id: field } = document.activeElement,
-      focus = ["query", "project-query"].includes(field);
     const verifyPush =
       force ||
       state?.me.id !== next.me.id ||
@@ -1035,10 +1042,20 @@ async function refresh(force = false, animate = false) {
     );
     await transition(
       () => {
+        // A redrawn search field starts with its cursor in front of the text.
+        const { id, selectionStart, selectionEnd, selectionDirection } =
+          document.activeElement;
         growBar = animate;
         render();
         growBar = false;
-        if (focus) $("#" + field)?.focus();
+        const field = ["query", "project-query"].includes(id) && $("#" + id);
+        if (!field) return;
+        field.focus();
+        field.setSelectionRange(
+          selectionStart,
+          selectionEnd,
+          selectionDirection,
+        );
       },
       { animate },
     );
@@ -1249,7 +1266,7 @@ async function act(action, button) {
                 "Speichere diesen Einmalcode in deinem Passwortmanager. Beim Zurücksetzen werden alle Geräte abgemeldet.",
                 "Store this one-use code in your password manager. Resetting signs out every device.",
               ) +
-              '</p><input readonly value="' +
+              `</p><input readonly aria-label="${title}" value="` +
               esc(code) +
               '">',
           );
@@ -1364,7 +1381,7 @@ async function act(action, button) {
     case "section":
       dialog(
         L("Add section"),
-        '<input name="name" maxlength="80" required autofocus>',
+        `<label>${L("Section name")}<input name="name" maxlength="80" required autofocus></label>`,
         (d) => api("section", { ...d, p: view }),
       );
       break;
@@ -1486,7 +1503,7 @@ async function act(action, button) {
           L(
             "Share this one-use code privately. It expires in 24 hours. Once they register, share a project with their username.",
           ) +
-          '</p><input readonly value="' +
+          `</p><input readonly aria-label="${L("Invitation code")}" value="` +
           (await api("invite")).code +
           '">',
       );
@@ -1665,9 +1682,9 @@ function renderRows(items) {
       : "";
     const spot = placeOf(t);
     if (hidden) return "";
-    return `<section data-task="${t.id}" data-depth="${Math.min(depth, 4)}" class="row pr${t.priority} ${t.done ? "done" : toggling.get(t.id) ? "ticked" : ""} ${carry?.id === t.id ? "carried" : ""}"><button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}">${tick}</button>
+    return `<section data-task="${t.id}" data-depth="${Math.min(depth, 4)}" class="row pr${t.priority} ${t.done ? "done" : toggling.get(t.id) ? "ticked" : ""} ${carry?.id === t.id ? "carried" : ""}"><button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}: ${esc(t.title)}">${tick}</button>
  <button type="button" class="dots" data-a="menu:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${tr("Weitere Aktionen", "More actions")}: ${esc(t.title)}">${icon("ellipsis")}</button>
- ${children.length ? `<button type="button" class="fold" data-a="fold:${t.id}" aria-expanded="${!folded.has(t.id)}" aria-label="${tr("Unteraufgaben", "Subtasks")}">${children.length}${icon("chevron-down")}</button>` : ""}
+ ${children.length ? `<button type="button" class="fold" data-a="fold:${t.id}" aria-expanded="${!folded.has(t.id)}" aria-label="${tr("Unteraufgaben", "Subtasks")} (${children.length}): ${esc(t.title)}">${children.length}${icon("chevron-down")}</button>` : ""}
  <button class="body" data-a="task:${t.id}"><span>${esc(t.title)}</span><small>
  ${t.done && t.doneAt ? icon("check") + tr("Erledigt ", "Completed ") + mediumDate(day(new Date(t.doneAt))) : ""}
  ${t.priority < 4 ? '<b class="flag">P' + t.priority + "</b>" : ""}
@@ -1721,7 +1738,7 @@ function renderRows(items) {
   }
   $("article").innerHTML =
     html.replace(/<small>\s*<\/small>/g, "") ||
-    `<div class="empty">${seal}<h3>${L(view === "Search" ? "No matching tasks" : "All clear")}</h3></div>`;
+    `<div class="empty">${seal}<h2>${L(view === "Search" ? "No matching tasks" : "All clear")}</h2></div>`;
   return entries;
 }
 // Phones get a compact bottom sheet for new tasks (CSS does the layout).
@@ -2004,7 +2021,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
   const parent = byId(t.parent);
   const opened = () => `
  <div class="about ${t.done ? "done" : ""}">
- <button type="button" class="check" data-leave="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}">${tick}</button>
+ <button type="button" class="check" data-leave="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}: ${esc(t.title)}">${tick}</button>
  <div>${parent ? `<button type="button" class="up" data-leave="task:${parent.id}" title="${L("Parent task")}">${icon("arrow-up")}<span>${esc(parent.title)}</span></button>` : ""}${basics}</div>
  </div>
  <div class="props">
@@ -2396,7 +2413,9 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       alarm = f.alarm.value,
       priority = +f.priority.value || 4;
     show("due", due && shortDate(due), L("Date"));
-    chips.due.classList.toggle("late", !!due && due < today());
+    const tone = dueTone(due, alarm, local(new Date()).slice(0, 16));
+    for (const x of ["late", "today", "tomorrow", "week"])
+      chips.due.classList.toggle(x, x === tone);
     show("priority", (t.id || priority < 4) && "P" + priority, L("Priority"));
     for (let i = 1; i < 5; i++)
       chips.priority.classList.toggle("pr" + i, i === priority);

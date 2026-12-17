@@ -43,7 +43,7 @@ private class WidgetColors(theme: Theme) {
 	val danger = ColorProvider(theme.light.danger, theme.dark.danger)
 	val check = ColorProvider(theme.light.check, theme.dark.check)
 	val p3 = ColorProvider(theme.light.p3, theme.dark.p3)
-	val p2 = androidx.glance.unit.ColorProvider(Tokens.p2)
+	val p2 = ColorProvider(Tokens.p2Light, Tokens.p2Dark)
 }
 
 private val idParam = ActionParameters.Key<Long>("id")

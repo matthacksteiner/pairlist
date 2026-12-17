@@ -119,6 +119,7 @@ const de = {
   Next: "Nächster Termin",
   Section: "Abschnitt",
   "Add section": "Abschnitt hinzufügen",
+  "Section name": "Name des Abschnitts",
   "No section": "Ohne Abschnitt",
   "Remove empty section?": "Leeren Abschnitt entfernen?",
   "Parent task": "Übergeordnete Aufgabe",

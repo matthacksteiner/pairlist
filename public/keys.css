@@ -36,6 +36,12 @@
 .fold[aria-expanded="false"] svg {
   rotate: -90deg;
 }
+@media (pointer: coarse) {
+  .row .fold {
+    justify-content: center;
+    min-width: var(--tap);
+  }
+}
 .sorted {
   margin-top: 0.75rem;
   padding: 0.35rem 0.75rem;

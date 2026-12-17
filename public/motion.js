@@ -1,5 +1,5 @@
-// View transitions and the "Today" progress, kept free of app state so
-// they can be tested in Node.
+// View transitions, the "Today" progress and the color of due dates, kept free
+// of app state so they can be tested in Node.
 
 export const transitionName = (id) =>
   id < 0 ? "task-tmp" + -id : "task-" + id;
@@ -66,4 +66,20 @@ export function todayProgress(history, open, day) {
       finished.add(h.task);
   const done = finished.size;
   return done + open ? { done, open, ratio: done / (done + open) } : null;
+}
+
+// How close a due date is, as the class of its chip. Like in Todoist, a date a
+// week or more away has no color. `alarm` and `now` are local "…T08:00".
+export function dueTone(due, alarm, now) {
+  if (!due) return "";
+  const days = (Date.parse(due) - Date.parse(now.slice(0, 10))) / 864e5;
+  if (days < 0 || (!days && alarm.slice(0, 10) === due && alarm < now))
+    return "late";
+  return days === 0
+    ? "today"
+    : days === 1
+      ? "tomorrow"
+      : days < 7
+        ? "week"
+        : "";
 }

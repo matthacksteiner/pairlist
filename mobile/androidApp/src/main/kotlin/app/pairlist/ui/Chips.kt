@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import app.pairlist.shared.State
 import app.pairlist.shared.Task
 import java.time.*
+import java.time.temporal.ChronoUnit
 import app.pairlist.shared.encoded
 import app.pairlist.shared.placeOf
 
@@ -49,6 +50,21 @@ internal fun validParents(state: State, task: Task, originalParent: Long): List<
 		for (t in state.tasks) if (t.parent in excluded) excluded += t.id
 	} while (size != excluded.size)
 	return state.tasks.filter { it.p == task.p && it.id !in excluded && (it.done == 0 || it.id == originalParent) }
+}
+
+internal enum class DueTone { Late, Today, Tomorrow, Week }
+
+// How close the due date is. Like in Todoist, a date a week or more away has no color.
+internal fun dueTone(task: Task, now: ZonedDateTime): DueTone? {
+	val day = runCatching { LocalDate.parse(task.due) }.getOrNull() ?: return null
+	val days = ChronoUnit.DAYS.between(now.toLocalDate(), day)
+	return when {
+		days < 0 || (days == 0L && dueAt(task, now.zone)?.isBefore(now) == true) -> DueTone.Late
+		days == 0L -> DueTone.Today
+		days == 1L -> DueTone.Tomorrow
+		days < 7 -> DueTone.Week
+		else -> null
+	}
 }
 
 @Composable
@@ -93,8 +109,15 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 		else QuickIcon(icon, if (set) label else "", if (set) "$name: $label" else name, panel == id, tint, toggle)
 	}
 	val chips: @Composable () -> Unit = {
-		chip("due", R.drawable.ic_calendar, calendar, if (task.due.isEmpty()) calendar else shortDate(task.due, today), task.due.isNotEmpty(),
-			if (task.due.isNotEmpty() && task.due < today.toString()) Tokens.danger else Color.Unspecified)
+		chip("due", if (task.due.isEmpty()) R.drawable.ic_calendar else R.drawable.ic_calendar_fill, calendar,
+			if (task.due.isEmpty()) calendar else shortDate(task.due, today), task.due.isNotEmpty(),
+			when (dueTone(task, ZonedDateTime.now(zone))) {
+				DueTone.Late -> Tokens.danger
+				DueTone.Today -> Tokens.today
+				DueTone.Tomorrow -> Tokens.tomorrow
+				DueTone.Week -> Tokens.week
+				null -> Color.Unspecified
+			})
 		chip("priority", R.drawable.ic_flag, priority, if (task.priority < 4) "P${task.priority}" else priority, task.priority < 4,
 			when (task.priority) { 1 -> Tokens.danger; 2 -> Tokens.p2; 3 -> Tokens.p3; else -> Color.Unspecified })
 		chip("alarm", R.drawable.ic_alarm_clock, reminder, listOfNotNull(if (alarm == null) null else if (date == task.due) "$time" else shortDate(date, today) + " $time",

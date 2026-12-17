@@ -29,9 +29,16 @@ object Tokens {
 	// The send button: dark with a bright glyph in light, the accent color in dark.
 	val brand @Composable get() = if (LocalDark.current) accent else LocalTheme.current.brand
 	val onBrand @Composable get() = if (LocalDark.current) onAccent else LocalTheme.current.onBrand
-	val p2 = Color(0xfff5a524)
+	// Priority 2 and favorites, the same colors as in public/style.css.
+	val p2Light = Color(0xffb86500)
+	val p2Dark = Color(0xfff5a524)
+	val p2 @Composable get() = if (LocalDark.current) p2Dark else p2Light
 	// Completed, in the report.
 	val finished @Composable get() = if (LocalDark.current) Color(0xff4fb96a) else Color(0xff23803a)
+	// How close a due date is, the same colors as in public/style.css.
+	val today @Composable get() = if (LocalDark.current) Color(0xff4fb96a) else Color(0xff1e6f32)
+	val tomorrow @Composable get() = if (LocalDark.current) p2 else Color(0xff915200)
+	val week @Composable get() = if (LocalDark.current) Color(0xffa98bff) else Color(0xff7146c7)
 	val ease = CubicBezierEasing(.2f, .8f, .2f, 1f)
 	const val fast = 150
 	// Rows making room while a task is dragged, and its copy lifting and landing.
