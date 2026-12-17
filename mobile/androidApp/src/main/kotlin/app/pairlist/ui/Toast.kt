@@ -28,7 +28,7 @@ internal fun actionRunner(message: (String) -> Unit): (suspend () -> Unit) -> Un
 	}
 }
 
-// Says where a new task went and opens it on request, like Todoist.
+// Says where a new task went and opens it on request. Like in Todoist, only if the current view does not show it.
 @Composable
 internal fun AddedMessage(model: PairModel, state: State, host: SnackbarHostState, open: (Task) -> Unit) {
 	val added = model.added
@@ -40,6 +40,7 @@ internal fun AddedMessage(model: PairModel, state: State, host: SnackbarHostStat
 	LaunchedEffect(added) {
 		if (added == null) return@LaunchedEffect
 		model.added = null
+		if (!model.lost && shows(state, added, model.view, model.today, model.date, model.filter, model.query)) return@LaunchedEffect
 		host.currentSnackbarData?.dismiss()
 		scope.launch { if (host.showSnackbar(text, action, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) open(added) }
 	}

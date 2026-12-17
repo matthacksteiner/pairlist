@@ -128,7 +128,7 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		private set
 	var saveError by mutableStateOf("")
 	var saveDone by mutableStateOf(false)
-	// The task just created, for the message that offers to open it. Consumed once.
+	// The task just created as it was sent, for the message that offers to open it. Consumed once.
 	var added by mutableStateOf<Task?>(null)
 	// Pasted images of the task being added. They follow once it exists.
 	val images = mutableStateListOf<Document>()
@@ -150,7 +150,7 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 					val subtask = (payload["parent"]?.jsonPrimitive?.long ?: 0) != 0L
 					// A subtask shows right away in the task it was added to.
 					if (subtask) last = id
-					if (!subtask || lost) added = Task(id, p = payload["p"]?.jsonPrimitive?.long ?: 0)
+					if (!subtask || lost) added = JsonObject(payload + ("id" to JsonPrimitive(id))).toTask()
 				}
 				// The sheet is free for the next one while this one finds its place.
 				viewModelScope.launch {

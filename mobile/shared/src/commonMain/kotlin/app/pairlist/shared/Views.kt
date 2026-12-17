@@ -92,6 +92,10 @@ fun visible(
 	return state.tasks.filter { matches(state, it, view, t, d, filter, query) || (withDone && it.done != 0 && it.p == here) }
 }
 
+/** Whether the view lists [task], which [state] may not have yet. */
+fun shows(state: State, task: Task, view: View, today: LocalDate, date: LocalDate, filter: Filter, query: String): Boolean =
+	matches(state, task, view, today.toString(), date.toString(), filter, query)
+
 /** The project a view shows, 0 for the inbox and null for every other view. */
 fun projectOf(view: View): Long? = if (view is View.Inbox) 0 else (view as? View.ProjectView)?.id
 

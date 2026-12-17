@@ -33,6 +33,21 @@ class ViewsTest {
 	}
 
 	@Test
+	fun knowsWhetherANewTaskShowsInTheView() {
+		val s = state(emptyList())
+		fun seen(t: Task, v: View, filter: Filter = Filter(), query: String = "") = shows(s, t, v, today, today, filter, query)
+		val dated = Task(1, title = "Call Simon", due = "2026-12-14")
+		assertEquals(listOf(true, true, true), listOf(View.Today, View.Inbox, View.Upcoming).map { seen(dated, it) })
+		assertEquals(false, seen(dated.copy(due = ""), View.Today))
+		assertEquals(false, seen(dated.copy(due = "2026-12-15"), View.Today))
+		assertEquals(false, seen(dated.copy(p = 10), View.Inbox))
+		assertEquals(true, seen(dated.copy(p = 10), View.ProjectView(10)))
+		assertEquals(false, seen(dated, View.Browse))
+		assertEquals(false, seen(dated, View.Filters, Filter(priority = 1)))
+		assertEquals(false, seen(dated, View.Search, query = "milk"))
+	}
+
+	@Test
 	fun todayIncludesOverdueButNotUndated() {
 		val s = state(
 			listOf(

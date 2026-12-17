@@ -2069,7 +2069,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
             "Images need a connection. Remove them or try again later.",
           ),
         );
-      const saved = await api("save", {
+      const sent = {
         ...d,
         title: name,
         labels,
@@ -2086,7 +2086,8 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
         place: d.place
           ? JSON.stringify({ ...JSON.parse(d.place), leave: !!d.leaving })
           : "",
-      });
+      };
+      const saved = await api("save", sent);
       const silent =
         alarm && !native && window.Notification?.permission !== "granted";
       if (before) undos.push(() => restore([before]));
@@ -2095,7 +2096,15 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       then = "";
       return async () => {
         if (t.id) return next && act(next);
-        let lost = false;
+        let lost = false,
+          shown = matches(sent, view);
+        // A folded task above hides it, if the view lists that one too.
+        for (
+          let up = byId(sent.parent);
+          shown && up && !up.done && matches(up, view);
+          up = byId(up.parent)
+        )
+          shown = !folded.has(up.id);
         for (const file of held)
           await attach(api, saved.id, file).catch(() => (lost = true));
         if (held.length) await refresh();
@@ -2107,7 +2116,10 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
             ),
             saved.id,
           );
-        else if (!next)
+        else if (!next && shown) {
+          // Like in Todoist, a task the list shows needs no message.
+          if (silent) message(L("Enable reminders"));
+        } else if (!next)
           message(
             tr(`Zu „${title(+d.p)}“ hinzugefügt`, `Added to “${title(+d.p)}”`) +
               (silent ? " · " + L("Enable reminders") : ""),
