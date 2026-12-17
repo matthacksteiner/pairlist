@@ -32,7 +32,13 @@ class WhenTest {
 	}
 
 	@Test fun unclearTextSetsNothing() {
-		for (text in listOf("", "xyz", "jeden Montag", "31.02.2027", "kein Datum", "p1")) assertNull(typedWhen(text, now), text)
+		for (text in listOf("", "xyz", "jeden Montag", "31.02.2027", "kein Datum", "p1", "0999-01-01")) assertNull(typedWhen(text, now), text)
+	}
+
+	// The rest would be lost silently, such as the time here.
+	@Test fun partsThatStayUnreadAreKnown() {
+		for (text in listOf("morgen um acht", "Zahnarzt morgen 8 Uhr", "morgen 8 Uhr p1", "morgen 8 Uhr @arbeit")) assertEquals(false, typedWhen(text, now)?.whole, text)
+		for (text in listOf("morgen 8 Uhr", "tomorrow at 8am", "am Montag", "31.12.", " 18 Uhr ")) assertEquals(true, typedWhen(text, now)?.whole, text)
 	}
 
 	@Test fun aTimeOnTheDueDayIsTheReminder() {

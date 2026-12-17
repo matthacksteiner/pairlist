@@ -62,13 +62,16 @@ internal fun clock(text: String): LocalTime? {
 	return if (hour < 24 && minute < 60) LocalTime.of(hour, minute) else null
 }
 
-internal class Typed(val day: LocalDate, val time: LocalTime?, val marks: List<Mark>)
+// [whole] is false when a part of the text was not understood.
+internal class Typed(val day: LocalDate, val time: LocalTime?, val marks: List<Mark>, val whole: Boolean)
 
 // "Tomorrow 8am" as in a title. Null when there is no single day in it.
 internal fun typedWhen(text: String, now: LocalDateTime): Typed? {
 	val found = parseTask(text, emptyList(), now.toKotlinLocalDateTime(), emptyList(), 0)
 	if (found.invalid || found.due.isEmpty() || found.repeat.isNotEmpty()) return null
-	return Typed(LocalDate.parse(found.due), found.alarm.substringAfter("T", "").ifEmpty { null }?.let(LocalTime::parse), found.marks.filter { it.kind == "when" })
+	val day = runCatching { LocalDate.parse(found.due) }.getOrNull() ?: return null
+	return Typed(day, found.alarm.substringAfter("T", "").ifEmpty { null }?.let(LocalTime::parse), found.marks.filter { it.kind == "when" },
+		found.title.isEmpty() && found.marks.all { it.kind == "when" })
 }
 
 // The picked day and time. Without a time, a reminder on the old due day goes, because the picker showed it and it was taken out there.
@@ -125,10 +128,9 @@ private fun Month(month: YearMonth, chosen: LocalDate, today: LocalDate, future:
 internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, ask: AskTime, close: () -> Unit, pick: (LocalDate, LocalTime?) -> Unit) {
 	val context = LocalContext.current
 	val locale = LocalConfiguration.current.locales[0]
-	val focus = LocalFocusManager.current
 	val scope = rememberCoroutineScope()
 	val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-	val now = LocalDateTime.now()
+	var now by remember { mutableStateOf(LocalDateTime.now()) }
 	val today = now.toLocalDate()
 	var tappedDay by remember { mutableStateOf(start) }
 	var tappedTime by remember { mutableStateOf(startTime) }
@@ -139,11 +141,13 @@ internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, 
 
 	val typed = remember(text, today) { typedWhen(text, LocalDateTime.now()) }
 	val day = typed?.day ?: tappedDay
-	val time = if (ask == AskTime.No) null else typed?.time ?: tappedTime
+	// Digits count at once, but replace the time before only when the field is left with a whole time.
+	val time = if (ask == AskTime.No) null else digits?.let(::clock) ?: typed?.time ?: tappedTime
 	fun choose(on: LocalDate = day, at: LocalTime? = time) {
 		tappedDay = on
 		tappedTime = at
 		text = ""
+		now = LocalDateTime.now()
 	}
 	fun leave(then: () -> Unit = {}) {
 		if (closing) return
@@ -156,16 +160,24 @@ internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, 
 
 	val clock24 = DateFormat.is24HourFormat(context)
 	val pattern = remember(locale, clock24) { datePattern(locale, if (clock24) "Hm" else "hma") }
-	val unclear = (text.isNotBlank() && typed == null) || (!digits.isNullOrEmpty() && clock(digits.orEmpty()) == null)
-	val past = time != null && day.atTime(time) <= now
+	val misread = !digits.isNullOrEmpty() && clock(digits.orEmpty()) == null
+	val unclear = misread || (text.isNotBlank() && typed?.whole != true)
+	fun passed() = time != null && day.atTime(time) <= now
+	val past = passed()
 	val missing = ask == AskTime.Required && time == null
 	val ready = !unclear && !past && !missing
-	fun save() { if (ready) leave { pick(day, time) } else focus.clearFocus() }
 
 	ModalBottomSheet({ if (!closing) close() }, sheetState = sheet, shape = RoundedCornerShape(topStart = Tokens.s28, topEnd = Tokens.s28),
 		containerColor = if (LocalDark.current) Tokens.surface else Tokens.bg, contentColor = Tokens.ink, dragHandle = {
 			Box(Modifier.padding(top = Tokens.s10, bottom = Tokens.s4).size(Tokens.s24, Tokens.s4).background(Tokens.field, CircleShape))
 		}) {
+		// The sheet is its own window with its own focus.
+		val focus = LocalFocusManager.current
+		fun save() {
+			// The time may have passed while the sheet was open.
+			now = LocalDateTime.now()
+			if (ready && !passed()) leave { pick(day, time) } else focus.clearFocus()
+		}
 		Row(Modifier.padding(start = Tokens.s8, end = Tokens.s18, bottom = Tokens.s8), verticalAlignment = Alignment.CenterVertically) {
 			Glyph(R.drawable.ic_arrow_left, stringResource(R.string.back)) { leave() }
 			Column(Modifier.weight(1f).padding(horizontal = Tokens.s8)) {
@@ -184,7 +196,10 @@ internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, 
 		Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Tokens.s18, end = Tokens.s18, bottom = Tokens.s12)) {
 			val body = MaterialTheme.typography.bodyLarge
 			val hint = if (ask == AskTime.No) tr("Nächsten Freitag", "Next Friday") else tr("Morgen 8 Uhr", "Tomorrow 8am")
-			BasicTextField(text, { text = it.take(100) }, Modifier.fillMaxWidth().semantics { contentDescription = hint }, singleLine = true,
+			BasicTextField(text, {
+				text = it.take(100)
+				now = LocalDateTime.now()
+			}, Modifier.fillMaxWidth().semantics { contentDescription = hint }, singleLine = true,
 				textStyle = body.copy(color = Tokens.ink), cursorBrush = SolidColor(Tokens.ink), visualTransformation = highlight(typed?.marks.orEmpty()),
 				keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { save() })) { field ->
 				Box(Modifier.clip(RoundedCornerShape(Tokens.s12)).background(fill()).heightIn(min = Tokens.s48).padding(horizontal = Tokens.s14),
@@ -234,13 +249,16 @@ internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, 
 				val style = MaterialTheme.typography.bodyMedium
 				val shown = time?.format(pattern)
 				Row(Modifier.clip(RoundedCornerShape(Tokens.s10)).background(fill()).heightIn(min = Tokens.s40), verticalAlignment = Alignment.CenterVertically) {
-					BasicTextField(digits ?: shown.orEmpty(), { value ->
-						digits = value.take(8)
-						clock(value)?.let { choose(at = it) }
-					}, Modifier.width((if (clock24) Tokens.s56 else Tokens.s64 + Tokens.s16) * LocalDensity.current.fontScale.coerceAtLeast(1f)).onFocusChanged { digits = if (it.isFocused) "" else null }
-						.semantics { contentDescription = label }, singleLine = true, textStyle = style.copy(color = Tokens.ink, textAlign = TextAlign.Center),
+					val width = (if (clock24) Tokens.s56 else Tokens.s64 + Tokens.s16) * LocalDensity.current.fontScale.coerceAtLeast(1f)
+					BasicTextField(digits ?: shown.orEmpty(), {
+						digits = it.take(8)
+						now = LocalDateTime.now()
+					}, Modifier.width(width).onFocusChanged { state ->
+						digits?.let(::clock)?.let { choose(at = it) }
+						digits = if (state.isFocused) "" else null
+					}.semantics { contentDescription = label }, singleLine = true, textStyle = style.copy(color = Tokens.ink, textAlign = TextAlign.Center),
 						cursorBrush = SolidColor(Tokens.ink), keyboardOptions = KeyboardOptions(keyboardType = if (clock24) KeyboardType.Number else KeyboardType.Text,
-							imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { focus.clearFocus() })) { field ->
+							imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { if (!misread) focus.clearFocus() })) { field ->
 						Box(Modifier.heightIn(min = Tokens.s40), contentAlignment = Alignment.Center) {
 							if (digits?.isEmpty() ?: (shown == null)) Text(shown ?: "--:--", color = Tokens.muted, style = style)
 							field()
