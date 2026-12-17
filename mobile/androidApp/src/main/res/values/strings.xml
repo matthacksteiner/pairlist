@@ -304,4 +304,6 @@
 	<string name="sharing">Sharing</string>
 	<string name="sharing_description">Tasks someone assigns to you</string>
 	<string name="assigned_in">%1$s assigned a task in %2$s</string>
+	<!-- Overrides the library string the bottom sheet's scrim reads out. -->
+	<string name="close_sheet">Close</string>
 </resources>

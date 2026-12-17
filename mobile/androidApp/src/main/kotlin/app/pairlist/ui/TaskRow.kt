@@ -6,6 +6,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.*
@@ -86,7 +88,9 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 				if (t.due.isNotEmpty()) {
 					val due = if (t.due == model.today.toString()) stringResource(R.string.today)
 						else runCatching { formatDate(t.due, locale) }.getOrDefault(t.due)
-					meta(R.drawable.ic_calendar, due, if (t.done == 0 && t.due < model.today.toString()) Tokens.danger else Tokens.muted)
+					// A completed task's date is past, so it gets no tone.
+					val tone = (if (t.done == 0) dueTone(t, ZonedDateTime.now()).color() else Color.Unspecified)
+					meta(R.drawable.ic_calendar, due, if (tone.isSpecified) tone else Tokens.muted)
 				}
 				if (t.alarm > 0) {
 					val whenDue = Instant.ofEpochMilli(t.alarm).atZone(ZoneId.systemDefault())

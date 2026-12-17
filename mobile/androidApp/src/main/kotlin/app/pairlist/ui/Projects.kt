@@ -24,12 +24,12 @@ import app.pairlist.shared.State
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
-// The arrow that shows or hides the subprojects.
+// The arrow that shows or hides the subprojects. Like the web: down while they are shown, right while folded.
 @Composable
 internal fun Fold(p: Project, folded: Boolean, run: (suspend () -> Unit) -> Unit) =
 	IconButton({ run { Repo.setFolded(p.id, !folded) } }) {
 		val label = if (folded) tr("Unterprojekte anzeigen", "Show subprojects") else tr("Unterprojekte ausblenden", "Hide subprojects")
-		Icon(painterResource(R.drawable.ic_chevron_right), "$label: ${p.name}", Modifier.size(Tokens.s18).rotate(if (folded) 90f else -90f), tint = Tokens.muted)
+		Icon(painterResource(R.drawable.ic_chevron_right), "$label: ${p.name}", Modifier.size(Tokens.s18).rotate(if (folded) 0f else 90f), tint = Tokens.muted)
 	}
 
 // "Manage projects" of Todoist: a tap edits a project. Holding it, or pulling its handle, moves it, sideways below another one.

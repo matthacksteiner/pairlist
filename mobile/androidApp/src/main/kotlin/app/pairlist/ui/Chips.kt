@@ -9,13 +9,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import app.pairlist.R
 import app.pairlist.dueAt
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.text.input.KeyboardType
@@ -27,21 +32,28 @@ import java.time.temporal.ChronoUnit
 import app.pairlist.shared.encoded
 import app.pairlist.shared.placeOf
 
+// The label stands above the pill, so a long label or value no longer wraps inside the button.
 @Composable
 internal fun <T> EditChoice(label: String, selected: T, options: List<Pair<T, String>>, change: (T) -> Unit) {
 	var expanded by remember { mutableStateOf(false) }
-	Box {
-		// Less room behind the arrow than in front of the text, as it is lighter than a letter.
-		OutlinedButton({ expanded = true }, contentPadding = PaddingValues(start = Tokens.s24, top = Tokens.s8, end = Tokens.s14, bottom = Tokens.s8)) {
-			// The text gives way first, so the arrow stays even when both fill the button.
-			Text(label + " · " + options.firstOrNull { it.first == selected }?.second.orEmpty().trim(), Modifier.weight(1f, false))
-			Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.padding(start = Tokens.s4).size(Tokens.s16).rotate(90f))
-		}
-		DropdownMenu(expanded, { expanded = false }) {
-			for ((value, name) in options) DropdownMenuItem({ Text(name) }, {
-				expanded = false
-				change(value)
-			})
+	val value = options.firstOrNull { it.first == selected }?.second.orEmpty().trim()
+	Column(verticalArrangement = Arrangement.spacedBy(Tokens.s4)) {
+		// The button below reads both, so TalkBack does not announce the label twice.
+		Text(label, Modifier.clearAndSetSemantics {}, color = Tokens.muted, style = MaterialTheme.typography.labelMedium)
+		Box {
+			// Less room behind the arrow than in front of the text, as it is lighter than a letter.
+			OutlinedButton({ expanded = true }, Modifier.semantics { contentDescription = "$label, $value" },
+				contentPadding = PaddingValues(start = Tokens.s24, top = Tokens.s8, end = Tokens.s14, bottom = Tokens.s8)) {
+				// The text gives way first, so the arrow stays even when both fill the button.
+				Text(value, Modifier.weight(1f, false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+				Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.padding(start = Tokens.s4).size(Tokens.s16).rotate(90f))
+			}
+			DropdownMenu(expanded, { expanded = false }) {
+				for ((v, name) in options) DropdownMenuItem({ Text(name) }, {
+					expanded = false
+					change(v)
+				})
+			}
 		}
 	}
 }
@@ -69,6 +81,16 @@ internal fun dueTone(task: Task, now: ZonedDateTime): DueTone? {
 		days < 7 -> DueTone.Week
 		else -> null
 	}
+}
+
+// Unspecified where the date has no tone, so the caller picks its neutral color.
+@Composable
+internal fun DueTone?.color(): Color = when (this) {
+	DueTone.Late -> Tokens.danger
+	DueTone.Today -> Tokens.today
+	DueTone.Tomorrow -> Tokens.tomorrow
+	DueTone.Week -> Tokens.week
+	null -> Color.Unspecified
 }
 
 @Composable
@@ -115,13 +137,7 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 	val chips: @Composable () -> Unit = {
 		chip("due", if (task.due.isEmpty()) R.drawable.ic_calendar else R.drawable.ic_calendar_fill, calendar,
 			if (task.due.isEmpty()) calendar else shortDate(task.due, today), task.due.isNotEmpty(),
-			when (dueTone(task, ZonedDateTime.now(zone))) {
-				DueTone.Late -> Tokens.danger
-				DueTone.Today -> Tokens.today
-				DueTone.Tomorrow -> Tokens.tomorrow
-				DueTone.Week -> Tokens.week
-				null -> Color.Unspecified
-			})
+			dueTone(task, ZonedDateTime.now(zone)).color())
 		chip("priority", R.drawable.ic_flag, priority, if (task.priority < 4) "P${task.priority}" else priority, task.priority < 4,
 			when (task.priority) { 1 -> Tokens.danger; 2 -> Tokens.p2; 3 -> Tokens.p3; else -> Color.Unspecified })
 		chip("alarm", R.drawable.ic_alarm_clock, reminder, listOfNotNull(if (alarm == null) null else if (date == task.due) "$time" else shortDate(date, today) + " $time",
@@ -202,9 +218,22 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 	}
 	// Below the open panel, so the icons stay under the thumb.
 	if (quick) Row(verticalAlignment = Alignment.CenterVertically) {
-		Row(Modifier.weight(1f).offset(x = -Tokens.s10).horizontalScroll(rememberScrollState())) {
-			where()
-			chips()
+		val scroll = rememberScrollState()
+		// The sheet's own color, so the fade melts into it in light and dark.
+		val ground = if (LocalDark.current) Tokens.surface else Tokens.bg
+		Box(Modifier.weight(1f).offset(x = -Tokens.s10)) {
+			Row(Modifier.horizontalScroll(scroll)) {
+				where()
+				chips()
+			}
+			// A fade where more icons wait, wide enough to reach the last icon that still fits. It is only painted, so touches reach the icons below it.
+			Box(Modifier.matchParentSize().drawBehind {
+				val w = Tokens.s40.toPx()
+				val clear = ground.copy(alpha = 0f)
+				if (scroll.canScrollBackward) drawRect(Brush.horizontalGradient(listOf(ground, clear), 0f, w), size = Size(w, size.height))
+				if (scroll.canScrollForward) drawRect(Brush.horizontalGradient(listOf(clear, ground), size.width - w, size.width),
+					Offset(size.width - w, 0f), Size(w, size.height))
+			})
 		}
 		send()
 	}

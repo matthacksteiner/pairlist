@@ -21,6 +21,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import java.time.LocalDate
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
@@ -97,8 +100,10 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 		val nodes = unfinished
 		if (p == null) listOf("" to nodes) else grouped(state, p.id, nodes)
 	}
-	val live = remember(groups) {
-		groups.flatMap { (name, nodes) ->
+	// Upcoming stands in one group per due day, headed by the day instead of a section name. The order stays as sorted.
+	val days = view == View.Upcoming
+	val live = remember(groups, days) {
+		(if (days) unfinished.groupBy { it.task.due }.toList() else groups).flatMap { (name, nodes) ->
 			(if (name.isBlank()) emptyList() else listOf(ListEntry(null, name))) + nodes.flatMap { n -> flat(n, 0).map { (t, depth) -> ListEntry(t, t.section, depth) } }
 		}
 	}
@@ -202,7 +207,8 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 						item(key = keyOf(entry)) {
 							val lifted = drag.source?.id == task?.id && task != null
 							val placed = Modifier.animateItem(fadeInSpec = null, placementSpec = if (lifted) null else move, fadeOutSpec = null)
-							if (task == null) SectionHeader(entry.section, divider, placed, { open(model.newTask(entry.section)) }, { section = entry.section })
+							if (task == null && days) DayHeader(entry.section, model.today.toJavaLocalDate(), placed)
+							else if (task == null) SectionHeader(entry.section, divider, placed, { open(model.newTask(entry.section)) }, { section = entry.section })
 							else TaskRow(placed.graphicsLayer { alpha = drag.alpha(task.id) }
 								.movable(task, if (blocked != null || task.done != 0) emptyList() else siblings[Triple(task.p, task.parent, task.section)].orEmpty(), message, reorder),
 								task, entry.depth, state, model, open, message, divider)
@@ -234,6 +240,22 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	}
 	if (notices) Notices(state, { notices = false }, open, message)
 	section?.let { name -> if (p != null) SectionDialog(p.id, name, { section = null }, message) }
+}
+
+// The heading of a day in Upcoming. Today and tomorrow are named first, the year shows only outside the current one.
+@Composable
+private fun DayHeader(value: String, today: LocalDate, modifier: Modifier) {
+	val locale = LocalConfiguration.current.locales[0]
+	// A date that cannot be read stands as it is, like in the row below it.
+	val day = runCatching { LocalDate.parse(value) }.getOrNull()
+	val date = day?.format(datePattern(locale, if (day.year == today.year) "EEEEdMMMM" else "EEEEdMMMMyyyy")) ?: value
+	val text = when (day) {
+		today -> tr("Heute", "Today") + " · " + date
+		today.plusDays(1) -> tr("Morgen", "Tomorrow") + " · " + date
+		else -> date
+	}
+	Text(text, modifier.fillMaxWidth().padding(start = Tokens.s20, top = Tokens.s16, end = Tokens.s20).semantics { heading() },
+		style = MaterialTheme.typography.titleMedium)
 }
 
 // Like Todoist: bold on the plain background, set apart by the space above and a full-width divider.

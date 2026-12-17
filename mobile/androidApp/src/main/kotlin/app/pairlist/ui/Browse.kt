@@ -21,12 +21,16 @@ internal fun Browse(model: PairModel, state: State, modifier: Modifier, account:
 	message: (String) -> Unit) {
 	val run = actionRunner(message)
 	// Every row is as high as a button, so the ones with an arrow are no higher than the others.
-	@Composable fun row(destination: View, name: String, icon: Int, depth: Int = 0, end: (@Composable () -> Unit)? = null) {
+	@Composable fun row(destination: View, name: String, icon: Int, depth: Int = 0, shared: Boolean = false, end: (@Composable () -> Unit)? = null) {
 		val n = remember(state, destination, model.today, model.date) { count(state, destination, model.today, model.date) }
 		Row(Modifier.fillMaxWidth().heightIn(min = Tokens.s48).clickable { if (destination == View.Activity) model.showReport() else model.view = destination }
 			.padding(start = Tokens.s20 + Tokens.s24 * depth, end = if (end == null) Tokens.s20 else Tokens.s6), verticalAlignment = Alignment.CenterVertically) {
 			Icon(painterResource(icon), null, Modifier.size(Tokens.s22))
-			Text(name, Modifier.weight(1f).padding(horizontal = Tokens.s16), maxLines = 1, overflow = TextOverflow.Ellipsis)
+			// The small icon of a shared project stands after the name, like in Manage projects.
+			Row(Modifier.weight(1f).padding(horizontal = Tokens.s16), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
+				Text(name, Modifier.weight(1f, false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+				if (shared) Icon(painterResource(R.drawable.ic_users), tr("Geteilt", "Shared"), Modifier.size(Tokens.s16), tint = Tokens.muted)
+			}
 			if (n > 0) Text(n.toString(), color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
 			end?.invoke()
 		}
@@ -36,7 +40,7 @@ internal fun Browse(model: PairModel, state: State, modifier: Modifier, account:
 	// The arrow stands below the plus of the heading. The rows without one keep its room, so the numbers line up.
 	val arrows = state.projects.any { it.parent != 0L }
 	@Composable fun link(p: Project, depth: Int = 0, parent: Boolean = false, tree: Boolean = false) = row(View.ProjectView(p.id), p.name,
-		if (p.partner == null) R.drawable.ic_hash else R.drawable.ic_users, depth, if (parent) { { Fold(p, p.id in folded, run) } }
+		R.drawable.ic_hash, depth, p.partner != null, if (parent) { { Fold(p, p.id in folded, run) } }
 		else if (tree && arrows) { { Spacer(Modifier.size(Tokens.s48)) } } else null)
 	Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
 		Row(Modifier.fillMaxWidth().padding(start = Tokens.s20, end = Tokens.s6, top = Tokens.s8), verticalAlignment = Alignment.CenterVertically) {

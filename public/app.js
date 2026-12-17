@@ -829,7 +829,9 @@ function list() {
       icon("x");
   if (view === "Filters" || view === "Search") {
     const count = $('[data-a="go:' + view + '"] small');
-    if (count) count.textContent = items.length || "";
+    // Like "open" in the subtitle: completed matches do not count.
+    const open = items.filter((t) => !t.done).length;
+    if (count) count.textContent = open || "";
   }
   const entries = renderRows(items);
   nameRows($("article"));
@@ -1597,6 +1599,24 @@ function formatDate(value) {
     year: "numeric",
   });
 }
+// The day above its tasks, written like the title in the Calendar view.
+function dayTitle(value) {
+  const date = new Date(value + "T12:00");
+  if (isNaN(date)) return value;
+  const title = date.toLocaleDateString(lang, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year:
+        date.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+    }),
+    tone = dueTone(value, "", local(new Date()).slice(0, 16));
+  return tone === "today"
+    ? L("Today") + " · " + title
+    : tone === "tomorrow"
+      ? L("Tomorrow") + " · " + title
+      : title;
+}
 const mediumDate = (value) =>
   new Date(value + "T12:00").toLocaleDateString(lang, { dateStyle: "medium" });
 function lastDayLabel(due) {
@@ -1688,7 +1708,7 @@ function renderRows(items) {
  <button class="body" data-a="task:${t.id}"><span>${esc(t.title)}</span><small>
  ${t.done && t.doneAt ? "<span>" + icon("check") + tr("Erledigt ", "Completed ") + mediumDate(day(new Date(t.doneAt))) + "</span>" : ""}
  ${t.priority < 4 ? '<b class="flag">P' + t.priority + "</b>" : ""}
- ${date ? '<em class="' + (t.due < today() && !t.done ? "late" : "") + '">' + icon("calendar") + date + "</em>" : ""}
+ ${date ? '<em class="' + (t.done ? "" : dueTone(t.due, t.alarm ? local(new Date(t.alarm)).slice(0, 16) : "", local(new Date()).slice(0, 16))) + '">' + icon("calendar") + date + "</em>" : ""}
  ${reminder ? "<span>" + icon("bell") + reminder + "</span>" : ""}
  ${spot ? "<span>" + icon("map-pin") + esc(spot.name.split(",")[0]) + "</span>" : ""}
  ${t.repeat ? "<span>" + icon("repeat") + repeatText(t) + "</span>" : ""}
@@ -1726,6 +1746,17 @@ function renderRows(items) {
           .map((t) => row(t))
           .join("");
     });
+  } else if (view === "Upcoming") {
+    // One heading per due day. The tasks arrive sorted by due date already.
+    let last;
+    html = roots
+      .map((t) => {
+        const head =
+          t.due === last ? "" : `<h2 class="day">${dayTitle(t.due)}</h2>`;
+        last = t.due;
+        return head + row(t);
+      })
+      .join("");
   } else html = roots.map((t) => row(t)).join("");
   if (finished.length) {
     const shown = allDone ? finished : finished.slice(0, 50);
@@ -2627,7 +2658,7 @@ function subtasks(t, form, people) {
         const about = [
           x.priority < 4 && `<b class="flag">P${x.priority}</b>`,
           x.due &&
-            `<em class="${x.due < today() && !x.done ? "late" : ""}">${icon("calendar")}${x.due === today() ? L("Today") : formatDate(x.due)}</em>`,
+            `<em class="${x.done ? "" : dueTone(x.due, x.alarm ? local(new Date(x.alarm)).slice(0, 16) : "", local(new Date()).slice(0, 16))}">${icon("calendar")}${x.due === today() ? L("Today") : formatDate(x.due)}</em>`,
           x.repeat && `<span>${icon("repeat")}${repeatText(x)}</span>`,
           below.length &&
             `<span>${icon("list-plus")}${done(below)}/${below.length}</span>`,
@@ -3278,7 +3309,11 @@ async function indent() {
     row = activeRow();
   // The task above on the same level, past the subtasks of that task.
   let above = row.previousElementSibling;
-  while (above?.dataset.depth > row.dataset.depth || above?.matches(".done"))
+  // Day headings in Upcoming sit between tasks and are not tasks.
+  while (
+    above?.dataset.depth > row.dataset.depth ||
+    above?.matches(".done, .day")
+  )
     above = above.previousElementSibling;
   const parent =
     above?.dataset.depth === row.dataset.depth && byId(above.dataset.task);

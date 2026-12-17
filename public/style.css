@@ -559,6 +559,26 @@ article > .browse > .projects {
 .row small em {
   font-size: inherit;
 }
+.row small em.today {
+  color: var(--today);
+}
+.row small em.tomorrow {
+  color: var(--tomorrow);
+}
+.row small em.week {
+  color: var(--week);
+}
+/* The day above its tasks in Upcoming, on the rows' left edge */
+h2.day {
+  margin: 1.75rem 0 0.25rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+h2.day:first-child {
+  margin-top: 0;
+}
 .done .body > span,
 .ticked .body > span {
   text-decoration: line-through;
