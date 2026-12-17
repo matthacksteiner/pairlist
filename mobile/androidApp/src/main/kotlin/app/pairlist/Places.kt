@@ -110,12 +110,13 @@ class PlaceReminder : BroadcastReceiver() {
 					return@launch
 				}
 				// The task may have changed since the place was registered.
-				val places = watched(Repo.state.value ?: return@launch)
+				val state = Repo.state.value ?: return@launch
+				val places = watched(state)
 				for (id in event.triggeringGeofences.orEmpty().mapNotNull { it.requestId.toLongOrNull() }) {
 					val place = places[id] ?: continue
 					if (place.leave != (event.geofenceTransition == Geofence.GEOFENCE_TRANSITION_EXIT)) continue
-					val title = Repo.state.value?.tasks?.find { it.id == id }?.title ?: continue
-					show(context, id, title, ContextCompat.getContextForLanguage(context).getString(if (place.leave) R.string.place_leave else R.string.place_arrive, place.name))
+					val task = state.tasks.find { it.id == id } ?: continue
+					remind(context, state, task, ContextCompat.getContextForLanguage(context).getString(if (place.leave) R.string.place_leave else R.string.place_arrive, place.name))
 				}
 			} finally {
 				pending.finish()

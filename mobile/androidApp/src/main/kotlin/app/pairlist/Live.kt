@@ -21,7 +21,7 @@ class Live : Service() {
 		)
 		val stop = PendingIntent.getBroadcast(this, 0, Intent(this, Stop::class.java), PendingIntent.FLAG_IMMUTABLE)
 		val notification = Notification.Builder(this, "live")
-			.setSmallIcon(R.drawable.ic_launcher_monochrome)
+			.setSmallIcon(R.drawable.ic_notification)
 			.setContentTitle(title)
 			.setContentText(getString(R.string.live_background_notifications))
 			.setContentIntent(openApp(this))

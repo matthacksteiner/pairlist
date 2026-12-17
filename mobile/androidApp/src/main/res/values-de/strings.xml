@@ -296,4 +296,12 @@
 	<string name="error_invalid_place">Ungültiger Ort</string>
 	<string name="error_project_levels">Projekte lassen sich nur über vier Ebenen verschachteln</string>
 	<string name="error_project_into_itself">Ein Projekt kann nicht in sich selbst liegen</string>
+	<string name="reminders_description">Aufgabenerinnerungen basierend auf Zeit oder Ort.</string>
+	<string name="tap_to_open">Tippe, um diese Aufgabe zu öffnen</string>
+	<string name="missed">VERPASST</string>
+	<string name="schedule">Planen</string>
+	<string name="snooze">Schlummern</string>
+	<string name="sharing">Projekt-Sharing</string>
+	<string name="sharing_description">Aufgaben, die dir jemand zuweist</string>
+	<string name="assigned_in">%1$s hat in %2$s eine Aufgabe zugewiesen</string>
 </resources>

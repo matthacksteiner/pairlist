@@ -16,7 +16,9 @@ class Boot : BroadcastReceiver() {
 			try {
 				Repo.init(context)
 				if (intent.action != "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED") forgetWatched(context)
-				replan(context)
+				val restarted = intent.action == Intent.ACTION_BOOT_COMPLETED
+				replan(context, restarted)
+				if (restarted) restoreSnoozed(context)
 				syncSoon(context)
 			} finally {
 				pending.finish()

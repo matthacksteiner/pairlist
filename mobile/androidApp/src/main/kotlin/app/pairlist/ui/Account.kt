@@ -146,6 +146,10 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 			}, enabled = !busy)
 		}
 		EnableReminders()
+		EditChoice(tr("Schlummer-Pause", "When snoozed"), settings.snooze, listOf(
+			5 to tr("5 Minuten", "5 minutes"), 15 to tr("15 Minuten", "15 minutes"), 30 to tr("30 Minuten", "30 minutes"), 60 to tr("1 Stunde", "1 hour"),
+			360 to tr("6 Stunden", "6 hours"), 720 to tr("12 Stunden", "12 hours"), 1440 to tr("1 Tag", "1 day"),
+		)) { perform { Repo.setSnooze(it) } }
 		// The other person may have set a place this device cannot notice yet.
 		if (watched(state).isNotEmpty()) EnablePlaces()
 		HorizontalDivider()

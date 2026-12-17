@@ -469,3 +469,83 @@ test("offline section moves advance nested versions before later edits", async (
   });
   assert.equal(sent.at(-1).v, 2);
 });
+
+test("a push reads like in Todoist and opens its task", async () => {
+  const shown = [];
+  const opened = [];
+  const windows = [];
+  const self = {
+    location: { origin: "https://example.test" },
+    addEventListener() {},
+    registration: {
+      showNotification: async (title, options) =>
+        shown.push({ title, ...options }),
+    },
+  };
+  const navigator = { language: "de-AT" };
+  vm.runInNewContext(
+    await readFile(new URL("./public/sw.js", import.meta.url), "utf8"),
+    {
+      self,
+      navigator,
+      URL,
+      Request,
+      Intl,
+      clients: {
+        matchAll: async () => windows,
+        openWindow: async (url) => opened.push(url),
+      },
+    },
+  );
+  const now = new Date(2026, 11, 17, 8, 21, 45);
+  const at = (day, hour = 8) => +new Date(2026, 11, day, hour, 21);
+  const text = (due, alarm) => self.dueText(due, alarm, now);
+  assert.equal(text("2026-12-17", at(17)), "Heute 08:21");
+  assert.equal(text("2026-12-18", at(17)), "Morgen");
+  assert.equal(text("2026-12-16", 0), "Gestern");
+  assert.equal(text("2026-12-19", 0), "Samstag");
+  assert.equal(text("2027-01-31", 0), "31. Jän. 2027");
+  assert.equal(text("", at(17)), "");
+  navigator.language = "en-GB";
+  assert.equal(text("2026-12-17", at(17, 18)), "Today 18:21");
+  navigator.language = "de-AT";
+
+  const send = async (payload) => {
+    let done;
+    self.onpush({
+      data: { json: () => payload },
+      waitUntil: (p) => (done = p),
+    });
+    await done;
+    return shown.at(-1);
+  };
+  assert.equal((await send({ title: "Test", id: 5, task: 5 })).title, "Test");
+  const assigned = await send({
+    title: "Milch",
+    id: "assigned-7",
+    task: 7,
+    actor: "anna",
+    project: "Haus",
+  });
+  assert.equal(assigned.title, "anna hat in Haus eine Aufgabe zugewiesen");
+  assert.equal(assigned.body, "Milch");
+
+  const click = async (data) => {
+    let done;
+    self.onnotificationclick({
+      notification: { close() {}, data },
+      waitUntil: (p) => (done = p),
+    });
+    await done;
+  };
+  await click({ task: 5 });
+  assert.deepEqual(opened, ["/#task-5"]);
+  const moves = [];
+  windows.push({
+    focus: async () => moves.push("focus"),
+    navigate: async (url) => moves.push(url),
+  });
+  await click({ task: 5 });
+  assert.deepEqual(moves, ["focus", "/#task-5"]);
+  assert.equal(opened.length, 1);
+});

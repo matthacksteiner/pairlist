@@ -58,7 +58,9 @@
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_add" />
     </receiver>
+    <activity android:name=".ScheduleTask" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="" android:theme="@style/Theme.Pairlist.Sheet" />
     <receiver android:name=".Reminder" android:exported="false" />
+    <receiver android:name=".ReminderAction" android:exported="false" />
     <receiver android:name=".PlaceReminder" android:exported="false" />
     <receiver android:name=".Boot" android:exported="false">
       <intent-filter>

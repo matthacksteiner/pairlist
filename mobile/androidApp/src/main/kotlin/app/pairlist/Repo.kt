@@ -105,6 +105,7 @@ object Repo {
 
 	suspend fun setLanguage(value: String) = setting { it[languageKey] = value }
 	suspend fun setAppearance(value: String) = setting { it[appearanceKey] = value }
+	suspend fun setSnooze(minutes: Int) = setting { it[snoozeKey] = minutes }
 	suspend fun setTheme(value: String) = setting { it[themeKey] = value; it[themeUnsentKey] = "$origin ${state.value?.me?.id}" }
 	// Turning Live off always sticks; turning it on is dropped when the session ended since the caller started.
 	suspend fun setLive(value: Boolean) {

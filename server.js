@@ -889,8 +889,11 @@ async function api(b, key, res, ip) {
               me.name,
             );
             sendPush([b.assigned], {
-              title: me.name + " → " + args[0],
+              title: args[0],
               id: "assigned-" + taskId,
+              task: taskId,
+              actor: me.name,
+              project: p.name,
             });
           }
         }
@@ -1035,7 +1038,13 @@ setInterval(() => {
           ? [p.owner, p.partner]
           : [t.u];
       // Read recipients first: if that fails, the next tick retries the alarm.
-      sendPush(users, { title: t.title, id: t.id });
+      sendPush(users, {
+        title: t.title,
+        id: t.id,
+        task: t.id,
+        due: t.due,
+        alarm: t.alarm,
+      });
       run("UPDATE tasks SET sent=1 WHERE id=?", t.id);
     }
   } catch (e) {

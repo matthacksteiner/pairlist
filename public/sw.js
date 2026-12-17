@@ -1,16 +1,68 @@
+const german = () => navigator.language.startsWith("de");
+
+// When the task is due, like on the web in Todoist: "Today 08:21", "Saturday"
+// or "24 Dec 18:00". A reminder on the due day is the time it is due.
+self.dueText = (due, alarm, now = new Date()) => {
+  if (!due) return "";
+  const lang = navigator.language;
+  const day = new Date(due + "T00:00");
+  const at = alarm ? new Date(alarm) : null;
+  const days = Math.round(
+    (day - new Date(now.getFullYear(), now.getMonth(), now.getDate())) /
+      86400000,
+  );
+  const format = (date, options) =>
+    new Intl.DateTimeFormat(lang, options).format(date);
+  const near = german()
+    ? { "-1": "Gestern", 0: "Heute", 1: "Morgen" }
+    : { "-1": "Yesterday", 0: "Today", 1: "Tomorrow" };
+  const name =
+    near[days] ||
+    (days > 1 && days <= 7
+      ? format(day, { weekday: "long" })
+      : format(day, {
+          day: "numeric",
+          month: "short",
+          ...(day.getFullYear() !== now.getFullYear() && { year: "numeric" }),
+        }));
+  return at?.toDateString() === day.toDateString()
+    ? name + " " + format(at, { hour: "2-digit", minute: "2-digit" })
+    : name;
+};
 self.onpush = (e) => {
-  const { title, id } = e.data.json();
+  const { title, id, task, actor, project, due, alarm } = e.data.json();
+  const [heading, body] = actor
+    ? [
+        german()
+          ? `${actor} hat in ${project} eine Aufgabe zugewiesen`
+          : `${actor} assigned a task in ${project}`,
+        title,
+      ]
+    : [title, self.dueText(due, alarm)];
   e.waitUntil(
-    self.registration.showNotification("Pairlist", {
-      body: title,
+    self.registration.showNotification(heading, {
+      body,
       icon: "/icon.svg",
       tag: "task-" + id,
+      // The next date of a repeating task alerts again, even if the last one is still there.
+      renotify: true,
+      data: { task },
     }),
   );
 };
+// Shows the task in the open window, otherwise in a new one.
 self.onnotificationclick = (e) => {
   e.notification.close();
-  e.waitUntil(clients.openWindow("/"));
+  const task = e.notification.data?.task;
+  const url = task ? "/#task-" + task : "/";
+  e.waitUntil(
+    (async () => {
+      const [client] = await clients.matchAll({ type: "window" });
+      if (!client) return clients.openWindow(url);
+      await client.focus();
+      if (task) await client.navigate(url);
+    })(),
+  );
 };
 
 self.addEventListener("pushsubscriptionchange", (event) => {
@@ -36,7 +88,7 @@ self.addEventListener("pushsubscriptionchange", (event) => {
       if (Notification.permission !== "granted") return;
       await self.registration
         .showNotification("Pairlist", {
-          body: navigator.language.startsWith("de")
+          body: german()
             ? "Bitte aktiviere Benachrichtigungen in Pairlist erneut."
             : "Please re-enable notifications in Pairlist.",
           icon: "/icon.svg",

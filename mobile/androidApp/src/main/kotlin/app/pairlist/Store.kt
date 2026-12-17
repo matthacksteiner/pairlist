@@ -27,6 +27,8 @@ data class Settings(
 	val withDone: Set<String> = emptySet(),
 	// Projects whose subprojects are hidden, as "server id".
 	val folded: Set<String> = emptySet(),
+	// Minutes until a snoozed reminder comes back.
+	val snooze: Int = 30,
 ) {
 	fun foldedProjects(): Set<Long> = folded.filter { it.startsWith("$server ") }.mapNotNull { it.substringAfterLast(' ').toLongOrNull() }.toSet()
 	fun showsDone(project: Long?) = project != null && "$server $project" in withDone
@@ -42,6 +44,7 @@ internal val liveKey = booleanPreferencesKey("live")
 internal val seenKey = stringSetPreferencesKey("seenIds")
 internal val withDoneKey = stringSetPreferencesKey("withDone")
 internal val foldedKey = stringSetPreferencesKey("foldedProjects")
+internal val snoozeKey = intPreferencesKey("snooze")
 internal val migratedKey = booleanPreferencesKey("migrated")
 internal fun cookieKey(origin: String) = stringPreferencesKey("cookie:$origin")
 internal fun accountKey(origin: String) = longPreferencesKey("account:$origin")
@@ -49,6 +52,7 @@ internal fun accountKey(origin: String) = longPreferencesKey("account:$origin")
 internal fun Preferences.settings() = Settings(
 	this[serverKey].orEmpty(), this[languageKey].orEmpty(), this[appearanceKey] ?: "system", this[themeKey] ?: "lemon",
 	this[liveKey] ?: false, this[seenKey].orEmpty(), this[withDoneKey].orEmpty(), this[foldedKey].orEmpty(),
+	this[snoozeKey] ?: 30,
 )
 
 internal class Store(private val dir: File, val preferences: DataStore<Preferences>) {

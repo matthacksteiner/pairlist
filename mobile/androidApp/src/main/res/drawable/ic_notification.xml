@@ -1,0 +1,6 @@
+<!-- The check marks of the launcher icon without its wide margin. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="38" android:viewportHeight="38">
+	<group android:translateX="-5" android:translateY="-4.5">
+		<path android:strokeColor="#ffffff" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M9 25l6 6 12-15M21 25l6 6 12-15"/>
+	</group>
+</vector>

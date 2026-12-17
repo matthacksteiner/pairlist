@@ -59,6 +59,28 @@ private fun Entry(icon: Int, name: String, modifier: Modifier = Modifier, tint: 
 	}
 }
 
+// The days to choose from. With [moment] also one with a time, as milliseconds and its day.
+@Composable
+internal fun DateChoices(task: Task, set: (String) -> Unit, moment: ((Long, String) -> Unit)? = null) {
+	val context = LocalContext.current
+	val locale = LocalConfiguration.current.locales[0]
+	val today = LocalDate.now()
+	@Composable fun day(icon: Int, name: String, on: LocalDate) =
+		Entry(icon, name, value = on.format(datePattern(locale, "EEEdMMM")), chosen = task.due == on.toString()) { set(on.toString()) }
+	day(R.drawable.ic_calendar, stringResource(R.string.today), today)
+	day(R.drawable.ic_sun, stringResource(R.string.tomorrow), today.plusDays(1))
+	day(R.drawable.ic_sofa, if (today.dayOfWeek >= DayOfWeek.SATURDAY) tr("Nächstes Wochenende", "Next weekend") else tr("Dieses Wochenende", "This weekend"),
+		today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY)))
+	day(R.drawable.ic_calendar_days, stringResource(R.string.next_week), today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)))
+	if (task.due.isNotEmpty()) Entry(R.drawable.ic_ban, stringResource(R.string.no_date)) { set("") }
+	HorizontalDivider(Modifier.padding(vertical = Tokens.s8), color = if (LocalDark.current) Tokens.field else Tokens.line)
+	Entry(R.drawable.ic_ellipsis, tr("Anderes Datum …", "Another date…")) { pickDate(context, task.due, set) }
+	if (moment != null) Entry(R.drawable.ic_alarm_clock, tr("Datum und Uhrzeit …", "Date and time…")) {
+		val time = if (task.alarm == 0L) LocalTime.of(9, 0) else Instant.ofEpochMilli(task.alarm).atZone(ZoneId.systemDefault()).toLocalTime()
+		pickAlarm(context, task.due, time, moment)
+	}
+}
+
 // An existing task as a sheet from below. Every change is written at once; title, description and repetition open the full editor.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -235,19 +257,9 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 		line()
 		Entry(R.drawable.ic_trash2, tr("Aufgabe löschen", "Delete task"), tint = Tokens.danger, color = Tokens.danger) { confirm = "delete" }
 	}
-	@Composable fun dates() {
-		fun set(day: String) = change { copy(due = day, repeat = if (day.isEmpty()) "" else repeat, until = if (day.isEmpty()) "" else until) }
-		@Composable fun day(icon: Int, name: String, on: LocalDate) =
-			Entry(icon, name, value = on.format(datePattern(locale, "EEEdMMM")), chosen = task.due == on.toString()) { set(on.toString()) }
-		day(R.drawable.ic_calendar, stringResource(R.string.today), today)
-		day(R.drawable.ic_sun, stringResource(R.string.tomorrow), today.plusDays(1))
-		day(R.drawable.ic_sofa, if (today.dayOfWeek >= DayOfWeek.SATURDAY) tr("Nächstes Wochenende", "Next weekend") else tr("Dieses Wochenende", "This weekend"),
-			today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY)))
-		day(R.drawable.ic_calendar_days, stringResource(R.string.next_week), today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)))
-		if (task.due.isNotEmpty()) Entry(R.drawable.ic_ban, stringResource(R.string.no_date)) { set("") }
-		line()
-		Entry(R.drawable.ic_ellipsis, tr("Anderes Datum …", "Another date…")) { pickDate(context, task.due, ::set) }
-	}
+	@Composable fun dates() = DateChoices(task, { day ->
+		change { copy(due = day, repeat = if (day.isEmpty()) "" else repeat, until = if (day.isEmpty()) "" else until) }
+	})
 	@Composable fun alarms() {
 		val future = stringResource(R.string.choose_a_future_reminder)
 		fun set(at: Long, day: String) {

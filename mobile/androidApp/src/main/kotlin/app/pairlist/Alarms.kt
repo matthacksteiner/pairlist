@@ -1,7 +1,5 @@
 package app.pairlist
 
-import androidx.core.content.ContextCompat
-import android.annotation.SuppressLint
 import android.app.*
 import android.content.*
 import android.os.Build
@@ -54,56 +52,38 @@ private fun legacyIds(context: Context): Set<String> {
 	return (0 until array.length()).mapNotNull { array.optJSONObject(it)?.optLong("id")?.toString() }.toSet()
 }
 
-@SuppressLint("MissingPermission")
-internal fun show(context: Context, id: Long, title: String, heading: String = "Pairlist"): Boolean {
-	val manager = context.getSystemService(NotificationManager::class.java)
-	if (!manager.areNotificationsEnabled()) return false
-	manager.createNotificationChannel(NotificationChannel("tasks", ContextCompat.getContextForLanguage(context).getString(R.string.reminders), NotificationManager.IMPORTANCE_HIGH))
-	if (manager.getNotificationChannel("tasks").importance == NotificationManager.IMPORTANCE_NONE) return false
-	val message = Notification.Builder(context, "tasks")
-		.setSmallIcon(R.drawable.ic_launcher_monochrome)
-		.setContentTitle(heading)
-		.setContentText(title)
-		.setVisibility(Notification.VISIBILITY_PRIVATE)
-		.setContentIntent(openApp(context))
-		.setAutoCancel(true)
-		.build()
-	return try {
-		manager.notify("task", id.toInt(), message)
-		true
-	} catch (_: SecurityException) {
-		false
-	}
-}
-
-private fun AlarmManager.schedule(context: Context, item: Item) {
-	val pi = alarm(context, item.id)
+internal fun AlarmManager.ring(at: Long, pi: PendingIntent) {
 	if (Build.VERSION.SDK_INT < 31 || canScheduleExactAlarms()) {
 		try {
-			setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.alarm, pi)
+			setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
 			return
 		} catch (_: SecurityException) {
 			// Permission may be revoked after the check.
 		}
 	}
-	setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.alarm, pi)
+	setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
 }
 
-internal suspend fun replan(context: Context) = planMutex.withLock {
+// [restarted] also shows what should have rung while the device was off.
+internal suspend fun replan(context: Context, restarted: Boolean = false) = planMutex.withLock {
 	val prefs = Repo.settings.value
 	val state = Repo.state.value
 	// Signed in but no snapshot yet (e.g. first start after an upgrade while offline): keep what is planned.
 	if (state == null && Repo.status.value.signedIn) return@withLock
 	val previous = context.preferences.data.first()[alarmIds] ?: legacyIds(context)
 	val old = previous.map { Item(it.toLong(), "", 0, false) }
-	val next = state?.let { reminders(it, System.currentTimeMillis()) }.orEmpty()
+	val now = System.currentTimeMillis()
+	val next = state?.let { reminders(it, now) }.orEmpty()
+	// Due, but not rung yet: about to, or the device was off.
+	val late = state?.let { missed(it, previous, now) }.orEmpty()
 	val plan = planDiff(old, next)
 	val manager = context.getSystemService(AlarmManager::class.java)
-	val ids = plan.schedule.map { it.id.toString() }.toSet()
+	val waiting = if (restarted) emptySet() else late.map { it.id }.toSet()
+	val ids = (plan.schedule.map { it.id } + waiting).map { it.toString() }.toSet()
 	// Keep every request code recoverable even on a process kill mid-update.
 	context.preferences.edit { it[alarmIds] = previous + ids }
-	for (item in plan.cancel) manager.cancel(alarm(context, item.id))
-	for (item in plan.schedule) manager.schedule(context, item)
+	for (item in plan.cancel) if (item.id !in waiting) manager.cancel(alarm(context, item.id))
+	for (item in plan.schedule) manager.ring(item.alarm, alarm(context, item.id))
 	context.preferences.edit { it[alarmIds] = ids }
 	watchPlaces(context, state)
 	// The old app's task list has been consumed; drop it so it cannot be replanned later.
@@ -111,12 +91,15 @@ internal suspend fun replan(context: Context) = planMutex.withLock {
 	if (state == null) {
 		val nm = context.getSystemService(NotificationManager::class.java)
 		nm.activeNotifications.filter { it.tag == "task" }.forEach { nm.cancel("task", it.id) }
+		context.preferences.edit { it.remove(snoozedKey) }
 		return@withLock
 	}
+	dismissStale(context, state)
+	if (restarted) for (task in late) remind(context, state, task, missed = true)
 	val shown = mutableSetOf<String>()
 	for (notice in unseenNotices(prefs.server, next, prefs.seenIds)) {
 		if (Repo.state.value !== state) break
-		if (show(context, notice.id, notice.title)) shown.add("notice:${prefs.server}:${notice.id}")
+		if (tellAssigned(context, state, state.notices.first { it.id == -notice.id })) shown.add("notice:${prefs.server}:${notice.id}")
 	}
 	val seen = markShown(prefs.server, next, prefs.seenIds, shown)
 	if (seen != prefs.seenIds) Repo.setSeenIds(seen)
@@ -124,7 +107,7 @@ internal suspend fun replan(context: Context) = planMutex.withLock {
 
 class Reminder : BroadcastReceiver() {
 	override fun onReceive(context: Context, intent: Intent) {
-		if (intent.action != alarmAction) return
+		if (intent.action != alarmAction && intent.action != snoozedAction) return
 		val pending = goAsync()
 		// The old Java app stored id as an Int extra, so getLongExtra would read 0.
 		val id = extraId(intent.extras?.get("id"))
@@ -132,17 +115,20 @@ class Reminder : BroadcastReceiver() {
 		background.launch {
 			try {
 				Repo.init(context)
+				if (intent.action == snoozedAction) return@launch wakeSnoozed(context, id)
 				// Recheck the latest offline preview before posting a delivered alarm.
 				val state = Repo.state.value
 				val task = state?.tasks?.find { it.id == id }
 				if (state == null || task == null) {
 					// No snapshot yet (migrated session) or unknown task: behave like the old app.
-					if (legacyTitle != null) show(context, id, legacyTitle)
+					if (legacyTitle != null) remindByTitle(context, id, legacyTitle)
 					return@launch
 				}
 				if (task.done == 0 && task.assigned in setOf(0L, state.me.id) && task.alarm in 1..System.currentTimeMillis()) {
-					show(context, id, task.title)
+					remind(context, state, task)
 				}
+				// It rang, so a restart does not count it as missed.
+				planMutex.withLock { context.preferences.edit { saved -> saved[alarmIds]?.let { saved[alarmIds] = it - id.toString() } } }
 			} finally {
 				pending.finish()
 			}

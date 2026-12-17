@@ -296,4 +296,12 @@
 	<string name="error_invalid_place">Invalid place</string>
 	<string name="error_project_levels">Projects can only be nested four levels</string>
 	<string name="error_project_into_itself">A project cannot be moved into itself</string>
+	<string name="reminders_description">Task reminders based on time or location.</string>
+	<string name="tap_to_open">Tap to open this task</string>
+	<string name="missed">MISSED</string>
+	<string name="schedule">Schedule</string>
+	<string name="snooze">Snooze</string>
+	<string name="sharing">Sharing</string>
+	<string name="sharing_description">Tasks someone assigns to you</string>
+	<string name="assigned_in">%1$s assigned a task in %2$s</string>
 </resources>
