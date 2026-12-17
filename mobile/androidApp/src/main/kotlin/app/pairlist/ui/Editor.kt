@@ -21,7 +21,10 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -132,7 +135,8 @@ private fun Bare(value: TextFieldValue, change: (TextFieldValue) -> Unit, hint: 
 // The # / @ word the cursor is in.
 private val marker = Regex("""(?:^|\s)([#/@])((?:[^#/@\s][^#/@]*)?)$""")
 
-private class Option(val name: String, val icon: Int, val shared: Boolean = false, val id: Long = 0, val depth: Int = 0)
+private class Option(val name: String, val icon: Int, val shared: Boolean = false, val id: Long = 0, val depth: Int = 0, val tint: Color = Color.Unspecified,
+	val chosen: Boolean = false)
 
 // Puts [word] in place of start..end and takes out the earlier choices of these kinds. Gives the text and the cursor.
 internal fun replaceChoice(text: String, marks: List<Mark>, start: Int, end: Int, kinds: List<String>, word: String): kotlin.Pair<String, Int> {
@@ -156,7 +160,7 @@ private fun List<Option>.matching(query: String): List<Option> {
 	return if (found.size == 1 && found[0].name.equals(query, true)) emptyList() else found
 }
 
-// The choices for # / @, like the web's #suggestions.
+// The choices for # / @, like the web's #suggestions, and the priorities.
 @Composable
 private fun Suggestions(title: String, options: List<Option>, modifier: Modifier, pick: (Option) -> Unit) {
 	Surface(modifier, RoundedCornerShape(Tokens.s16), if (LocalDark.current) Tokens.surface else Tokens.bg,
@@ -164,10 +168,11 @@ private fun Suggestions(title: String, options: List<Option>, modifier: Modifier
 		LazyColumn(contentPadding = PaddingValues(Tokens.s6)) {
 			item { Text(title, Modifier.padding(horizontal = Tokens.s10, vertical = Tokens.s8), color = Tokens.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 			items(options) { option ->
-				Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Tokens.s11)).clickable { pick(option) }
+				Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Tokens.s11)).clickable { pick(option) }.semantics { if (option.chosen) selected = true }
 					.heightIn(min = Tokens.s44).padding(start = Tokens.s10 + Tokens.s20 * option.depth, end = Tokens.s10), Arrangement.spacedBy(Tokens.s10), Alignment.CenterVertically) {
-					Icon(painterResource(option.icon), null, Modifier.size(Tokens.s18), tint = Tokens.muted)
-					Text(option.name, Modifier.weight(1f, false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+					Icon(painterResource(option.icon), null, Modifier.size(Tokens.s18), tint = if (option.tint.isSpecified) option.tint else Tokens.muted)
+					Text(option.name, Modifier.weight(1f, option.chosen), maxLines = 1, overflow = TextOverflow.Ellipsis)
+					if (option.chosen) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(Tokens.s18))
 					if (option.shared) Icon(painterResource(R.drawable.ic_users), null, Modifier.size(Tokens.s16), tint = Tokens.muted)
 				}
 			}
@@ -243,11 +248,15 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			literal = exact
 			update(draft.copy(title = raw).previewTitle(candidate.takeUnless { exact }, parsed, defaults))
 		}
+		// Whether the priorities show. Like the choices for #, they leave the keyboard open.
+		var ranking by rememberSaveable { mutableStateOf(false) }
 		// The title with its cursor. The text itself lives in the draft.
 		var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(original.title, TextRange(original.title.length))) }
 		fun type(next: TextFieldValue) {
 			field = if (next.text.length > 300) next.copy(text = next.text.take(300)) else next
-			if (field.text != draft.title) preview(field.text)
+			if (field.text == draft.title) return
+			ranking = false
+			preview(field.text)
 		}
 		val notes = rememberTextFieldState(draft.notes)
 		var sent by rememberSaveable { mutableStateOf("") }
@@ -296,6 +305,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		val choosing = token?.groupValues?.get(1).takeIf { options.isNotEmpty() }
 		// Like Todoist, the button types the symbol, and the choices appear above the sheet. A second tap takes it back.
 		fun choose(symbol: String) {
+			ranking = false
 			val open = choosing == symbol
 			var text = field.text
 			if (open) text = text.removeRange(before.length - query.length - 1, before.length)
@@ -309,6 +319,15 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			"#" -> tr("Meine Projekte", "My projects")
 			"/" -> tr("Abschnitte", "Sections")
 			else -> tr("Etiketten", "Labels")
+		}
+		@Composable fun choices(modifier: Modifier) {
+			if (ranking) Suggestions(stringResource(R.string.priority), listOf(R.string.urgent, R.string.high, R.string.medium, R.string.normal).mapIndexed { i, name ->
+				Option("P${i + 1} · " + stringResource(name), R.drawable.ic_flag, id = i + 1L, tint = priorityColor(i + 1), chosen = draft.priority == i + 1)
+			}, modifier) {
+				ranking = false
+				update(draft.copy(priority = it.id.toInt()))
+			}
+			else if (options.isNotEmpty()) Suggestions(heading, options, modifier, ::pick)
 		}
 		// A symbol without a choice is left over from the buttons.
 		val name = (parsed?.title?.replace(Regex("""(?:^|\s)[#/]$"""), "") ?: draft.title).trim()
@@ -403,8 +422,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 				Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { if (!busy) dismiss() })
 				Column(Modifier.statusBarsPadding()) {
 					SnackbarHost(host)
-					if (options.isNotEmpty()) Suggestions(heading, options, Modifier.padding(horizontal = Tokens.s16, vertical = Tokens.s8)
-						.weight(1f, false).heightIn(max = Tokens.suggestions).fillMaxWidth(), ::pick)
+					choices(Modifier.padding(horizontal = Tokens.s16, vertical = Tokens.s8).weight(1f, false).heightIn(max = Tokens.suggestions).fillMaxWidth())
 					Surface(Modifier.fillMaxWidth(), RoundedCornerShape(topStart = Tokens.s24, topEnd = Tokens.s24),
 						if (LocalDark.current) Tokens.surface else Tokens.bg, shadowElevation = Tokens.s8) {
 						Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState())
@@ -422,7 +440,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 							hints()
 							PastedImages(model, busy) { clipboardImage(context)?.let(::paste) }
 							if (draft.alarm != 0L || draft.place.isNotEmpty()) EnableReminders()
-							Chips(state, draft, original.parent, true, ::update, where = {
+							Chips(state, draft, original.parent, true, ranking, { ranking = it }, ::update, where = {
 								if (subtask) return@Chips
 								val place = if (gone) tr("Projekt wählen", "Choose project") else projects.first { it.first == draft.p }.second
 								QuickIcon(if (draft.p == 0L) R.drawable.ic_inbox else R.drawable.ic_hash, if (draft.p == 0L) "" else place,
@@ -452,11 +470,12 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 				OutlinedTextField(field, ::type, Modifier.fillMaxWidth().focusRequester(focus),
 					label = { Text(tr("Aufgabenname", "Task name")) }, singleLine = true, visualTransformation = marks,
 					placeholder = { Text(tr("Morgen 8 Uhr Tee kochen", "Tomorrow 8am Make tea")) })
-				if (options.isNotEmpty()) Suggestions(heading, options, Modifier.heightIn(max = Tokens.suggestions).fillMaxWidth(), ::pick)
+				if (!ranking) choices(Modifier.heightIn(max = Tokens.suggestions).fillMaxWidth())
 				OutlinedTextField(draft.notes, { draft = draft.copy(notes = it.take(4000)) }, Modifier.fillMaxWidth(),
 					label = { Text(tr("Beschreibung", "Description")) })
 				hints()
-				Chips(state, draft, original.parent, false, ::update)
+				Chips(state, draft, original.parent, false, ranking, { ranking = it }, ::update)
+				if (ranking) choices(Modifier.heightIn(max = Tokens.suggestions).fillMaxWidth())
 				if (draft.alarm != 0L || draft.place.isNotEmpty()) EnableReminders()
 				EditChoice(tr("Projekt", "Project"), draft.p, projects, ::chooseProject)
 				if (draft.p != 0L) {

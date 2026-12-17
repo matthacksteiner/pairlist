@@ -1,10 +1,14 @@
 package app.pairlist
 
 import app.pairlist.shared.Task
+import app.pairlist.ui.Again
 import app.pairlist.ui.clock
 import app.pairlist.ui.dated
+import app.pairlist.ui.onText
+import app.pairlist.ui.presets
 import app.pairlist.ui.typedWhen
 import java.time.*
+import java.util.Locale
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -29,6 +33,23 @@ class WhenTest {
 		assertEquals("2026-12-31 ", typed("31.12."))
 		assertEquals("2026-12-17 18:00", typed("18 Uhr"))
 		assertEquals("2026-12-18 08:00", typed("8 Uhr"))
+	}
+
+	@Test fun textCanRepeat() {
+		val typed = typedWhen("jeden Montag 8 Uhr", now, true)!!
+		assertEquals(listOf<Any?>(LocalDate.parse("2026-12-21"), LocalTime.of(8, 0), Again("weekly"), true), listOf(typed.day, typed.time, typed.again, typed.whole))
+		assertEquals(Again("weekly", 2), typedWhen("alle 2 Wochen am Montag", now, true)?.again)
+		assertEquals(Again("weekly:1,3"), typedWhen("jeden Montag und Mittwoch", now, true)?.again)
+		assertNull(typedWhen("morgen 8 Uhr", now, true)!!.again)
+	}
+
+	// The wording of repeat.test.js.
+	@Test fun suggestionsFollowTheDay() {
+		fun texts(locale: Locale) = presets("2026-12-17", locale).map { (_, name, detail) -> "$name $detail".trim() }
+		assertEquals(listOf("Täglich", "Wöchentlich am Donnerstag", "Werktags (Mo–Fr)", "Monatlich am 17.", "Jährlich am 17. Dezember"), texts(Locale.GERMAN))
+		assertEquals(listOf("Daily", "Weekly on Thursday", "Weekdays (Mon–Fri)", "Monthly on the 17th", "Yearly on the 17th of December"), texts(Locale.ENGLISH))
+		assertEquals("am letzten Donnerstag", onText("last", "2026-12-17", Locale.GERMAN))
+		assertEquals("on the last Thursday", onText("last", "2026-12-17", Locale.ENGLISH))
 	}
 
 	@Test fun unclearTextSetsNothing() {

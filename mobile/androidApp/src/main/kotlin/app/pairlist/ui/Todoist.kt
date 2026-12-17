@@ -241,7 +241,7 @@ fun Todoist(state: State, onClose: () -> Unit, message: (String) -> Unit, model:
 								val day = row.dates[index].orEmpty()
 								FlowRow {
 									var picking by remember { mutableStateOf(false) }
-									if (picking) WhenPicker(tr("Datum", "Date"), dayOr(day, java.time.LocalDate.now()), null, AskTime.No, { picking = false }) { on, _ ->
+									if (picking) WhenPicker(tr("Datum", "Date"), dayOr(day, java.time.LocalDate.now()), null, AskTime.No, { picking = false }) { on, _, _ ->
 										row.dates[index] = on.toString()
 									}
 									TextButton({ picking = true }, enabled = !busy) {

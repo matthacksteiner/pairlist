@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import app.pairlist.R
 import app.pairlist.dueAt
+import app.pairlist.scheduled
 import app.pairlist.shared.Mark
 import app.pairlist.shared.Task
 import app.pairlist.shared.parseTask
@@ -63,15 +64,16 @@ internal fun clock(text: String): LocalTime? {
 }
 
 // [whole] is false when a part of the text was not understood.
-internal class Typed(val day: LocalDate, val time: LocalTime?, val marks: List<Mark>, val whole: Boolean)
+internal class Typed(val day: LocalDate, val time: LocalTime?, val marks: List<Mark>, val whole: Boolean, val again: Again?)
 
-// "Tomorrow 8am" as in a title. Null when there is no single day in it.
-internal fun typedWhen(text: String, now: LocalDateTime): Typed? {
+// "Tomorrow 8am" as in a title. Null when there is no single day in it. [repeats] also reads "every Monday".
+internal fun typedWhen(text: String, now: LocalDateTime, repeats: Boolean = false): Typed? {
 	val found = parseTask(text, emptyList(), now.toKotlinLocalDateTime(), emptyList(), 0)
-	if (found.invalid || found.due.isEmpty() || found.repeat.isNotEmpty()) return null
+	if (found.invalid || found.due.isEmpty() || (found.repeat.isNotEmpty() && !repeats)) return null
 	val day = runCatching { LocalDate.parse(found.due) }.getOrNull() ?: return null
 	return Typed(day, found.alarm.substringAfter("T", "").ifEmpty { null }?.let(LocalTime::parse), found.marks.filter { it.kind == "when" },
-		found.title.isEmpty() && found.marks.all { it.kind == "when" })
+		found.title.isEmpty() && found.marks.all { it.kind == "when" },
+		if (found.repeat.isEmpty()) null else Again(found.repeat, found.interval, if (found.fromDone) 1 else 0, found.until))
 }
 
 // The picked day and time. Without a time, a reminder on the old due day goes, because the picker showed it and it was taken out there.
@@ -85,7 +87,7 @@ internal fun dayOr(value: String, other: LocalDate): LocalDate = runCatching { L
 private const val months = 2400
 
 @Composable
-private fun Pill(name: String, chosen: Boolean, enabled: Boolean = true, click: () -> Unit) =
+internal fun Pill(name: String, chosen: Boolean, enabled: Boolean = true, click: () -> Unit) =
 	Box(Modifier.alpha(if (enabled) 1f else .4f).clip(RoundedCornerShape(Tokens.s10)).background(if (chosen) Tokens.accent else fill())
 		.clickable(enabled, role = Role.Button, onClick = click).semantics { selected = chosen }.heightIn(min = Tokens.s40).padding(horizontal = Tokens.s10),
 		contentAlignment = Alignment.Center) {
@@ -93,7 +95,7 @@ private fun Pill(name: String, chosen: Boolean, enabled: Boolean = true, click: 
 	}
 
 @Composable
-private fun fill() = Tokens.ink.copy(alpha = .06f).compositeOver(if (LocalDark.current) Tokens.surface else Tokens.bg)
+internal fun fill() = Tokens.ink.copy(alpha = .06f).compositeOver(if (LocalDark.current) Tokens.surface else Tokens.bg)
 
 // Always six weeks, so nothing below moves from month to month.
 @Composable
@@ -122,10 +124,23 @@ private fun Month(month: YearMonth, chosen: LocalDate, today: LocalDate, future:
 	}
 }
 
+// The day, the time and the repetition of [task].
+@Composable
+internal fun DuePicker(task: Task, close: () -> Unit, change: (Task.() -> Task) -> Unit) {
+	val zone = ZoneId.systemDefault()
+	WhenPicker(stringResource(R.string.date), dayOr(task.due, LocalDate.now()), dueAt(task, zone)?.toLocalTime()?.truncatedTo(ChronoUnit.MINUTES),
+		AskTime.Optional, close, if (task.done == 0) task.again() else null,
+		if (task.due.isEmpty()) null else ({ change { scheduled(this, "", ZonedDateTime.now()) } })) { day, time, again ->
+		change { dated(day, time, zone).let { if (again == null) it else it.repeated(again) } }
+	}
+}
+
 // Day and time on one sheet. What is typed wins over what was tapped, until the next tap.
+// With [again] it also asks for the repetition, with [clear] it offers to have no date.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, ask: AskTime, close: () -> Unit, pick: (LocalDate, LocalTime?) -> Unit) {
+internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, ask: AskTime, close: () -> Unit,
+	again: Again? = null, clear: (() -> Unit)? = null, pick: (LocalDate, LocalTime?, Again?) -> Unit) {
 	val context = LocalContext.current
 	val locale = LocalConfiguration.current.locales[0]
 	val scope = rememberCoroutineScope()
@@ -134,18 +149,22 @@ internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, 
 	val today = now.toLocalDate()
 	var tappedDay by remember { mutableStateOf(start) }
 	var tappedTime by remember { mutableStateOf(startTime) }
+	var tappedAgain by remember { mutableStateOf(again) }
+	var custom by remember { mutableStateOf(false) }
 	var text by remember { mutableStateOf("") }
 	// The digits while the time field has the focus.
 	var digits by remember { mutableStateOf<String?>(null) }
 	var closing by remember { mutableStateOf(false) }
 
-	val typed = remember(text, today) { typedWhen(text, LocalDateTime.now()) }
+	val typed = remember(text, today) { typedWhen(text, LocalDateTime.now(), again != null) }
 	val day = typed?.day ?: tappedDay
 	// Digits count at once, but replace the time before only when the field is left with a whole time.
 	val time = if (ask == AskTime.No) null else digits?.let(::clock) ?: typed?.time ?: tappedTime
-	fun choose(on: LocalDate = day, at: LocalTime? = time) {
+	val repeats = typed?.again ?: tappedAgain
+	fun choose(on: LocalDate = day, at: LocalTime? = time, every: Again? = repeats) {
 		tappedDay = on
 		tappedTime = at
+		tappedAgain = every
 		text = ""
 		now = LocalDateTime.now()
 	}
@@ -171,12 +190,19 @@ internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, 
 		containerColor = if (LocalDark.current) Tokens.surface else Tokens.bg, contentColor = Tokens.ink, dragHandle = {
 			Box(Modifier.padding(top = Tokens.s10, bottom = Tokens.s4).size(Tokens.s24, Tokens.s4).background(Tokens.field, CircleShape))
 		}) {
+		if (custom && repeats != null) {
+			CustomRepeat(repeats, day.toString(), { custom = false }) { every, on ->
+				custom = false
+				choose(on = LocalDate.parse(on), every = every)
+			}
+			return@ModalBottomSheet
+		}
 		// The sheet is its own window with its own focus.
 		val focus = LocalFocusManager.current
 		fun save() {
 			// The time may have passed while the sheet was open.
 			now = LocalDateTime.now()
-			if (ready && !passed()) leave { pick(day, time) } else focus.clearFocus()
+			if (ready && !passed()) leave { pick(day, time, repeats) } else focus.clearFocus()
 		}
 		Row(Modifier.padding(start = Tokens.s8, end = Tokens.s18, bottom = Tokens.s8), verticalAlignment = Alignment.CenterVertically) {
 			Glyph(R.drawable.ic_arrow_left, stringResource(R.string.back)) { leave() }
@@ -187,7 +213,8 @@ internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, 
 					unclear -> tr("Nicht erkannt", "Not recognized")
 					past -> tr("Liegt in der Vergangenheit", "Is in the past")
 					missing -> shortDate(day.toString(), today) + " · " + tr("Uhrzeit wählen", "Choose a time")
-					else -> shortDate(day.toString(), today) + if (time == null) "" else ", " + time.format(pattern)
+					else -> shortDate(day.toString(), today) + (if (time == null) "" else ", " + time.format(pattern)) +
+						if (repeats == null || repeats.repeat.isEmpty()) "" else " · " + againText(repeats, day.toString())
 				}, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = if (past) Tokens.danger else Tokens.muted, maxLines = 2,
 					overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
 			}
@@ -209,15 +236,18 @@ internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, 
 				}
 			}
 			Row(Modifier.padding(top = Tokens.s10).fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(Tokens.s6)) {
-				val monday = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
-				for ((name, on) in listOf(stringResource(R.string.today) to today, stringResource(R.string.tomorrow) to today.plusDays(1),
-					tr("Wochenende", "Weekend") to today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY)),
-					DayOfWeek.MONDAY.getDisplayName(TextStyle.FULL, locale) to monday)) Pill(name, day == on) { choose(on = on) }
+				@Composable fun day(name: String, on: LocalDate) = Pill(name, day == on) { choose(on = on) }
+				day(stringResource(R.string.today), today)
+				day(stringResource(R.string.tomorrow), today.plusDays(1))
+				day(tr("Wochenende", "Weekend"), today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY)))
+				// Not last, where it would be out of sight.
+				if (clear != null) Pill(stringResource(R.string.no_date), false) { leave(clear) }
+				day(DayOfWeek.MONDAY.getDisplayName(TextStyle.FULL, locale), today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)))
 			}
 
 			val first = YearMonth.from(today)
 			fun page(of: LocalDate) = (months / 2 + ChronoUnit.MONTHS.between(first, YearMonth.from(of))).coerceIn(0, months - 1L).toInt()
-			val pager = rememberPagerState(page(start)) { months }
+			val pager = rememberPagerState(page(day)) { months }
 			LaunchedEffect(day) { pager.animateScrollToPage(page(day)) }
 			Row(Modifier.padding(top = Tokens.s8), verticalAlignment = Alignment.CenterVertically) {
 				Text(first.plusMonths(pager.currentPage - months / 2L).format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)), Modifier.weight(1f),
@@ -270,6 +300,13 @@ internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, 
 							choose(at = null)
 						}.padding(Tokens.s8).size(Tokens.s18), tint = Tokens.muted)
 				}
+			}
+			if (repeats != null) RepeatLine(repeats, day.toString(), {
+				focus.clearFocus()
+				custom = true
+			}) { every, on ->
+				focus.clearFocus()
+				choose(on = LocalDate.parse(on), every = every)
 			}
 		}
 	}

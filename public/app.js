@@ -38,6 +38,7 @@ import {
   startsSequence,
 } from "./keys.js";
 import { closeMenu, menuOpen, openMenu } from "./menu.js";
+import { openList, openWhen } from "./when.js";
 import { lang, L, setLanguage } from "./language.js";
 const language = () =>
   "<label>" +
@@ -1978,39 +1979,26 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
   // Only title and description are always visible. Every other field sits
   // behind a chip and opens on demand, so a quick task stays one line. An
   // open task lists the same fields by name in a column of their own.
+  // The date and the priority open a popup instead, see when.js.
+  const popups = { due: "dialog", priority: "menu" };
   const chip = (name, i, label) =>
-    `<button type="button" class="chip" data-panel="${name}" aria-expanded="false" aria-controls="panel-${name}" aria-label="${label}">${icon(i)}${t.id ? `<b>${label}</b>` : ""}<span></span>${t.id ? icon("plus") : ""}</button>`;
-  const flags = ["Urgent", "High", "Medium", "Normal"]
-    .map(
-      (s, i) =>
-        `<label class="pr${i + 1}"><input type="radio" name="priority" value="${i + 1}" ${(t.priority || 4) === i + 1 ? "checked" : ""}>${icon("flag")}P${i + 1}<span>${L(s)}</span></label>`,
-    )
+    `<button type="button" class="chip" data-panel="${name}" aria-expanded="false" ${popups[name] ? `aria-haspopup="${popups[name]}"` : `aria-controls="panel-${name}"`} aria-label="${label}">${icon(i)}${t.id ? `<b>${label}</b>` : ""}<span></span>${t.id ? icon("plus") : ""}</button>`;
+  // What the popups set and the title can change.
+  const hidden = Object.entries({
+    due,
+    priority: t.priority || 4,
+    repeat: t.repeat || "",
+    interval: t.interval || 1,
+    basis: t.fromDone || 0,
+    until: t.until || "",
+  })
+    .map(([name, v]) => `<input type="hidden" name="${name}" value="${v}">`)
     .join("");
   const panels = {
-    due: `<div class="panel" id="panel-due" hidden>
- <div class="quick">${[
-   ["Today", 0],
-   ["Tomorrow", 1],
-   ["Next week", "week"],
-   ["No date", ""],
- ]
-   .map(([s, v]) => `<button type="button" data-due="${v}">${L(s)}</button>`)
-   .join("")}</div>
- <input name="due" type="date" aria-label="${L("Due date")}" value="${due}">
- </div>`,
-    priority: `<div class="panel flags" id="panel-priority" role="radiogroup" aria-label="${L("Priority")}" hidden>${flags}</div>`,
     alarm: `<div class="panel" id="panel-alarm" hidden><input name="alarm" type="datetime-local" aria-label="${L("Remind at")}" value="${initialAlarm}">
  <select name="place" aria-label="${tr("Ort", "Place")}" ${spots.size ? "" : "hidden"}>${opt("", tr("Kein Ort", "No place"), "") + [...spots].map(([key, name]) => opt(key, name, at ? spotKey(at) : "")).join("")}</select>
  <select name="leaving" aria-label="${tr("Wann am Ort", "When at the place")}" hidden>${opt("", tr("Bei Ankunft", "Arriving"), at?.leave ? "1" : "") + opt("1", tr("Beim Verlassen", "Leaving"), at?.leave ? "1" : "")}</select>
  <small>${tr("Neue Orte legst du in der Android-App an. Von dort kommt auch die Erinnerung.", "Add new places in the Android app. It also sends the reminder.")}</small></div>`,
-    repeat: `<div class="panel repeat" id="panel-repeat" hidden>
- <select name="repeat" aria-label="${L("Repeat")}">${Object.entries(repeats)
-   .map(([v, s]) => opt(v, L(s), t.repeat || ""))
-   .join("")}</select>
- <label class="every">${L("Every")}<input type="number" min="1" max="365" name="interval" aria-label="${L("Interval")}" value="${t.interval || 1}"></label>
- <select name="basis" aria-label="${lang === "de" ? "Berechnungsgrundlage" : "Repeat from"}">${opt(0, L("From due date"), t.fromDone || 0) + opt(1, L("From completion"), t.fromDone || 0)}</select>
- <label class="every">${tr("Bis", "Until")}<input type="date" name="until" value="${t.until || ""}"></label>
- </div>`,
     assigned: `<div class="panel" id="panel-assigned" hidden><select name="assigned" aria-label="${L("Assigned to")}"></select></div>`,
   };
   const labelsField = `<input name="labels" maxlength="500" placeholder="@…" aria-label="${L("Labels")}" value="${esc(t.labels)}">`,
@@ -2026,14 +2014,13 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
  <textarea class="description" name="notes" rows="1" aria-label="${L("Notes")}" placeholder="${L("Description")}" maxlength="4000">${esc(t.notes)}</textarea>
  <div id="preview" hidden></div>
  <label class="literal" hidden><input type="checkbox" id="literal" ${t.id ? "checked" : ""}>${L("Use exact title")}</label>
- <div class="held" hidden></div>`;
+ <div class="held" hidden></div>${hidden}`;
   const reminders = btn("notify", L("Enable reminders"), "bell", "inline");
   const fresh = () => `${basics}
  <div class="chips">
  ${chip("due", "calendar", L("Due date"))}
  ${chip("priority", "flag", L("Priority"))}
  ${chip("alarm", "alarm-clock", L("Remind at"))}
- ${chip("repeat", "repeat", L("Repeat"))}
  ${chip("assigned", "user", L("Assigned to"))}
  ${chip("more", "ellipsis", L("More"))}
  </div>
@@ -2045,7 +2032,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
  </div>
  ${reminders}`;
   // An open task: what it is on the left, its fields on the right.
-  const prop = (name, i, label, panel = panels[name]) =>
+  const prop = (name, i, label, panel = panels[name] || "") =>
     `<div class="prop">${chip(name, i, label)}${panel}</div>`;
   const extra = (name, field) =>
     `<div class="panel" id="panel-${name}" hidden>${field}</div>`;
@@ -2059,7 +2046,6 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
  <div class="prop home"><strong>${L("Project")}</strong>${where}</div>
  ${prop("assigned", "user", L("Assigned to"))}
  ${prop("due", "calendar", L("Date"))}
- ${t.done ? panels.repeat : prop("repeat", "repeat", L("Repeat"))}
  ${prop("priority", "flag", L("Priority"))}
  ${prop("alarm", "alarm-clock", L("Reminder"), panels.alarm + reminders)}
  ${prop("labels", "tag", L("Labels"), extra("labels", labelsField))}
@@ -2242,6 +2228,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     if (!chips[name]) name = "labels";
     for (const [key, el] of Object.entries(chips)) {
       const show = key === name && (open ?? el.ariaExpanded !== "true");
+      if (popups[key]) continue;
       el.ariaExpanded = String(show);
       $("#panel-" + key).hidden = !show;
       if (show)
@@ -2252,6 +2239,64 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
   }
   for (const el of Object.values(chips))
     el.onclick = () => toggle(el.dataset.panel);
+  chips.due.onclick = () => {
+    const due = f.due.value,
+      alarm = f.alarm.value;
+    openWhen(
+      modal,
+      chips.due,
+      {
+        due,
+        // Only a reminder on the day itself is the time of the task.
+        time: due && alarm.slice(0, 10) === due ? alarm.slice(11, 16) : "",
+        repeat: f.repeat.value,
+        interval: +f.interval.value || 1,
+        fromDone: +f.basis.value,
+        until: f.until.value,
+      },
+      {
+        repeats: !t.done,
+        text: whenText,
+        apply(next) {
+          const own = f.due.value && f.alarm.value.startsWith(f.due.value);
+          f.alarm.value = next.time
+            ? next.due + "T" + next.time
+            : own
+              ? ""
+              : f.alarm.value;
+          f.due.value = next.due;
+          f.repeat.value = next.repeat;
+          f.interval.value = next.interval;
+          f.basis.value = next.fromDone;
+          f.until.value = next.until;
+          update();
+        },
+        done: () => chosen("due"),
+      },
+    );
+  };
+  chips.priority.onclick = () =>
+    openList(
+      modal,
+      chips.priority,
+      L("Priority"),
+      ["Urgent", "High", "Medium", "Normal"].map((name, i) => ({
+        name: L(name),
+        detail: "P" + (i + 1),
+        icon: "flag",
+        tone: "pr" + (i + 1),
+        on: +f.priority.value === i + 1,
+        run() {
+          f.priority.value = i + 1;
+          chosen("priority");
+        },
+      })),
+    );
+  // "Tomorrow, 08:00 · Weekly"
+  function whenText({ due, time, ...rule }) {
+    const day = due && shortDate(due) + (time ? ", " + time : "");
+    return [day, repeatText({ ...rule, due })].filter(Boolean).join(" · ");
+  }
   // After a choice a new task goes on with its title, an open one stays at
   // the field.
   function chosen(name) {
@@ -2259,18 +2304,6 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     toggle(name, false);
     (t.id ? chips[name] : f.title).focus();
   }
-  for (const el of form.querySelectorAll("[data-due]"))
-    el.onclick = () => {
-      const day = new Date(),
-        v = el.dataset.due;
-      if (v === "week")
-        day.setDate(day.getDate() + ((8 - day.getDay()) % 7 || 7));
-      else day.setDate(day.getDate() + +v);
-      f.due.value = v === "" ? "" : local(day).slice(0, 10);
-      if (!f.due.value) f.repeat.value = "";
-      chosen("due");
-    };
-  form.querySelector(".flags").onchange = () => chosen("priority");
   function members() {
     const project = state.projects.find((x) => x.id === +f.p.value);
     const chosen = f.assigned.options.length
@@ -2334,14 +2367,6 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     alarm: initialAlarm,
     assigned: t.assigned || 0,
   };
-  // A rule with named days has no entry of its own until a task uses it.
-  function offerRule(rule) {
-    if (!rule.includes(":")) return;
-    [...f.repeat.options].find((x) => x.value.includes(":"))?.remove();
-    f.repeat.add(new Option(repeatText({ repeat: rule }), rule));
-  }
-  offerRule(defaults.repeat);
-  f.repeat.value = defaults.repeat;
   const people = () =>
     state.projects.flatMap((x) =>
       x.partner
@@ -2398,7 +2423,6 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       if (!(key in values) && !(key in previous)) continue;
       const val = String(values[key] ?? defaults[key]);
       if (f[key].value !== val) {
-        if (key === "repeat") offerRule(val);
         f[key].value = val;
         if (key === "p") members();
       }
@@ -2433,17 +2457,21 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     if (t.id) el.ariaLabel = empty + (value ? ": " + value : "");
   }
   function update() {
-    f.repeat.querySelector('[value="last"]').textContent = lastDayLabel(
-      f.due.value,
-    );
-    const repeating = !!f.repeat.value;
-    f.basis.hidden = !repeating;
-    f.interval.parentElement.hidden = f.until.parentElement.hidden = !repeating;
-    f.interval.disabled = !repeating;
     const due = f.due.value,
       alarm = f.alarm.value,
       priority = +f.priority.value || 4;
-    show("due", due && shortDate(due), L("Date"));
+    show(
+      "due",
+      due &&
+        whenText({
+          due,
+          repeat: f.repeat.value,
+          interval: +f.interval.value || 1,
+          fromDone: +f.basis.value,
+          until: f.until.value,
+        }),
+      L("Date"),
+    );
     const tone = dueTone(due, alarm, local(new Date()).slice(0, 16));
     for (const x of ["late", "today", "tomorrow", "week"])
       chips.due.classList.toggle(x, x === tone);
@@ -2457,18 +2485,6 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     const where = f.place.value && JSON.parse(f.place.value).name.split(",")[0];
     show("alarm", [when, where].filter(Boolean).join(" · "), L("Reminder"));
     f.leaving.hidden = !where;
-    show(
-      "repeat",
-      repeating &&
-        repeatText({
-          repeat: f.repeat.value,
-          interval: +f.interval.value || 1,
-          fromDone: +f.basis.value,
-          until: f.until.value,
-          due,
-        }),
-      L("Repeat"),
-    );
     show(
       "assigned",
       +f.assigned.value && f.assigned.selectedOptions[0]?.textContent,
@@ -2488,7 +2504,6 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       alarm &&
       (native || window.Notification?.permission !== "granted")
     );
-    for (const el of form.querySelectorAll("[data-due='']")) el.hidden = !due;
     changed();
   }
   f.title.onscroll = () => paintMarks(f.title);
@@ -2537,16 +2552,11 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     suggest();
   };
   $("#literal").onchange = preview;
-  f.repeat.onchange = () => {
-    if (f.repeat.value && !f.due.value) f.due.value = today();
-    update();
-  };
   f.alarm.onchange = () => {
     if (!f.due.value && f.alarm.value) f.due.value = f.alarm.value.slice(0, 10);
     update();
   };
-  f.place.onchange = f.due.onchange = f.until.onchange = update;
-  f.interval.oninput = f.basis.onchange = f.assigned.onchange = update;
+  f.place.onchange = f.assigned.onchange = update;
   f.labels.oninput = update;
   f.parent.onchange = () => {
     parentChanged();

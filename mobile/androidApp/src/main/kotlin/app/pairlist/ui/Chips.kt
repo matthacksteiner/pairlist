@@ -3,7 +3,6 @@ package app.pairlist.ui
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,7 +22,6 @@ import app.pairlist.dueAt
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import app.pairlist.shared.State
 import app.pairlist.shared.Task
@@ -95,22 +93,15 @@ internal fun DueTone?.color(): Color = when (this) {
 
 @Composable
 // [quick] is the one-row version of the quick-add sheet: plain icons while unset, scrolling instead of wrapping.
-// [where] and [send] complete that row, so the sheet needs no second one.
-internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolean, edit: (Task) -> Unit,
+// [where] and [send] complete that row, so the sheet needs no second one. [ranking] is whether the editor shows the priorities, [rank] changes that.
+internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolean, ranking: Boolean, rank: (Boolean) -> Unit, edit: (Task) -> Unit,
 	where: @Composable () -> Unit = {}, send: @Composable () -> Unit = {}) {
 	var panel by remember { mutableStateOf("") }
-	// "due", "alarm" or "until" while the picker is open.
+	// "due" or "alarm" while the picker is open.
 	var picking by remember { mutableStateOf("") }
 	val zone = ZoneId.systemDefault()
 	val today = LocalDate.now()
 	val due = task.due.ifEmpty { today.toString() }
-	// A rule with named days has no entry of its own until a task uses it.
-	val repeatOptions = listOf(
-		"" to tr("Keine", "None"), "hourly" to tr("Stündlich", "Hourly"), "daily" to tr("Täglich", "Daily"),
-		"weekdays" to tr("Werktags", "Weekdays"), "weekly" to tr("Wöchentlich", "Weekly"),
-		"monthly" to tr("Monatlich", "Monthly"), "yearly" to tr("Jährlich", "Yearly"),
-		"last" to lastDayLabel(due),
-	) + if (":" in task.repeat) listOf(task.repeat to repeatText(Task(0, repeat = task.repeat))) else emptyList()
 	val project = state.projects.find { it.id == task.p && it.partner != null }
 	val assignees = if (project == null) emptyList() else listOf(
 		0L to tr("Beide", "Both"), project.owner to project.creator, requireNotNull(project.partner) to project.guest.orEmpty()
@@ -122,70 +113,34 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 	var placing by remember { mutableStateOf(false) }
 	val reminder = tr("Erinnerung", "Reminder")
 	val priority = tr("Priorität", "Priority")
-	val repeat = tr("Wiederholung", "Repeat")
 	val assign = tr("Zuweisen", "Assign")
 	val calendar = tr("Datum", "Date")
-	fun setDate(day: String) {
-		edit(task.copy(due = day, repeat = if (day.isEmpty()) "" else task.repeat, until = if (day.isEmpty()) "" else task.until))
-		panel = ""
-	}
-	@Composable fun chip(id: String, icon: Int, name: String, label: String, set: Boolean, tint: Color = Color.Unspecified) {
-		val toggle = { panel = if (panel == id) "" else id }
-		if (!quick) FilterChip(selected = panel == id || set, onClick = toggle, label = { Text(label, maxLines = 1, color = tint) })
-		else QuickIcon(icon, if (set) label else "", if (set) "$name: $label" else name, panel == id, tint, toggle)
+	val repeats = if (task.repeat.isEmpty() || task.done != 0) "" else repeatText(task.copy(interval = task.interval.coerceAtLeast(1), due = due))
+	@Composable fun chip(id: String, icon: Int, name: String, label: String, set: Boolean, tint: Color = Color.Unspecified, again: String = "",
+		toggle: () -> Unit = { rank(false); panel = if (panel == id) "" else id }) {
+		val open = panel == id || (id == "priority" && ranking)
+		val whole = if (again.isEmpty()) label else "$label · $again"
+		if (!quick) FilterChip(selected = open || set, onClick = toggle, label = { Text(whole, maxLines = 1, overflow = TextOverflow.Ellipsis, color = tint) })
+		else QuickIcon(icon, if (set) label else "", if (set) "$name: $whole" else name, open, tint, again.isNotEmpty(), toggle)
 	}
 	val chips: @Composable () -> Unit = {
 		chip("due", if (task.due.isEmpty()) R.drawable.ic_calendar else R.drawable.ic_calendar_fill, calendar,
 			if (task.due.isEmpty()) calendar else shortDate(task.due, today), task.due.isNotEmpty(),
-			dueTone(task, ZonedDateTime.now(zone)).color())
+			dueTone(task, ZonedDateTime.now(zone)).color(), repeats) { rank(false); panel = ""; picking = "due" }
 		chip("priority", R.drawable.ic_flag, priority, if (task.priority < 4) "P${task.priority}" else priority, task.priority < 4,
-			when (task.priority) { 1 -> Tokens.danger; 2 -> Tokens.p2; 3 -> Tokens.p3; else -> Color.Unspecified })
+			when (task.priority) { 1 -> Tokens.danger; 2 -> Tokens.p2; 3 -> Tokens.p3; else -> Color.Unspecified }) { panel = ""; rank(!ranking) }
 		chip("alarm", R.drawable.ic_alarm_clock, reminder, listOfNotNull(if (alarm == null) null else if (date == task.due) "$time" else shortDate(date, today) + " $time",
 			place?.name?.substringBefore(",")).joinToString(" · ").ifEmpty { reminder }, alarm != null || place != null)
-		if (task.done == 0) chip("repeat", R.drawable.ic_repeat, repeat, if (task.repeat.isEmpty()) repeat else
-			repeatText(task.copy(interval = task.interval.coerceAtLeast(1), due = due)), task.repeat.isNotEmpty())
 		if (project != null) chip("assigned", R.drawable.ic_users, assign, assignees.find { it.first == task.assigned && it.first != 0L }?.second ?: assign,
 			task.assigned != 0L)
 		chip("more", R.drawable.ic_ellipsis, tr("Mehr", "More"), task.labels.ifBlank { tr("Mehr", "More") }, task.labels.isNotBlank() || task.parent != 0L)
 	}
 	if (!quick) FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) { chips() }
 	when (panel) {
-		"due" -> FlowRow {
-			TextButton({ setDate(today.toString()) }) { Text(tr("Heute", "Today")) }
-			TextButton({ setDate(today.plusDays(1).toString()) }) { Text(tr("Morgen", "Tomorrow")) }
-			TextButton({ setDate(today.plusDays(8L - today.dayOfWeek.value).toString()) }) { Text(tr("Nächste Woche", "Next week")) }
-			TextButton({ picking = "due" }) { Text(tr("Datum und Uhrzeit", "Date and time")) }
-			if (task.due.isNotBlank()) TextButton({ setDate("") }) { Text(tr("Kein Datum", "No date")) }
-		}
-		"priority" -> FlowRow {
-			listOf(tr("Dringend", "Urgent"), tr("Hoch", "High"), tr("Mittel", "Medium"), tr("Normal", "Normal"))
-				.forEachIndexed { index, label ->
-					TextButton({ edit(task.copy(priority = index + 1)); panel = "" }) { Text("P${index + 1} · $label") }
-				}
-		}
 		"alarm" -> FlowRow {
 			OutlinedButton({ picking = "alarm" }) { Text(tr("Erinnern am", "Remind at")) }
 			if (alarm != null) TextButton({ edit(task.copy(alarm = 0)); panel = "" }) { Text(tr("Entfernen", "Remove")) }
 			TextButton({ placing = true }) { Text(place?.let { placeText(it) } ?: tr("An einem Ort", "At a place"), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-		}
-		"repeat" -> {
-			EditChoice(repeat, task.repeat, repeatOptions) {
-				edit(task.copy(repeat = it, due = if (it.isEmpty()) task.due else due, interval = task.interval.coerceAtLeast(1),
-					until = if (it.isEmpty()) "" else task.until))
-			}
-			if (task.repeat.isNotEmpty()) {
-				OutlinedTextField(if (task.interval == 0) "" else task.interval.toString(), {
-					if (it.length <= 3 && it.all(Char::isDigit)) edit(task.copy(interval = it.toIntOrNull() ?: 0))
-				}, label = { Text(tr("Alle", "Every")) }, singleLine = true,
-					keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-				EditChoice(tr("Berechnungsgrundlage", "Repeat from"), task.fromDone, listOf(
-					0 to tr("Ab Fälligkeit", "From due date"), 1 to tr("Ab Erledigung", "From completion")
-				)) { edit(task.copy(fromDone = it)) }
-				OutlinedButton({ picking = "until" }) {
-					Text(if (task.until.isEmpty()) tr("Enddatum", "End date") else tr("Bis", "Until") + " " + mediumDate(task.until))
-				}
-				if (task.until.isNotEmpty()) TextButton({ edit(task.copy(until = "")) }) { Text(tr("Ohne Ende", "No end")) }
-			}
 		}
 		"assigned" -> if (project != null) EditChoice(assign, task.assigned, assignees) { edit(task.copy(assigned = it)) }
 		"more" -> {
@@ -199,16 +154,10 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 		}
 	}
 	when (picking) {
-		"due" -> WhenPicker(calendar, dayOr(task.due, today), dueAt(task, zone)?.let { time }, AskTime.Optional, { picking = "" }) { day, at ->
-			edit(task.dated(day, at, zone))
-			panel = ""
-		}
-		"alarm" -> WhenPicker(reminder, dayOr(date, today).coerceAtLeast(today), time, AskTime.Required, { picking = "" }) { day, at ->
+		"due" -> DuePicker(task, { picking = "" }) { edit(task.it()) }
+		"alarm" -> WhenPicker(reminder, dayOr(date, today).coerceAtLeast(today), time, AskTime.Required, { picking = "" }) { day, at, _ ->
 			edit(task.copy(alarm = task.dated(day, at, zone).alarm, due = task.due.ifEmpty { day.toString() }))
 			panel = ""
-		}
-		"until" -> WhenPicker(tr("Enddatum", "End date"), dayOr(task.until.ifEmpty { due }, today), null, AskTime.No, { picking = "" }) { day, _ ->
-			edit(task.copy(until = day.toString()))
 		}
 	}
 	if (placing) PlaceDialog(state, place, { placing = false }) {
@@ -239,13 +188,14 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 	}
 }
 
-// An icon without border. The label next to it shows what is set.
+// An icon without border. The label next to it shows what is set, and a second icon that it repeats.
 @Composable
-internal fun QuickIcon(icon: Int, label: String, description: String, open: Boolean, tint: Color = Color.Unspecified, onClick: () -> Unit) =
+internal fun QuickIcon(icon: Int, label: String, description: String, open: Boolean, tint: Color = Color.Unspecified, again: Boolean = false, onClick: () -> Unit) =
 	Row(Modifier.heightIn(min = Tokens.s44).clip(CircleShape).background(if (open) Tokens.surface else Color.Transparent)
 		.clickable(role = Role.Button, onClick = onClick).clearAndSetSemantics { contentDescription = description }
 		.padding(horizontal = Tokens.s10), verticalAlignment = Alignment.CenterVertically) {
 		Icon(painterResource(icon), null, Modifier.size(Tokens.s22), tint = if (tint.isSpecified) tint else Tokens.muted)
 		if (label.isNotEmpty()) Text(label, Modifier.padding(start = Tokens.s6).widthIn(max = Tokens.quickLabel), maxLines = 1, overflow = TextOverflow.Ellipsis,
 			color = tint.takeIf { it.isSpecified } ?: Tokens.ink, style = MaterialTheme.typography.labelLarge)
+		if (again) Icon(painterResource(R.drawable.ic_repeat), null, Modifier.padding(start = Tokens.s6).size(Tokens.s16), tint = Tokens.muted)
 	}

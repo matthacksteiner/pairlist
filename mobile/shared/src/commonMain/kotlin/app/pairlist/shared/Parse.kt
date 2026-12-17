@@ -66,7 +66,7 @@ private fun fitsMonth(item: String, d: LocalDate): Boolean {
 	return if (n == -1) d.day + 7 > length else (d.day + 6) / 7 == n
 }
 
-private fun fits(rule: String, d: LocalDate): Boolean {
+internal fun fits(rule: String, d: LocalDate): Boolean {
 	val unit = rule.substringBefore(":")
 	return rule.substringAfter(":").split(",").any {
 		when (unit) {

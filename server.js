@@ -923,6 +923,8 @@ const files = {
   "/input.js": ["public/input.js", "text/javascript"],
   "/keys.js": ["public/keys.js", "text/javascript"],
   "/menu.js": ["public/menu.js", "text/javascript"],
+  "/when.js": ["public/when.js", "text/javascript"],
+  "/repeat.js": ["public/repeat.js", "text/javascript"],
   "/language.js": ["public/language.js", "text/javascript"],
   "/push.js": ["public/push.js", "text/javascript"],
   "/offline.js": ["public/offline.js", "text/javascript"],
@@ -948,6 +950,7 @@ const files = {
   "/compose.css": ["public/compose.css", "text/css"],
   "/keys.css": ["public/keys.css", "text/css"],
   "/menu.css": ["public/menu.css", "text/css"],
+  "/when.css": ["public/when.css", "text/css"],
   "/app.js": ["public/app.js", "text/javascript"],
   "/manifest.webmanifest": [
     "public/manifest.webmanifest",

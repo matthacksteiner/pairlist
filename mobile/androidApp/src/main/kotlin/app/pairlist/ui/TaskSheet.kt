@@ -61,9 +61,9 @@ private fun Entry(icon: Int, name: String, modifier: Modifier = Modifier, tint: 
 	}
 }
 
-// The days to choose from. The last entry opens the picker for any day, which can have a time.
+// The days to choose from. The last entry opens the picker for any day, which can have a time and repeat.
 @Composable
-internal fun DateChoices(task: Task, set: (String) -> Unit, pick: (LocalDate, LocalTime?) -> Unit) {
+internal fun DateChoices(task: Task, set: (String) -> Unit, change: (Task.() -> Task) -> Unit) {
 	var picking by remember { mutableStateOf(false) }
 	val locale = LocalConfiguration.current.locales[0]
 	val today = LocalDate.now()
@@ -77,12 +77,11 @@ internal fun DateChoices(task: Task, set: (String) -> Unit, pick: (LocalDate, Lo
 	day(R.drawable.ic_calendar_days, Tokens.week, stringResource(R.string.next_week), today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)))
 	if (task.due.isNotEmpty()) Entry(R.drawable.ic_ban, stringResource(R.string.no_date)) { set("") }
 	HorizontalDivider(Modifier.padding(vertical = Tokens.s8), color = if (LocalDark.current) Tokens.field else Tokens.line)
-	Entry(R.drawable.ic_alarm_clock, tr("Datum und Uhrzeit …", "Date and time…")) { picking = true }
-	if (picking) WhenPicker(stringResource(R.string.date), dayOr(task.due, today), dueAt(task, ZoneId.systemDefault())?.toLocalTime()?.truncatedTo(ChronoUnit.MINUTES),
-		AskTime.Optional, { picking = false }, pick)
+	Entry(R.drawable.ic_alarm_clock, if (task.done == 0) tr("Datum, Uhrzeit, Wiederholung …", "Date, time, repeat…") else tr("Datum und Uhrzeit …", "Date and time…")) { picking = true }
+	if (picking) DuePicker(task, { picking = false }, change)
 }
 
-// An existing task as a sheet from below. Every change is written at once; title, description and repetition open the full editor.
+// An existing task as a sheet from below. Every change is written at once; title and description open the full editor.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, onClose: () -> Unit, edit: (Task) -> Unit, addSubtask: (Task) -> Unit,
@@ -260,7 +259,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 	}
 	@Composable fun dates() = DateChoices(task, { day ->
 		change { copy(due = day, repeat = if (day.isEmpty()) "" else repeat, until = if (day.isEmpty()) "" else until) }
-	}) { day, at -> change { dated(day, at, ZoneId.systemDefault()) } }
+	}) { change(it) }
 	@Composable fun alarms() {
 		val future = stringResource(R.string.choose_a_future_reminder)
 		fun set(at: Long, day: String) {
@@ -274,7 +273,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 		var picking by remember { mutableStateOf(false) }
 		Entry(R.drawable.ic_alarm_clock, tr("Andere Zeit …", "Another time…")) { picking = true }
 		if (picking) WhenPicker(stringResource(R.string.reminder), (alarm?.toLocalDate() ?: dayOr(task.due, today)).coerceAtLeast(today),
-			alarm?.toLocalTime()?.truncatedTo(ChronoUnit.MINUTES), AskTime.Required, { picking = false }) { day, at ->
+			alarm?.toLocalTime()?.truncatedTo(ChronoUnit.MINUTES), AskTime.Required, { picking = false }) { day, at, _ ->
 			set(task.dated(day, at, ZoneId.systemDefault()).alarm, day.toString())
 		}
 		if (alarm != null) Entry(R.drawable.ic_x, tr("Keine Erinnerung", "No reminder")) { change { copy(alarm = 0) } }

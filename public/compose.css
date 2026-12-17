@@ -241,95 +241,6 @@ dialog:has(.compose) {
   display: grid;
   gap: 0.5rem;
 }
-.quick {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-  margin-bottom: 0.5rem;
-}
-.quick button,
-.flags label {
-  border: 0.0625rem solid var(--line);
-  background: var(--bg);
-}
-.flags label {
-  border-radius: 0.9rem;
-}
-.quick button {
-  padding: 0.375rem 0.625rem;
-  font-size: 0.8125rem;
-}
-.flags {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.375rem;
-}
-.flags label {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.125rem;
-  margin: 0;
-  padding: 0.5rem 0.25rem;
-  cursor: pointer;
-  font-weight: 600;
-}
-.flags label svg {
-  color: var(--priority);
-}
-.flags label span {
-  font-size: 0.75rem;
-  font-weight: 400;
-  color: var(--muted);
-}
-.flags input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.flags label:has(:checked) {
-  border-color: var(--priority);
-  background: color-mix(in srgb, var(--priority) 14%, var(--bg));
-}
-.flags label:has(:checked) span {
-  color: var(--ink);
-}
-.flags label:has(:focus-visible) {
-  outline: 2px solid var(--ink);
-  outline-offset: 0.0625rem;
-}
-.repeat {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-.repeat select[name="repeat"] {
-  flex: 1 1 12rem;
-  width: auto;
-}
-.repeat select[name="basis"] {
-  width: auto;
-}
-.every {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  margin: 0;
-  font-weight: 400;
-  color: var(--muted);
-}
-.every input {
-  width: 4.5rem;
-}
-.every [type="date"] {
-  width: auto;
-}
 .more {
   display: grid;
   gap: 0.625rem;
@@ -840,10 +751,6 @@ dialog:has(.opened) {
   margin: 0.25rem 0 0.5rem;
   padding: 0;
   background: transparent;
-}
-.prop .quick button,
-.prop .flags label {
-  background: var(--bg);
 }
 .prop .inline {
   margin: 0 0 0.5rem;
