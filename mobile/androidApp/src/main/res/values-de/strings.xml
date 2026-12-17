@@ -287,8 +287,6 @@
 	<string name="widget_choose_list">Liste wählen</string>
 	<string name="widget_add_description">Aufgabe mit einem Tipp hinzufügen</string>
 	<string name="project_options">Optionen für %1$s</string>
-	<string name="project_above">Projekt oben hinzufügen</string>
-	<string name="project_below">Projekt unten hinzufügen</string>
 	<string name="project_edit">Bearbeiten</string>
 	<string name="favorite_add">Zu Favoriten hinzufügen</string>
 	<string name="favorite_remove">Aus Favoriten entfernen</string>

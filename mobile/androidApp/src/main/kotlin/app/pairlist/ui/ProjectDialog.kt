@@ -19,7 +19,7 @@ import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
 @Composable
-internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean, spot: Pair<String, Long>?, select: (Long) -> Unit) {
+internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean, select: (Long) -> Unit) {
 	val focus = remember { FocusRequester() }
 	if (share) LaunchedEffect(Unit) { focus.requestFocus() }
 	val scope = rememberCoroutineScope()
@@ -33,8 +33,7 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 	val snapshot by Repo.state.collectAsState()
 	val owner = project == null || project.owner == snapshot?.me?.id
 	val projects = snapshot?.projects.orEmpty()
-	// Next to a subproject means below the same project.
-	val above = rememberSaveable { project?.parent ?: projects.find { it.id == spot?.second }?.parent ?: 0 }
+	val above = rememberSaveable { project?.parent ?: 0 }
 	var parent by rememberSaveable { mutableLongStateOf(above) }
 	fun save(delete: Boolean = false) {
 		if (busy) return
@@ -44,8 +43,6 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 				val ids = Repo.state.value?.projects.orEmpty().map { it.id }
 				if (delete || owner || parent != above) Repo.online(if (delete) "deleteProject" else if (owner) "project" else "moveProject", buildJsonObject {
 					project?.let { put("id", it.id) }
-					// In another project the place next to the sibling means nothing.
-					if (project == null && parent == above) spot?.let { (key, id) -> put(key, id) }
 					// Left alone it stays out: it may have moved on another device.
 					if (!delete && (project == null || parent != above)) put("parent", parent)
 					if (!delete && owner) { put("name", name.trim()); put("guest", guest.trim()) }

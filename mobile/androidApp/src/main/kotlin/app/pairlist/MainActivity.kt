@@ -163,14 +163,11 @@ private fun Routes(model: PairModel, state: State) {
 				decorFitsSystemWindows = false)) {
 				Editor(model, live, null, remember { model.draft }, close, addSubtask, message)
 			}
-			// above or below: the project a new one goes next to.
-			dialog("project/{id}?share={share}&above={above}&below={below}",
-				listOf("share", "above", "below").map { navArgument(it) { nullable = true; defaultValue = null } }) { entry ->
+			dialog("project/{id}?share={share}", listOf(navArgument("share") { nullable = true; defaultValue = null })) { entry ->
 				val id = entry.arguments?.getString("id")?.toLongOrNull()
 				val project = remember(id) { state.projects.find { it.id == id } }
 				if (project == null && id != 0L) LaunchedEffect(Unit) { close() }
-				else ProjectDialog(project, close, entry.arguments?.getString("share") != null,
-					listOf("above", "below").firstNotNullOfOrNull { key -> entry.arguments?.getString(key)?.toLongOrNull()?.let { key to it } }) { model.view = app.pairlist.shared.View.ProjectView(it) }
+				else ProjectDialog(project, close, entry.arguments?.getString("share") != null) { model.view = app.pairlist.shared.View.ProjectView(it) }
 			}
 			composable("account") { Box(Modifier.safeDrawingPadding()) { Account(state, close, { nav.navigate("todoist") }, message) } }
 			composable("todoist") { Box(Modifier.safeDrawingPadding()) { Todoist(state, close, message) } }

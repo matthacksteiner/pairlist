@@ -52,11 +52,10 @@ internal fun deleteQuestion(p: Project?, state: State?): String = stringResource
 	if (p == null || state?.projects.orEmpty().none { it.parent == p.id }) ""
 	else " " + tr("Seine Unterprojekte rücken eine Ebene nach oben.", "Its subprojects move up one level.")
 
-// The three dots of a project. Above the open project, [addSection] takes the place of adding projects.
-// [run] belongs to the screen, so an action outlives the row it was started from.
+// The three dots of the open project, like Todoist the only place to manage it. The lists only open projects.
 @Composable
 internal fun ProjectMenu(p: Project, model: PairModel, state: State, project: (String) -> Unit, run: (suspend () -> Unit) -> Unit,
-	message: (String) -> Unit, addSection: (() -> Unit)? = null) = Box {
+	message: (String) -> Unit, addSection: () -> Unit) = Box {
 	val context = LocalContext.current
 	var expanded by remember { mutableStateOf(false) }
 	var delete by rememberSaveable { mutableStateOf(false) }
@@ -65,17 +64,12 @@ internal fun ProjectMenu(p: Project, model: PairModel, state: State, project: (S
 		@Composable fun item(name: String, icon: Int, color: Color = Tokens.ink, action: () -> Unit) =
 			MenuEntry(name, icon, { expanded = false }, color, action)
 		val own = p.owner == state.me.id
-		if (addSection == null) {
-			item(stringResource(R.string.project_above), R.drawable.ic_arrow_up) { project("0?above=${p.id}") }
-			item(stringResource(R.string.project_below), R.drawable.ic_arrow_down) { project("0?below=${p.id}") }
-			HorizontalDivider(color = Tokens.line)
-		}
 		item(stringResource(R.string.project_edit), R.drawable.ic_pencil) { project("${p.id}") }
 		val on = p.favorite != 0
 		item(stringResource(if (on) R.string.favorite_remove else R.string.favorite_add), if (on) R.drawable.ic_star_off else R.drawable.ic_star) {
 			run { favorite(p, !on) }
 		}
-		if (addSection != null) item(stringResource(R.string.add_section), R.drawable.ic_list_plus, action = addSection)
+		item(stringResource(R.string.add_section), R.drawable.ic_list_plus, action = addSection)
 		if (own) item(stringResource(R.string.share), R.drawable.ic_user_plus) { project("${p.id}?share=1") }
 		HorizontalDivider(color = Tokens.line)
 		val copied = tr("Kopiert", "Copied")

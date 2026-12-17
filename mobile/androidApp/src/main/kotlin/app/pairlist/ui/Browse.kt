@@ -20,21 +20,20 @@ import kotlinx.serialization.json.*
 internal fun Browse(model: PairModel, state: State, modifier: Modifier, account: () -> Unit, notices: () -> Unit, project: (String) -> Unit,
 	message: (String) -> Unit) {
 	val run = actionRunner(message)
-	@Composable fun row(destination: View, name: String, icon: Int, depth: Int = 0, menu: @Composable () -> Unit = {}) {
+	@Composable fun row(destination: View, name: String, icon: Int, depth: Int = 0, end: @Composable () -> Unit = {}) {
 		val n = remember(state, destination, model.today, model.date) { count(state, destination, model.today, model.date) }
 		Row(Modifier.fillMaxWidth().heightIn(min = Tokens.navItemHeight).clickable { if (destination == View.Activity) model.showReport() else model.view = destination }
 			.padding(start = Tokens.s20 + Tokens.s24 * depth, end = Tokens.s20, top = Tokens.s6, bottom = Tokens.s6), verticalAlignment = Alignment.CenterVertically) {
 			Icon(painterResource(icon), null, Modifier.size(Tokens.s22))
 			Text(name, Modifier.weight(1f).padding(horizontal = Tokens.s16), maxLines = 1, overflow = TextOverflow.Ellipsis)
 			if (n > 0) Text(n.toString(), color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
-			menu()
+			end()
 		}
 	}
 	val settings by Repo.settings.collectAsStateWithLifecycle()
 	val folded = remember(settings) { settings.foldedProjects() }
 	@Composable fun link(p: Project, depth: Int = 0, parent: Boolean = false, tree: Boolean = false) = row(View.ProjectView(p.id), p.name,
 		if (p.partner == null) R.drawable.ic_hash else R.drawable.ic_users, depth) {
-		ProjectMenu(p, model, state, project, run, message)
 		if (parent) Fold(p, p.id in folded, run)
 		else if (tree && state.projects.any { it.parent != 0L }) Spacer(Modifier.size(Tokens.s48))
 	}

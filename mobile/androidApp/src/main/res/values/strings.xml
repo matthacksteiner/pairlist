@@ -287,8 +287,6 @@
 	<string name="widget_choose_list">Choose a list</string>
 	<string name="widget_add_description">Add a task with one tap</string>
 	<string name="project_options">Options for %1$s</string>
-	<string name="project_above">Add project above</string>
-	<string name="project_below">Add project below</string>
 	<string name="project_edit">Edit</string>
 	<string name="favorite_add">Add to favorites</string>
 	<string name="favorite_remove">Remove from favorites</string>
