@@ -568,11 +568,21 @@ Tee 3am Montag | 2026-12-21 | 03:00 | | | Tee
 3 mar | 2027-03-03
 
 # lang: en
+# An hour alone needs the end of the title or a date after it.
+Call at 9 people | | | | | Call at 9 people
 # An English interface reads German too.
 morgen | 2026-12-17
 lundi | | | | | lundi
 
 # lang: fr
+Réunion à 8 h 30 | 2026-12-17 | 08:30 | | | Réunion
+Acheter du matériel à 9 euros | | | | | Acheter du matériel à 9 euros
+Réunion à 9 demain | 2026-12-17 | 09:00 | | | Réunion
+# A period ends the sentence, it does not make "jeu" a Thursday.
+Réserver un jeu. | | | | | Réserver un jeu.
+# "Sixteenth" is not the French "six".
+May sixteenth | 2027-05-16
+dans 3 h | 2026-12-16 | 19:00
 aujourd'hui | 2026-12-16
 demain | 2026-12-17
 après-demain | 2026-12-18
@@ -581,7 +591,7 @@ hier | 2026-12-15
 lundi | 2026-12-21
 lundi prochain | 2026-12-21
 jeudi 15h | 2026-12-17 | 15:00
-mar. | 2026-12-22
+mar. 10h | 2026-12-22 | 10:00
 mar 15h | 2026-12-22 | 15:00
 ce week-end | 2026-12-19
 le week-end prochain | 2026-12-26
@@ -637,6 +647,9 @@ Préparer le 2e chapitre | | | | | Préparer le 2e chapitre
 morgen | | | | | morgen
 
 # lang: es
+mañana 9 h 30 | 2026-12-17 | 09:30
+Llamar en 3 h | 2026-12-16 | 19:00 | | | Llamar
+Ir al mar. | | | | | Ir al mar.
 hoy | 2026-12-16
 mañana | 2026-12-17
 manana | 2026-12-17
@@ -652,7 +665,7 @@ lunes | 2026-12-21
 el próximo lunes | 2026-12-21
 el lunes que viene | 2026-12-21
 lunes de la próxima semana | 2026-12-21
-mar. | 2026-12-22
+mar. 10h | 2026-12-22 | 10:00
 este fin de semana | 2026-12-19
 el próximo fin de semana | 2026-12-26
 la semana que viene | 2026-12-21
@@ -695,6 +708,10 @@ Tengo dos gatos | | | | | Tengo dos gatos
 heute | | | | | heute
 
 # lang: it
+Rispondere alle 9 persone | | | | | Rispondere alle 9 persone
+# "Due by" stays English, "due" alone is two.
+Call due by Monday | 2026-12-21 | | | | Call
+tra 3 h | 2026-12-16 | 19:00
 oggi | 2026-12-16
 domani | 2026-12-17
 dopodomani | 2026-12-18
@@ -749,6 +766,10 @@ Sei bravo | | | | | Sei bravo
 Comprare due mele | | | | | Comprare due mele
 
 # lang: nl
+# "Tot en met" holds "en", the word for "and".
+van maandag tot en met vrijdag | 2026-12-16 | | weekdays
+Bel ma. | | | | | Bel ma.
+over 3 u | 2026-12-16 | 19:00
 vandaag | 2026-12-16
 morgen | 2026-12-17
 overmorgen | 2026-12-18

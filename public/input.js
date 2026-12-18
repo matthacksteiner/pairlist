@@ -641,7 +641,7 @@ const words = {
     soonAfter: "pr[oó]xim[oa]|que\\s+viene",
     units: {
       minute: "min(?:utos?)?\\.?",
-      hour: "horas?",
+      hour: "horas?|h",
       workday: "d[ií]as?\\s+(?:h[aá]bil(?:es)?|laborables?)",
       day: "d[ií]as?",
       week: "semanas?",
@@ -787,7 +787,7 @@ const words = {
     soonAfter: "prossim[oa]",
     units: {
       minute: "min(?:uti|uto)?\\.?",
-      hour: "or[ae]",
+      hour: "or[ae]|h",
       workday: "giorn[oi]\\s+(?:lavorativ[oi]|feriali)",
       day: "giorn[oi]",
       week: "settiman[ae]",
@@ -922,7 +922,7 @@ const words = {
     soon: "volgende?",
     units: {
       minute: "min(?:uten|uut)?\\.?",
-      hour: "uur|uren",
+      hour: "uur|uren|u",
       workday: "werkdag(?:en)?|weekdag(?:en)?",
       day: "dag(?:en)?",
       week: "weken|week",
@@ -1068,10 +1068,15 @@ function shift(day, n, what) {
   }
   return day;
 }
-// The first day from `day` on that the rule names.
+// The first day from `day` on that the rule names. A rule that names no day
+// gives up after eleven years, the longest wait for a 29 February, instead of
+// searching forever.
 function first(rule, day) {
-  while (!fits(rule, day.getFullYear(), day.getMonth() + 1, day.getDate()))
+  for (let left = 4018; left; left--) {
+    if (fits(rule, day.getFullYear(), day.getMonth() + 1, day.getDate()))
+      return day;
     day = plus(day, 1);
+  }
   return day;
 }
 const nextWeekday = (day, n) => plus(day, (n - iso(day) + 7) % 7);
@@ -1098,7 +1103,8 @@ const when = (day) => ({ day });
 const loose = (c) => c.strong || c.tail;
 const fixed = (m, d) => (_, day) => exact(d, m, 0, day);
 function dayOfMonth(n, day) {
-  while (day.getDate() !== n) day = plus(day, 1);
+  // Every day from 1 to 31 comes within two months.
+  for (let left = 62; left && day.getDate() !== n; left--) day = plus(day, 1);
   return day;
 }
 
@@ -1141,8 +1147,8 @@ function grammar(codes) {
   const own = (lang, pattern) =>
     split(/** @type {string} */ (pattern)).filter(
       (a) =>
-        lang === langs[0] ||
-        !instead.some((w) => a === w || a.startsWith(w + "\\s")),
+        // "Due by" stays English, only "due" alone is the Italian two.
+        lang === langs[0] || !instead.includes(a),
     );
   // One group of all the words for a meaning. It matches nothing where no
   // language has any.
@@ -1220,11 +1226,15 @@ function grammar(codes) {
     const w = word.toLowerCase();
     if (/^(?:twenty|thirty)/.test(w))
       return (w[1] === "w" ? 20 : 30) + number(w.slice(7));
-    for (const lang of langs) {
-      const found = lang.numbers.find(([start]) => w.startsWith(start));
-      if (found) return found[1];
-    }
-    return 1;
+    // The longest start wins, so "sixteenth" is not the French "six". On a
+    // tie the interface language wins.
+    /** @type {[string, number]} */
+    let best = ["", 1];
+    for (const lang of langs)
+      for (const found of lang.numbers)
+        if (w.startsWith(found[0]) && found[0].length > best[0].length)
+          best = found;
+    return best[1];
   }
   const unitNames = UNITS.concat("quarter").map((kind) => ({
     kind,
@@ -1243,8 +1253,9 @@ function grammar(codes) {
   function isWeekday(word, c) {
     // "Fr. Müller" is a person.
     if (/^fr\.$/i.test(word) && /^\s+\p{Lu}/u.test(c.after)) return false;
-    // "Mar" is also the sea and "Sam" a name, even after "para" or "voor".
-    if (bareDay.test(word)) return c.whole || c.beside || word.endsWith(".");
+    // "Mar" is also the sea and "Sam" a name, even after "para" or "voor" or
+    // before the period that ends a sentence.
+    if (bareDay.test(word)) return c.whole || c.beside;
     if (!plainDay.test(word) || c.strong || c.whole) return true;
     if (c.beside) return true;
     return (
@@ -1597,19 +1608,22 @@ function grammar(codes) {
     return items.join(",");
   }
   const weekend = rx(`^${WEEKEND}s?$`);
+  // The days as in the stored rule, or null if a word is not a weekday.
   function weekdays(text) {
     const found = new Set();
-    for (const part of text.split(rx(AND))) {
-      const word = part
-        .replace(rx(`^${EVERY}\\s+`), "")
-        .replace(rx(`^${RANGE_FROM}`), "");
+    // "Tot en met" holds "en", the Dutch "and", so ranges are joined first.
+    const joined = text
+      .replace(rx(`^${RANGE_FROM}`), "")
+      .replace(all(`\\s*[-–]\\s*|\\s+${RANGE_TO}\\s+`), "-");
+    for (const part of joined.split(rx(AND))) {
+      const word = part.replace(rx(`^${EVERY}\\s+`), "");
       if (rx(`^${WORKDAY}$`).test(word))
         [1, 2, 3, 4, 5].forEach((n) => found.add(n));
       else if (weekend.test(word)) found.add(6);
       else {
-        const [from, to] = word
-          .split(rx(`\\s*[-–]\\s*|\\s+${RANGE_TO}\\s+`))
-          .map((w) => weekday(w));
+        const ends = word.split("-").map((w) => weekday(w));
+        if (ends.includes(0)) return null;
+        const [from, to] = ends;
         for (let n = from; found.add(n) && to && n !== to;) n = (n % 7) + 1;
       }
     }
@@ -1684,15 +1698,20 @@ function grammar(codes) {
         const range = rx(
           `^${RANGE_FROM}${WEEKDAY}(?:\\s*[-–]|\\s+${RANGE_TO}\\s)`,
         ).test(g[3]);
-        if (!g[0] && (g[1] || g[2] || !(often || range))) return null;
+        const days = weekdays(g[3]);
+        if (!days || (!g[0] && (g[1] || g[2] || !(often || range))))
+          return null;
         return {
-          ...onDays(weekdays(g[3])),
+          ...onDays(days),
           interval: g[1] ? 2 : 1,
           skip: !!(g[1] || g[2]),
         };
       },
     ],
-    [`(${RANGES})\\s+recurring`, (g) => onDays(weekdays(g[0]))],
+    [
+      `(${RANGES})\\s+recurring`,
+      (g) => (weekdays(g[0]) ? onDays(weekdays(g[0])) : null),
+    ],
     [
       `${EVERY}\\s+(${WEEKDAY})\\s+(${ORDINAL})(?:\\s+${v("ofMonth")}\\s+(${MONTH}))?`,
       (g) => {
@@ -1707,9 +1726,11 @@ function grammar(codes) {
       `${EVERY}\\s+(${RANGES})\\s+${v("ofMonth")}\\s+(${MONTH})`,
       (g, day) => {
         const m = month(g[1]),
-          now = m === day.getMonth() + 1 ? day : monthStart(m, day);
+          now = m === day.getMonth() + 1 ? day : monthStart(m, day),
+          days = weekdays(g[0]);
+        if (!days) return null;
         return {
-          ...onDays(weekdays(g[0])),
+          ...onDays(days),
           start: now,
           until: first("monthly:-1", now),
         };
@@ -1822,17 +1843,27 @@ function grammar(codes) {
   // "Over 3 uur" is in three hours, "9 uur" nine o'clock.
   const afterIn = rx(`(?:^|\\s)${IN}\\s*$`);
   const isUnit = rx(`^${UNIT}$`);
+  // "At 9 tomorrow" and "à 9 le matin" go on with a date, "à 9 euros" does not.
+  const wordAfter = /^\s+\p{Ll}/u;
+  const dateAfter = rx(
+    `^\\s+(?:(?:${v("partAt")}|${v("partOf")}|${OF}|${ARTICLE})\\s+)?` +
+      `(?:${PART}|${WEEKDAY}|${MONTH}|${v("today")}|${v("tomorrow")}|${v("afterTomorrow")}|${v("yesterday")}|${NEXT}|${SOON_AFTER}|${IN}|${EVERY}|${AND_WORD}|${v("on")}|${v("dayThe")}|${v("untilWord")}|${v("fromWord")}|${v("forWord")}|${v("to")})(?=[\\s,;.]|$)`,
+  );
   const timeRules = [
     [
-      `(?:(${EVERY})\\s+)?(?:(${CLOCK_AT}|${CLOCK_NEAR})\\s*)?${HOUR}(?:([:.h-])([0-5]\\d)m?|h)?` +
+      `(?:(${EVERY})\\s+)?(?:(${CLOCK_AT}|${CLOCK_NEAR})\\s*)?${HOUR}(?:([:.h-])([0-5]\\d)m?|(h))?` +
         `(?:\\s*(${v("oclock")}|p\\.?\\s?m\\.?|(?<=\\d)a\\.?m\\.?|a\\.?\\s?m\\.?${NOT_GERMAN_AM}|o['’]?clock)|([ap]))?(?:\\s+sharp)?`,
       (g, day, c) => {
-        const named = g[5] || (g[6] && (g[1] || /p/i.test(g[6])));
-        if (g[6] && !named) return null;
-        if (g[3] === "-" && !g[5]) return null;
+        const named = g[6] || (g[7] && (g[1] || /p/i.test(g[7])));
+        if (g[7] && !named) return null;
+        if (g[3] === "-" && !g[6]) return null;
         if (!named && g[3] !== ":" && !clear.test(g[1] || "")) return null;
-        if (g[5] && isUnit.test(g[5]) && afterIn.test(c.before)) return null;
-        const half = /^[ap]/i.exec(g[5] || g[6] || "")?.[0].toLowerCase();
+        if (g[6] && isUnit.test(g[6]) && afterIn.test(c.before)) return null;
+        // An hour alone is a time at the end of the title or before a date.
+        const bare = !named && !g[3] && !g[5];
+        if (bare && wordAfter.test(c.after) && !dateAfter.test(c.after))
+          return null;
+        const half = /^[ap]/i.exec(g[6] || g[7] || "")?.[0].toLowerCase();
         return { h: +g[2], min: +(g[4] || 0), half, every: !!g[0] };
       },
     ],
@@ -1852,7 +1883,7 @@ function grammar(codes) {
       }),
     ],
     [
-      `(?:(${CLOCK_AT}|${CLOCK_NEAR})\\s*)?${HOUR}\\s?${v("hMark")}([0-5]\\d)?`,
+      `(?:(${CLOCK_AT}|${CLOCK_NEAR})\\s*)?${HOUR}\\s?${v("hMark")}(?:\\s?([0-5]\\d))?`,
       (g, day, c) =>
         !g[0] && afterIn.test(c.before)
           ? null
@@ -2268,6 +2299,13 @@ export function parseTask(
     const named = rule.repeat + ":" + rule.on;
     day = first(named, day);
     if (passed(day)) day = first(named, plus(day, 1));
+    // A rule that names no day is not stored.
+    invalid ||= !fits(
+      named,
+      day.getFullYear(),
+      day.getMonth() + 1,
+      day.getDate(),
+    );
     if (rule.skip && date(day) !== date(today)) day = plus(day, 7);
   } else if (passed(day) && (roll || rule)) {
     if (!dated || roll || !rule) day = plus(day, roll || 1);

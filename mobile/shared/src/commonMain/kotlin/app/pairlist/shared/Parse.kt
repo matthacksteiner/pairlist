@@ -382,7 +382,7 @@ private val words = mapOf(
 		months = listOf("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre|setiembre", "octubre", "noviembre", "diciembre"),
 		monthShort = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept?|set", "oct", "nov", "dic"),
 		numbers = listOf("prim" to 1, "seg" to 2, "dos" to 2, "terc" to 3, "tres" to 3, "cuar" to 4, "cuat" to 4, "quinc" to 15, "quin" to 5, "cinc" to 5, "seis" to 6, "siet" to 7, "ocho" to 8, "nuev" to 9, "diez" to 10, "once" to 11, "doce" to 12),
-		units = mapOf("minute" to "min(?:utos?)?\\.?", "hour" to "horas?", "workday" to "d[ií]as?\\s+(?:h[aá]bil(?:es)?|laborables?)", "day" to "d[ií]as?", "week" to "semanas?", "month" to "mes(?:es)?", "year" to "a[ñn]os?", "quarter" to "trimestres?"),
+		units = mapOf("minute" to "min(?:utos?)?\\.?", "hour" to "horas?|h", "workday" to "d[ií]as?\\s+(?:h[aá]bil(?:es)?|laborables?)", "day" to "d[ií]as?", "week" to "semanas?", "month" to "mes(?:es)?", "year" to "a[ñn]os?", "quarter" to "trimestres?"),
 		parts = mapOf("morning" to "ma[ñn]anas?", "noon" to "mediod[ií]a", "afternoon" to "tardes?", "evening" to "noches?", "night" to "madrugadas?"),
 		meanings = mapOf(
 			"bareDays" to "mar|vie",
@@ -456,7 +456,7 @@ private val words = mapOf(
 		months = listOf("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"),
 		monthShort = listOf("gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"),
 		numbers = listOf("prim" to 1, "sec" to 2, "due" to 2, "terz" to 3, "tre" to 3, "quat" to 4, "quar" to 4, "quind" to 15, "quin" to 5, "cinq" to 5, "sei" to 6, "sett" to 7, "ott" to 8, "nove" to 9, "diec" to 10, "undic" to 11, "dodic" to 12),
-		units = mapOf("minute" to "min(?:uti|uto)?\\.?", "hour" to "or[ae]", "workday" to "giorn[oi]\\s+(?:lavorativ[oi]|feriali)", "day" to "giorn[oi]", "week" to "settiman[ae]", "month" to "mes[ei]", "year" to "ann[oi]", "quarter" to "trimestr[ei]"),
+		units = mapOf("minute" to "min(?:uti|uto)?\\.?", "hour" to "or[ae]|h", "workday" to "giorn[oi]\\s+(?:lavorativ[oi]|feriali)", "day" to "giorn[oi]", "week" to "settiman[ae]", "month" to "mes[ei]", "year" to "ann[oi]", "quarter" to "trimestr[ei]"),
 		parts = mapOf("morning" to "mattin[aoe]|stamattina|stamane|domattina", "noon" to "mezzogiorno", "afternoon" to "pomerigg(?:io|i)", "evening" to "ser[ae]|stasera", "night" to "nott[ei]|stanotte"),
 		instead = listOf("due"),
 		meanings = mapOf(
@@ -530,7 +530,7 @@ private val words = mapOf(
 		months = listOf("januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"),
 		monthShort = listOf("jan", "feb", "mrt|maa", "apr", "", "jun", "jul", "aug", "sept?", "okt", "nov", "dec"),
 		numbers = listOf("twaa" to 12, "twee" to 2, "drie" to 3, "der" to 3, "vier" to 4, "vijf" to 5, "zes" to 6, "zev" to 7, "acht" to 8, "neg" to 9, "tie" to 10, "elf" to 11),
-		units = mapOf("minute" to "min(?:uten|uut)?\\.?", "hour" to "uur|uren", "workday" to "werkdag(?:en)?|weekdag(?:en)?", "day" to "dag(?:en)?", "week" to "weken|week", "month" to "maand(?:en)?", "year" to "jaar|jaren", "quarter" to "kwarta(?:al|len)"),
+		units = mapOf("minute" to "min(?:uten|uut)?\\.?", "hour" to "uur|uren|u", "workday" to "werkdag(?:en)?|weekdag(?:en)?", "day" to "dag(?:en)?", "week" to "weken|week", "month" to "maand(?:en)?", "year" to "jaar|jaren", "quarter" to "kwarta(?:al|len)"),
 		parts = mapOf("morning" to "ochtends?|['’]s\\s+(?:ochtends|morgens)|vanochtend|vanmorgen|morgenochtend|morgenvroeg|vroeg", "afternoon" to "middag|['’]s\\s+middags|vanmiddag|morgenmiddag", "evening" to "avonds?|['’]s\\s+avonds|vanavond|morgenavond", "night" to "nacht|['’]s\\s+nachts|vannacht"),
 		meanings = mapOf(
 			"plainDays" to "do|zo",
@@ -674,10 +674,15 @@ private fun shift(from: LocalDate, n: Int, what: String): LocalDate {
 	return day
 }
 
-// The first day from [from] on that the rule names.
+// The first day from [from] on that the rule names. A rule that names no day
+// gives up after eleven years, the longest wait for a 29 February, instead of
+// searching forever.
 private fun first(rule: String, from: LocalDate): LocalDate {
 	var day = from
-	while (!fits(rule, day)) day = plus(day, 1)
+	repeat(4018) {
+		if (fits(rule, day)) return day
+		day = plus(day, 1)
+	}
 	return day
 }
 
@@ -710,7 +715,8 @@ private fun fixed(m: Int, d: Int) = { _: List<String>, day: LocalDate, _: Spot -
 
 private fun dayOfMonth(n: Int, from: LocalDate): LocalDate {
 	var day = from
-	while (day.day != n) day = plus(day, 1)
+	// Every day from 1 to 31 comes within two months.
+	repeat(62) { if (day.day != n) day = plus(day, 1) }
 	return day
 }
 
@@ -766,7 +772,7 @@ private class Grammar(codes: List<String>) {
 
 	// The alternatives a language gives for a meaning, without the words the interface language uses for something else.
 	private fun own(lang: Language, pattern: String?) =
-		split(pattern.orEmpty()).filter { a -> lang === langs[0] || instead.none { a == it || a.startsWith(it + "\\s") } }
+		split(pattern.orEmpty()).filter { a -> lang === langs[0] || a !in instead }
 
 	// One group of all the words for a meaning. It matches nothing where no language has any.
 	private fun any(pick: (Language) -> String?): String {
@@ -840,8 +846,11 @@ private class Grammar(codes: List<String>) {
 		if (digits.isNotEmpty()) return digits.toInt()
 		val w = word.lowercase()
 		if (w.startsWith("twenty") || w.startsWith("thirty")) return (if (w[1] == 'w') 20 else 30) + number(w.drop(7))
-		for (lang in langs) lang.numbers.firstOrNull { (start) -> w.startsWith(start) }?.let { return it.second }
-		return 1
+		// The longest start wins, so "sixteenth" is not the French "six". On a
+		// tie the interface language wins.
+		var best = "" to 1
+		for (lang in langs) for (found in lang.numbers) if (w.startsWith(found.first) && found.first.length > best.first.length) best = found
+		return best.second
 	}
 
 	private val unitNames = (UNITS + "quarter").map { it to rx("^${units.getValue(it)}$") }
@@ -862,8 +871,9 @@ private class Grammar(codes: List<String>) {
 	private fun isWeekday(word: String, c: Spot): Boolean {
 		// "Fr. Müller" is a person.
 		if (word.equals("fr.", ignoreCase = true) && person.containsMatchIn(c.after)) return false
-		// "Mar" is also the sea and "Sam" a name, even after "para" or "voor".
-		if (bareDay.matches(word)) return c.whole || c.beside || word.endsWith(".")
+		// "Mar" is also the sea and "Sam" a name, even after "para" or "voor" or
+		// before the period that ends a sentence.
+		if (bareDay.matches(word)) return c.whole || c.beside
 		if (!plainDay.matches(word) || c.strong || c.whole || c.beside) return true
 		return word[0] in 'A'..'Z' && (word.endsWith(".") || (c.tail && !afterTo.containsMatchIn(c.before)))
 	}
@@ -1095,14 +1105,18 @@ private class Grammar(codes: List<String>) {
 	private val rangeFrom = rx("^$RANGE_FROM")
 	private val rangeSign = rx("\\s*[-–]\\s*|\\s+$RANGE_TO\\s+")
 
-	private fun weekdays(text: String): String {
+	// The days as in the stored rule, or null if a word is not a weekday.
+	private fun weekdays(text: String): String? {
 		val found = mutableSetOf<Int>()
-		for (part in text.split(andRe)) {
-			val word = part.replace(everyRe, "").replace(rangeFrom, "")
+		// "Tot en met" holds "en", the Dutch "and", so ranges are joined first.
+		val joined = text.replace(rangeFrom, "").replace(rangeSign, "-")
+		for (part in joined.split(andRe)) {
+			val word = part.replace(everyRe, "")
 			if (workdayRe.matches(word)) found.addAll(1..5)
 			else if (weekend.matches(word)) found.add(6)
 			else {
-				val ends = word.split(rangeSign).map(::weekday)
+				val ends = word.split("-").map(::weekday)
+				if (0 in ends) return null
 				var n = ends[0]
 				while (found.add(n) && ends.size > 1 && n != ends[1]) n = n % 7 + 1
 			}
@@ -1164,10 +1178,11 @@ private class Grammar(codes: List<String>) {
 		rule("($EVERY\\s+)?(?:($SECOND|$SECOND_EVERY)\\s+|($NEXT)\\s+)?($RANGES)") { g, _, _ ->
 			val later = g[1].isNotEmpty() || g[2].isNotEmpty()
 			val often = g[3].split(andRe).all { plural.containsMatchIn(it) } || range.containsMatchIn(g[3])
-			if (g[0].isEmpty() && (later || !often)) null
-			else onDays(weekdays(g[3])).copy(interval = if (g[1].isEmpty()) 1 else 2, skip = later)
+			val days = weekdays(g[3])
+			if (days == null || (g[0].isEmpty() && (later || !often))) null
+			else onDays(days).copy(interval = if (g[1].isEmpty()) 1 else 2, skip = later)
 		},
-		rule("($RANGES)\\s+recurring") { g, _, _ -> onDays(weekdays(g[0])) },
+		rule("($RANGES)\\s+recurring") { g, _, _ -> weekdays(g[0])?.let(::onDays) },
 		rule("$EVERY\\s+($WEEKDAY)\\s+($ORDINAL)(?:\\s+${v("ofMonth")}\\s+($MONTH))?") { g, _, _ ->
 			monthday(number(g[1]), g[0])?.let {
 				if (g[2].isEmpty()) Rule("monthly", it) else Rule("yearly", "${month(g[2])}/$it")
@@ -1176,7 +1191,7 @@ private class Grammar(codes: List<String>) {
 		rule("$EVERY\\s+($RANGES)\\s+${v("ofMonth")}\\s+($MONTH)") { g, day, _ ->
 			val m = month(g[1])
 			val start = if (m == day.month.number) day else monthStart(m, day)
-			onDays(weekdays(g[0])).copy(start = start, until = first("monthly:-1", start))
+			weekdays(g[0])?.let { onDays(it).copy(start = start, until = first("monthly:-1", start)) }
 		},
 		rule("$EVERY\\s+($SPECS)(\\s+(?:(?:$OF|of\\s+each)\\s+(?:$ARTICLE\\s+)?)?$THIS_MONTH)?") { g, _, c ->
 			val single = g[1].isEmpty() && !andRe.containsMatchIn(g[0])
@@ -1230,6 +1245,12 @@ private class Grammar(codes: List<String>) {
 	// "Over 3 uur" is in three hours, "9 uur" nine o'clock.
 	private val afterIn = rx("(?:^|\\s)$IN\\s*$")
 	private val isUnit = rx(UNIT)
+	// "At 9 tomorrow" and "à 9 le matin" go on with a date, "à 9 euros" does not.
+	private val wordAfter = Regex("^[$SPACE]+\\p{Ll}")
+	private val dateAfter = rx(
+		"^\\s+(?:(?:${v("partAt")}|${v("partOf")}|$OF|$ARTICLE)\\s+)?" +
+			"(?:$PART|$WEEKDAY|$MONTH|${v("today")}|${v("tomorrow")}|${v("afterTomorrow")}|${v("yesterday")}|$NEXT|$SOON_AFTER|$IN|$EVERY|$AND_WORD|${v("on")}|${v("dayThe")}|${v("untilWord")}|${v("fromWord")}|${v("forWord")}|${v("to")})(?=\\s|[,;.]|$)",
+	)
 
 	// "Apr 11@12:30" has no space in front of the time.
 	private fun time(body: String, read: (List<String>, Spot) -> Time?) =
@@ -1237,19 +1258,22 @@ private class Grammar(codes: List<String>) {
 
 	val timeRules = listOf(
 		time(
-			"(?:($EVERY)\\s+)?(?:($CLOCK_AT|$CLOCK_NEAR)\\s*)?$HOUR(?:([:.h-])([0-5]\\d)m?|h)?" +
+			"(?:($EVERY)\\s+)?(?:($CLOCK_AT|$CLOCK_NEAR)\\s*)?$HOUR(?:([:.h-])([0-5]\\d)m?|(h))?" +
 				"(?:\\s*(${v("oclock")}|p\\.?\\s?m\\.?|(?<=\\d)a\\.?m\\.?|a\\.?\\s?m\\.?$NOT_GERMAN_AM|o['’]?clock)|([ap]))?(?:\\s+sharp)?",
 		) { g, c ->
-			val named = g[5].isNotEmpty() || (g[6].isNotEmpty() && (g[1].isNotEmpty() || g[6].equals("p", ignoreCase = true)))
+			val named = g[6].isNotEmpty() || (g[7].isNotEmpty() && (g[1].isNotEmpty() || g[7].equals("p", ignoreCase = true)))
+			// An hour alone is a time at the end of the title or before a date.
+			val bare = !named && g[3].isEmpty() && g[5].isEmpty()
 			when {
-				g[6].isNotEmpty() && !named -> null
-				g[3] == "-" && g[5].isEmpty() -> null
+				g[7].isNotEmpty() && !named -> null
+				g[3] == "-" && g[6].isEmpty() -> null
 				!named && g[3] != ":" && !clock.matches(g[1]) -> null
-				g[5].isNotEmpty() && isUnit.matches(g[5]) && afterIn.containsMatchIn(c.before) -> null
+				g[6].isNotEmpty() && isUnit.matches(g[6]) && afterIn.containsMatchIn(c.before) -> null
+				bare && wordAfter.containsMatchIn(c.after) && !dateAfter.containsMatchIn(c.after) -> null
 				else -> Time(
 					g[2].toInt(),
 					g[4].ifEmpty { "0" }.toInt(),
-					(g[5] + g[6]).firstOrNull()?.lowercaseChar()?.takeIf { it == 'a' || it == 'p' },
+					(g[6] + g[7]).firstOrNull()?.lowercaseChar()?.takeIf { it == 'a' || it == 'p' },
 					g[0].isNotEmpty(),
 				)
 			}
@@ -1260,7 +1284,7 @@ private class Grammar(codes: List<String>) {
 			val word = g[1].lowercase()
 			Time(g[0].toInt(), if (word.startsWith("fi")) 15 else if (word.startsWith("t")) 30 else 45)
 		},
-		time("(?:($CLOCK_AT|$CLOCK_NEAR)\\s*)?$HOUR\\s?${v("hMark")}([0-5]\\d)?") { g, c ->
+		time("(?:($CLOCK_AT|$CLOCK_NEAR)\\s*)?$HOUR\\s?${v("hMark")}(?:\\s?([0-5]\\d))?") { g, c ->
 			if (g[0].isEmpty() && afterIn.containsMatchIn(c.before)) null else Time(g[1].toInt(), g[2].ifEmpty { "0" }.toInt())
 		},
 		time("(?:$CLOCK_AT\\s+)?${v("halfBefore")}\\s+(1[0-2]|[1-9])") { g, _ -> Time((g[0].toInt() - 1).let { if (it == 0) 12 else it }, 30) },
@@ -1589,6 +1613,8 @@ fun parseTask(
 		val named = rule.repeat + ":" + rule.on
 		day = first(named, day)
 		if (passed(day)) day = first(named, plus(day, 1))
+		// A rule that names no day is not stored.
+		invalid = invalid || !fits(named, day)
 		if (rule.skip && day != today) day = plus(day, 7)
 	} else if (passed(day) && (roll > 0 || rule != null)) {
 		day = when {
