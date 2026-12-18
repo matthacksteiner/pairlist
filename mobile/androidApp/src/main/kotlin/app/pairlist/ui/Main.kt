@@ -265,7 +265,7 @@ private fun Pull(model: PairModel, message: (String) -> Unit, modifier: Modifier
 	val pull = rememberPullToRefreshState()
 	PullToRefreshBox(model.pulling, { model.pull(offline, message) }, modifier.fillMaxSize(), pull, indicator = {
 		PullToRefreshDefaults.Indicator(pull, model.pulling, Modifier.align(Alignment.TopCenter),
-			containerColor = Tokens.surface, color = Tokens.accent)
+			containerColor = Tokens.surface, color = if (LocalDark.current) Tokens.accent else Tokens.ink)
 	}, content = content)
 }
 
