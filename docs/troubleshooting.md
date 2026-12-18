@@ -23,3 +23,9 @@ Problems people run into when they host Pairlist. Errors that only occur behind 
 **The server stops with `pairlist: PORT must be…`, `INSECURE must be 0 or 1…` or `cannot open the database in DATA=…`.** The message names the variable. `PORT` must be a whole number up to 65535, `INSECURE` and `TRUST_PROXY` must be `0` or `1`, and `DATA` must be a directory the server can create and write to.
 
 **The server fails on start or `pnpm install` warns about the engine.** Pairlist needs Node 24 for `node:sqlite`. Check `node -v`.
+
+## Cloudflare Workers
+
+**Sign-in fails with error 1102.** Check the Worker's metrics for whether Cloudflare stopped the request for CPU or memory use. Sign-in uses scrypt to hash passwords. If requests exceed the Workers Free CPU limit, upgrade to Workers Paid for a higher Worker CPU budget. See [Cloudflare's error reference](https://developers.cloudflare.com/workers/observability/errors/) and [Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
+
+**A new `workers.dev` address gives a TLS error.** On a first deploy, certificate provisioning can take a few minutes. Wait and retry the HTTPS URL printed by Wrangler. If it persists, check that the `workers.dev` route is enabled for your Worker. See [Cloudflare's `workers.dev` settings](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/).

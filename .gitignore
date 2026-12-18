@@ -25,6 +25,7 @@ keystore.properties
 .superpowers/
 .wrangler/
 .dev.vars*
+!.dev.vars.example
 dist-cf/
 
 mobile/.gradle/

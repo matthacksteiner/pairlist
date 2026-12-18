@@ -5,7 +5,9 @@ A short map of the code for people who want to change it. How to set up a develo
 ## Files
 
 - `server/app.js`: the shared server core. It takes a synchronous database adapter and handles schema migrations, accounts, sessions, rate limits, web push and cleanup. All app traffic goes through one endpoint, `POST /api`, with the operation named in the JSON body (`action`).
-- `server/index.js`: the Node adapter. It opens SQLite through `server/db.js`, adapts Node HTTP requests to Web requests, serves static files with gzip and ETags, runs the timer, handles shutdown and runs the operator commands (`invite`, `recover`). A Cloudflare adapter will use the same core.
+- `server/index.js`: the Node adapter. It opens SQLite through `server/db.js`, adapts Node HTTP requests to Web requests, serves static files with gzip and ETags, calls `tick` every ten seconds, handles shutdown and runs the operator commands (`invite`, `recover`).
+- `cloudflare/worker.js` and `cloudflare/route.js`: the Worker entry point and router. They serve static assets using the shared route table and headers and forward other requests to one Durable Object, using Cloudflare's client IP for rate limits.
+- `cloudflare/pair.js`: the `Pair` Durable Object. It runs the shared app with a SQLite storage adapter (`cloudflare/db.js`) and handles operator requests through `cloudflare/admin.js`. After each request or alarm, it schedules one alarm with `nextWake`, which selects the next unsent reminder or the hourly cleanup, whichever is earlier. The alarm calls `tick` and schedules the next wake.
 - `server/files.js`: the static route table, cache rules, security headers and JSON 404 response.
 - `server/service.js`: comments, attachments, ordering, task details, the widget data and the long-poll registry.
 - `server/recurrence.js`: calculates the next occurrence of a repeating task.
@@ -31,7 +33,7 @@ The web app is written in English, and `L("Add task")` shows a text in the langu
 
 ## Data and sync
 
-Data lives in one SQLite file (`pair.db`, WAL mode), including attachments. The server extends its schema by itself on start. The `state` action sends everything the app shows in one answer; its shape is `State` in `types/data.d.ts`.
+Data, including attachments, lives in SQLite. Node uses `pair.db` in WAL mode. Cloudflare uses the storage of the `Pair` Durable Object. The server extends its schema by itself on start. The `state` action sends everything the app shows in one answer; its shape is `State` in `types/data.d.ts`.
 
 Clients stay current with long polling: a waiting `wait` request is answered after a change or after 25 seconds, so there are no WebSockets. Browsers keep a local snapshot and a write queue, so tasks can be changed offline and are replayed on reconnect (see [offline.md](offline.md)).
 
@@ -39,4 +41,6 @@ The only runtime dependencies are `@js-temporal/polyfill`, `csv-parse` and `ffla
 
 ## Tests
 
-The tests in `test/` (`*.test.js`) run with `node --test` and start the real server with a temporary database. Some of them read files in `mobile/`, so run them from a complete checkout. `bash ops/smoke.sh` rehearses backup and restore with Docker. The Android tests are described in [android.md](android.md#build-and-test).
+`pnpm run check` includes the Node tests. Some tests read files in `mobile/`, so run them from a complete checkout. The HTTP contract suite in `test/contract.test.js` runs against Node as part of this check, and against local `wrangler dev` with `pnpm run test:cloudflare`. Local `wrangler dev` does not forward client disconnects to the Durable Object, so the Cloudflare run skips `aborted waits free their slot`. That case needs a deployed Worker.
+
+`bash ops/smoke.sh` rehearses backup and restore with Docker. The Android tests are described in [android.md](android.md#build-and-test).

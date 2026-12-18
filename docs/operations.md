@@ -1,6 +1,6 @@
 # Pairlist operations
 
-Run commands from the project root on a trusted Linux Docker host with Bash and Docker Compose supporting `up --wait`. The examples use project `pairlist` and hostname `tasks.example.org`. Substitute the actual values. Use a single deployment operator at a time.
+Run commands from the project root. For Docker, use a trusted Linux host with Bash and Docker Compose supporting `up --wait`. The Docker examples use project `pairlist` and hostname `tasks.example.org`. Substitute the actual values. Use a single deployment operator at a time.
 
 ## Quick start (Docker Compose with Caddy)
 
@@ -137,6 +137,64 @@ env DOMAIN=tasks.example.org docker compose --env-file /dev/null -p pairlistreco
 ```
 
 Verify HTTPS, expected tasks and permissions, and the new snapshot. Use pairlistrecovered as the project name for subsequent upgrades. Restores also roll back sessions and notification state. Review access and possible repeated reminders before resuming use.
+
+## Cloudflare operations
+
+For deployment and Worker settings, see the [Cloudflare quick start](../README.md#on-cloudflare-workers) and [configuration](configuration.md#cloudflare-workers).
+
+### First invitation and password recovery
+
+Export the deployed Worker's `ADMIN_TOKEN` in your shell and replace the example host with your deployment's HTTPS hostname. The examples use `curl --json`, which sends a JSON body with `POST`.
+
+```sh
+curl -sS --json '{"command":"invite"}' \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  https://pairlist.example.workers.dev/admin
+```
+
+The response is `{"code":"…"}`. The signup code is valid for 24 hours and can be used once. Open the app and choose **Have an invitation? Create account** to use it.
+
+Replace `USERNAME` with the account name to issue a password recovery code.
+
+```sh
+curl -sS --json '{"command":"recover","name":"USERNAME"}' \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  https://pairlist.example.workers.dev/admin
+```
+
+This also returns `{"code":"…"}`. Give the code to the account holder privately. It is valid for 15 minutes under **Forgot password?**.
+
+If the Worker secret is unset or the bearer token is missing or incorrect, `/admin` returns 404. The endpoint allows ten requests per minute per client address (per /64 for IPv6), including failed authorization attempts. Further requests return 429.
+
+### Restore Cloudflare data
+
+Cloudflare can restore the Durable Object's SQLite database to a point within the last 30 days. This restores the entire database, including tasks, attachments, sessions and notification state. Pause changes while you restore and verify the data. Point-in-time recovery is available on deployed Workers. See [Cloudflare's SQLite recovery documentation](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api).
+
+Send `at` as a Unix timestamp in milliseconds. This example restores to about one minute ago.
+
+```sh
+curl -sS --json "{\"command\":\"restore\",\"at\":$(node -p 'Date.now() - 60000')}" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  https://pairlist.example.workers.dev/admin
+```
+
+Save the `undo` bookmark from the response `{"undo":"…"}`. The Durable Object shuts down about a second after the response and loads the restored database the next time it starts. Give it a moment to shut down, then wait for `/admin` to respond again before checking the data in the app. Send `{}` with the same authorization header to check readiness. Expect HTTP 400 with `{"error":"Invalid request"}`.
+
+If you need to reverse the restore after checking the data, send the saved `undo` value as `bookmark`.
+
+```sh
+curl -sS --json '{"command":"restore","bookmark":"UNDO_BOOKMARK"}' \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  https://pairlist.example.workers.dev/admin
+```
+
+Wait for the restart and verify the data again. The reversal also returns an `undo` bookmark for the state it replaced.
+
+### Update a Cloudflare deployment
+
+If you deployed from a clone, run `git pull`, `pnpm install --frozen-lockfile` and `pnpm exec wrangler deploy` from that checkout. Keep the Worker name and account the same so the deployment continues to use its existing database. Wrangler keeps the deployed `ADMIN_TOKEN` secret.
+
+If you created a repository copy with a Deploy to Cloudflare button, pull changes from this repository into your copy (`git pull --no-rebase https://github.com/matthacksteiner/pairlist.git main`). Review the merged configuration, then push to the branch connected to Cloudflare for deployment.
 
 ## Local verification and runtime upgrades
 
