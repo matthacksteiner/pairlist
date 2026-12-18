@@ -136,7 +136,7 @@ pnpm dev
 
 ## Android app
 
-The app needs Android 8 or later. There is no prebuilt download yet: build the APK from `mobile/` as described in [docs/android.md](docs/android.md). In the app, enter your server's address, for example `https://tasks.example.org`, and sign in with your account.
+The app needs Android 8 or later. Download the APK from the [releases page](https://github.com/matthacksteiner/pairlist/releases) and install it, or build it yourself as described in [docs/android.md](docs/android.md). For automatic updates, add the repository's address to an app that installs from GitHub releases, such as Obtainium. In the app, enter your server's address, for example `https://tasks.example.org`, and sign in with your account.
 
 ## Updating
 
