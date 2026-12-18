@@ -312,7 +312,7 @@ private fun flat(node: Node, depth: Int, folded: Set<Long>): List<Pair<Task, Int
 @Composable
 private fun AddButton(voice: Boolean, add: () -> Unit, speak: () -> Unit) {
 	val haptics = LocalHapticFeedback.current
-	val shape = RoundedCornerShape(Tokens.s18)
+	val shape = RoundedCornerShape(Tokens.surfaceRadius)
 	Surface(Modifier.size(Tokens.s60).clip(shape).combinedClickable(role = Role.Button, onClick = add,
 		onLongClickLabel = if (voice) tr("Aufgaben sprechen", "Speak tasks") else null,
 		onLongClick = if (voice) ({ haptics.performHapticFeedback(HapticFeedbackType.LongPress); speak() }) else null),

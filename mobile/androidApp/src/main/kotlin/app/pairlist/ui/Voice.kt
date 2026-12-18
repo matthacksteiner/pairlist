@@ -88,19 +88,7 @@ internal fun VoiceFlow(model: PairModel, state: State, initial: Task, busy: Bool
 	// While recording, Back would throw the recording away; the cancel button says that it does.
 	Dialog({ if (review && !busy) model.cancelVoice() }, DialogProperties(dismissOnBackPress = review, dismissOnClickOutside = false,
 		usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-		// The screen is its own window, so its bars follow the app's appearance here as well.
-		val view = LocalView.current
-		val dark = LocalDark.current
-		val window = (view.parent as? DialogWindowProvider)?.window
-		SideEffect {
-			window?.let {
-				it.setDimAmount(0f)
-				WindowCompat.getInsetsController(it, view).apply {
-					isAppearanceLightStatusBars = !dark
-					isAppearanceLightNavigationBars = !dark
-				}
-			}
-		}
+		WindowLook(0f)
 		val shown = remember { MutableTransitionState(false) }.apply { targetState = true }
 		AnimatedVisibility(shown, enter = fadeIn(tween(Tokens.normal, easing = Tokens.ease)) +
 			slideInVertically(tween(Tokens.normal, easing = Tokens.ease)) { it / 16 }) {
@@ -216,7 +204,7 @@ private fun VoiceReview(model: PairModel, state: State, initial: Task, busy: Boo
 		Row(Modifier.fillMaxWidth().padding(horizontal = Tokens.s16, vertical = Tokens.s12), Arrangement.spacedBy(Tokens.s8, Alignment.End),
 			Alignment.CenterVertically) {
 			TextButton(model::cancelVoice, enabled = !busy) { Text(tr("Abbrechen", "Cancel")) }
-			Button({
+			PairButton({
 				model.voiceError = ""
 				try {
 					add(model.voiceLines.filter { it.isNotBlank() })
@@ -294,61 +282,56 @@ internal fun VoiceSettings(dismiss: () -> Unit) {
 	val enabled = loaded && !busy
 	val suggested = isOpenRouter(url) && presets.isNotEmpty()
 	val own = !suggested || choice.isEmpty()
-	PairDialog(onDismissRequest = { if (!busy) dismiss() }, title = { Text(tr("Spracheingabe", "Voice input")) }, text = {
-		Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(Tokens.s8)) {
-			Text(tr("Ein Dienst mit OpenAI-kompatibler Schnittstelle erkennt die Sprache und macht daraus Aufgaben.",
-				"A service with an OpenAI-compatible API recognizes the speech and turns it into tasks."), color = Tokens.muted,
-				style = MaterialTheme.typography.bodyMedium)
-			PairField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = enabled,
-				label = { Text(tr("Basis-URL", "Base URL")) }, placeholder = { Text("https://openrouter.ai/api/v1") },
-				keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-			PairField(key, { key = it; if (it.isNotEmpty()) clear = false }, Modifier.fillMaxWidth(), singleLine = true, enabled = enabled && !clear,
-				visualTransformation = PasswordVisualTransformation(), label = { Text(tr("API-Schlüssel", "API key")) },
-				supportingText = if (keySet && !clear) { { Text(tr("Ein Schlüssel ist gespeichert. Leer lassen, um ihn zu behalten.", "A key is saved. Leave empty to keep it.")) } } else null)
-			if (keySet) Row(Modifier.fillMaxWidth().toggleable(clear, enabled, Role.Checkbox) { clear = it; if (it) key = "" }
-				.heightIn(min = Tokens.s48), Arrangement.spacedBy(Tokens.s4), Alignment.CenterVertically) {
-				Checkbox(clear, null, enabled = enabled)
-				Text(tr("Gespeicherten Schlüssel entfernen", "Remove the saved key"))
-			}
-			Text(tr("Modelle", "Models"), Modifier.padding(top = Tokens.s8).semantics { heading() }, color = Tokens.muted,
-				style = MaterialTheme.typography.labelLarge)
-			if (suggested) Column {
-				for ((id, t, m) in presets) {
-					val (name, detail) = presetName(id)
-					ChoiceRow(choice == id, name, detail, enabled) { choice = id; transcribe = t; model = m }
-				}
-				ChoiceRow(choice.isEmpty(), tr("Eigene Modelle", "Own models"), tr("Modell-IDs selbst eintragen", "Enter the model ids yourself"), enabled) {
-					choice = ""
-				}
-			}
-			if (own) {
-				// Typing makes them own models, also while the suggestions are hidden for another address.
-				PairField(transcribe, { transcribe = it; choice = "" }, Modifier.fillMaxWidth(), singleLine = true, enabled = enabled,
-					label = { Text(tr("Transkriptionsmodell (optional)", "Transcription model (optional)")) },
-					supportingText = { Text(tr("Leer lassen, wenn das Aufgabenmodell Audio selbst versteht.", "Leave empty if the task model understands audio itself.")) })
-				PairField(model, { model = it; choice = "" }, Modifier.fillMaxWidth(), singleLine = true, enabled = enabled,
-					label = { Text(tr("Aufgabenmodell", "Task model")) })
-			}
-			if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-			if (error.isNotEmpty()) Text(error, color = Tokens.danger)
+	fun save() {
+		// A suggestion counts only where it is shown; otherwise the fields say what is used.
+		val chosen = presets.find { it.first == choice }?.takeIf { suggested }
+		perform {
+			read(Repo.online("voiceSettings", buildJsonObject {
+				put("save", true)
+				put("url", url.trim())
+				put("key", key.trim())
+				put("transcribe", (chosen?.second ?: transcribe).trim())
+				put("model", (chosen?.third ?: model).trim())
+				put("clearKey", clear)
+			}))
+			// The microphone shows up with the next state.
+			try { Repo.refresh() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+			dismiss()
 		}
-	}, confirmButton = {
-		Button({
-			// A suggestion counts only where it is shown; otherwise the fields say what is used.
-			val chosen = presets.find { it.first == choice }?.takeIf { suggested }
-			perform {
-				read(Repo.online("voiceSettings", buildJsonObject {
-					put("save", true)
-					put("url", url.trim())
-					put("key", key.trim())
-					put("transcribe", (chosen?.second ?: transcribe).trim())
-					put("model", (chosen?.third ?: model).trim())
-					put("clearKey", clear)
-				}))
-				// The microphone shows up with the next state.
-				try { Repo.refresh() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
-				dismiss()
+	}
+	FullScreenForm(tr("Spracheingabe", "Voice input"), dismiss, tr("Speichern", "Save"), enabled, ::save, !busy) {
+		Text(tr("Ein Dienst mit OpenAI-kompatibler Schnittstelle erkennt die Sprache und macht daraus Aufgaben. Die Einstellung gilt für alle Konten auf diesem Server.",
+			"A service with an OpenAI-compatible API recognizes the speech and turns it into tasks. The setting applies to every account on this server."),
+			color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
+		PairField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = enabled, title = tr("Basis-URL", "Base URL"),
+			placeholder = { Text("https://openrouter.ai/api/v1") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+		PairField(key, { key = it; if (it.isNotEmpty()) clear = false }, Modifier.fillMaxWidth(), singleLine = true, enabled = enabled && !clear,
+			visualTransformation = PasswordVisualTransformation(), title = tr("API-Schlüssel", "API key"),
+			placeholder = if (keySet && !clear) { { Text(tr("Gespeichert. Leer lassen, um ihn zu behalten.", "Saved. Leave empty to keep it.")) } } else null)
+		if (keySet) Row(Modifier.fillMaxWidth().toggleable(clear, enabled, Role.Checkbox) { clear = it; if (it) key = "" }
+			.heightIn(min = Tokens.s48), Arrangement.spacedBy(Tokens.s12), Alignment.CenterVertically) {
+			Checkbox(clear, null, enabled = enabled)
+			Text(tr("Gespeicherten Schlüssel entfernen", "Remove the saved key"))
+		}
+		FormHeading(tr("Modelle", "Models"))
+		if (suggested) Column {
+			for ((id, t, m) in presets) {
+				val (name, detail) = presetName(id)
+				ChoiceRow(choice == id, name, detail, enabled) { choice = id; transcribe = t; model = m }
 			}
-		}, enabled = enabled) { Text(tr("Speichern", "Save")) }
-	}, dismissButton = { TextButton(dismiss, enabled = !busy) { Text(tr("Abbrechen", "Cancel")) } })
+			ChoiceRow(choice.isEmpty(), tr("Eigene Modelle", "Own models"), tr("Modell-IDs selbst eintragen", "Enter the model ids yourself"), enabled) {
+				choice = ""
+			}
+		}
+		if (own) {
+			// Typing makes them own models, also while the suggestions are hidden for another address.
+			PairField(transcribe, { transcribe = it; choice = "" }, Modifier.fillMaxWidth(), singleLine = true, enabled = enabled,
+				title = tr("Transkriptionsmodell (optional)", "Transcription model (optional)"),
+				supportingText = { Text(tr("Leer lassen, wenn das Aufgabenmodell Audio selbst versteht.", "Leave empty if the task model understands audio itself.")) })
+			PairField(model, { model = it; choice = "" }, Modifier.fillMaxWidth(), singleLine = true, enabled = enabled,
+				title = tr("Aufgabenmodell", "Task model"))
+		}
+		if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+		if (error.isNotEmpty()) Text(error, color = Tokens.danger)
+	}
 }

@@ -55,8 +55,13 @@ object Tokens {
 	val navItemHeight = 44.dp
 	// Dialogs, fields and chips take their measure from the task list: 15 sp text, 14 dp above and below a title.
 	val dialogPadding = 20.dp
-	val dialogRadius = rowRadius
-	val fieldRadius = 12.dp
+	// Corners: small on controls, a little more on surfaces. Rounded, not pills.
+	val controlRadius = 10.dp
+	val surfaceRadius = 14.dp
+	val sheetRadius = 16.dp
+	val dialogRadius = sheetRadius
+	val fieldRadius = controlRadius
+	val formWidth = 560.dp
 	val fieldPadding = 12.dp
 	val fieldHeight = 44.dp
 	val chipHeight = 34.dp

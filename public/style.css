@@ -5,6 +5,11 @@
    dark) and data-palette on <html>; without it the system decides. */
 :root {
   color-scheme: light dark;
+  /* Corners: small on controls, a little more on panels and sheets. Rounded, not pills. Android has the same in Tokens.kt. */
+  --radius-s: 0.5rem;
+  --radius-m: 0.625rem;
+  --radius-l: 0.875rem;
+  --radius-xl: 1rem;
   --p2: light-dark(#b86500, #f5a524);
   /* How close a due date is. Android has the same colors in Tokens.kt. */
   --today: light-dark(#1e6f32, #4fb96a);
@@ -67,7 +72,7 @@ select {
   font: inherit;
   color: inherit;
   border: 0;
-  border-radius: 99rem;
+  border-radius: var(--radius-m);
   background: transparent;
   min-width: 0;
 }
@@ -155,7 +160,7 @@ svg {
   stroke-linejoin: round;
 }
 
-/* Sidebar: plain list, the active view is an accent pill */
+/* Sidebar: plain list, the active view has an accent background */
 aside {
   position: fixed;
   inset: 0 auto 0 0;
@@ -531,7 +536,7 @@ article > .browse > .projects {
   display: block;
   min-width: 0;
   padding: 0.35rem 0.5rem;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-s);
   line-height: 1.45;
   font-size: 1rem;
   font-weight: 500;
@@ -893,7 +898,7 @@ select {
   margin-top: 0.4rem;
   padding: 0.75rem 0.9rem;
   border: 1px solid var(--edge);
-  border-radius: 0.9rem;
+  border-radius: var(--radius-m);
   background: var(--bg);
   font-size: 1rem;
   font-weight: 400;
@@ -943,7 +948,7 @@ dialog {
   padding: 0;
   overflow: auto;
   border: 0;
-  border-radius: 1.5rem;
+  border-radius: var(--radius-xl);
   background: var(--bg);
   color: inherit;
   box-shadow: 0 1.5rem 4rem -1rem #12172640;
@@ -1020,7 +1025,7 @@ footer:empty {
   width: max-content;
   max-width: 90vw;
   padding: 0.85rem 1.25rem;
-  border-radius: 99rem;
+  border-radius: var(--radius-m);
   background: var(--ink);
   color: var(--bg);
   box-shadow: 0 0.75rem 2rem -0.75rem #12172666;
@@ -1056,7 +1061,7 @@ footer:empty {
   width: 100%;
   margin: 0 0 1rem;
   padding: 0.875rem 1rem;
-  border-radius: 1rem;
+  border-radius: var(--radius-l);
   background: var(--accent);
   color: var(--on-accent);
   line-height: 1.45;
@@ -1160,7 +1165,7 @@ main > article {
     place-items: center;
     width: min(3.5rem, 100%);
     height: 2rem;
-    border-radius: 1rem;
+    border-radius: var(--radius-m);
     transition: background 0.2s;
   }
   .tabbar [aria-current] {
@@ -1181,7 +1186,7 @@ main > article {
     width: 3.75rem;
     height: 3.75rem;
     padding: 0;
-    border-radius: 1.125rem;
+    border-radius: var(--radius-l);
     background: var(--accent);
     color: var(--on-accent);
     box-shadow:

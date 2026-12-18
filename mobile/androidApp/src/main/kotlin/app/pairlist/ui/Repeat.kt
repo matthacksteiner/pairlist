@@ -134,7 +134,7 @@ internal fun CustomRepeat(again: Again, due: String, back: () -> Unit, save: (Ag
 			}, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = if (early) Tokens.danger else Tokens.muted, maxLines = 2,
 				overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
 		}
-		Button({ if (next != null && interval != null) save(Again(next.first, interval, fromDone, until), next.second) }, enabled = ready) { Text(tr("Speichern", "Save")) }
+		PairButton({ if (next != null && interval != null) save(Again(next.first, interval, fromDone, until), next.second) }, enabled = ready) { Text(tr("Speichern", "Save")) }
 	}
 	Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Tokens.s18, end = Tokens.s18, bottom = Tokens.s18)) {
 		Part(tr("Alle", "Every")) {

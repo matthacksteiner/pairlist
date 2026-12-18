@@ -75,7 +75,7 @@ import kotlin.time.Clock
 @Composable
 internal fun ConfirmEdit(question: String, confirm: String, dismiss: () -> Unit, accept: () -> Unit) {
 	PairDialog(onDismissRequest = dismiss, text = { Text(question) }, confirmButton = {
-		Button(accept) { Text(confirm) }
+		PairButton(accept) { Text(confirm) }
 	}, dismissButton = { TextButton(dismiss) { Text(tr("Abbrechen", "Cancel")) } })
 }
 
@@ -172,12 +172,12 @@ private fun List<Option>.matching(query: String): List<Option> {
 // The choices for # / @, like the web's #suggestions, and the priorities.
 @Composable
 private fun Suggestions(title: String, options: List<Option>, modifier: Modifier, pick: (Option) -> Unit) {
-	Surface(modifier, RoundedCornerShape(Tokens.s16), if (LocalDark.current) Tokens.surface else Tokens.bg,
+	Surface(modifier, RoundedCornerShape(Tokens.surfaceRadius), if (LocalDark.current) Tokens.surface else Tokens.bg,
 		border = BorderStroke(Tokens.s1, if (LocalDark.current) Tokens.field else Tokens.line), shadowElevation = Tokens.s8) {
 		LazyColumn(contentPadding = PaddingValues(Tokens.s6)) {
 			item { Text(title, Modifier.padding(horizontal = Tokens.s10, vertical = Tokens.s8), color = Tokens.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 			items(options) { option ->
-				Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Tokens.s11)).clickable { pick(option) }.semantics { if (option.chosen) selected = true }
+				Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Tokens.s8)).clickable { pick(option) }.semantics { if (option.chosen) selected = true }
 					.heightIn(min = Tokens.s44).padding(start = Tokens.s10 + Tokens.s20 * option.depth, end = Tokens.s10), Arrangement.spacedBy(Tokens.s10), Alignment.CenterVertically) {
 					Icon(painterResource(option.icon), null, Modifier.size(Tokens.s18), tint = if (option.tint.isSpecified) option.tint else Tokens.muted)
 					Text(option.name, Modifier.weight(1f, option.chosen), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -474,7 +474,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 				Column(Modifier.statusBarsPadding()) {
 					SnackbarHost(host)
 					choices(Modifier.padding(horizontal = Tokens.s16, vertical = Tokens.s8).weight(1f, false).heightIn(max = Tokens.suggestions).fillMaxWidth())
-					Surface(Modifier.fillMaxWidth(), RoundedCornerShape(topStart = Tokens.s24, topEnd = Tokens.s24),
+					Surface(Modifier.fillMaxWidth(), RoundedCornerShape(topStart = Tokens.sheetRadius, topEnd = Tokens.sheetRadius),
 						if (LocalDark.current) Tokens.surface else Tokens.bg, shadowElevation = Tokens.s8) {
 						Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState())
 							.padding(start = Tokens.s16, end = Tokens.s16, top = Tokens.s8, bottom = Tokens.s8)) {
@@ -515,7 +515,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		} else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = Tokens.s16)) {
 			Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
 				TextButton(onClose, enabled = !busy) { Text(tr("Abbrechen", "Cancel")) }
-				Button({ submit() }, enabled = !busy) { Text(save) }
+				PairButton({ submit() }, enabled = !busy) { Text(save) }
 			}
 			Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = Tokens.s12),
 				verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {

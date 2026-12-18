@@ -5,12 +5,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.res.*
 import app.pairlist.*
 import app.pairlist.R
@@ -73,31 +76,41 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 			finally { busy = false }
 		}
 	}
-	// The measure and the action row of PairDialog, inside the dialog the navigation opens.
-	Surface(shape = RoundedCornerShape(Tokens.dialogRadius), color = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = Tokens.ink) {
-		Column(Modifier.verticalScroll(rememberScrollState()).padding(Tokens.dialogPadding), verticalArrangement = Arrangement.spacedBy(Tokens.s12)) {
-			Text(stringResource(if (project == null) R.string.new_project else R.string.project_settings), style = MaterialTheme.typography.titleLarge)
-			PairField(name, { name = it.take(100) }, singleLine = true, readOnly = !owner,
-				label = { Text(stringResource(R.string.project_name)) })
-			EditChoice(tr("Hauptprojekt", "Parent project"), parent, listOf(0L to tr("Kein Hauptprojekt", "No parent")) +
-				parentChoices(projects, project?.id ?: 0).map { it.project.id to "\u2003".repeat(it.depth) + it.project.name }) { parent = it }
-			if (!project?.importNotes.isNullOrBlank()) {
-				TextButton({ notes = !notes }) { Text(stringResource(R.string.todoist_project_comments)) }
-				if (notes) Text(project?.importNotes.orEmpty())
+	fun submit() { if (changed) confirm = "share" else save() }
+	val ready = !busy && name.isNotBlank()
+	val parents = listOf(0L to tr("Kein Hauptprojekt", "No parent")) +
+		parentChoices(projects, project?.id ?: 0).map { it.project.id to "\u2003".repeat(it.depth) + it.project.name }
+	if (project == null) {
+		// A new project is a name and a place: a sheet above the keyboard, like a new task.
+		val field = remember { FocusRequester() }
+		LaunchedEffect(Unit) { field.requestFocus() }
+		SheetScreen(close, !busy) {
+			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s8)) {
+				PairField(name, { name = it.take(100) }, Modifier.weight(1f).focusRequester(field), singleLine = true,
+					placeholder = { Text(stringResource(R.string.project_name)) },
+					keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+					keyboardActions = KeyboardActions(onDone = { if (ready) save() }))
+				SendButton(stringResource(R.string.new_project), ready) { save() }
 			}
-			if (owner && project != null) {
-				PairField(members, { members = it }, Modifier.focusRequester(focus), singleLine = true,
-					label = { Text(stringResource(R.string.share_with)) }, placeholder = { Text(stringResource(R.string.usernames_separated_by_commas)) })
-				Text(stringResource(R.string.they_can_edit_all_tasks_remove_a_name), style = MaterialTheme.typography.bodySmall)
-				TextButton({ confirm = "delete" }, enabled = !busy) { Text(stringResource(R.string.text_delete), color = Tokens.danger) }
-			}
+			EditChoice(tr("Hauptprojekt", "Parent project"), parent, parents) { parent = it }
 			if (error.isNotEmpty()) Text(error, color = Tokens.danger)
-			// Wraps like the actions of PairDialog when large text leaves no room for both.
-			FlowRow(Modifier.fillMaxWidth().padding(top = Tokens.s4), Arrangement.spacedBy(Tokens.s8, Alignment.End), Arrangement.spacedBy(Tokens.s4),
-				itemVerticalAlignment = Alignment.CenterVertically) {
-				TextButton(close) { Text(stringResource(R.string.close)) }
-				Button({ if (changed) confirm = "share" else save() }, enabled = !busy && name.isNotBlank()) { Text(stringResource(R.string.save)) }
-			}
+		}
+	} else FormScreen(stringResource(R.string.project_settings), close, stringResource(R.string.save), ready, ::submit, !busy) {
+		PairField(name, { name = it.take(100) }, Modifier.fillMaxWidth(), singleLine = true, readOnly = !owner, title = stringResource(R.string.project_name))
+		EditChoice(tr("Hauptprojekt", "Parent project"), parent, parents) { parent = it }
+		if (!project.importNotes.isNullOrBlank()) {
+			TextButton({ notes = !notes }, Modifier.offset(x = -Tokens.s12)) { Text(stringResource(R.string.todoist_project_comments)) }
+			if (notes) Text(project.importNotes.orEmpty())
+		}
+		if (owner) {
+			PairField(members, { members = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true, title = stringResource(R.string.share_with),
+				placeholder = { Text(stringResource(R.string.usernames_separated_by_commas)) })
+			Text(stringResource(R.string.they_can_edit_all_tasks_remove_a_name), color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
+		}
+		if (error.isNotEmpty()) Text(error, color = Tokens.danger)
+		// Moved by the inner edge of the button, so its text starts where the fields do.
+		if (owner) TextButton({ confirm = "delete" }, Modifier.padding(top = Tokens.s12).offset(x = -Tokens.s12), enabled = !busy) {
+			Text(stringResource(R.string.text_delete), color = Tokens.danger)
 		}
 	}
 	if (confirm.isNotEmpty()) {
@@ -119,16 +132,27 @@ internal fun SectionDialog(id: Long, section: String, close: () -> Unit, message
 	var name by rememberSaveable { mutableStateOf(section) }
 	val run = actionRunner(message)
 	val remove = section.isNotBlank()
-	PairDialog(onDismissRequest = close,
-		title = { Text(stringResource(if (remove) R.string.remove_empty_section else R.string.add_section)) },
-		text = { if (remove) Text(name) else PairField(name, { name = it.take(80) }, singleLine = true) },
-		confirmButton = {
-			TextButton({
-				run {
-					Repo.online("section", buildJsonObject { put("p", id); put("name", name.trim()); put("remove", remove) })
-					Repo.refresh()
-					close()
-				}
-			}, enabled = name.isNotBlank()) { Text(stringResource(if (remove) R.string.text_delete else R.string.save)) }
-		}, dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } })
+	fun send() = run {
+		Repo.online("section", buildJsonObject { put("p", id); put("name", name.trim()); put("remove", remove) })
+		Repo.refresh()
+		close()
+	}
+	if (remove) PairDialog(onDismissRequest = close,
+		title = { Text(stringResource(R.string.remove_empty_section)) },
+		text = { Text(name) },
+		confirmButton = { TextButton(::send) { Text(stringResource(R.string.text_delete)) } },
+		dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } })
+	else {
+		val field = remember { FocusRequester() }
+		LaunchedEffect(Unit) { field.requestFocus() }
+		InputSheet(close) {
+			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s8)) {
+				PairField(name, { name = it.take(80) }, Modifier.weight(1f).focusRequester(field), singleLine = true,
+					placeholder = { Text(stringResource(R.string.add_section)) },
+					keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+					keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) send() }))
+				SendButton(stringResource(R.string.add_section), name.isNotBlank()) { send() }
+			}
+		}
+	}
 }

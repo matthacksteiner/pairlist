@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDoc
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -214,13 +215,13 @@ fun Todoist(state: State, onClose: () -> Unit, message: (String) -> Unit, model:
 				imported.sumOf { it.jsonObject.getValue("count").jsonPrimitive.int } + " " + tr("Aufgaben", "tasks"))
 			Text(if (cannotUndo) expired else tr("Du kannst den Import hier 15 Minuten lang rückgängig machen, solange niemand die Projekte ändert.",
 				"You can undo this import here for 15 minutes if the projects remain unchanged."))
-			OutlinedButton({ confirm = "undo" }, enabled = !busy && !cannotUndo) { Text(undo) }
+			OutlinedButton({ confirm = "undo" }, enabled = !busy && !cannotUndo, shape = RoundedCornerShape(Tokens.controlRadius)) { Text(undo) }
 		} else if (rows == null) {
 			Text(tr("Wähle ein Todoist-Backup (ZIP) oder exportiere einzelne Projekte über „Import und Export“ als CSV.",
 				"Choose a Todoist backup (ZIP) or export individual projects as CSV using “Import & export”."))
 			Text(tr("Bis 5 MiB. Pairlist liest die Dateien auf deinem Server. Erst nach der Vorschau werden Projekte angelegt.",
 				"Up to 5 MiB. Pairlist reads files on your server. Projects are created only after preview."))
-			Button({ picker.launch(arrayOf("*/*")) }, enabled = !busy) { Text(tr("Dateien auswählen", "Choose files")) }
+			PairButton({ picker.launch(arrayOf("*/*")) }, enabled = !busy) { Text(tr("Dateien auswählen", "Choose files")) }
 		} else {
 			LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
 				item {
@@ -260,7 +261,7 @@ fun Todoist(state: State, onClose: () -> Unit, message: (String) -> Unit, model:
 					}
 				}
 			}
-			Button({ if (shared.isNotEmpty()) confirm = "share" else startImport() }, enabled = !busy && selected.isNotEmpty() &&
+			PairButton({ if (shared.isNotEmpty()) confirm = "share" else startImport() }, enabled = !busy && selected.isNotEmpty() &&
 				selected.all { it.name.isNotBlank() }) { Text("$import (${selected.size})") }
 		}
 	}

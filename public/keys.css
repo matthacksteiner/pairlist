@@ -14,7 +14,7 @@
 .row.carried {
   position: relative;
   z-index: 1;
-  border-radius: 1rem;
+  border-radius: var(--radius-l);
   background: color-mix(in srgb, var(--partner) 22%, var(--bg));
   box-shadow: 0 0.75rem 1.75rem -0.5rem #12172666;
 }
@@ -65,7 +65,7 @@
   max-width: calc(100vw - 19rem);
   padding: 0.35rem 0.35rem 0.35rem 1.1rem;
   overflow-x: auto;
-  border-radius: 99rem;
+  border-radius: var(--radius-m);
   background: var(--ink);
   color: var(--bg);
   box-shadow: 0 0.75rem 2rem -0.75rem #12172666;
@@ -131,7 +131,7 @@ body:has(.bulk:not([hidden])) > [role="alert"] {
   gap: 0.625rem;
   min-height: 2.5rem;
   padding: 0.375rem 0.625rem 0.375rem calc(0.625rem + var(--indent, 0rem));
-  border-radius: 0.6875rem;
+  border-radius: var(--radius-s);
   cursor: pointer;
 }
 #choices [role="option"]:is(:hover, [aria-selected="true"]) {

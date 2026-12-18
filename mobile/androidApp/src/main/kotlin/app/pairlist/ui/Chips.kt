@@ -2,7 +2,7 @@ package app.pairlist.ui
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -37,13 +37,13 @@ import app.pairlist.shared.shared
 internal fun <T> EditChoice(label: String, selected: T, options: List<Pair<T, String>>, change: (T) -> Unit) {
 	var expanded by remember { mutableStateOf(false) }
 	val value = options.firstOrNull { it.first == selected }?.second.orEmpty().trim()
-	Column(verticalArrangement = Arrangement.spacedBy(Tokens.s4)) {
-		// The button below reads both, so TalkBack does not announce the label twice.
-		Text(label, Modifier.clearAndSetSemantics {}, color = Tokens.muted, style = MaterialTheme.typography.labelMedium)
+	Column(verticalArrangement = Arrangement.spacedBy(Tokens.s6)) {
+		// The button below reads both, so TalkBack does not announce the label twice. Sized like the titles above fields.
+		Text(label, Modifier.clearAndSetSemantics {}, color = Tokens.muted, style = MaterialTheme.typography.labelLarge)
 		Box {
 			// Less room behind the arrow than in front of the text, as it is lighter than a letter.
-			OutlinedButton({ expanded = true }, Modifier.semantics { contentDescription = "$label, $value" },
-				contentPadding = PaddingValues(start = Tokens.s24, top = Tokens.s8, end = Tokens.s14, bottom = Tokens.s8)) {
+			OutlinedButton({ expanded = true }, Modifier.semantics { contentDescription = "$label, $value" }, shape = RoundedCornerShape(Tokens.controlRadius),
+				contentPadding = PaddingValues(start = Tokens.s14, top = Tokens.s8, end = Tokens.s10, bottom = Tokens.s8)) {
 				// The text gives way first, so the arrow stays even when both fill the button.
 				Text(value, Modifier.weight(1f, false), maxLines = 1, overflow = TextOverflow.Ellipsis)
 				Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.padding(start = Tokens.s4).size(Tokens.s16).rotate(90f))
@@ -141,7 +141,7 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 	if (!quick) FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) { chips() }
 	when (panel) {
 		"alarm" -> FlowRow {
-			OutlinedButton({ picking = "alarm" }) { Text(tr("Erinnern am", "Remind at")) }
+			OutlinedButton({ picking = "alarm" }, shape = RoundedCornerShape(Tokens.controlRadius)) { Text(tr("Erinnern am", "Remind at")) }
 			if (alarm != null) TextButton({ edit(task.copy(alarm = 0)); panel = "" }) { Text(tr("Entfernen", "Remove")) }
 			TextButton({ placing = true }) { Text(place?.let { placeText(it) } ?: tr("An einem Ort", "At a place"), maxLines = 1, overflow = TextOverflow.Ellipsis) }
 		}
@@ -197,7 +197,7 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 // An icon without border. The label next to it shows what is set, and a second icon that it repeats.
 @Composable
 internal fun QuickIcon(icon: Int, label: String, description: String, open: Boolean, tint: Color = Color.Unspecified, again: Boolean = false, onClick: () -> Unit) =
-	Row(Modifier.heightIn(min = Tokens.s44).clip(CircleShape).background(if (open) Tokens.surface else Color.Transparent)
+	Row(Modifier.heightIn(min = Tokens.s44).clip(RoundedCornerShape(Tokens.controlRadius)).background(if (open) Tokens.surface else Color.Transparent)
 		.clickable(role = Role.Button, onClick = onClick).clearAndSetSemantics { contentDescription = description }
 		.padding(horizontal = Tokens.s10), verticalAlignment = Alignment.CenterVertically) {
 		Icon(painterResource(icon), null, Modifier.size(Tokens.s22), tint = if (tint.isSpecified) tint else Tokens.muted)
