@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parseTask } from "./public/input.js";
+import { parseTask, setInputLanguage } from "./public/input.js";
 import { nextOccurrence } from "./recurrence.js";
 
 const now = new Date(2026, 11, 16, 16);
@@ -11,9 +11,7 @@ const lines = readFileSync(
     import.meta.url,
   ),
   "utf8",
-)
-  .split("\n")
-  .filter((line) => line.trim() && !line.startsWith("#"));
+).split("\n");
 
 const summary = (text) => {
   const t = parseTask(text, [], now);
@@ -26,15 +24,26 @@ const summary = (text) => {
   );
 };
 
+// "# lang: fr" reads the lines below it as typed with a French interface.
+let lang = "";
 for (const line of lines) {
+  const marker = /^# lang: (\w+)/.exec(line);
+  if (marker) lang = marker[1];
+  if (!line.trim() || line.startsWith("#")) continue;
   const [phrase, due, time = "", rule = "", until = "", title = ""] = line
     .split("|")
     .map((x) => x.trim());
-  test("understands: " + phrase, () => {
+  const interfaceLanguage = lang;
+  test(`understands: ${phrase}${lang ? ` (${lang})` : ""}`, () => {
     const expected = (name) =>
       [due, time, rule, until, name, false].join(" | ");
-    assert.equal(summary(phrase), expected(title));
-    if (!title) assert.equal(summary("Tee " + phrase), expected("Tee"));
+    setInputLanguage(interfaceLanguage);
+    try {
+      assert.equal(summary(phrase), expected(title));
+      if (!title) assert.equal(summary("Tee " + phrase), expected("Tee"));
+    } finally {
+      setInputLanguage("");
+    }
   });
 }
 

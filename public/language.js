@@ -3,6 +3,8 @@
 // file in lang/ that maps the English text to its own; only the one in use is
 // loaded.
 
+import { setInputLanguage } from "./input.js";
+
 /** The languages to choose from, each named in its own words. */
 export const languages = { en: "English", de: "Deutsch" };
 
@@ -36,6 +38,8 @@ async function use(next) {
   rules = new Intl.PluralRules(code);
   ordinals = new Intl.PluralRules(code, { type: "ordinal" });
   lang = code;
+  // Dates typed into a title are read in this language too.
+  setInputLanguage(code);
   if (globalThis.document) document.documentElement.lang = lang;
   return true;
 }

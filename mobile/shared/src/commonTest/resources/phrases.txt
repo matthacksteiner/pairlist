@@ -2,6 +2,9 @@
 # Now is Wednesday 2026-12-16, 16:00.
 # phrase | due | time | rule (*interval, ! = from completion) | until | title
 # Without a title the phrase is also checked behind a task name.
+# A line "# lang: fr" reads the lines below it as typed with that interface
+# language: English and French, without German. Lines above the first such
+# line are read as without a language: English and German.
 
 # Days
 heute | 2026-12-16
@@ -561,3 +564,244 @@ Preis 32.5 | | | | | Preis 32.5
 12pm Mittag | 2026-12-17 | 12:00 | | | Mittag
 Seite 3 am Montag | 2026-12-21 | | | | Seite 3
 Tee 3am Montag | 2026-12-21 | 03:00 | | | Tee
+# "mar" is March in English, but Tuesday in French, Spanish and Italian.
+3 mar | 2027-03-03
+
+# lang: en
+# An English interface reads German too.
+morgen | 2026-12-17
+lundi | | | | | lundi
+
+# lang: fr
+aujourd'hui | 2026-12-16
+demain | 2026-12-17
+après-demain | 2026-12-18
+apres-demain | 2026-12-18
+hier | 2026-12-15
+lundi | 2026-12-21
+lundi prochain | 2026-12-21
+jeudi 15h | 2026-12-17 | 15:00
+mar. | 2026-12-22
+mar 15h | 2026-12-22 | 15:00
+ce week-end | 2026-12-19
+le week-end prochain | 2026-12-26
+la semaine prochaine | 2026-12-21
+lundi de la semaine prochaine | 2026-12-21
+le mois prochain | 2027-01-16
+l'année prochaine | 2027-12-16
+24 décembre | 2026-12-24
+le 3 mars | 2027-03-03
+1er mai | 2027-05-01
+24/12/2027 | 2027-12-24
+le 15 | 2027-01-15
+dans 3 jours | 2026-12-19
+dans deux semaines | 2026-12-30
+d'ici 3 jours | 2026-12-19
+dans une heure | 2026-12-16 | 17:00
+dans 3h | 2026-12-16 | 19:00
+il y a 3 jours | 2026-12-13
+fin du mois | 2026-12-31
+dernier jour du mois | 2026-12-31
+mi-mai | 2027-05-15
+à 9h | 2026-12-17 | 09:00
+à 14h30 | 2026-12-17 | 14:30
+18h | 2026-12-16 | 18:00
+demain matin | 2026-12-17 | 09:00
+ce soir | 2026-12-16 | 19:00
+demain à 8h du soir | 2026-12-17 | 20:00
+tous les jours | 2026-12-16 | | daily
+chaque jour | 2026-12-16 | | daily
+chaque jour ouvré | 2026-12-16 | | weekdays
+du lundi au vendredi | 2026-12-16 | | weekdays
+tous les lundis | 2026-12-21 | | weekly
+chaque lundi et jeudi | 2026-12-17 | | weekly:1,4
+toutes les 2 semaines | 2026-12-16 | | weekly*2
+chaque mois | 2026-12-16 | | monthly
+chaque mois le 15 | 2027-01-15 | | monthly
+le 15 de chaque mois | 2027-01-15 | | monthly
+le premier lundi de chaque mois | 2027-01-04 | | monthly:1#1
+le dernier jour de chaque mois | 2026-12-31 | | monthly:-1
+chaque année | 2026-12-16 | | yearly
+tous les ans le 3 mai | 2027-05-03 | | yearly
+tous les jours à 9h | 2026-12-17 | 09:00 | daily
+tous les matins | 2026-12-17 | 09:00 | daily
+tomorrow 9am | 2026-12-17 | 09:00
+Appeler mon frère | | | | | Appeler mon frère
+Aller à la mer | | | | | Aller à la mer
+Jeu de société | | | | | Jeu de société
+Appeler Sam | | | | | Appeler Sam
+Une soirée chez Paul | | | | | Une soirée chez Paul
+Paul a 9 ans | | | | | Paul a 9 ans
+Préparer le 2e chapitre | | | | | Préparer le 2e chapitre
+3 mar | | | | | 3 mar
+morgen | | | | | morgen
+
+# lang: es
+hoy | 2026-12-16
+mañana | 2026-12-17
+manana | 2026-12-17
+pasado mañana | 2026-12-18
+ayer | 2026-12-15
+mañana por la mañana | 2026-12-17 | 09:00
+por la mañana | 2026-12-17 | 09:00
+esta noche | 2026-12-16 | 19:00
+mañana a las 9 | 2026-12-17 | 09:00
+a las 14:30 | 2026-12-17 | 14:30
+a las 8 de la tarde | 2026-12-16 | 20:00
+lunes | 2026-12-21
+el próximo lunes | 2026-12-21
+el lunes que viene | 2026-12-21
+lunes de la próxima semana | 2026-12-21
+mar. | 2026-12-22
+este fin de semana | 2026-12-19
+el próximo fin de semana | 2026-12-26
+la semana que viene | 2026-12-21
+el mes que viene | 2027-01-16
+el próximo año | 2027-12-16
+3 de marzo | 2027-03-03
+el 24 de diciembre | 2026-12-24
+3 de marzo de 2028 | 2028-03-03
+3 mar | 2027-03-03
+el 15 | 2027-01-15
+en 3 días | 2026-12-19
+dentro de dos semanas | 2026-12-30
+en una hora | 2026-12-16 | 17:00
+en 2 horas | 2026-12-16 | 18:00
+hace 3 días | 2026-12-13
+a fin de mes | 2026-12-31
+último día del mes | 2026-12-31
+a mediados de mayo | 2027-05-15
+todos los días | 2026-12-16 | | daily
+cada día | 2026-12-16 | | daily
+cada día laborable | 2026-12-16 | | weekdays
+de lunes a viernes | 2026-12-16 | | weekdays
+cada lunes | 2026-12-21 | | weekly
+todos los lunes | 2026-12-21 | | weekly
+cada lunes y jueves | 2026-12-17 | | weekly:1,4
+cada lunes a las 9 | 2026-12-21 | 09:00 | weekly
+cada 2 semanas | 2026-12-16 | | weekly*2
+cada mes | 2026-12-16 | | monthly
+cada mes el 15 | 2027-01-15 | | monthly
+el 15 de cada mes | 2027-01-15 | | monthly
+el primer lunes de cada mes | 2027-01-04 | | monthly:1#1
+el último día de cada mes | 2026-12-31 | | monthly:-1
+cada año | 2026-12-16 | | yearly
+todos los años | 2026-12-16 | | yearly
+diariamente | 2026-12-16 | | daily
+cada mañana | 2026-12-17 | 09:00 | daily
+Ir al mar | | | | | Ir al mar
+Llamar a Mar | | | | | Llamar a Mar
+Tengo dos gatos | | | | | Tengo dos gatos
+heute | | | | | heute
+
+# lang: it
+oggi | 2026-12-16
+domani | 2026-12-17
+dopodomani | 2026-12-18
+ieri | 2026-12-15
+lunedì | 2026-12-21
+lunedi | 2026-12-21
+lunedì prossimo | 2026-12-21
+il prossimo lunedì | 2026-12-21
+questo weekend | 2026-12-19
+il prossimo fine settimana | 2026-12-26
+la prossima settimana | 2026-12-21
+il mese prossimo | 2027-01-16
+l'anno prossimo | 2027-12-16
+24 dicembre | 2026-12-24
+il 3 marzo | 2027-03-03
+il 15 | 2027-01-15
+24/12 | 2026-12-24
+tra 3 giorni | 2026-12-19
+fra due settimane | 2026-12-30
+tra un'ora | 2026-12-16 | 17:00
+tra un mese | 2027-01-16
+tra qualche giorno | 2026-12-19
+3 giorni fa | 2026-12-13
+a fine mese | 2026-12-31
+l'ultimo giorno del mese | 2026-12-31
+a metà maggio | 2027-05-15
+alle 9 | 2026-12-17 | 09:00
+alle 14:30 | 2026-12-17 | 14:30
+domani alle 9 | 2026-12-17 | 09:00
+stasera | 2026-12-16 | 19:00
+domani mattina | 2026-12-17 | 09:00
+domattina | 2026-12-17 | 09:00
+alle 8 di sera | 2026-12-16 | 20:00
+ogni giorno | 2026-12-16 | | daily
+tutti i giorni | 2026-12-16 | | daily
+ogni giorno lavorativo | 2026-12-16 | | weekdays
+dal lunedì al venerdì | 2026-12-16 | | weekdays
+ogni lunedì | 2026-12-21 | | weekly
+tutti i lunedì | 2026-12-21 | | weekly
+ogni lunedì e giovedì | 2026-12-17 | | weekly:1,4
+ogni 2 settimane | 2026-12-16 | | weekly*2
+ogni mese | 2026-12-16 | | monthly
+ogni mese il 15 | 2027-01-15 | | monthly
+il 15 di ogni mese | 2027-01-15 | | monthly
+il primo lunedì di ogni mese | 2027-01-04 | | monthly:1#1
+ogni anno | 2026-12-16 | | yearly
+tutti gli anni | 2026-12-16 | | yearly
+ogni mattina | 2026-12-17 | 09:00 | daily
+Secondo Marco | | | | | Secondo Marco
+Prima di tutto | | | | | Prima di tutto
+Sei bravo | | | | | Sei bravo
+Comprare due mele | | | | | Comprare due mele
+
+# lang: nl
+vandaag | 2026-12-16
+morgen | 2026-12-17
+overmorgen | 2026-12-18
+gisteren | 2026-12-15
+maandag | 2026-12-21
+volgende maandag | 2026-12-21
+aanstaande vrijdag | 2026-12-18
+maandag volgende week | 2026-12-21
+dit weekend | 2026-12-19
+volgend weekend | 2026-12-26
+volgende week | 2026-12-21
+volgende maand | 2027-01-16
+volgend jaar | 2027-12-16
+24 december | 2026-12-24
+3 mrt | 2027-03-03
+op 24-12 | 2026-12-24
+de 15e | 2027-01-15
+over 3 dagen | 2026-12-19
+binnen 2 weken | 2026-12-30
+over een uur | 2026-12-16 | 17:00
+over 3 uur | 2026-12-16 | 19:00
+over een paar dagen | 2026-12-19
+3 dagen geleden | 2026-12-13
+eind van de maand | 2026-12-31
+laatste dag van de maand | 2026-12-31
+om 9 uur | 2026-12-17 | 09:00
+om 14:30 | 2026-12-17 | 14:30
+morgen om 9 | 2026-12-17 | 09:00
+vanavond | 2026-12-16 | 19:00
+morgenochtend | 2026-12-17 | 09:00
+morgenavond om 8 | 2026-12-17 | 20:00
+om half 9 | 2026-12-17 | 08:30
+om 8 uur 's avonds | 2026-12-16 | 20:00
+elke dag | 2026-12-16 | | daily
+dagelijks | 2026-12-16 | | daily
+elke werkdag | 2026-12-16 | | weekdays
+van maandag tot vrijdag | 2026-12-16 | | weekdays
+elke maandag | 2026-12-21 | | weekly
+maandags | 2026-12-21 | | weekly
+elke maandag en donderdag | 2026-12-17 | | weekly:1,4
+iedere week | 2026-12-16 | | weekly
+wekelijks | 2026-12-16 | | weekly
+om de 2 weken | 2026-12-16 | | weekly*2
+om de week | 2026-12-16 | | weekly*2
+elke maand | 2026-12-16 | | monthly
+maandelijks | 2026-12-16 | | monthly
+elke maand op de 15e | 2027-01-15 | | monthly
+de eerste maandag van elke maand | 2027-01-04 | | monthly:1#1
+elk jaar | 2026-12-16 | | yearly
+jaarlijks | 2026-12-16 | | yearly
+elke ochtend | 2026-12-17 | 09:00 | daily
+Ma bellen | | | | | Ma bellen
+Bel ma | | | | | Bel ma
+Doe het zo | | | | | Doe het zo
+Do the dishes | | | | | Do the dishes
+heute | | | | | heute
