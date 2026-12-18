@@ -1,7 +1,5 @@
 import {
-  tr,
   esc,
-  label,
   day,
   prefs,
   filterTask,
@@ -39,7 +37,8 @@ import { transition, nameRows, todayProgress, dueTone } from "./motion.js";
 if ("serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 import { reconcilePush } from "./push.js";
-import { parseTask, ruleText } from "./input.js";
+import { parseTask } from "./input.js";
+import { ruleText } from "./repeat.js";
 import {
   combo,
   findCommand,
@@ -49,18 +48,21 @@ import {
 } from "./keys.js";
 import { closeMenu, menuOpen, openMenu } from "./menu.js";
 import { openList, openWhen } from "./when.js";
-import { lang, L, setLanguage } from "./language.js";
+import { lang, languages, L, plural, setLanguage } from "./language.js";
 const language = () =>
   "<label>" +
   L("Language") +
-  '<select id="language"><option value="de" ' +
-  (lang === "de" ? "selected" : "") +
-  '>Deutsch</option><option value="en" ' +
-  (lang === "en" ? "selected" : "") +
-  ">English</option></select></label>";
+  '<select id="language">' +
+  Object.entries(languages)
+    .map(
+      ([code, name]) =>
+        `<option value="${code}" lang="${code}" ${code === lang ? "selected" : ""}>${name}</option>`,
+    )
+    .join("") +
+  "</select></label>";
 document.addEventListener(
   "change",
-  (/** @type {Targeted<Event, HTMLInputElement>} */ e) => {
+  async (/** @type {Targeted<Event, HTMLInputElement>} */ e) => {
     if (e.target.id === "appearance" || e.target.name === "palette") {
       localStorage.setItem(e.target.id || e.target.name, e.target.value);
       applyTheme();
@@ -84,7 +86,7 @@ document.addEventListener(
     }
     if (e.target.id === "live") native.live(e.target.checked);
     if (e.target.id === "language") {
-      setLanguage(e.target.value);
+      await setLanguage(e.target.value);
       native?.language?.(lang);
       if (state) {
         render();
@@ -96,6 +98,8 @@ document.addEventListener(
           root.querySelector("input[name=" + input.name + "]").value =
             input.value;
       }
+      // The view is new; the focus stays on the language you just chose.
+      $("#language")?.focus();
     }
   },
 );
@@ -190,33 +194,34 @@ async function checkPush(manual = false) {
       result === "permission"
         ? "Allow notifications in your browser settings, then tap here."
         : "";
-    if (manual) message(pushWarning || "Reminders enabled");
+    if (manual) message(L(pushWarning || "Reminders enabled"));
   } catch {
     if (!current()) return;
     pushWarning = "Notifications could not be restored. Tap to retry.";
-    if (manual) message(pushWarning);
+    if (manual) message(L(pushWarning));
   } finally {
     checkingPush = false;
     showPushStatus();
   }
 }
 modal.onclose = () => document.body.append(toast);
-// `open` adds a button that opens this task, `back` one that undoes this step.
+// Shows a finished text. `open` adds a button that opens this task, `back`
+// one that undoes this step.
 let offered;
 function message(s, open, back) {
   (modal.open ? modal : document.body).append(toast);
   toast.hidden = false;
-  toast.textContent = L(s);
+  toast.textContent = s;
   if (open)
     toast.insertAdjacentHTML(
       "beforeend",
-      `<button type="button" data-a="task:${open}">${tr("Öffnen", "Open")}</button>`,
+      `<button type="button" data-a="task:${open}">${L("Open")}</button>`,
     );
   offered = back;
   if (back)
     toast.insertAdjacentHTML(
       "beforeend",
-      `<button type="button" data-a="undo">${tr("Rückgängig", "Undo")}</button>`,
+      `<button type="button" data-a="undo">${L("Undo")}</button>`,
     );
   clearTimeout(timer);
   timer = setTimeout(() => (toast.hidden = true), 4500);
@@ -224,17 +229,11 @@ function message(s, open, back) {
 window.onunhandledrejection = (e) =>
   message(
     e.reason?.name === "QuotaExceededError"
-      ? tr(
-          "Gerätespeicher voll. Bitte Speicher freigeben.",
-          "Local storage full. Please free some space.",
-        )
+      ? L("Local storage full. Please free some space.")
       : e.reason instanceof TypeError && !navigator.onLine
-        ? tr(
-            "Für diese Aktion brauchst du eine Verbindung.",
-            "This action requires a connection.",
-          )
+        ? L("This action requires a connection.")
         : // Not every rejection carries an Error.
-          e.reason?.message,
+          L(e.reason?.message || "Request failed"),
   );
 function resetAccount() {
   revision++;
@@ -325,7 +324,7 @@ function auth(register = false) {
  <label>${L("Username")}<input name="name" autocomplete="username" required autofocus></label>
  <label>${L("Password")}<input name="password" type="password" minlength="10" autocomplete="${register ? "new" : "current"}-password" required></label>
  ${register ? "<label>" + L("Invitation code") + '<input name="code" required></label>' : ""}
- ${!register ? btn("reset", tr("Passwort vergessen?", "Forgot password?")) : ""}
+ ${!register ? btn("reset", L("Forgot password?")) : ""}
  <p class="problem" aria-live="assertive"></p>
  <button class="primary">${register ? L("Create account") : L("Sign in")}</button>
  ${btn(register ? "login" : "register", register ? L("Already registered? Sign in") : L("Have an invitation? Create account"))}
@@ -386,7 +385,7 @@ const nav = (v, label, i, extra = "") => {
   return `<button type="button" ${v === view ? 'class="active" aria-current="page"' : ""} data-a="go:${v}" aria-label="${esc(label)}${count && ", " + count}">${icon(i)}<span class="name">${esc(label)}</span>${extra}<small>${count}</small></button>`;
 };
 const projectDots = (p) =>
-  `<button type="button" class="only dots" data-a="projectMenu:${p.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${tr("Optionen für", "Options for")} ${esc(p.name)}">${icon("ellipsis")}</button>`;
+  `<button type="button" class="only dots" data-a="projectMenu:${p.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${L("Options for")} ${esc(p.name)}">${icon("ellipsis")}</button>`;
 const projectRow = (p) =>
   nav(p.id, p.name, "hash", isShared(p) ? icon("users") : "") + projectDots(p);
 // The projects as a tree. Holding one moves it, see installProjectDrag().
@@ -396,14 +395,14 @@ function projectList(tree, foldable, label = L("Projects")) {
     .map(({ p, depth }) => {
       const parent =
         foldable && state.projects.some((x) => (x.parent || 0) === p.id);
-      return `<div class="project ${parent ? "parent" : ""}" data-project="${p.id}" data-depth="${depth}">${projectRow(p)}${parent ? `<button type="button" class="only fold" data-a="foldProject:${p.id}" aria-expanded="${!foldedProjects.has(p.id)}" aria-label="${tr("Unterprojekte", "Subprojects")}: ${esc(p.name)}">${icon("chevron-down")}</button>` : ""}</div>`;
+      return `<div class="project ${parent ? "parent" : ""}" data-project="${p.id}" data-depth="${depth}">${projectRow(p)}${parent ? `<button type="button" class="only fold" data-a="foldProject:${p.id}" aria-expanded="${!foldedProjects.has(p.id)}" aria-label="${L("Subprojects")}: ${esc(p.name)}">${icon("chevron-down")}</button>` : ""}</div>`;
     })
     .join("")}</nav>`;
 }
 // Favorite projects come first in a group of their own and stay in the full list.
 function projectNav() {
   const favorites = state.projects.filter((x) => x.favorite);
-  return `${favorites.length ? `<header>${tr("Favoriten", "Favorites")}</header><nav aria-label="${tr("Favoriten", "Favorites")}">${favorites.map((x) => `<div class="project">${projectRow(x)}</div>`).join("")}</nav>` : ""}
+  return `${favorites.length ? `<header>${L("Favorites")}</header><nav aria-label="${L("Favorites")}">${favorites.map((x) => `<div class="project">${projectRow(x)}</div>`).join("")}</nav>` : ""}
  <header><button type="button" data-a="go:Projects" ${view === "Projects" ? 'class="heading active" aria-current="page"' : 'class="heading"'}>${L("Projects")}</button>${btn("new", L("New"), "plus", "only")}</header>
  ${projectList(projectTree(state.projects, foldedProjects), true)}`;
 }
@@ -417,13 +416,12 @@ function showProjects() {
           .map((x) => ({ ...x, depth: 0 }))
       : tree;
   $("article").innerHTML =
-    `<div class="browse">${found.length ? projectList(found, false, tr("Alle Projekte", "All projects")) : `<div class="empty">${seal}<h2>${tr("Keine Projekte", "No projects")}</h2></div>`}${btn("new", tr("Projekt hinzufügen", "Add project"), "plus", "add")}</div>`;
-  $(".view-meta").textContent =
-    found.length +
-    " " +
-    (found.length === 1
-      ? tr("Projekt", "project")
-      : tr("Projekte", "projects"));
+    `<div class="browse">${found.length ? projectList(found, false, L("All projects")) : `<div class="empty">${seal}<h2>${L("No projects")}</h2></div>`}${btn("new", L("Add project"), "plus", "add")}</div>`;
+  $(".view-meta").textContent = plural(
+    found.length,
+    "{n} project",
+    "{n} projects",
+  );
 }
 function installProjectDrag() {
   for (const el of document.querySelectorAll(".projects")) {
@@ -498,35 +496,18 @@ function projectMenu(p, button, point) {
     add = (spot) => () => project({}, { [spot]: p.id });
   const groups = [
     !inside && [
-      [
-        tr("Projekt oben hinzufügen", "Add project above"),
-        "arrow-up",
-        add("above"),
-      ],
-      [
-        tr("Projekt unten hinzufügen", "Add project below"),
-        "arrow-down",
-        add("below"),
-      ],
+      [L("Add project above"), "arrow-up", add("above")],
+      [L("Add project below"), "arrow-down", add("below")],
     ],
     [
-      [
-        tr("Bearbeiten", "Edit"),
-        "pencil",
-        () => editProject(p, "name"),
-        "project",
-      ],
+      [L("Edit"), "pencil", () => editProject(p, "name"), "project"],
       p.favorite
         ? [
-            tr("Aus Favoriten entfernen", "Remove from favorites"),
+            L("Remove from favorites"),
             "star-off",
             () => act("favorite:" + p.id),
           ]
-        : [
-            tr("Zu Favoriten hinzufügen", "Add to favorites"),
-            "star",
-            () => act("favorite:" + p.id),
-          ],
+        : [L("Add to favorites"), "star", () => act("favorite:" + p.id)],
       inside && [
         L("Add section"),
         "list-plus",
@@ -544,7 +525,7 @@ function projectMenu(p, button, point) {
     ],
     [
       [
-        tr("Link zum Projekt kopieren", "Copy link to project"),
+        L("Copy link to project"),
         "link",
         () => copyHash("project-" + p.id),
         "copyLink",
@@ -591,18 +572,18 @@ async function toggleDone(id) {
   if (here() === id) list();
   else await go(id || "Inbox");
   if (show && !state.tasks.some((t) => finishedIn(t, id)))
-    message(tr("Hier ist noch nichts erledigt", "Nothing completed here yet"));
+    message(L("Nothing completed here yet"));
 }
 const doneAndHistory = (id) => [
   {
     name: withDone.has(id)
-      ? tr("Erledigte Aufgaben ausblenden", "Hide completed tasks")
-      : tr("Erledigte Aufgaben anzeigen", "Show completed tasks"),
+      ? L("Hide completed tasks")
+      : L("Show completed tasks"),
     icon: icon("circle-check"),
     run: () => toggleDone(id),
   },
   {
-    name: tr("Verlauf anzeigen", "Show activity"),
+    name: L("Show activity"),
     icon: icon("history"),
     run() {
       Object.assign(reportPrefs, {
@@ -620,14 +601,14 @@ const doneAndHistory = (id) => [
 /** @type {Record<string, [icon: string, name: () => string]>} */
 const barViews = {
   Inbox: ["inbox", () => L("Inbox")],
-  Today: ["calendar-check", () => tr("Heute", "Today")],
+  Today: ["calendar-check", () => L("Today")],
   Upcoming: ["calendar-days", () => L("Upcoming")],
-  Browse: ["menu", () => tr("Browsen", "Browse")],
+  Browse: ["menu", () => L("Browse")],
 };
 function tabBar() {
   const current = view in barViews ? view : "Browse";
   return (
-    `<nav class="tabbar" aria-label="${tr("Hauptnavigation", "Main navigation")}">` +
+    `<nav class="tabbar" aria-label="${L("Main navigation")}">` +
     Object.entries(barViews)
       .map(
         ([v, [i, name]]) =>
@@ -640,15 +621,10 @@ function tabBar() {
 function browse() {
   const unread = state.notices.length;
   return `<div class="browse"><div class="browse-top"><button type="button" class="browse-account" data-a="account" aria-label="${esc(state.me.name)}">${avatar(state.me.name, "me")}<strong>${esc(state.me.name)}</strong></button>${btn("notices", L("Notifications") + (unread ? " · " + unread : ""), "bell", "only bell" + (unread ? " unread" : ""))}</div>
- <nav aria-label="${tr("Ansichten", "Views")}">${[
-   "Search",
-   "Calendar",
-   "Filters",
-   "Activity",
- ]
-   .map((v) => nav(v, label(L(v)), tabs[v]))
+ <nav aria-label="${L("Views")}">${["Search", "Calendar", "Filters", "Activity"]
+   .map((v) => nav(v, L(v), tabs[v]))
    .join("")}</nav>
- ${projectNav()}${btn("go:Projects", tr("Projekte verwalten", "Manage projects"), "pencil", "quiet manage")}</div>`;
+ ${projectNav()}${btn("go:Projects", L("Manage projects"), "pencil", "quiet manage")}</div>`;
 }
 // Redrawing drops the focus. Returns a function that puts it back: on the
 // same control, or on the row that moved up into its place.
@@ -724,14 +700,14 @@ function render() {
   const unread = state.notices.length;
   root.innerHTML = `<aside><div class="top">${brand}${btn("notices", L("Notifications") + (unread ? " · " + unread : ""), "bell", "only bell" + (unread ? " unread" : ""))}</div>
  ${btn("add", L("Add task"), "plus", "add")}
- <nav aria-label="${tr("Ansichten", "Views")}">${Object.entries(tabs)
-   .map(([v, i]) => nav(v, label(L(v)), i))
+ <nav aria-label="${L("Views")}">${Object.entries(tabs)
+   .map(([v, i]) => nav(v, L(v), i))
    .join("")}</nav>
  ${projectNav()}
  ${btn("account", esc(state.me.name), "circle-user-round", "account")}</aside>
- <main><header class="view-head"><div class="view-top">${view in barViews ? "" : btn("go:Browse", L("Back"), "arrow-left", "only mobile")}<h1>${esc(p ? p.name : label(L(view)))}</h1>
- ${p ? `<div class="view-actions">${people}<button type="button" class="only favorite" data-a="favorite:${p.id}" aria-pressed="${!!p.favorite}" aria-label="${tr("Favorit", "Favorite")}" title="${p.favorite ? tr("Aus Favoriten entfernen", "Remove from favorites") : tr("Zu Favoriten hinzufügen", "Add to favorites")}">${icon("star")}</button>${p.owner === state.me.id ? btn("editProject", isShared(p) ? L("Manage") : L("Share"), "users") : ""}${projectDots(p)}</div>` : view === "Inbox" || view === "Today" ? `<div class="view-actions">${projectDots({ id: here(), name: L(view) })}</div>` : ""}</div><p class="view-meta"></p><button type="button" class="sorted" data-a="unsort" hidden></button><div class="progress" hidden><i></i></div></header>
- ${view === "Search" ? '<input id="query" aria-label="' + L("Search") + '" placeholder="' + L("Search tasks, notes and projects") + '"  type="search" value="' + esc(query) + '">' : view === "Projects" ? `<input id="project-query" type="search" aria-label="${tr("Projekte durchsuchen", "Search projects")}" placeholder="${tr("Projekte durchsuchen", "Search projects")}" value="${esc(projectQuery)}">` : ""}
+ <main><header class="view-head"><div class="view-top">${view in barViews ? "" : btn("go:Browse", L("Back"), "arrow-left", "only mobile")}<h1>${esc(p ? p.name : L(String(view)))}</h1>
+ ${p ? `<div class="view-actions">${people}<button type="button" class="only favorite" data-a="favorite:${p.id}" aria-pressed="${!!p.favorite}" aria-label="${L("Favorite")}" title="${p.favorite ? L("Remove from favorites") : L("Add to favorites")}">${icon("star")}</button>${p.owner === state.me.id ? btn("editProject", isShared(p) ? L("Manage") : L("Share"), "users") : ""}${projectDots(p)}</div>` : view === "Inbox" || view === "Today" ? `<div class="view-actions">${projectDots({ id: here(), name: L(view) })}</div>` : ""}</div><p class="view-meta"></p><button type="button" class="sorted" data-a="unsort" hidden></button><div class="progress" hidden><i></i></div></header>
+ ${view === "Search" ? '<input id="query" aria-label="' + L("Search") + '" placeholder="' + L("Search tasks, notes and projects") + '"  type="search" value="' + esc(query) + '">' : view === "Projects" ? `<input id="project-query" type="search" aria-label="${L("Search projects")}" placeholder="${L("Search projects")}" value="${esc(projectQuery)}">` : ""}
  <button id="sync-status" data-a="sync" hidden></button>
  ${view === "Calendar" ? calendar(state.tasks, today()) : view === "Filters" ? filters(state) : view === "Activity" ? reportFilters(state) : ""}
  <button id="push-status" type="button" data-a="notify" hidden></button>
@@ -761,12 +737,10 @@ function syncStatus() {
   const { offline, pending, conflict } = offlineStatus();
   banner.hidden = !(offline || pending || conflict);
   banner.textContent = conflict
-    ? tr("Konflikt prüfen", "Review conflict") + " · " + L(conflict)
-    : (offline ? "Offline" : tr("Synchronisieren", "Sync")) +
+    ? L("Review conflict") + " · " + L(conflict)
+    : (offline ? "Offline" : L("Sync")) +
       " · " +
-      pending +
-      " " +
-      tr("ausstehend", "pending");
+      plural(pending, "{n} pending", "{n} pending");
 }
 // Inbox and projects have an order of their own.
 const sortable = () => view === "Inbox" || typeof view === "number";
@@ -786,12 +760,11 @@ const personName = (t) => {
     : projectPeople(p).find((x) => x.id === t.assigned)?.name || state.me.name;
 };
 const sortings = {
-  due: ["Datum", "date", byUrgency],
-  priority: ["Priorität", "priority", (a, b) => a.priority - b.priority],
-  name: ["Name", "name", (a, b) => a.title.localeCompare(b.title, lang)],
+  due: ["Sorted by date", byUrgency],
+  priority: ["Sorted by priority", (a, b) => a.priority - b.priority],
+  name: ["Sorted by name", (a, b) => a.title.localeCompare(b.title, lang)],
   person: [
-    "Person",
-    "assignee",
+    "Sorted by assignee",
     (a, b) => personName(a).localeCompare(personName(b), lang),
   ],
 };
@@ -839,8 +812,8 @@ function showReport() {
   const { items, more } = report;
   $("article").innerHTML =
     historyList(items, state, more) +
-      (more ? btn("older", tr("Mehr laden", "Load more"), "", "older") : "") ||
-    `<div class="empty">${seal}<h2>${tr("Keine Aktivitäten", "No activity")}</h2></div>`;
+      (more ? btn("older", L("Load more"), "", "older") : "") ||
+    `<div class="empty">${seal}<h2>${L("No activity")}</h2></div>`;
   if (report.latest === latest) return;
   report.latest = latest;
   void loadReport();
@@ -872,7 +845,7 @@ function list() {
     return;
   }
   const sorting = sortable() && sortings[sorts.get(view)];
-  const order = sorting?.[2] || (sortable() ? byPosition : byUrgency);
+  const order = sorting?.[1] || (sortable() ? byPosition : byUrgency);
   const items = state.tasks
     .filter(
       (t) =>
@@ -888,11 +861,7 @@ function list() {
   const sorted = $(".sorted");
   sorted.hidden = !sorting;
   if (sorting)
-    sorted.innerHTML =
-      icon("arrow-down-up") +
-      tr("Sortiert nach ", "Sorted by ") +
-      tr(sorting[0], sorting[1]) +
-      icon("x");
+    sorted.innerHTML = icon("arrow-down-up") + L(sorting[0]) + icon("x");
   if (view === "Filters" || view === "Search") {
     const count = $('[data-a="go:' + view + '"] small');
     // Like "open" in the subtitle: completed matches do not count.
@@ -959,8 +928,7 @@ const siblings = (t) =>
 // A place is stored as text: { name, lat, lon, radius, leave }.
 const placeOf = (t) => (t.place ? JSON.parse(t.place) : null);
 async function place({ ids, id, section, parent }, { dragged = false } = {}) {
-  if (ids.some((id) => id < 0))
-    return message(tr("Bitte zuerst synchronisieren", "Sync first"));
+  if (ids.some((id) => id < 0)) return message(L("Sync first"));
   // Discard any state request already in flight with the old order.
   revision++;
   const owner = state.me.id;
@@ -1003,7 +971,10 @@ async function place({ ids, id, section, parent }, { dragged = false } = {}) {
   );
   if (!dragged)
     message(
-      tr("Position ", "Position ") + (order.get(id) + 1) + " / " + ids.length,
+      L("Position {n} / {count}", {
+        n: order.get(id) + 1,
+        count: ids.length,
+      }),
     );
   try {
     await replaced;
@@ -1052,15 +1023,13 @@ function viewMeta(items) {
   if (progress)
     text +=
       " · " +
-      progress.done +
-      " " +
-      L("done") +
+      plural(progress.done, "{n} done", "{n} done") +
       ", " +
-      progress.open +
-      " " +
-      L("open");
+      plural(progress.open, "{n} open", "{n} open");
   else if (items)
-    text += " · " + items.filter((t) => !t.done).length + " " + L("open");
+    text +=
+      " · " +
+      plural(items.filter((t) => !t.done).length, "{n} open", "{n} open");
   meta.textContent = text;
   bar.hidden = !progress;
   const fill = bar.firstElementChild;
@@ -1193,8 +1162,8 @@ function project(p = {}, spot = {}) {
   dialog(
     p.id ? L("Project settings") : L("New project"),
     `<label>${L("Project name")}<input name="name" required maxlength="100" value="${esc(p.name)}" ${own ? "autofocus" : "readonly"}></label>
- <label>${tr("Hauptprojekt", "Parent project")}<select name="parent">${opt(0, tr("Kein Hauptprojekt", "No parent"), parent) + parents.map((x) => opt(x.p.id, "\u2003".repeat(x.depth) + x.p.name, parent)).join("")}</select></label>
- ${p.importNotes ? '<details class="import-notes"><summary>' + tr("Todoist-Projektkommentare", "Todoist project comments") + "</summary><p>" + esc(p.importNotes) + "</p></details>" : ""}
+ <label>${L("Parent project")}<select name="parent">${opt(0, L("No parent"), parent) + parents.map((x) => opt(x.p.id, "\u2003".repeat(x.depth) + x.p.name, parent)).join("")}</select></label>
+ ${p.importNotes ? '<details class="import-notes"><summary>' + L("Todoist project comments") + "</summary><p>" + esc(p.importNotes) + "</p></details>" : ""}
  ${p.id && own ? "<label>" + L("Share with") + '<input name="members" autocomplete="off" placeholder="' + L("Usernames, separated by commas") + '"  value="' + esc(before.join(", ")) + '"></label><small>' + L("They can edit all tasks. Remove a name to revoke access.") + "</small>" : ""}`,
     async ({ members, ...data }) => {
       const to = +data.parent,
@@ -1220,9 +1189,13 @@ function project(p = {}, spot = {}) {
             !confirm(
               [
                 added.length &&
-                  L("Share all project tasks with ") + added.join(", ") + "?",
+                  L("Share all project tasks with {names}?", {
+                    names: added.join(", "),
+                  }),
                 removed.length &&
-                  L("Remove access for ") + removed.join(", ") + "?",
+                  L("Remove access for {names}?", {
+                    names: removed.join(", "),
+                  }),
               ]
                 .filter(Boolean)
                 .join("\n"),
@@ -1269,27 +1242,16 @@ function account() {
         ? '<label class="literal"><input id="live" type="checkbox" ' +
           (native.isLive() ? "checked" : "") +
           ">" +
-          tr(
-            "Live-Benachrichtigungen im Hintergrund",
-            "Live background notifications",
-          ) +
+          L("Live background notifications") +
           "</label>"
         : "") +
-      btn(
-        "recovery",
-        tr("Wiederherstellungscode", "Recovery code"),
-        "key-round",
-      ) +
+      btn("recovery", L("Recovery code"), "key-round") +
       btn("notify", L("Enable reminders"), "bell") +
-      btn("help", tr("Kurzbefehle", "Keyboard shortcuts"), "keyboard", "wide") +
-      btn(
-        "todoist",
-        tr("Aus Todoist importieren", "Import from Todoist"),
-        "list-plus",
-      ) +
+      btn("help", L("Keyboard shortcuts"), "keyboard", "wide") +
+      btn("todoist", L("Import from Todoist"), "list-plus") +
       (state.me.id === 1
         ? btn("invite", L("Invite partner"), "user-plus") +
-          btn("voiceSettings", tr("Spracheingabe", "Voice input"), "mic")
+          btn("voiceSettings", L("Voice input"), "mic")
         : "") +
       (native ? btn("server", L("Change server"), "server") : "") +
       btn("logout", L("Sign out"), "log-out"),
@@ -1326,8 +1288,7 @@ async function act(action, button) {
       if (status.conflict) {
         if (
           !confirm(
-            tr(
-              "Lokale Änderung und davon abhängige Änderungen verwerfen und Serverversion laden?",
+            L(
               "Discard the conflicting local edit and dependent edits, then load the server version?",
             ),
           )
@@ -1340,33 +1301,30 @@ async function act(action, button) {
     }
     case "reset":
       dialog(
-        tr("Passwort zurücksetzen", "Reset password"),
+        L("Reset password"),
         "<label>" +
           L("Username") +
           '<input name="name" required></label><label>' +
-          tr("Wiederherstellungscode", "Recovery code") +
+          L("Recovery code") +
           '<input name="code" required autocomplete="off"></label><label>' +
-          tr("Neues Passwort", "New password") +
+          L("New password") +
           '<input type="password" name="password" required minlength="10" autocomplete="new-password"></label>',
         (d) => api("reset", d),
       );
       break;
     case "recovery": {
-      const title = tr("Wiederherstellungscode", "Recovery code");
+      const title = L("Recovery code");
       dialog(
         title,
         "<p>" +
-          tr(
-            "Erstellt einen Einmalcode für ein Jahr. Der bisherige Code wird ungültig.",
+          L(
             "Creates a one-use code valid for one year. This invalidates any previous code.",
           ) +
           "</p><label>" +
           L("Password") +
           '<input type="password" name="password" required autocomplete="current-password"></label>',
         null,
-        '<button class="primary">' +
-          tr("Code erstellen", "Create code") +
-          "</button>",
+        '<button class="primary">' + L("Create code") + "</button>",
       );
       // The server asks for the current password before issuing a code.
       modal.querySelector("form").onsubmit = async (e) => {
@@ -1382,8 +1340,7 @@ async function act(action, button) {
           dialog(
             title,
             "<p>" +
-              tr(
-                "Speichere diesen Einmalcode in deinem Passwortmanager. Beim Zurücksetzen werden alle Geräte abgemeldet.",
+              L(
                 "Store this one-use code in your password manager. Resetting signs out every device.",
               ) +
               `</p><input readonly aria-label="${title}" value="` +
@@ -1399,12 +1356,7 @@ async function act(action, button) {
     }
     case "favorite":
       if (offlineStatus().offline)
-        return message(
-          tr(
-            "Für diese Aktion brauchst du eine Verbindung.",
-            "This action requires a connection.",
-          ),
-        );
+        return message(L("This action requires a connection."));
       await api("favoriteProject", {
         id,
         enabled: !state.projects.find((x) => x.id === id).favorite,
@@ -1618,10 +1570,9 @@ async function act(action, button) {
       if (
         !confirm(
           below.length
-            ? tr(
-                `Aufgabe mit ${subtaskCount(below)} endgültig löschen?`,
-                `Delete task with ${subtaskCount(below)} permanently?`,
-              )
+            ? L("Delete task with {subtasks} permanently?", {
+                subtasks: subtaskCount(below),
+              })
             : L("Delete task permanently?"),
         )
       )
@@ -1636,10 +1587,7 @@ async function act(action, button) {
         !confirm(
           L("Delete project permanently?") +
             (state.projects.some((x) => x.parent === id)
-              ? tr(
-                  " Seine Unterprojekte rücken eine Ebene nach oben.",
-                  " Its subprojects move up one level.",
-                )
+              ? " " + L("Its subprojects move up one level.")
               : ""),
         )
       )
@@ -1679,12 +1627,7 @@ async function act(action, button) {
       break;
     case "logout":
       if (offlineStatus().pending) {
-        message(
-          tr(
-            "Bitte synchronisiere zuerst die offenen Änderungen.",
-            "Sync pending changes before signing out.",
-          ),
-        );
+        message(L("Sync pending changes before signing out."));
         return;
       }
       await api("logout");
@@ -1699,7 +1642,7 @@ async function act(action, button) {
   }
 }
 refresh().catch((e) => {
-  if (e.message !== "Sign in again") message(e.message);
+  if (e.message !== "Sign in again") message(L(e.message));
 });
 // At most one periodic refresh at a time, so slow responses cannot pile up.
 let polling = false;
@@ -1718,7 +1661,7 @@ setInterval(() => {
   polling = true;
   refresh()
     .catch(() => {
-      if (state) message("Could not sync. Retrying…");
+      if (state) message(L("Could not sync. Retrying…"));
     })
     .finally(() => (polling = false));
 }, 8000);
@@ -1739,7 +1682,7 @@ function onReturn() {
       await refresh();
       await checkPush();
     } catch {
-      if (state) message("Could not sync. Retrying…");
+      if (state) message(L("Could not sync. Retrying…"));
     }
   }, 200);
 }
@@ -1789,52 +1732,38 @@ function lastDayLabel(due) {
   const name = new Date((due || today()) + "T12:00").toLocaleDateString(lang, {
     weekday: "long",
   });
-  return (lang === "de" ? "Letzter " : "Last ") + name;
+  return L("Last {weekday}", { weekday: name });
 }
 function repeatText(t) {
   if (!t.repeat) return "";
-  const units =
-    lang === "de"
-      ? {
-          hourly: "Stunden",
-          daily: "Tage",
-          weekly: "Wochen",
-          monthly: "Monate",
-          yearly: "Jahre",
-          weekdays: "Werktage",
-          last: "Monate",
-        }
-      : {
-          hourly: "hours",
-          daily: "days",
-          weekly: "weeks",
-          monthly: "months",
-          yearly: "years",
-          weekdays: "weekdays",
-          last: "months",
-        };
+  /** @type {Record<string, [one: string, other: string]>} */
+  const every = {
+    hourly: ["Every hour", "Every {n} hours"],
+    daily: ["Every day", "Every {n} days"],
+    weekly: ["Every week", "Every {n} weeks"],
+    monthly: ["Every month", "Every {n} months"],
+    yearly: ["Every year", "Every {n} years"],
+    weekdays: ["Every weekday", "Every {n} weekdays"],
+    last: ["Every month", "Every {n} months"],
+  };
   // "weekly:1,3" names the days after its unit.
   const [unit, days] = t.repeat.split(":");
   const base =
     t.interval > 1
-      ? (lang === "de" ? "Alle " : "Every ") + t.interval + " " + units[unit]
+      ? plural(t.interval, ...every[unit])
       : unit === "last"
         ? lastDayLabel(t.due)
         : L(repeats[unit]);
   return [
-    base + (days ? ": " + ruleText(t.repeat, lang) : ""),
+    base + (days ? ": " + ruleText(t.repeat) : ""),
     t.fromDone && L("From completion"),
-    t.until && tr("bis ", "until ") + mediumDate(t.until),
+    t.until && L("until {date}", { date: mediumDate(t.until) }),
   ]
     .filter(Boolean)
     .join(" · ");
 }
 const subtaskCount = ({ length }) =>
-  length +
-  " " +
-  (length === 1
-    ? tr("Unteraufgabe", "subtask")
-    : tr("Unteraufgaben", "subtasks"));
+  plural(length, "{n} subtask", "{n} subtasks");
 // How many of these subtasks are done. The finished dates of one that repeats
 // do not count, they would only ever add up.
 function progress(children) {
@@ -1886,10 +1815,10 @@ function renderRows(items) {
     const spot = placeOf(t);
     if (hidden) return "";
     return `<section data-task="${t.id}" data-depth="${Math.min(depth, 4)}" class="row pr${t.priority} ${t.done ? "done" : toggling.get(t.id) ? "ticked" : ""} ${carry?.id === t.id ? "carried" : ""}"><button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}: ${esc(t.title)}">${tick}</button>
- <button type="button" class="dots" data-a="menu:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${tr("Weitere Aktionen", "More actions")}: ${esc(t.title)}">${icon("ellipsis")}</button>
- ${children.length ? `<button type="button" class="fold" data-a="fold:${t.id}" aria-expanded="${!folded.has(t.id)}" aria-label="${tr("Unteraufgaben", "Subtasks")} (${count}): ${esc(t.title)}">${count}${icon("chevron-down")}</button>` : ""}
+ <button type="button" class="dots" data-a="menu:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${L("More actions")}: ${esc(t.title)}">${icon("ellipsis")}</button>
+ ${children.length ? `<button type="button" class="fold" data-a="fold:${t.id}" aria-expanded="${!folded.has(t.id)}" aria-label="${L("Subtasks")} (${count}): ${esc(t.title)}">${count}${icon("chevron-down")}</button>` : ""}
  <button class="body" data-a="task:${t.id}"><span>${esc(t.title)}</span><small>
- ${t.done && t.doneAt ? "<span>" + icon("check") + tr("Erledigt ", "Completed ") + mediumDate(day(new Date(t.doneAt))) + "</span>" : ""}
+ ${t.done && t.doneAt ? "<span>" + icon("check") + L("Completed {date}", { date: mediumDate(day(new Date(t.doneAt))) }) + "</span>" : ""}
  ${t.priority < 4 ? '<b class="flag">P' + t.priority + "</b>" : ""}
  ${date ? '<em class="' + (t.done ? "" : dueTone(t.due, t.alarm ? local(new Date(t.alarm)).slice(0, 16) : "", local(new Date()).slice(0, 16))) + '">' + icon("calendar") + date + "</em>" : ""}
  ${reminder ? "<span>" + icon("bell") + reminder + "</span>" : ""}
@@ -1945,10 +1874,10 @@ function renderRows(items) {
   if (finished.length) {
     const shown = allDone ? finished : finished.slice(0, 50);
     html +=
-      `<header class="section finished"><strong>${tr("Erledigt", "Completed")} <small>${finished.length}</small></strong>${btn("hideDone", tr("Ausblenden", "Hide"), "", "quiet")}</header>` +
+      `<header class="section finished"><strong>${L("Completed")} <small>${finished.length}</small></strong>${btn("hideDone", L("Hide"), "", "quiet")}</header>` +
       shown.map((t) => row(t)).join("") +
       (shown.length < finished.length
-        ? btn("allDone", tr("Alle anzeigen", "Show all"), "", "older")
+        ? btn("allDone", L("Show all"), "", "older")
         : "");
   }
   $("article").innerHTML =
@@ -2184,9 +2113,9 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     .join("");
   const panels = {
     alarm: `<div class="panel" id="panel-alarm" hidden><input name="alarm" type="datetime-local" aria-label="${L("Remind at")}" value="${initialAlarm}">
- <select name="place" aria-label="${tr("Ort", "Place")}" ${spots.size ? "" : "hidden"}>${opt("", tr("Kein Ort", "No place"), "") + [...spots].map(([key, name]) => opt(key, name, at ? spotKey(at) : "")).join("")}</select>
- <select name="leaving" aria-label="${tr("Wann am Ort", "When at the place")}" hidden>${opt("", tr("Bei Ankunft", "Arriving"), at?.leave ? "1" : "") + opt("1", tr("Beim Verlassen", "Leaving"), at?.leave ? "1" : "")}</select>
- <small>${tr("Neue Orte legst du in der Android-App an. Von dort kommt auch die Erinnerung.", "Add new places in the Android app. It also sends the reminder.")}</small></div>`,
+ <select name="place" aria-label="${L("Place")}" ${spots.size ? "" : "hidden"}>${opt("", L("No place"), "") + [...spots].map(([key, name]) => opt(key, name, at ? spotKey(at) : "")).join("")}</select>
+ <select name="leaving" aria-label="${L("When at the place")}" hidden>${opt("", L("Arriving"), at?.leave ? "1" : "") + opt("1", L("Leaving"), at?.leave ? "1" : "")}</select>
+ <small>${L("Add new places in the Android app. It also sends the reminder.")}</small></div>`,
     assigned: `<div class="panel" id="panel-assigned" hidden><select name="assigned" aria-label="${L("Assigned to")}"></select></div>`,
   };
   const labelsField = `<input name="labels" maxlength="500" placeholder="@…" aria-label="${L("Labels")}" value="${esc(t.labels)}">`,
@@ -2217,7 +2146,12 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
  ${Object.values(panels).join("")}
  <div class="panel more" id="panel-more" hidden>
  <label>${L("Labels")}${labelsField}</label>
- <small class="syntax">${lang === "de" ? "Im Titel: #Projekt · /Abschnitt · @Etikett · p1–p4 · morgen 8 Uhr · in 3 Monaten · jeden 1. Montag" : "In the title: #project · /section · @label · p1–p4 · tomorrow 8am · in 3 months · every 1st monday"}</small>
+ <small class="syntax">${
+   // The examples must stay in a language the title is read in, see input.js.
+   L(
+     "In the title: #project · /section · @label · p1–p4 · tomorrow 8am · in 3 months · every 1st monday",
+   )
+ }</small>
  </div>
  ${parentField}${reminders}`;
   // An open task: what it is on the left, its fields on the right.
@@ -2241,10 +2175,10 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
  ${prop("parent", "list-plus", L("Parent task"), extra("parent", parentField))}
  </div>
  <div class="inner">
- <section class="subtasks"><h3 hidden>${tr("Unteraufgaben", "Subtasks")} <small></small></h3>
+ <section class="subtasks"><h3 hidden>${L("Subtasks")} <small></small></h3>
  <div class="list"></div>
  <button type="button" class="sub-add">${icon("plus")}${L("Add subtask")}</button>
- <div class="sub-new" hidden><div class="title-field"><div class="marks" aria-hidden="true"><span></span></div><input class="title" aria-label="${L("Add subtask")}" placeholder="${tr("Name der Unteraufgabe", "Subtask name")}" maxlength="300" autocomplete="off" enterkeyhint="done"></div><button type="button">${tr("Hinzufügen", "Add")}</button></div>
+ <div class="sub-new" hidden><div class="title-field"><div class="marks" aria-hidden="true"><span></span></div><input class="title" aria-label="${L("Add subtask")}" placeholder="${L("Subtask name")}" maxlength="300" autocomplete="off" enterkeyhint="done"></div><button type="button">${L("Add")}</button></div>
  <label class="literal" hidden><input type="checkbox">${L("Use exact title")}</label>
  </section>
  ${t.id > 0 ? '<section id="discussion"></section>' : ""}
@@ -2267,10 +2201,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
         t.id &&
         t.p !== +d.p &&
         !confirm(
-          tr(
-            "Aufgabe inklusive Kommentaren und Dateien verschieben und Sichtbarkeit ändern?",
-            "Move the task, comments and files and change who can see them?",
-          ),
+          L("Move the task, comments and files and change who can see them?"),
         )
       )
         throw Error(L("Move cancelled"));
@@ -2294,10 +2225,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       // Checked before the task is created, so nothing gets lost on the way.
       if (held.length && offlineStatus().offline)
         throw Error(
-          tr(
-            "Bilder brauchen eine Verbindung. Entferne sie oder versuche es später.",
-            "Images need a connection. Remove them or try again later.",
-          ),
+          L("Images need a connection. Remove them or try again later."),
         );
       const sent = {
         ...d,
@@ -2338,20 +2266,13 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
         for (const file of held)
           await attach(api, saved.id, file).catch(() => (lost = true));
         if (held.length) await refresh();
-        if (lost)
-          message(
-            tr(
-              "Aufgabe hinzugefügt, aber nicht alle Bilder.",
-              "Task added, but not all images.",
-            ),
-            saved.id,
-          );
+        if (lost) message(L("Task added, but not all images."), saved.id);
         else if (!next && shown) {
           // A task the list shows needs no message.
           if (silent) message(L("Enable reminders"));
         } else if (!next)
           message(
-            tr(`Zu „${title(+d.p)}“ hinzugefügt`, `Added to “${title(+d.p)}”`) +
+            L("Added to “{project}”", { project: title(+d.p) }) +
               (silent ? " · " + L("Enable reminders") : ""),
             saved.id,
           );
@@ -2368,15 +2289,10 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       };
     },
     t.id
-      ? btn("close", tr("Verwerfen", "Discard"))
+      ? btn("close", L("Discard"))
       : where +
           (!t.parent && canSpeak()
-            ? btn(
-                "voice",
-                tr("Aufgaben sprechen", "Speak tasks"),
-                "mic",
-                "only voice-start",
-              )
+            ? btn("voice", L("Speak tasks"), "mic", "only voice-start")
             : ""),
   );
   if (t.id > 0)
@@ -2402,7 +2318,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     heldRow.innerHTML = held
       .map(
         (file, i) =>
-          `<button type="button" aria-label="${esc(tr("Entfernen: ", "Remove: ") + file.name)}" data-held="${i}">${icon("paperclip")}<span>${esc(file.name)}</span>${icon("x")}</button>`,
+          `<button type="button" aria-label="${esc(L("Remove: {name}", { name: file.name }))}" data-held="${i}">${icon("paperclip")}<span>${esc(file.name)}</span>${icon("x")}</button>`,
       )
       .join("");
     lucide.createIcons();
@@ -2838,7 +2754,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       .querySelector("header .only")
       .insertAdjacentHTML(
         "beforebegin",
-        `<span class="tools">${go(-1, tr("Vorherige Aufgabe", "Previous task"), "previous")}${go(1, tr("Nächste Aufgabe", "Next task"), "")}${btn("delete:" + t.id + ":" + t.v, L("Delete"), "trash-2", "only")}</span>`,
+        `<span class="tools">${go(-1, L("Previous task"), "previous")}${go(1, L("Next task"), "")}${btn("delete:" + t.id + ":" + t.v, L("Delete"), "trash-2", "only")}</span>`,
       );
     lucide.createIcons();
     form.addEventListener("click", (e) => {
@@ -2985,8 +2901,7 @@ function subtasks(t, form, people) {
 }
 
 // Keyboard shortcuts. keys.js lists them, `commands` below runs them.
-const offlineHint = () =>
-  message(tr("Bitte zuerst synchronisieren", "Sync first"));
+const offlineHint = () => message(L("Sync first"));
 const byId = (id) => state.tasks.find((t) => t.id === Number(id));
 const allLabels = () =>
   [...new Set(state.tasks.flatMap((t) => t.labels.split(" ")))]
@@ -3052,14 +2967,14 @@ function focusList() {
 
 function selectionBar() {
   const tool = (name, label, i) => btn("command:" + name, label, i);
-  return `<div class="bulk" role="toolbar" aria-label="${tr("Auswahl", "Selection")}" hidden><strong></strong>${
+  return `<div class="bulk" role="toolbar" aria-label="${L("Selection")}" hidden><strong></strong>${
     tool("complete", L("Complete"), "check") +
     tool("date", L("Date"), "calendar") +
     tool("priority", L("Priority"), "flag") +
     tool("labels", L("Labels"), "tag") +
-    tool("move", tr("Verschieben", "Move"), "hash") +
+    tool("move", L("Move"), "hash") +
     tool("remove", L("Delete"), "trash-2") +
-    btn("command:cancel", tr("Auswahl aufheben", "Clear"), "x", "only")
+    btn("command:cancel", L("Clear"), "x", "only")
   }</div>`;
 }
 function paintSelection() {
@@ -3074,8 +2989,11 @@ function paintSelection() {
   }
   if (!selected.size && bar.contains(document.activeElement)) focusTask(cursor);
   bar.hidden = !selected.size;
-  bar.firstElementChild.textContent =
-    selected.size + " " + tr("ausgewählt", "selected");
+  bar.firstElementChild.textContent = plural(
+    selected.size,
+    "{n} selected",
+    "{n} selected",
+  );
 }
 function extend(by) {
   const all = rows(),
@@ -3137,12 +3055,7 @@ async function untoggle([before, ...subtasks], known) {
   const now = current(before);
   // Another tab may have synced it.
   if (!now && before.id < 0)
-    throw Error(
-      tr(
-        "Die Aufgabe ist schon synchronisiert. Bitte öffne sie von Hand wieder.",
-        "The task has synced already. Please reopen it yourself.",
-      ),
-    );
+    throw Error(L("The task has synced already. Please reopen it yourself."));
   if (!now) return;
   if (now.done !== before.done) {
     // Those completed along carry the same time.
@@ -3179,10 +3092,7 @@ async function untoggle([before, ...subtasks], known) {
 function tookAlong(below, back) {
   if (below?.length)
     message(
-      tr(
-        `Mit ${subtaskCount(below)} erledigt`,
-        `Completed with ${subtaskCount(below)}`,
-      ),
+      L("Completed with {subtasks}", { subtasks: subtaskCount(below) }),
       0,
       back,
     );
@@ -3190,7 +3100,7 @@ function tookAlong(below, back) {
 async function undo(last = undos.at(-1)) {
   const at = undos.indexOf(last);
   if (at >= 0) undos.splice(at, 1);
-  else return message(tr("Nichts zum Rückgängigmachen", "Nothing to undo"));
+  else return message(L("Nothing to undo"));
   let id;
   try {
     id = await last();
@@ -3198,7 +3108,7 @@ async function undo(last = undos.at(-1)) {
     if (state) await refresh(true, true);
   }
   focusTask(id);
-  message(tr("Rückgängig gemacht", "Undone"));
+  message(L("Undone"));
 }
 /**
  * @param {number} id
@@ -3257,9 +3167,9 @@ function choose(title, options) {
       found
         .map(
           (x, i) =>
-            `<div role="option" id="choice-${i}" data-depth="${(!q && x.depth) || 0}">${x.icon ? icon(x.icon) : ""}<span>${esc(x.name)}</span>${x.on ? icon("check") : ""}${x.keys ? "<small>" + keysHtml(x.keys, lang) + "</small>" : ""}</div>`,
+            `<div role="option" id="choice-${i}" data-depth="${(!q && x.depth) || 0}">${x.icon ? icon(x.icon) : ""}<span>${esc(x.name)}</span>${x.on ? icon("check") : ""}${x.keys ? "<small>" + keysHtml(x.keys) + "</small>" : ""}</div>`,
         )
-        .join("") || `<p>${tr("Nichts gefunden", "Nothing found")}</p>`;
+        .join("") || `<p>${L("Nothing found")}</p>`;
     lucide.createIcons();
     for (const [i, x] of found.entries())
       list.children[i].onclick = () => pick(x);
@@ -3292,7 +3202,7 @@ function chooseDate(tasks) {
     icon: due ? "calendar" : "x",
     run: () => edit(tasks, () => ({ due, ...more })),
   });
-  choose(tr("Datum", "Date"), (q) => {
+  choose(L("Date"), (q) => {
     const typed = q && parseTask(q, []),
       alarm = typed?.alarm ? Date.parse(typed.alarm) : 0,
       none = set(L("No date"), "", { repeat: "" }),
@@ -3323,14 +3233,14 @@ function reminderTimes() {
   };
   return [
     {
-      name: tr("In einer Stunde", "In one hour"),
+      name: L("In one hour"),
       when: new Date(Date.now() + 36e5),
     },
-    at(tr("Heute 18:00", "Today 18:00"), 0, 18),
-    at(tr("Morgen 9:00", "Tomorrow 9:00"), 1, 9),
+    at(L("Today 18:00"), 0, 18),
+    at(L("Tomorrow 9:00"), 1, 9),
   ].filter((x) => x.when > new Date());
 }
-const anotherTime = () => tr("Andere Zeit …", "Another time…");
+const anotherTime = () => L("Another time…");
 function chooseReminder(tasks) {
   const remind = async (when) => {
     await edit(tasks, (old) => ({
@@ -3359,7 +3269,7 @@ function chooseReminder(tasks) {
     ...(tasks.some((t) => t.alarm)
       ? [
           {
-            name: tr("Keine Erinnerung", "No reminder"),
+            name: L("No reminder"),
             icon: "x",
             run: () => edit(tasks, () => ({ alarm: 0 })),
           },
@@ -3409,12 +3319,7 @@ function chooseLabels(tasks) {
 function choosePerson(tasks) {
   const p = state.projects.find((x) => x.id === tasks[0].p);
   if (!isShared(p) || tasks.some((t) => t.p !== p.id))
-    return message(
-      tr(
-        "Zuweisen geht nur in einem geteilten Projekt",
-        "Assigning needs a shared project",
-      ),
-    );
+    return message(L("Assigning needs a shared project"));
   choose(L("Assign"), () =>
     [
       [0, anyone(p), "users"],
@@ -3428,7 +3333,7 @@ function choosePerson(tasks) {
   );
 }
 function chooseTarget(tasks) {
-  choose(tr("Verschieben", "Move to"), () =>
+  choose(L("Move to"), () =>
     [
       { p: { id: 0, name: L("Inbox") }, depth: 0 },
       ...projectTree(state.projects),
@@ -3472,13 +3377,14 @@ async function move(tasks, p, section) {
       (project ? project.name : L("Inbox")) + (section && " / " + section),
     many = roots.length > 1;
   message(
-    (many ? roots.length + " " : "") +
-      tr(
-        (many ? "Aufgaben wurden in " : "Aufgabe wurde in ") +
-          where +
-          " verschoben",
-        (many ? "tasks moved to " : "Task moved to ") + where,
-      ),
+    plural(
+      roots.length,
+      "Task moved to {place}",
+      "{n} tasks moved to {place}",
+      {
+        place: where,
+      },
+    ),
     0,
     back,
   );
@@ -3519,10 +3425,7 @@ async function duplicate(tasks) {
         // Copies made offline got another id when they were synced.
         if (made.some((id) => id < 0 && !byId(id)))
           throw Error(
-            tr(
-              "Die Kopie ist schon synchronisiert. Bitte lösche sie von Hand.",
-              "The copy has synced already. Please delete it yourself.",
-            ),
+            L("The copy has synced already. Please delete it yourself."),
           );
         for (const id of made.toReversed()) {
           const t = byId(id);
@@ -3533,7 +3436,7 @@ async function duplicate(tasks) {
     if (state) await refresh(false, true);
   }
   for (const [id, after] of placed) await arrange(id, { after });
-  message(tr("Dupliziert", "Duplicated"));
+  message(L("Duplicated"));
 }
 async function completeAll(tasks) {
   // Open subtasks come along with their parent.
@@ -3579,17 +3482,20 @@ async function removeAll(tasks) {
   }));
   const count = trees.length,
     below = trees.flatMap((tree) => tree.below),
-    along = below.length ? tr(" mit ", " with ") + subtaskCount(below) : "";
+    subtasks = subtaskCount(below);
   if (
     !confirm(
-      count === 1
-        ? tr(
-            `Aufgabe${along} endgültig löschen?`,
-            `Delete task${along} permanently?`,
+      below.length
+        ? plural(
+            count,
+            "Delete task with {subtasks} permanently?",
+            "Delete {n} tasks with {subtasks} permanently?",
+            { subtasks },
           )
-        : tr(
-            `${count} Aufgaben${along} endgültig löschen?`,
-            `Delete ${count} tasks${along} permanently?`,
+        : plural(
+            count,
+            "Delete task permanently?",
+            "Delete {n} tasks permanently?",
           ),
     )
   )
@@ -3623,20 +3529,14 @@ async function indent() {
   const parent =
     above?.dataset.depth === row.dataset.depth && byId(above.dataset.task);
   if (!parent || parent.p !== t.p)
-    return message(
-      tr(
-        "Darüber steht keine Aufgabe zum Einrücken",
-        "There is no task above to indent under",
-      ),
-    );
+    return message(L("There is no task above to indent under"));
   folded.delete(parent.id);
   await edit([t], () => ({ parent: parent.id, section: parent.section }));
 }
 async function outdent() {
   const t = activeTask(),
     parent = byId(t.parent);
-  if (!parent)
-    return message(tr("Das ist keine Unteraufgabe", "This is not a subtask"));
+  if (!parent) return message(L("This is not a subtask"));
   await edit([t], () => ({ parent: parent.parent, section: parent.section }));
   if (sortable()) await arrange(t.id, { after: parent.id });
 }
@@ -3645,19 +3545,10 @@ async function outdent() {
 // saved before it is dropped.
 function pickUp() {
   const t = activeTask();
-  if (t.done)
-    return message(
-      tr(
-        "Erledigte Aufgaben haben keine eigene Reihenfolge",
-        "Completed tasks have no order of their own",
-      ),
-    );
+  if (t.done) return message(L("Completed tasks have no order of their own"));
   if (!movable() || t.id < 0)
     return message(
-      tr(
-        "Verschieben geht im Eingang und in Projekten, solange nichts sortiert ist",
-        "Moving works in the inbox and in projects while nothing is sorted",
-      ),
+      L("Moving works in the inbox and in projects while nothing is sorted"),
     );
   selected.clear();
   // A state request in flight must not replace the list meanwhile.
@@ -3678,12 +3569,7 @@ function pickUp() {
   };
   carry.start = carryIndex().join();
   showCarry();
-  message(
-    tr(
-      "Pfeiltasten verschieben, Leertaste legt ab, Esc bricht ab",
-      "Arrow keys move, Space drops, Esc cancels",
-    ),
-  );
+  message(L("Arrow keys move, Space drops, Esc cancels"));
 }
 function carryIndex() {
   const g = carry.groups.findIndex((x) => x.ids.includes(carry.id));
@@ -3744,8 +3630,7 @@ function carryKey(press) {
     return;
   }
   const to = button.dataset.a.replace("go:", "");
-  if (to !== "Inbox" && !Number(to))
-    return message(tr("Wähle ein Projekt", "Choose a project"));
+  if (to !== "Inbox" && !Number(to)) return message(L("Choose a project"));
   const t = byId(carry.id);
   endCarry();
   return move([t], Number(to) || 0, "");
@@ -3770,7 +3655,7 @@ function copyLink(t = byId(focusedRow()?.dataset.task)) {
 function copyHash(hash) {
   return copyText(
     location.origin + location.pathname + "#" + hash,
-    tr("Link kopiert", "Link copied"),
+    L("Link copied"),
   );
 }
 function openLink() {
@@ -3810,21 +3695,21 @@ function taskMenu(t, row, at) {
     run: () => edit(tasks, () => ({ due })),
   });
   const weekend = [0, 6].includes(new Date().getDay())
-    ? tr("Nächstes Wochenende", "Next weekend")
-    : tr("Dieses Wochenende", "This weekend");
+    ? L("Next weekend")
+    : L("This weekend");
   openMenu(
-    one ? t.title : tasks.length + " " + tr("ausgewählt", "selected"),
+    one ? t.title : plural(tasks.length, "{n} selected", "{n} selected"),
     [
       one && [
         {
-          name: tr("Bearbeiten", "Edit"),
+          name: L("Edit"),
           icon: icon("pencil"),
           command: "edit",
           run: () => task(t),
         },
         // Projects list open tasks only.
         open && {
-          name: tr("Zum Projekt", "Go to project"),
+          name: L("Go to project"),
           icon: badged("hash", "arrow-up-right"),
           command: "showInProject",
           run: () => showInProject(t),
@@ -3857,7 +3742,7 @@ function taskMenu(t, row, at) {
               run: () => edit(tasks, () => ({ due: "", repeat: "" })),
             },
             {
-              name: tr("Anderes Datum …", "Another date…"),
+              name: L("Another date…"),
               icon: icon("ellipsis"),
               run: () => chooseDate(tasks),
             },
@@ -3878,29 +3763,29 @@ function taskMenu(t, row, at) {
       ],
       open && [
         {
-          name: tr("Erinnerungen", "Reminders"),
+          name: L("Reminders"),
           icon: icon("alarm-clock"),
           run: () => chooseReminder(tasks),
         },
       ],
       [
         {
-          name: tr("In anderes Projekt …", "Move to…"),
+          name: L("Move to…"),
           icon: badged("hash", "arrow-right"),
           command: "move",
           run: () => chooseTarget(tasks),
         },
         {
-          name: tr("Duplizieren", "Duplicate"),
+          name: L("Duplicate"),
           icon: icon("copy-plus"),
           run: () => duplicate(tasks),
         },
         one && {
-          name: tr("Kopieren", "Copy"),
+          name: L("Copy"),
           icon: icon("copy"),
           items: [
             {
-              name: tr("Link zur Aufgabe", "Link to task"),
+              name: L("Link to task"),
               icon: icon("hash"),
               command: "copyLink",
               run: () => copyLink(t),
@@ -3908,7 +3793,7 @@ function taskMenu(t, row, at) {
             {
               name: L("Task name"),
               icon: icon("align-left"),
-              run: () => copyText(t.title, tr("Name kopiert", "Name copied")),
+              run: () => copyText(t.title, L("Name copied")),
             },
           ],
         },
@@ -3942,10 +3827,7 @@ document.addEventListener(
 );
 
 function help() {
-  dialog(
-    tr("Kurzbefehle", "Keyboard shortcuts"),
-    '<div class="keys">' + overview(lang) + "</div>",
-  );
+  dialog(L("Keyboard shortcuts"), '<div class="keys">' + overview() + "</div>");
 }
 async function showInProject(t) {
   for (let up = byId(t.parent); up; up = byId(up.parent)) folded.delete(up.id);
@@ -4015,13 +3897,7 @@ const commands = {
   sidebar() {
     const hidden = document.body.classList.toggle("no-sidebar");
     toast.hidden = true;
-    if (hidden)
-      message(
-        tr(
-          "Seitenleiste ausgeblendet. M blendet sie wieder ein.",
-          "Sidebar hidden. Press M to show it again.",
-        ),
-      );
+    if (hidden) message(L("Sidebar hidden. Press M to show it again."));
   },
   foldAll() {
     const parents = state.tasks
@@ -4041,7 +3917,7 @@ const commands = {
   filters: () => go("Filters"),
   activity: () => go("Activity"),
   openProject: () =>
-    choose(tr("Projekt öffnen", "Open project"), () =>
+    choose(L("Open project"), () =>
       projectTree(state.projects).map(({ p, depth }) => ({
         depth,
         name: p.name,
@@ -4050,7 +3926,7 @@ const commands = {
       })),
     ),
   openSection: () =>
-    choose(tr("Abschnitt öffnen", "Open section"), () =>
+    choose(L("Open section"), () =>
       state.sections
         .toSorted((a, b) => Number(b.p === view) - Number(a.p === view))
         .map((s) => ({
@@ -4071,7 +3947,7 @@ const commands = {
         })),
     ),
   openLabel: () =>
-    choose(tr("Etikett öffnen", "Open label"), () =>
+    choose(L("Open label"), () =>
       allLabels().map((name) => ({
         name,
         icon: "tag",

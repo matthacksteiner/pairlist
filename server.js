@@ -1213,6 +1213,7 @@ const files = {
   "/when.js": ["public/when.js", "text/javascript"],
   "/repeat.js": ["public/repeat.js", "text/javascript"],
   "/language.js": ["public/language.js", "text/javascript"],
+  "/lang/de.js": ["public/lang/de.js", "text/javascript"],
   "/push.js": ["public/push.js", "text/javascript"],
   "/offline.js": ["public/offline.js", "text/javascript"],
   "/extras.js": ["public/extras.js", "text/javascript"],

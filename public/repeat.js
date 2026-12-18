@@ -1,7 +1,8 @@
 // Turns a stored repetition into the choices of the date picker and back.
 // input.js explains how a rule is written. Repeat.kt in mobile/shared is a
 // port of this file.
-import { fits, ruleText } from "./input.js";
+import { fits } from "./input.js";
+import { lang, L, ordinal } from "./language.js";
 
 const units = {
   hourly: "hour",
@@ -89,23 +90,60 @@ export function onChoices(unit, due, current) {
           ];
   return choices.includes(current) ? choices : [...choices, current];
 }
-// "am 3. Donnerstag"
-export function onText(rule, due, lang) {
-  const text = ruleText(named(rule, due), lang);
-  return lang === "de"
-    ? "am " + text.replaceAll("letzter", "letzten")
-    : "on the " + text;
+// The named days of a rule in words: "Mon, Wed", "3rd Monday of May".
+// After "on the" some languages change the words, "am letzten Tag"; `after`
+// asks for that form.
+export function ruleText(rule, after = false) {
+  const [unit, on] = rule.split(":");
+  // 2024-01-01 was a Monday.
+  const weekday = (n, style) =>
+    new Date(2024, 0, n, 12).toLocaleDateString(lang, { weekday: style });
+  const monthday = (item) => {
+    const [n, kind] = item.split("#");
+    const noun = !kind
+      ? L("day")
+      : kind === "w"
+        ? L("weekday")
+        : weekday(+kind, "long");
+    if (n === "-1")
+      return L(after ? "on the|last {day}" : "last {day}", { day: noun });
+    return kind
+      ? L("{nth} {day}", { nth: ordinal(+n), day: noun })
+      : ordinal(+n);
+  };
+  return on
+    .split(",")
+    .map((item) => {
+      if (unit === "weekly") return weekday(+item, "short").replace(".", "");
+      if (unit === "monthly") return monthday(item);
+      const [month, day] = item.split("/");
+      const name = new Date(2024, month - 1, 1, 12).toLocaleDateString(lang, {
+        month: "long",
+      });
+      return L(
+        /^\d+$/.test(day) ? "date|{day} of {month}" : "{day} of {month}",
+        {
+          day: monthday(day),
+          month: name,
+        },
+      );
+    })
+    .join(", ");
 }
-export function presets(due, lang) {
-  const de = lang === "de",
-    weekday = new Date(due + "T12:00").toLocaleDateString(lang, {
-      weekday: "long",
-    });
+// The days a rule falls on as they read after "on the": "3rd Thursday".
+export const onDays = (rule, due) => ruleText(named(rule, due), true);
+// "on the 3rd Thursday"
+export const onText = (rule, due) =>
+  L("on the {days}", { days: onDays(rule, due) });
+export function presets(due) {
+  const weekday = new Date(due + "T12:00").toLocaleDateString(lang, {
+    weekday: "long",
+  });
   return [
-    ["daily", de ? "Täglich" : "Daily", ""],
-    ["weekly", de ? "Wöchentlich" : "Weekly", (de ? "am " : "on ") + weekday],
-    ["weekdays", de ? "Werktags" : "Weekdays", de ? "(Mo–Fr)" : "(Mon–Fri)"],
-    ["monthly", de ? "Monatlich" : "Monthly", onText("monthly", due, lang)],
-    ["yearly", de ? "Jährlich" : "Yearly", onText("yearly", due, lang)],
+    ["daily", L("Daily"), ""],
+    ["weekly", L("Weekly"), L("on {weekday}", { weekday })],
+    ["weekdays", L("preset|Weekdays"), L("(Mon–Fri)")],
+    ["monthly", L("Monthly"), onText("monthly", due)],
+    ["yearly", L("Yearly"), onText("yearly", due)],
   ].map(([repeat, name, detail]) => ({ repeat, name, detail }));
 }

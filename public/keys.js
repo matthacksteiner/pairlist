@@ -1,217 +1,131 @@
+import { L } from "./language.js";
+
 // Keyboard shortcuts. This one table feeds both the
 // key handler in app.js and the overview, so the two cannot drift apart.
 //
-// A row is [command, keys, German, English, context]. In `keys`, "|" separates
+// A row is [command, keys, name, context]. The names are English, language.js
+// translates them. In `keys`, "|" separates
 // alternatives, a space separates keys pressed one after the other. "mod" is
 // Cmd on a Mac and Ctrl elsewhere. Rows without a command are handled by the
 // browser or the task dialog and are only listed. The context says when a
 // shortcut applies: with a focused or selected "task", in a "project", in a
 // sortable "list" (inbox and projects) or in the "calendar".
-/** @type {[german: string, english: string, rows: string[][]][]} */
+/** @type {[name: string, rows: string[][]][]} */
 export const groups = [
   [
-    "Allgemein",
     "General",
     [
-      ["", "Enter", "Aufgabe öffnen", "Open task"],
-      ["up", "ArrowUp|k", "Fokus nach oben", "Move focus up"],
-      ["down", "ArrowDown|j", "Fokus nach unten", "Move focus down"],
-      ["left", "ArrowLeft", "Fokus in die Seitenleiste", "Focus the sidebar"],
-      ["right", "ArrowRight", "Fokus in die Liste", "Focus the list"],
-      ["swap", "F6", "Seitenleiste ↔ Liste", "Sidebar ↔ list"],
-      ["select", "x", "Aufgabe auswählen", "Select task", "task"],
-      [
-        "extendDown",
-        "shift+ArrowDown",
-        "Auswahl nach unten erweitern",
-        "Extend selection down",
-      ],
-      [
-        "extendUp",
-        "shift+ArrowUp",
-        "Auswahl nach oben erweitern",
-        "Extend selection up",
-      ],
-      ["selectAll", "mod+a", "Alle Aufgaben auswählen", "Select all tasks"],
-      ["bulk", ",", "Fokus auf die Auswahlleiste", "Focus the selection bar"],
-      ["cancel", "Escape", "Abbrechen", "Cancel"],
-      ["undo", "z|mod+z", "Rückgängig machen", "Undo"],
-      ["search", "mod+k|/|f", "Suchen", "Search"],
-      ["help", "?", "Kurzbefehle anzeigen", "Show shortcuts"],
-      ["sidebar", "m", "Seitenleiste ein-/ausblenden", "Toggle the sidebar"],
-      [
-        "foldAll",
-        "mod+alt+0",
-        "Alle Unteraufgaben ein-/ausklappen",
-        "Collapse or expand all subtasks",
-      ],
-      [
-        "copyLink",
-        "mod+shift+c",
-        "Link zur Aufgabe oder Ansicht kopieren",
-        "Copy link to task or view",
-      ],
+      ["", "Enter", "Open task"],
+      ["up", "ArrowUp|k", "Move focus up"],
+      ["down", "ArrowDown|j", "Move focus down"],
+      ["left", "ArrowLeft", "Focus the sidebar"],
+      ["right", "ArrowRight", "Focus the list"],
+      ["swap", "F6", "Sidebar ↔ list"],
+      ["select", "x", "Select task", "task"],
+      ["extendDown", "shift+ArrowDown", "Extend selection down"],
+      ["extendUp", "shift+ArrowUp", "Extend selection up"],
+      ["selectAll", "mod+a", "Select all tasks"],
+      ["bulk", ",", "Focus the selection bar"],
+      ["cancel", "Escape", "Cancel"],
+      ["undo", "z|mod+z", "shortcut|Undo"],
+      ["search", "mod+k|/|f", "shortcut|Search"],
+      ["help", "?", "Show shortcuts"],
+      ["sidebar", "m", "Toggle the sidebar"],
+      ["foldAll", "mod+alt+0", "Collapse or expand all subtasks"],
+      ["copyLink", "mod+shift+c", "Copy link to task or view"],
     ],
   ],
   [
-    "Navigieren",
     "Navigate",
     [
-      ["home", "g h|h", "Startansicht", "Home view"],
-      ["inbox", "g i", "Eingang", "Inbox"],
-      ["today", "g t", "Heute", "Today"],
-      ["upcoming", "g u", "Demnächst", "Upcoming"],
-      ["filters", "g v", "Filter", "Filters"],
-      ["activity", "g a", "Verlauf", "Activity"],
-      ["openProject", "g p", "Projekt öffnen …", "Open project…"],
-      ["openSection", "g /", "Abschnitt öffnen …", "Open section…"],
-      ["openLabel", "g l", "Etikett öffnen …", "Open label…"],
-      [
-        "showInProject",
-        "shift+g",
-        "Aufgabe in ihrem Projekt zeigen",
-        "Show task in its project",
-        "task",
-      ],
-      ["notices", "o n", "Benachrichtigungen", "Notifications"],
-      ["account", "o u|o s", "Konto und Einstellungen", "Account and settings"],
-      ["theme", "o t", "Design", "Theme"],
+      ["home", "g h|h", "Home view"],
+      ["inbox", "g i", "Inbox"],
+      ["today", "g t", "Today"],
+      ["upcoming", "g u", "Upcoming"],
+      ["filters", "g v", "Filters"],
+      ["activity", "g a", "Activity"],
+      ["openProject", "g p", "Open project…"],
+      ["openSection", "g /", "Open section…"],
+      ["openLabel", "g l", "Open label…"],
+      ["showInProject", "shift+g", "Show task in its project", "task"],
+      ["notices", "o n", "Notifications"],
+      ["account", "o u|o s", "Account and settings"],
+      ["theme", "o t", "Theme"],
     ],
   ],
   [
-    "Aufgabe hinzufügen",
     "Add a task",
     [
-      ["add", "q", "Schnelleingabe", "Quick add"],
-      ["voice", "shift+q", "Aufgaben sprechen", "Speak tasks"],
-      ["addLast", "a", "Am Ende der Liste", "At the end of the list"],
-      ["addFirst", "shift+a", "Am Anfang der Liste", "At the top of the list"],
-      [
-        "",
-        "shift+Enter",
-        "Speichern, nächste darunter",
-        "Save, add another below",
-      ],
-      [
-        "",
-        "mod+Enter",
-        "Nach A: speichern, nächste darüber",
-        "After A: save, add another above",
-      ],
-      ["", "#", "Projekt", "Project"],
-      ["", "/", "Abschnitt", "Section"],
-      ["", "+", "Person", "Person"],
-      ["", "@", "Etikett", "Label"],
-      ["", "!", "Erinnerung", "Reminder"],
-      ["", "p1|p2|p3|p4", "Priorität", "Priority"],
-      ["", "ArrowDown", "Beschreibung", "Description"],
-      ["", "shift+ArrowDown", "Mehr", "More"],
+      ["add", "q", "Quick add"],
+      ["voice", "shift+q", "Speak tasks"],
+      ["addLast", "a", "At the end of the list"],
+      ["addFirst", "shift+a", "At the top of the list"],
+      ["", "shift+Enter", "Save, add another below"],
+      ["", "mod+Enter", "After A: save, add another above"],
+      ["", "#", "Project"],
+      ["", "/", "Section"],
+      ["", "+", "Person"],
+      ["", "@", "Label"],
+      ["", "!", "Reminder"],
+      ["", "p1|p2|p3|p4", "Priority"],
+      ["", "ArrowDown", "Description"],
+      ["", "shift+ArrowDown", "More"],
     ],
   ],
   [
-    "Aufgabe bearbeiten",
     "Edit a task",
     [
-      ["edit", "mod+e", "Bearbeiten", "Edit", "task"],
-      ["complete", "e", "Erledigen", "Complete", "task"],
-      ["comment", "c", "Kommentieren", "Comment", "task"],
-      ["date", "t", "Datum", "Date", "task"],
-      ["noDate", "shift+t", "Datum entfernen", "Remove date", "task"],
-      ["priority", "y", "Priorität", "Priority", "task"],
-      ["p1", "1", "Priorität 1", "Priority 1", "task"],
-      ["p2", "2", "Priorität 2", "Priority 2", "task"],
-      ["p3", "3", "Priorität 3", "Priority 3", "task"],
-      ["p4", "4", "Priorität 4", "Priority 4", "task"],
-      ["assign", "shift+r", "Zuweisen", "Assign", "task"],
-      ["labels", "l", "Etiketten", "Labels", "task"],
-      ["move", "v", "Verschieben", "Move to…", "task"],
-      ["indent", "mod+]", "Einrücken", "Indent", "task"],
-      ["outdent", "mod+[", "Ausrücken", "Outdent", "task"],
-      [
-        "fold",
-        "shift+e",
-        "Unteraufgaben ein-/ausklappen",
-        "Collapse or expand subtasks",
-        "task",
-      ],
-      ["remove", "mod+Backspace|shift+Delete", "Löschen", "Delete", "task"],
-      ["more", ".|shift+.", "Weitere Aktionen", "More actions", "task"],
-      [
-        "",
-        "mod+ArrowDown|mod+ArrowUp",
-        "Speichern, nächste/vorige öffnen",
-        "Save, open next/previous",
-      ],
-      ["", "mod+Enter", "Speichern", "Save"],
+      ["edit", "mod+e", "Edit", "task"],
+      ["complete", "e", "Complete", "task"],
+      ["comment", "c", "Comment", "task"],
+      ["date", "t", "Date", "task"],
+      ["noDate", "shift+t", "Remove date", "task"],
+      ["priority", "y", "Priority", "task"],
+      ["p1", "1", "Priority 1", "task"],
+      ["p2", "2", "Priority 2", "task"],
+      ["p3", "3", "Priority 3", "task"],
+      ["p4", "4", "Priority 4", "task"],
+      ["assign", "shift+r", "Assign", "task"],
+      ["labels", "l", "Labels", "task"],
+      ["move", "v", "shortcut|Move to…", "task"],
+      ["indent", "mod+]", "Indent", "task"],
+      ["outdent", "mod+[", "Outdent", "task"],
+      ["fold", "shift+e", "Collapse or expand subtasks", "task"],
+      ["remove", "mod+Backspace|shift+Delete", "Delete", "task"],
+      ["more", ".|shift+.", "More actions", "task"],
+      ["", "mod+ArrowDown|mod+ArrowUp", "Save, open next/previous"],
+      ["", "mod+Enter", "Save"],
     ],
   ],
   [
-    "Per Tastatur verschieben",
     "Move with the keyboard",
     [
-      ["pickUp", "shift+Space", "Aufgabe aufnehmen", "Pick up task", "task"],
-      ["", "ArrowUp|ArrowDown", "Position wählen", "Choose position"],
-      [
-        "",
-        "F6",
-        "Projekt in der Seitenleiste wählen",
-        "Choose project in the sidebar",
-      ],
-      ["", "Space", "Ablegen", "Drop"],
-      ["", "Escape", "Zurücklegen", "Put back"],
+      ["pickUp", "shift+Space", "Pick up task", "task"],
+      ["", "ArrowUp|ArrowDown", "Choose position"],
+      ["", "F6", "Choose project in the sidebar"],
+      ["", "Space", "Drop"],
+      ["", "Escape", "Put back"],
     ],
   ],
   [
-    "Projekte",
     "Projects",
     [
-      ["newProject", "alt+p", "Neues Projekt", "New project"],
-      ["section", "s", "Abschnitt hinzufügen", "Add section", "project"],
-      ["share", "shift+s", "Projekt teilen", "Share project", "project"],
-      ["project", "w", "Projekt verwalten", "Manage project", "project"],
-      ["sortDue", "d", "Nach Datum sortieren", "Sort by date", "list"],
-      [
-        "sortPriority",
-        "p",
-        "Nach Priorität sortieren",
-        "Sort by priority",
-        "list",
-      ],
-      ["sortName", "n", "Nach Name sortieren", "Sort by name", "list"],
-      [
-        "sortPerson",
-        "r",
-        "Nach Person sortieren",
-        "Sort by assignee",
-        "project",
-      ],
+      ["newProject", "alt+p", "New project"],
+      ["section", "s", "Add section", "project"],
+      ["share", "shift+s", "Share project", "project"],
+      ["project", "w", "Manage project", "project"],
+      ["sortDue", "d", "Sort by date", "list"],
+      ["sortPriority", "p", "Sort by priority", "list"],
+      ["sortName", "n", "Sort by name", "list"],
+      ["sortPerson", "r", "Sort by assignee", "project"],
     ],
   ],
   [
-    "Kalender",
     "Calendar",
     [
-      [
-        "calendarToday",
-        "t|alt+shift+y",
-        "Zurück zu heute",
-        "Back to today",
-        "calendar",
-      ],
-      [
-        "nextMonth",
-        "shift+ArrowRight",
-        "Nächster Monat",
-        "Next month",
-        "calendar",
-      ],
-      [
-        "previousMonth",
-        "shift+ArrowLeft",
-        "Voriger Monat",
-        "Previous month",
-        "calendar",
-      ],
+      ["calendarToday", "t|alt+shift+y", "Back to today", "calendar"],
+      ["nextMonth", "shift+ArrowRight", "Next month", "calendar"],
+      ["previousMonth", "shift+ArrowLeft", "Previous month", "calendar"],
     ],
   ],
 ];
@@ -246,8 +160,8 @@ export function combo(e, isMac = mac) {
   );
 }
 
-const bindings = groups.flatMap(([, , rows]) =>
-  rows.flatMap(([command, keys, , , context]) =>
+const bindings = groups.flatMap(([, rows]) =>
+  rows.flatMap(([command, keys, , context]) =>
     command
       ? keys.split("|").map((press) => ({ press, command, context }))
       : [],
@@ -274,21 +188,17 @@ const symbols = {
   shift: "⇧",
   Escape: "Esc",
 };
-const german = {
-  mod: "Strg",
-  Space: "Leertaste",
-  Delete: "Entf",
-  Backspace: "Rücktaste",
-};
-const english = { mod: "Ctrl" };
 const apple = { mod: "⌘", alt: "⌥", Backspace: "⌫" };
 
 // "g h|h" as [[["G"], ["H"]], [["H"]]]: alternatives, steps, keys.
-export function keyCaps(keys, lang, isMac = mac) {
+export function keyCaps(keys, isMac = mac) {
   const names = {
     alt: "Alt",
     ...symbols,
-    ...(lang === "de" ? german : english),
+    mod: L("key|Ctrl"),
+    Space: L("key|Space"),
+    Delete: L("key|Delete"),
+    Backspace: L("key|Backspace"),
     ...(isMac && apple),
   };
   const cap = (key) => names[key] || (key.length < 3 ? key.toUpperCase() : key);
@@ -301,26 +211,24 @@ export function keyCaps(keys, lang, isMac = mac) {
     );
 }
 
-export function keysHtml(keys, lang) {
-  const de = lang === "de";
-  return keyCaps(keys, lang)
+export function keysHtml(keys) {
+  return keyCaps(keys)
     .map((steps) =>
       steps
         .map((caps) => caps.map((cap) => `<kbd>${cap}</kbd>`).join(""))
-        .join(`<small>${de ? "dann" : "then"}</small>`),
+        .join(`<small>${L("then")}</small>`),
     )
-    .join(`<small>${de ? "oder" : "or"}</small>`);
+    .join(`<small>${L("or")}</small>`);
 }
 
-export function overview(lang) {
-  const de = lang === "de";
+export function overview() {
   return groups
     .map(
-      ([german, english, rows]) =>
-        `<section><h3>${de ? german : english}</h3><dl>${rows
+      ([group, rows]) =>
+        `<section><h3>${L(group)}</h3><dl>${rows
           .map(
-            ([, keys, inGerman, inEnglish]) =>
-              `<div><dt>${de ? inGerman : inEnglish}</dt><dd>${keysHtml(keys, lang)}</dd></div>`,
+            ([, keys, name]) =>
+              `<div><dt>${L(name)}</dt><dd>${keysHtml(keys)}</dd></div>`,
           )
           .join("")}</dl></section>`,
     )
@@ -328,10 +236,9 @@ export function overview(lang) {
 }
 
 // The first key of a command as plain text, for the menu of a task.
-export const shortcut = (command, lang, isMac = mac) =>
+export const shortcut = (command, isMac = mac) =>
   keyCaps(
-    groups.flatMap(([, , rows]) => rows).find(([name]) => name === command)[1],
-    lang,
+    groups.flatMap(([, rows]) => rows).find(([name]) => name === command)[1],
     isMac,
   )[0]
     .flat()

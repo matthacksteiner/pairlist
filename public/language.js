@@ -1,170 +1,109 @@
-export let lang =
-  localStorage.getItem("language") ||
-  (/^de/i.test(navigator.language) ? "de" : "en");
-document.documentElement.lang = lang;
-export function setLanguage(next) {
-  lang = next === "de" ? "de" : "en";
-  document.documentElement.lang = lang;
-  localStorage.setItem("language", lang);
-}
-const de = {
-  "Invalid recovery code":
-    "Ungültiger oder abgelaufener Wiederherstellungscode",
-  "File unavailable": "Datei nicht verfügbar",
-  "Incorrect password": "Passwort falsch",
-  "Sync first": "Bitte zuerst synchronisieren",
-  "Server unreachable": "Server nicht erreichbar",
-  open: "offen",
-  done: "erledigt",
-  "Retry expired. Check the server copy before recreating this task.":
-    "Synchronisierungsfrist abgelaufen. Prüfe vor dem erneuten Anlegen die Serverversion.",
-  "Sync conflict": "Synchronisierungskonflikt",
+// The language of the interface. The code holds the English text, which is
+// also what shows when a translation is missing. Every other language has a
+// file in lang/ that maps the English text to its own; only the one in use is
+// loaded.
 
-  "Allow notifications in your browser settings, then tap here.":
-    "Erlaube Benachrichtigungen in den Browsereinstellungen und tippe dann hier.",
-  "Notifications could not be restored. Tap to retry.":
-    "Benachrichtigungen konnten nicht wieder aktiviert werden. Tippe hier für einen neuen Versuch.",
-  "Invalid time zone": "Ungültige Zeitzone",
-  "Invalid place": "Ungültiger Ort",
-  "Invalid date": "Ungültiges Datum",
-  "Select a project for this section":
-    "Wähle für den Abschnitt ein Projekt aus",
-  Language: "Sprache",
-  "Welcome back": "Willkommen zurück",
-  "Create your account": "Konto erstellen",
-  Username: "Benutzername",
-  Password: "Passwort",
-  "Invitation code": "Einladungscode",
-  "Create account": "Konto erstellen",
-  "Sign in": "Anmelden",
-  "Already registered? Sign in": "Schon registriert? Anmelden",
-  "Have an invitation? Create account": "Einladung erhalten? Konto erstellen",
-  "Change server": "Server wechseln",
-  Inbox: "Eingang",
-  Upcoming: "Demnächst",
-  Today: "Heute",
-  Search: "Suche",
-  Projects: "Projekte",
-  "Add task": "Aufgabe hinzufügen",
-  Browse: "Browsen",
-  "Discard this task?": "Aufgabe verwerfen?",
-  Back: "Zurück",
-  New: "Neu",
-  Manage: "Verwalten",
-  Share: "Teilen",
-  "Search tasks, notes and projects": "Aufgaben, Notizen und Projekte suchen",
-  Complete: "Erledigen",
-  Reopen: "Wieder öffnen",
-  Me: "Ich",
-  "No matching tasks": "Keine passenden Aufgaben",
-  "All clear": "Alles erledigt",
-  Close: "Schließen",
-  Save: "Speichern",
-  "New project": "Neues Projekt",
-  "Project settings": "Projekteinstellungen",
-  "Project name": "Projektname",
-  "Share with": "Teilen mit",
-  "Usernames, separated by commas": "Benutzernamen, durch Komma getrennt",
-  "They can edit all tasks. Remove a name to revoke access.":
-    "Sie können alle Aufgaben bearbeiten. Entferne einen Namen, um den Zugriff zu entziehen.",
-  "Share all project tasks with ": "Alle Projektaufgaben teilen mit ",
-  "Remove access for ": "Zugriff entfernen für ",
-  "No changes made": "Keine Änderungen",
-  Delete: "Löschen",
-  "New task": "Neue Aufgabe",
-  "Edit task": "Aufgabe bearbeiten",
-  "Task name": "Aufgabenname",
-  Notes: "Notizen",
-  Project: "Projekt",
-  "Due date": "Fällig am",
-  Priority: "Priorität",
-  Urgent: "Dringend",
-  High: "Hoch",
-  Medium: "Mittel",
-  Normal: "Normal",
-  "Remind at": "Erinnerung am",
-  "Assigned to": "Zugewiesen an",
-  Both: "Beide",
-  Everyone: "Alle",
-  "Move cancelled": "Verschieben abgebrochen",
-  "Delete task permanently?": "Aufgabe endgültig löschen?",
-  "Projects can only be nested four levels":
-    "Projekte lassen sich nur über vier Ebenen verschachteln",
-  "A project cannot be moved into itself":
-    "Ein Projekt kann nicht in sich selbst liegen",
-  "Delete project permanently?": "Projekt endgültig löschen?",
-  "Enable reminders": "Benachrichtigungen aktivieren",
-  "Invite partner": "Partner einladen",
-  "Sign out": "Abmelden",
-  "Share this one-use code privately. It expires in 24 hours. Once they register, share a project with their username.":
-    "Teile den Einmalcode privat. Er gilt 24 Stunden. Nach der Registrierung kannst du Projekte über den Benutzernamen teilen.",
-  "Reminders enabled": "Benachrichtigungen aktiviert",
-  "Could not sync. Retrying…":
-    "Synchronisierung fehlgeschlagen. Neuer Versuch …",
-  Repeat: "Wiederholung",
-  None: "Keine",
-  Hourly: "Stündlich",
-  Daily: "Täglich",
-  Weekdays: "Mo–Fr",
-  Weekly: "Wöchentlich",
-  Monthly: "Monatlich",
-  Yearly: "Jährlich",
-  "Last matching weekday of the month": "Letzter gleicher Wochentag im Monat",
-  Interval: "Intervall",
-  "From completion": "Ab Erledigung",
-  Next: "Nächster Termin",
-  Section: "Abschnitt",
-  "Add section": "Abschnitt hinzufügen",
-  "Section name": "Name des Abschnitts",
-  "Remove empty section?": "Leeren Abschnitt entfernen?",
-  "Parent task": "Übergeordnete Aufgabe",
-  "Add subtask": "Unteraufgabe hinzufügen",
-  Labels: "Etiketten",
-  Suggestions: "Vorschläge",
-  "Use exact title": "Als reinen Titel übernehmen",
-  "Check date, time or interval": "Datum, Uhrzeit oder Intervall prüfen",
-  "Enter a task name": "Aufgabennamen eingeben",
-  "Tomorrow 8am Make tea": "Morgen 8 Uhr Tee aufstellen",
-  Description: "Beschreibung",
-  Date: "Datum",
-  Tomorrow: "Morgen",
-  "Next week": "Nächste Woche",
-  "No date": "Kein Datum",
-  Reminder: "Erinnerung",
-  Assign: "Zuweisen",
-  More: "Mehr",
-  Every: "Alle",
-  Notifications: "Benachrichtigungen",
-  "Mark as read": "Als gelesen markieren",
-  "Assigned by": "Zugewiesen von",
-  "No new assignments": "Keine neuen Zuweisungen",
-  "Choose a future reminder": "Wähle eine zukünftige Erinnerung",
-  "Choose a due date for repetition":
-    "Wähle ein Fälligkeitsdatum für die Wiederholung",
-  "Try again in a minute": "Versuche es in einer Minute erneut",
-  "Use 2–32 letters, numbers, dots, underscores or dashes":
-    "Verwende 2–32 Buchstaben, Ziffern, Punkte, Unter- oder Bindestriche",
-  "Use 10–200 characters for your password":
-    "Verwende 10–200 Zeichen für dein Passwort",
-  "Invalid or expired invitation": "Ungültige oder abgelaufene Einladung",
-  "Username taken": "Benutzername vergeben",
-  "Incorrect username or password": "Benutzername oder Passwort falsch",
-  "Sign in again": "Bitte erneut anmelden",
-  "Only the first account can invite": "Nur das erste Konto kann einladen",
-  "Project unavailable": "Projekt nicht verfügbar",
-  "Owner only": "Nur für den Eigentümer",
-  "Enter registered usernames of other people":
-    "Gib registrierte Benutzernamen anderer Personen ein",
-  "Move or delete all tasks first, including completed tasks":
-    "Verschiebe oder lösche zuerst alle Aufgaben, auch die erledigten",
-  "Task unavailable": "Aufgabe nicht verfügbar",
-  "Task changed. Reopen it to see the latest version.":
-    "Die Aufgabe wurde geändert. Öffne sie erneut für die aktuelle Version.",
-  "Invalid request": "Ungültige Eingabe",
-  "Request failed": "Anfrage fehlgeschlagen",
-  "Move or delete subtasks first":
-    "Verschiebe oder lösche zuerst die Unteraufgaben",
-  "Section contains tasks": "Der Abschnitt enthält noch Aufgaben",
-  "Invalid parent task": "Ungültige übergeordnete Aufgabe",
-};
-export const L = (s) => (lang === "de" && Object.hasOwn(de, s) ? de[s] : s);
+/** The languages to choose from, each named in its own words. */
+export const languages = { en: "English", de: "Deutsch" };
+
+/** @param {string | null | undefined} code */
+const known = (code) => !!code && Object.hasOwn(languages, code);
+
+export let lang = "en";
+/** @type {Words} */
+let words = {};
+let rules = new Intl.PluralRules("en");
+let ordinals = new Intl.PluralRules("en", { type: "ordinal" });
+
+let asked = 0;
+// True when this language applied, false when a later choice came first.
+/** @param {string | null | undefined} next */
+async function use(next) {
+  const turn = ++asked;
+  let code = next && known(next) ? next : "en";
+  /** @type {Words} */
+  let loaded = {};
+  // A file that cannot be loaded, offline before it was cached, leaves the
+  // app in English instead of stopping it.
+  if (code !== "en")
+    loaded = await import(`./lang/${code}.js`).then(
+      (/** @type {{ default: Words }} */ file) => file.default,
+      () => ((code = "en"), {}),
+    );
+  // Only the language chosen last applies.
+  if (turn !== asked) return false;
+  words = loaded;
+  rules = new Intl.PluralRules(code);
+  ordinals = new Intl.PluralRules(code, { type: "ordinal" });
+  lang = code;
+  if (globalThis.document) document.documentElement.lang = lang;
+  return true;
+}
+
+/** Switches the interface and remembers the choice. @param {string} next */
+export async function setLanguage(next) {
+  if ((await use(next)) && known(next)) localStorage.setItem("language", next);
+}
+
+// The saved choice, otherwise the first language of the browser that is here.
+await use(
+  globalThis.localStorage?.getItem("language") ||
+    (navigator.languages?.length ? navigator.languages : [navigator.language])
+      .map((tag) => tag.slice(0, 2).toLowerCase())
+      .find(known),
+);
+
+/** @param {string} text @param {Record<string, string | number>} [values] */
+const fill = (text, values) =>
+  values
+    ? text.replace(/\{(\w+)\}/g, (all, name) =>
+        Object.hasOwn(values, name) ? String(values[name]) : all,
+      )
+    : text;
+
+/**
+ * The text in the language of the app. `{name}` in the text takes the value of
+ * that name. When the same English words mean two things, the key names the
+ * meaning first in lowercase words, "repeat|Never"; that part does not show.
+ * Other text with "|", such as a project name in a finished message, stays.
+ * @param {string} text @param {Record<string, string | number>} [values]
+ */
+export function L(text, values) {
+  const own = Object.hasOwn(words, text) ? words[text] : null;
+  return fill(
+    typeof own === "string" ? own : text.replace(/^[a-z ]+\|/, ""),
+    values,
+  );
+}
+
+/**
+ * A count with its noun, "{n} tasks". A language file gives the forms of its
+ * language under the English plural, so languages with more than two forms
+ * get them all.
+ * @param {number} n @param {string} one @param {string} other
+ * @param {Record<string, string | number>} [values]
+ */
+export function plural(n, one, other, values) {
+  const own = Object.hasOwn(words, other) ? words[other] : null;
+  const text =
+    own && typeof own === "object"
+      ? (own[rules.select(n)] ?? own.other)
+      : n === 1
+        ? one
+        : other;
+  return fill(text, { n, ...values });
+}
+
+/**
+ * A number as an ordinal, "3rd". A language file gives its forms under "{n}th",
+ * one per ordinal form of the language; most need only `other`.
+ * @param {number} n
+ */
+export function ordinal(n) {
+  const own = Object.hasOwn(words, "{n}th") ? words["{n}th"] : null;
+  const forms =
+    own && typeof own === "object"
+      ? own
+      : { one: "{n}st", two: "{n}nd", few: "{n}rd", other: "{n}th" };
+  return fill(forms[ordinals.select(n)] ?? forms.other, { n });
+}

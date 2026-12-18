@@ -9,10 +9,21 @@ A short map of the code for people who want to change it. How to set up a develo
 - `recurrence.js`: calculates the next occurrence of a repeating task.
 - `todoist.js`: parses and imports Todoist backups.
 - `voice.js`: voice input. Keeps the speech service settings, sends a recording to the configured OpenAI-compatible service and turns its answer into quick-input lines, which the clients parse like typed text.
-- `public/`: the web app as plain ES modules, with no build step and no framework. `app.js` is the main view, `input.js` the quick-input parser, `offline.js` the offline queue, `sw.js` the service worker (shell cache and push), `push.js` the browser push registration, `voice.js` recording and reviewing voice input.
+- `public/`: the web app as plain ES modules, with no build step and no framework. `app.js` is the main view, `input.js` the quick-input parser, `offline.js` the offline queue, `sw.js` the service worker (shell cache and push), `push.js` the browser push registration, `voice.js` recording and reviewing voice input, `language.js` the interface language.
+- `public/lang/`: one file per interface language besides English. Each maps the English text in the code to its own, see [Translations](#translations).
 - `types/`: type declarations for the checks with TypeScript. `data.d.ts` describes the data the server sends and the offline queue stores, `browser.d.ts` and `worker.d.ts` the globals of the web app and the service worker. `tsconfig.json` and `tsconfig.worker.json` configure the check; nothing is compiled.
 - `ops/`: backup service (`backup.mjs`), deploy and recovery scripts, the nginx example and the Compose overrides.
 - `mobile/`: the Android app. `shared/` holds the code shared with tests (including the Kotlin port of the quick-input parser), `androidApp/` the Compose app. See [android.md](android.md).
+
+## Translations
+
+The web app is written in English, and `L("Add task")` shows a text in the language of the app. `public/language.js` lists the languages and loads the file of the one in use from `public/lang/`. A missing translation shows in English.
+
+- Values go into the text with placeholders: `L("Added to “{project}”", { project })`. Keep whole sentences together, so a language can put the words in its own order.
+- Counts use `plural(n, "{n} subtask", "{n} subtasks")`. The language file gives each plural form of its language under the English plural: `{ one: "…", few: "…", other: "…" }`.
+- When the same English words need two translations, the key names the meaning first: `L("repeat|Never")`. The part before `|` does not show.
+- To add a language, copy `public/lang/de.js`, translate the values, and add the code to `languages` in `language.js`, to the static files in `server.js`, and to the shell and the notification texts in `public/sw.js`. `language.test.js` checks that each language has every text with the same placeholders.
+- The quick input in the title understands German and English only, whatever the interface language. Examples of its syntax stay in one of those two.
 
 ## Data and sync
 

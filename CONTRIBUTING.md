@@ -45,7 +45,7 @@ Add a test with every behaviour change. Write it so that it fails without your c
 - Types are written as JSDoc comments in the JavaScript, and TypeScript only checks them; nothing is compiled. Shared shapes such as `Task`, `Project` and `State` are in `types/data.d.ts`. See the types section in [AGENTS.md](AGENTS.md).
 - Do not add dependencies without discussing them in an issue first. The server has four runtime dependencies on purpose.
 - The quick-input parser exists twice: `public/input.js` for the web and `mobile/shared/src/commonMain/kotlin/app/pairlist/shared/Parse.kt` for Android. Both must give the same results. A new phrase goes into `mobile/shared/src/commonTest/resources/phrases.txt` first, and the tests of both parsers check it. `public/repeat.js` has a Kotlin port in the same way.
-- Keep the user interface in German and English. Strings in `public/` use `tr("Deutsch", "English")`.
+- Write user interface texts in `public/` in English with `L("English text")` and add the translation to every file in `public/lang/`. How placeholders and plurals work is in [docs/architecture.md](docs/architecture.md#translations).
 
 ## Icons
 

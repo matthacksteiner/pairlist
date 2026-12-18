@@ -1,8 +1,8 @@
 // Voice input: record, let the server find the tasks, review them as
 // quick-input lines and add them all.
-import { tr, esc, projectPeople, isShared } from "./extras.js";
+import { esc, projectPeople, isShared } from "./extras.js";
 import { parseTask } from "./input.js";
-import { lang, L } from "./language.js";
+import { lang, L, plural } from "./language.js";
 
 const LONGEST = 5 * 60 * 1000;
 // The first container this browser records in, with the server's name for it.
@@ -57,10 +57,7 @@ const clock = (ms) => {
   const s = Math.floor(ms / 1000);
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 };
-const count = (n) =>
-  n === 1
-    ? tr("1 Aufgabe hinzufügen", "Add 1 task")
-    : tr(n + " Aufgaben hinzufügen", "Add " + n + " tasks");
+const count = (n) => plural(n, "Add 1 task", "Add {n} tasks");
 const encode = (blob) =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -85,7 +82,7 @@ export async function speak({
   state,
   p,
 }) {
-  const title = tr("Aufgaben sprechen", "Speak tasks");
+  const title = L("Speak tasks");
   // A second click while the browser still asks for the microphone starts nothing.
   if (asking) return;
   let stream;
@@ -93,12 +90,7 @@ export async function speak({
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch {
-    return message(
-      tr(
-        "Pairlist darf das Mikrofon nicht verwenden.",
-        "Pairlist may not use the microphone.",
-      ),
-    );
+    return message(L("Pairlist may not use the microphone."));
   } finally {
     asking = false;
   }
@@ -116,9 +108,9 @@ export async function speak({
   dialog(
     title,
     `<div class="voice-recording"><span class="voice-dot" aria-hidden="true"></span><output>0:00</output></div>
- <p class="voice-hint">${tr("Sprich einfach drauflos, zum Beispiel: „Morgen um 9 Zahnarzt anrufen, am Freitag Miete überweisen und Milch kaufen.“", "Just speak, for example: “Call the dentist tomorrow at 9, pay the rent on Friday and buy milk.”")}</p>`,
+ <p class="voice-hint">${L("Just speak, for example: “Call the dentist tomorrow at 9, pay the rent on Friday and buy milk.”")}</p>`,
     null,
-    `<button type="button" class="primary voice-stop"><i data-lucide="square"></i>${tr("Fertig", "Done")}</button>`,
+    `<button type="button" class="primary voice-stop"><i data-lucide="square"></i>${L("Done")}</button>`,
   );
   const started = Date.now(),
     time = modal.querySelector("output"),
@@ -144,10 +136,7 @@ export async function speak({
     release();
     if (session !== current) return;
     modal.querySelector(".voice-recording").classList.add("waiting");
-    modal.querySelector(".voice-hint").textContent = tr(
-      "Aufgaben werden erkannt …",
-      "Finding the tasks …",
-    );
+    modal.querySelector(".voice-hint").textContent = L("Finding the tasks …");
     modal.querySelector(".voice-stop").remove();
     try {
       const audio = await encode(new Blob(chunks, { type: recorder.mimeType }));
@@ -165,7 +154,7 @@ export async function speak({
       if (session !== current) return;
       session = null;
       modal.close();
-      message(e.message);
+      message(L(e.message));
     }
   };
   const stop = /** @type {HTMLButtonElement} */ (
@@ -195,14 +184,14 @@ function review({ api, dialog, modal, paintMarks, state, p }, heard) {
   const read = (input) =>
     parseTask(input.value, projects, new Date(), state.sections, p, people);
   const line = (text) =>
-    `<li><div class="title-field"><div class="marks" aria-hidden="true"><span></span></div><input class="title" aria-label="${L("Task name")}" maxlength="300" autocomplete="off" value="${esc(text)}"></div><button type="button" class="only" aria-label="${tr("Entfernen", "Remove")}"><i data-lucide="x"></i></button></li>`;
+    `<li><div class="title-field"><div class="marks" aria-hidden="true"><span></span></div><input class="title" aria-label="${L("Task name")}" maxlength="300" autocomplete="off" value="${esc(text)}"></div><button type="button" class="only" aria-label="${L("Remove")}"><i data-lucide="x"></i></button></li>`;
   dialog(
-    tr("Aufgaben prüfen", "Review tasks"),
+    L("Review tasks"),
     (heard.tasks.length
       ? `<ul class="voice-lines">${heard.tasks.map(line).join("")}</ul>`
-      : `<p>${tr("Keine Aufgabe erkannt. Versuch es noch einmal.", "No task heard. Try again.")}</p>`) +
+      : `<p>${L("No task heard. Try again.")}</p>`) +
       (heard.transcript
-        ? `<details class="voice-transcript"><summary>${tr("Transkript", "Transcript")}</summary><p>${esc(heard.transcript)}</p></details>`
+        ? `<details class="voice-transcript"><summary>${L("Transcript")}</summary><p>${esc(heard.transcript)}</p></details>`
         : ""),
     !heard.tasks.length
       ? null
@@ -282,12 +271,9 @@ function review({ api, dialog, modal, paintMarks, state, p }, heard) {
 
 // Names for the suggested model pairs the server sends along: the choice and the models behind it.
 const PRESET_NAMES = {
-  best: () => [tr("Empfohlen", "Recommended"), "Voxtral + Claude Haiku"],
-  cheap: () => [tr("Günstig", "Cheapest"), "Nemotron + MiMo"],
-  direct: () => [
-    tr("Ein Schritt", "One step"),
-    tr("MiMo hört selbst zu", "MiMo listens itself"),
-  ],
+  best: () => [L("Recommended"), "Voxtral + Claude Haiku"],
+  cheap: () => [L("Cheapest"), "Nemotron + MiMo"],
+  direct: () => [L("One step"), L("MiMo listens itself")],
 };
 
 // The suggestions are OpenRouter's model ids, so they are offered only for its address.
@@ -317,26 +303,19 @@ export async function voiceSettings({ api, dialog, modal }) {
     ...s.presets.map((x) =>
       choice(x.id, PRESET_NAMES[x.id]?.() ?? [x.id, ""], x === chosen),
     ),
-    choice(
-      "",
-      [
-        tr("Eigene Modelle", "Own models"),
-        tr("Modell-IDs selbst eintragen", "Enter the model ids yourself"),
-      ],
-      !chosen,
-    ),
+    choice("", [L("Own models"), L("Enter the model ids yourself")], !chosen),
   ].join("");
   dialog(
-    tr("Spracheingabe", "Voice input"),
-    `<p>${tr("Pairlist schickt Aufnahmen an einen Sprachdienst mit OpenAI-kompatibler Schnittstelle. Voreingestellt ist OpenRouter, es gehen aber auch OpenAI, Groq oder ein lokales Ollama. Die Einstellung gilt für alle Konten auf diesem Server.", "Pairlist sends recordings to a speech service with an OpenAI-compatible API. OpenRouter is set by default, but OpenAI, Groq or a local Ollama work too. The setting applies to every account on this server.")}</p>
- ${field("url", tr("Basis-URL", "Base URL"), s.url, 'type="url" maxlength="200" placeholder="https://openrouter.ai/api/v1"')}
- ${field("key", tr("API-Schlüssel", "API key"), "", `type="password" maxlength="500" placeholder="${s.keySet ? tr("Gespeichert. Leer lassen, um ihn zu behalten.", "Saved. Leave empty to keep it.") : ""}"`)}
- ${s.keySet ? `<label class="literal"><input type="checkbox" name="clearKey">${tr("Gespeicherten Schlüssel entfernen", "Remove the saved key")}</label>` : ""}
- <fieldset class="voice-models"><legend>${tr("Modelle", "Models")}</legend>${choices}</fieldset>
+    L("Voice input"),
+    `<p>${L("Pairlist sends recordings to a speech service with an OpenAI-compatible API. OpenRouter is set by default, but OpenAI, Groq or a local Ollama work too. The setting applies to every account on this server.")}</p>
+ ${field("url", L("Base URL"), s.url, 'type="url" maxlength="200" placeholder="https://openrouter.ai/api/v1"')}
+ ${field("key", L("API key"), "", `type="password" maxlength="500" placeholder="${s.keySet ? L("Saved. Leave empty to keep it.") : ""}"`)}
+ ${s.keySet ? `<label class="literal"><input type="checkbox" name="clearKey">${L("Remove the saved key")}</label>` : ""}
+ <fieldset class="voice-models"><legend>${L("Models")}</legend>${choices}</fieldset>
  <div class="voice-own">
- ${field("transcribe", tr("Transkriptionsmodell (optional)", "Transcription model (optional)"), s.transcribe, 'maxlength="200" placeholder="mistralai/voxtral-mini-transcribe-3-0"')}
- <small>${tr("Leer lassen, wenn das Aufgabenmodell Audio selbst versteht.", "Leave empty if the task model understands audio itself.")}</small>
- ${field("model", tr("Aufgabenmodell", "Task model"), s.model, 'maxlength="200" placeholder="anthropic/claude-haiku-5.5"')}
+ ${field("transcribe", L("Transcription model (optional)"), s.transcribe, 'maxlength="200" placeholder="mistralai/voxtral-mini-transcribe-3-0"')}
+ <small>${L("Leave empty if the task model understands audio itself.")}</small>
+ ${field("model", L("Task model"), s.model, 'maxlength="200" placeholder="anthropic/claude-haiku-5.5"')}
  </div>`,
     (d) => {
       // A suggestion counts only where it is shown; otherwise the fields say what is used.

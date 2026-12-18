@@ -41,7 +41,7 @@ Rules:
 
 - Update the docs in the same change as the code. This applies to anything a user or operator notices: a feature, a UI label, a command, an environment variable, a default, a limit, a port, a required version, a Compose service or a migration that blocks going back.
 - When a feature changes who can do what (sharing, members, invitations, assignment), check the pitch in `README.md`, the sharing section in `docs/user-guide.md`, the security model in `SECURITY.md` and the `description` in `package.json`.
-- Check facts against the code, not against older docs: commands against `package.json`, `compose.yaml`, `Dockerfile` and `server.js`, settings against `.env.example`, UI labels against `public/language.js` and `mobile/androidApp/src/main/res/values/strings.xml`.
+- Check facts against the code, not against older docs: commands against `package.json`, `compose.yaml`, `Dockerfile` and `server.js`, settings against `.env.example`, UI labels against `public/lang/` and `mobile/androidApp/src/main/res/values/strings.xml`.
 - Run the quick start commands in the README mentally against the current files after changing `compose.yaml`, `Dockerfile`, `.env.example` or the `invite`/`recover` commands. A quick start that fails is the worst documentation bug.
 - Do not put numbers into the docs that change with every build (version codes, commit counts). Describe where they come from instead.
 - Write the docs in English. Link between them with relative paths; files in `docs/` link to the root as `../README.md`. When you rename a heading, search for links to its anchor.

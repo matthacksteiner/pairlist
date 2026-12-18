@@ -1,4 +1,25 @@
-const german = () => navigator.language.startsWith("de");
+// The texts of notifications, in the language of the browser. A service
+// worker cannot load the language files of the app, so every language in
+// public/lang/ has its few texts here as well.
+const texts = {
+  en: {
+    yesterday: "Yesterday",
+    today: "Today",
+    tomorrow: "Tomorrow",
+    assigned: "{actor} assigned a task in {project}",
+    enable: "Please re-enable notifications in Pairlist.",
+  },
+  de: {
+    yesterday: "Gestern",
+    today: "Heute",
+    tomorrow: "Morgen",
+    assigned: "{actor} hat in {project} eine Aufgabe zugewiesen",
+    enable: "Bitte aktiviere Benachrichtigungen in Pairlist erneut.",
+  },
+};
+const text = () =>
+  texts[/** @type {keyof typeof texts} */ (navigator.language.slice(0, 2))] ||
+  texts.en;
 
 // When the task is due: "Today 08:21", "Saturday"
 // or "24 Dec 18:00". A reminder on the due day is the time it is due.
@@ -14,9 +35,8 @@ self.dueText = (due, alarm, now = new Date()) => {
   );
   const format = (date, options) =>
     new Intl.DateTimeFormat(lang, options).format(date);
-  const near = german()
-    ? { "-1": "Gestern", 0: "Heute", 1: "Morgen" }
-    : { "-1": "Yesterday", 0: "Today", 1: "Tomorrow" };
+  const { yesterday, today, tomorrow } = text();
+  const near = { "-1": yesterday, 0: today, 1: tomorrow };
   const name =
     near[days] ||
     (days > 1 && days <= 7
@@ -34,9 +54,9 @@ self.onpush = (e) => {
   const { title, id, task, actor, project, due, alarm } = e.data.json();
   const [heading, body] = actor
     ? [
-        german()
-          ? `${actor} hat in ${project} eine Aufgabe zugewiesen`
-          : `${actor} assigned a task in ${project}`,
+        text().assigned.replace(/\{(actor|project)\}/g, (_, name) =>
+          name === "actor" ? actor : project,
+        ),
         title,
       ]
     : [title, self.dueText(due, alarm)];
@@ -89,9 +109,7 @@ self.addEventListener("pushsubscriptionchange", (event) => {
       if (Notification.permission !== "granted") return;
       await self.registration
         .showNotification("Pairlist", {
-          body: german()
-            ? "Bitte aktiviere Benachrichtigungen in Pairlist erneut."
-            : "Please re-enable notifications in Pairlist.",
+          body: text().enable,
           icon: "/icon.svg",
           tag: "pairlist-subscription",
         })
@@ -113,6 +131,7 @@ const shell = new Set([
   "/todoist.js",
   "/voice.js",
   "/language.js",
+  "/lang/de.js",
   "/offline.js",
   "/push.js",
   "/extras.js",

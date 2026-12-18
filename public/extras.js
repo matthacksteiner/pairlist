@@ -1,5 +1,4 @@
-import { lang } from "./language.js";
-export const tr = (de, en) => (lang === "de" ? de : en);
+import { lang, L, plural } from "./language.js";
 export const esc = (v) =>
   String(v ?? "")
     .replaceAll("&", "&amp;")
@@ -8,12 +7,7 @@ export const esc = (v) =>
     .replaceAll('"', "&quot;");
 export const avatar = (name, who, size = "") =>
   `<span class="avatar ${who} ${size}" role="img" title="${esc(name)}" aria-label="${esc(name)}">${esc([...(name || "?")][0])}</span>`;
-const names = {
-  Calendar: ["Kalender", "Calendar"],
-  Activity: ["Verlauf", "Activity"],
-  Filters: ["Filter", "Filters"],
-};
-export const label = (name) => (names[name] ? tr(...names[name]) : name);
+
 export const day = (d) =>
   [
     d.getFullYear(),
@@ -75,31 +69,28 @@ export function filters(state) {
   return (
     '<div class="filters">' +
     options("scope", [
-      ["", tr("Alle Projekte", "All projects")],
-      ["0", tr("Eingang", "Inbox")],
+      ["", L("All projects")],
+      ["0", L("Inbox")],
       ...state.projects.map((p) => [String(p.id), p.name]),
     ]) +
     options("priority", [
-      ["", tr("Alle Prioritäten", "Any priority")],
+      ["", L("Any priority")],
       ...["1", "2", "3", "4"].map((x) => [x, "P" + x]),
     ]) +
     options("person", [
-      ["", tr("Alle Personen", "Anyone")],
-      ["me", tr("Mir zugewiesen", "Assigned to me")],
-      ["other", tr("Anderen zugewiesen", "Assigned to others")],
-      ["none", tr("Ohne Zuweisung", "Unassigned")],
+      ["", L("Anyone")],
+      ["me", L("Assigned to me")],
+      ["other", L("Assigned to others")],
+      ["none", L("Unassigned")],
     ]) +
-    options("tag", [
-      ["", tr("Alle Etiketten", "All labels")],
-      ...labels.map((x) => [x, x]),
-    ]) +
+    options("tag", [["", L("All labels")], ...labels.map((x) => [x, x])]) +
     options("due", [
-      ["", tr("Jede Fälligkeit", "Any date")],
-      ["late", tr("Überfällig", "Overdue")],
-      ["none", tr("Ohne Datum", "No date")],
+      ["", L("due filter|Any date")],
+      ["late", L("Overdue")],
+      ["none", L("due filter|No date")],
     ]) +
     '<button data-a="clearFilters">' +
-    tr("Zurücksetzen", "Reset") +
+    L("Reset") +
     "</button></div>"
   );
 }
@@ -134,20 +125,14 @@ export function calendar(tasks, today) {
       (key === today ? '" aria-current="date' : "") +
       '" aria-label="' +
       date.toLocaleDateString(lang, { dateStyle: "full" }) +
-      (n
-        ? ", " +
-          n +
-          " " +
-          (n === 1 ? tr("Aufgabe", "task") : tr("Aufgaben", "tasks"))
-        : "") +
+      (n ? ", " + plural(n, "{n} task", "{n} tasks") : "") +
       '">' +
       date.getDate() +
       (n ? "<i></i>" : "") +
       "</button>"
     );
   }).join("");
-  return `<section class="calendar"><header><strong>${caption}</strong><button data-a="date:${today}">${tr("Heute", "Today")}</button><button data-a="month:-1" aria-label="${tr("Zurück", "Previous")}">‹</button><button data-a="month:1" aria-label="${tr("Weiter", "Next")}">›</button></header><div>${tr(
-    "Mo Di Mi Do Fr Sa So",
+  return `<section class="calendar"><header><strong>${caption}</strong><button data-a="date:${today}">${L("Today")}</button><button data-a="month:-1" aria-label="${L("Previous")}">‹</button><button data-a="month:1" aria-label="${L("month|Next")}">›</button></header><div>${L(
     "Mo Tu We Th Fr Sa Su",
   )
     .split(" ")
@@ -158,35 +143,43 @@ export function calendar(tasks, today) {
 }
 // The sentence around the task name, and the icon on the avatar.
 const events = {
-  create: ["{} erstellt", "created {}", "plus"],
-  edit: ["{} bearbeitet", "edited {}", "pencil"],
-  complete: ["{} erledigt", "completed {}", "check"],
-  repeat: ["{} erledigt", "completed {}", "repeat"],
-  delete: ["{} gelöscht", "deleted {}", "trash-2"],
-  reopen: ["{} wieder geöffnet", "reopened {}", "circle"],
-  comment: ["{} kommentiert", "commented on {}", "message-circle"],
-  upload: ["eine Datei an {} angehängt", "attached a file to {}", "paperclip"],
+  create: ["You created {task}", "{actor} created {task}", "plus"],
+  edit: ["You edited {task}", "{actor} edited {task}", "pencil"],
+  complete: ["You completed {task}", "{actor} completed {task}", "check"],
+  repeat: ["You completed {task}", "{actor} completed {task}", "repeat"],
+  delete: ["You deleted {task}", "{actor} deleted {task}", "trash-2"],
+  reopen: ["You reopened {task}", "{actor} reopened {task}", "circle"],
+  comment: [
+    "You commented on {task}",
+    "{actor} commented on {task}",
+    "message-circle",
+  ],
+  upload: [
+    "You attached a file to {task}",
+    "{actor} attached a file to {task}",
+    "paperclip",
+  ],
   removeFile: [
-    "eine Datei von {} entfernt",
-    "removed a file from {}",
+    "You removed a file from {task}",
+    "{actor} removed a file from {task}",
     "paperclip",
   ],
   removeComment: [
-    "einen Kommentar zu {} entfernt",
-    "removed a comment on {}",
+    "You removed a comment on {task}",
+    "{actor} removed a comment on {task}",
     "message-circle",
   ],
 };
 // What the report can be narrowed down to, with the events behind each choice.
+/** @type {Record<string, [actions: string[], name: string]>} */
 const kinds = {
-  done: [["complete", "repeat"], "Erledigte Aufgaben", "Completed tasks"],
-  create: [["create"], "Erstellte Aufgaben", "Created tasks"],
-  edit: [["edit"], "Bearbeitete Aufgaben", "Edited tasks"],
-  reopen: [["reopen"], "Wieder geöffnete Aufgaben", "Reopened tasks"],
-  delete: [["delete"], "Gelöschte Aufgaben", "Deleted tasks"],
+  done: [["complete", "repeat"], "Completed tasks"],
+  create: [["create"], "Created tasks"],
+  edit: [["edit"], "Edited tasks"],
+  reopen: [["reopen"], "Reopened tasks"],
+  delete: [["delete"], "Deleted tasks"],
   talk: [
     ["comment", "upload", "removeFile", "removeComment"],
-    "Kommentare und Dateien",
     "Comments and files",
   ],
 };
@@ -228,26 +221,26 @@ export function reportFilters(state) {
   return (
     '<div class="filters">' +
     pick("p", [
-      ["", tr("Alle Projekte", "All projects")],
-      ["0", tr("Eingang", "Inbox")],
+      ["", L("All projects")],
+      ["0", L("Inbox")],
       ...state.projects.map((x) => [String(x.id), x.name]),
     ]) +
     (people.size
       ? pick("who", [
-          ["", tr("Alle Personen", "Everyone")],
-          [String(state.me.id), tr("Ich", "Me")],
+          ["", L("person filter|Everyone")],
+          [String(state.me.id), L("Me")],
           ...[...people].map(([id, name]) => [String(id), name]),
         ])
       : "") +
     pick("kind", [
-      ["", tr("Alle Aktivitäten", "All activity")],
-      ...Object.entries(kinds).map(([key, [, de, en]]) => [key, tr(de, en)]),
+      ["", L("All activity")],
+      ...Object.entries(kinds).map(([key, [, name]]) => [key, L(name)]),
     ]) +
     pick("days", [
-      ["", tr("Beliebiges Datum", "Any date")],
-      ["1", tr("Heute", "Today")],
-      ["7", tr("Letzte 7 Tage", "Last 7 days")],
-      ["30", tr("Letzte 30 Tage", "Last 30 days")],
+      ["", L("Any date")],
+      ["1", L("Today")],
+      ["7", L("Last 7 days")],
+      ["30", L("Last 30 days")],
     ]) +
     "</div>"
   );
@@ -264,9 +257,9 @@ const dayHeading = (ms) => {
   const key = day(date),
     near =
       key === day(new Date())
-        ? tr("Heute", "Today")
+        ? L("Today")
         : key === day(yesterday)
-          ? tr("Gestern", "Yesterday")
+          ? L("Yesterday")
           : "";
   return [
     date.toLocaleDateString(lang, {
@@ -295,12 +288,11 @@ export function historyList(items, state, more) {
     const current = state.tasks.some((t) => t.id === h.task),
       project = state.projects.find((p) => p.id === h.p),
       own = h.u === state.me.id,
-      [de, en, icon] = events[h.action],
-      [before, after] = tr(de, en).split("{}");
+      [mine, theirs, icon] = events[h.action];
     return `<button type="button" class="event" ${current ? `data-a="task:${h.task}"` : "disabled"}>
  <span class="actor ${h.action}">${avatar(h.actor, own ? "me" : "partner")}<i data-lucide="${icon}"></i></span>
- <span class="what">${own ? tr("Du hast", "You") : esc(h.actor) + tr(" hat", "")} ${before}<strong>${esc(h.title)}</strong>${after}</span>
- <small><span>${esc(project?.name || tr("Eingang", "Inbox"))}</span><time>${new Date(h.created).toLocaleTimeString(lang, { timeStyle: "short" })}</time></small></button>`;
+ <span class="what">${L(own ? mine : theirs, { actor: esc(h.actor), task: `<strong>${esc(h.title)}</strong>` })}</span>
+ <small><span>${esc(project?.name || L("Inbox"))}</span><time>${new Date(h.created).toLocaleTimeString(lang, { timeStyle: "short" })}</time></small></button>`;
   };
   return [...days.values()]
     .map(
@@ -323,7 +315,7 @@ export function themePicker() {
   const current = document.documentElement.dataset.palette;
   return (
     '<fieldset class="themes"><legend>' +
-    tr("Design", "Theme") +
+    L("Theme") +
     "</legend>" +
     themes
       .map(
@@ -346,12 +338,12 @@ export function appearance() {
   const mode = localStorage.getItem("appearance") || "system";
   return (
     "<label>" +
-    tr("Darstellung", "Appearance") +
+    L("Appearance") +
     '<select id="appearance">' +
     [
-      ["system", tr("System", "System")],
-      ["light", tr("Hell", "Light")],
-      ["dark", tr("Dunkel", "Dark")],
+      ["system", L("System")],
+      ["light", L("Light")],
+      ["dark", L("Dark")],
     ]
       .map(
         ([key, title]) =>
@@ -750,16 +742,14 @@ export function pastedImages(e) {
         .join("-");
     return new File(
       [file],
-      `${tr("Bild", "Image")} ${day(now)} ${time}${i ? " " + (i + 1) : ""}.${file.name.slice(6)}`,
+      `${L("Image")} ${day(now)} ${time}${i ? " " + (i + 1) : ""}.${file.name.slice(6)}`,
       { type: file.type },
     );
   });
 }
 export function checkSize(file) {
   if (!file.size || file.size > 5242880)
-    throw Error(
-      tr("Datei leer oder größer als 5 MiB", "Empty file or larger than 5 MiB"),
-    );
+    throw Error(L("Empty file or larger than 5 MiB"));
 }
 export async function attach(api, id, file) {
   checkSize(file);
@@ -778,27 +768,21 @@ export async function discussion(t, me, api, refresh, native) {
   try {
     initial = await api("details", { id: t.id });
   } catch {
-    area.textContent = tr(
-      "Kommentare und Dateien benötigen eine Verbindung.",
-      "Connect to view comments and attachments.",
-    );
+    area.textContent = L("Connect to view comments and attachments.");
     return;
   }
   if (!area.isConnected) return;
 
-  const writeComment = tr("Kommentar schreiben", "Write a comment");
-  const attachFile = tr(
-    "Datei anhängen, bis 5 MiB",
-    "Attach a file, up to 5 MiB",
-  );
+  const writeComment = L("Write a comment");
+  const attachFile = L("Attach a file, up to 5 MiB");
   area.innerHTML = `
-    <h3>${tr("Kommentare und Dateien", "Comments and files")} <small></small></h3>
+    <h3>${L("Comments and files")} <small></small></h3>
     <div class="entries"></div>
     <div class="write">${avatar(me.name, "me")}
       <div>
         <textarea rows="1" maxlength="4000" aria-label="${writeComment}" placeholder="${writeComment}"></textarea>
         <button type="button" class="only" data-upload aria-label="${attachFile}" title="${attachFile}"><i data-lucide="paperclip"></i></button>
-        <button type="button" class="only" data-comment aria-label="${tr("Kommentieren", "Comment")}"><i data-lucide="arrow-up"></i></button>
+        <button type="button" class="only" data-comment aria-label="${L("Comment")}"><i data-lucide="arrow-up"></i></button>
       </div>
       <input type="file" hidden>
     </div>`;
@@ -815,7 +799,7 @@ export async function discussion(t, me, api, refresh, native) {
 
   function removeButton(item, action) {
     return item.u === me.id
-      ? `<button type="button" class="only" data-remove="${action}" data-id="${item.id}" aria-label="${tr("Entfernen", "Remove")}"><i data-lucide="x"></i></button>`
+      ? `<button type="button" class="only" data-remove="${action}" data-id="${item.id}" aria-label="${L("Remove")}"><i data-lucide="x"></i></button>`
       : "";
   }
 
@@ -870,10 +854,7 @@ export async function discussion(t, me, api, refresh, native) {
         await api("comment", { id: t.id, body });
         if (draftVersion === submittedVersion) draft.value = "";
         await reload();
-      } else if (
-        remove &&
-        confirm(tr("Wirklich entfernen?", "Remove this item?"))
-      ) {
+      } else if (remove && confirm(L("Remove this item?"))) {
         await update(remove, { item: +id });
       } else if (file) {
         const { name, data } = await api("download", { id: t.id, item: +file });

@@ -10,6 +10,9 @@ import {
   startsSequence,
 } from "./public/keys.js";
 import { parseTask } from "./public/input.js";
+import { setLanguage } from "./public/language.js";
+
+globalThis.localStorage ??= { getItem: () => null, setItem() {} };
 
 const press = (key, more = {}, mac = false) =>
   combo({ key, code: "", keyCode: 0, ...more }, mac);
@@ -31,7 +34,7 @@ test("Key presses read the same on every layout", () => {
   assert.equal(press("]", { ctrlKey: true, altKey: true }), "mod+]");
   assert.equal(press("Shift", { shiftKey: true }), "");
 });
-test("The same key means different things depending on the context", () => {
+test("The same key means different things depending on the context", async () => {
   assert.equal(findCommand("t", ["task", "calendar"]), "date");
   assert.equal(findCommand("t", ["calendar"]), "calendarToday");
   assert.equal(findCommand("t"), undefined);
@@ -39,23 +42,24 @@ test("The same key means different things depending on the context", () => {
   assert.equal(findCommand("e"), undefined);
   assert.equal(startsSequence("g"), true);
   assert.equal(startsSequence("h"), false);
-  assert.deepEqual(keyCaps("g h|mod+[", "de", false), [
+  await setLanguage("de");
+  assert.deepEqual(keyCaps("g h|mod+[", false), [
     [["G"], ["H"]],
     [["Strg", "["]],
   ]);
 });
 test("The task menu shows the first key of a command", () => {
-  assert.equal(shortcut("edit", "de", true), "⌘ E");
-  assert.equal(shortcut("remove", "de", true), "⌘ ⌫");
-  assert.equal(shortcut("showInProject", "en", false), "⇧ G");
+  assert.equal(shortcut("edit", true), "⌘ E");
+  assert.equal(shortcut("remove", true), "⌘ ⌫");
+  assert.equal(shortcut("showInProject", false), "⇧ G");
 });
 test("Every shortcut is unique in its context and has an action", () => {
   const app = readFileSync("public/app.js", "utf8");
   const commands = app.slice(app.indexOf("const commands = {"));
   const seen = new Set();
-  for (const [, , rows] of groups)
-    for (const [command, keys, de, en, context] of rows) {
-      assert(de && en);
+  for (const [, rows] of groups)
+    for (const [command, keys, name, context] of rows) {
+      assert(name);
       if (!command) continue;
       assert.match(
         commands,
