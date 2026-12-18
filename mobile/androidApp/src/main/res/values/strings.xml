@@ -464,6 +464,7 @@
 	<string name="ui_delete_task_with">Delete task with %1$s permanently?</string>
 	<string name="ui_completed_with">Completed with %1$s</string>
 	<string name="ui_added_to_project">Added to “%1$s”</string>
+	<string name="ui_task_moved_to">Task moved to %1$s</string>
 	<string name="ui_hourly">Hourly</string>
 	<string name="ui_last_weekday">Last %1$s</string>
 	<string name="ui_repeat_until">until %1$s</string>

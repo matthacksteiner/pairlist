@@ -464,6 +464,7 @@
 	<string name="ui_delete_task_with">Eliminare definitivamente l’attività con %1$s?</string>
 	<string name="ui_completed_with">Completata con %1$s</string>
 	<string name="ui_added_to_project">Aggiunta a «%1$s»</string>
+	<string name="ui_task_moved_to">Attività spostata in %1$s</string>
 	<string name="ui_hourly">Ogni ora</string>
 	<string name="ui_last_weekday">Ultimo %1$s</string>
 	<string name="ui_repeat_until">fino al %1$s</string>
