@@ -132,9 +132,15 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 		else if (model.animate) tween<IntOffset>(Tokens.normal, easing = Tokens.ease) else null
 	Scaffold(contentWindowInsets = WindowInsets.safeDrawing, snackbarHost = { SnackbarHost(host) }, floatingActionButton = {
 		if (view != View.Search && view != View.Activity && view != View.Projects)
-			FloatingActionButton({ open(model.newTask()) }, Modifier.size(Tokens.s60), shape = RoundedCornerShape(Tokens.s18),
-				containerColor = Tokens.accent, contentColor = Tokens.onAccent) {
-				Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.add_task), Modifier.size(Tokens.s28))
+			Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tokens.s12)) {
+				if (state.voice) SmallFloatingActionButton({ model.voiceNext = true; open(model.newTask()) },
+					shape = RoundedCornerShape(Tokens.s12), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+					Icon(painterResource(R.drawable.ic_mic), tr("Aufgaben sprechen", "Speak tasks"), Modifier.size(Tokens.s22))
+				}
+				FloatingActionButton({ open(model.newTask()) }, Modifier.size(Tokens.s60), shape = RoundedCornerShape(Tokens.s18),
+					containerColor = Tokens.accent, contentColor = Tokens.onAccent) {
+					Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.add_task), Modifier.size(Tokens.s28))
+				}
 			}
 	}, bottomBar = {
 		// The keyboard takes the bar's place, like it takes the screen's.

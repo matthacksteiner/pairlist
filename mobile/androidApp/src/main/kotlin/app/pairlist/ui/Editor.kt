@@ -388,6 +388,24 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			started = true
 			model.saveVoice(payloads)
 		}
+		// Opened by the microphone button: record at once, and close again when the recording ends without tasks.
+		var spoken by rememberSaveable { mutableStateOf(false) }
+		LaunchedEffect(Unit) {
+			if (!model.voiceNext) return@LaunchedEffect
+			model.voiceNext = false
+			if (task == null && !subtask) { spoken = true; record() }
+		}
+		// A save closes the sheet on its own (see saveDone), so only a cancelled recording or review closes it here.
+		var heard by rememberSaveable { mutableStateOf(false) }
+		var sending by rememberSaveable { mutableStateOf(false) }
+		LaunchedEffect(model.voice, model.saving) {
+			if (!spoken) return@LaunchedEffect
+			when {
+				model.saving -> sending = true
+				model.voice.isNotEmpty() -> { heard = true; sending = false }
+				heard && !sending -> onClose()
+			}
+		}
 		val failure = voiceMessage(model.voiceError)
 		LaunchedEffect(model.voiceError) {
 			if (task == null && model.voiceError.isNotEmpty() && model.voice != "review") { notify(failure); model.voiceError = "" }
