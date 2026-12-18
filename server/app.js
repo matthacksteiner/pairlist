@@ -6,7 +6,7 @@ import { nextOccurrence, shifted } from "./recurrence.js";
 import { validRule } from "../public/input.js";
 import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
-import * as push from "web-push";
+import { generateKeys, sendPush as sendWebPush } from "./push.js";
 import { baseHeaders, notFound } from "./files.js";
 
 // promisify picks the overload without options, so the type says which one.
@@ -54,9 +54,9 @@ export function network(ip) {
 /**
  * @param {Db} db
  * @param {AppConfig} config
- * @returns {Promise<App & { vapidKeys(): { pub: string, priv: string } }>}
+ * @returns {Promise<App>}
  */
-export async function createApp(db, { secure }) {
+export async function createApp(db, { secure, contact }) {
   const cost = 17;
   const { run, one, all, transaction } = db;
   const token = () => randomBytes(24).toString("hex"),
@@ -162,18 +162,19 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
  AND EXISTS (SELECT 1 FROM tasks o WHERE o.repeat<>'' AND o.id<tasks.id AND o.title=tasks.title AND o.p=tasks.p AND o.parent=tasks.parent)
  AND NOT EXISTS (SELECT 1 FROM history WHERE task=tasks.id AND action IN ('create','complete'))`,
       );
-    if (!one("SELECT * FROM keys")) {
-      const k = push.generateVAPIDKeys();
-      run("INSERT INTO keys VALUES(?,?)", k.publicKey, k.privateKey);
-    }
     return { service, voice };
   });
-  // Node configures web-push after handling operator commands.
-  /** @type {{ pub: string, priv: string }} */
-  let vapid;
-  function vapidKeys() {
-    return (vapid ??= one("SELECT * FROM keys"));
+  if (!one("SELECT * FROM keys")) {
+    const keys = await generateKeys();
+    run(
+      "INSERT INTO keys SELECT ?,? WHERE NOT EXISTS (SELECT 1 FROM keys)",
+      keys.publicKey,
+      keys.privateKey,
+    );
   }
+  /** @type {{ pub: string, priv: string }} */
+  const { pub: publicKey, priv: privateKey } = one("SELECT * FROM keys");
+  const vapid = { publicKey, privateKey, subject: contact };
   function sendPush(users, payload) {
     /** @type {{ endpoint: string, sub: string }[]} */
     const devices = all(
@@ -185,14 +186,10 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
       let sent;
       try {
         // A push service that does not answer must not hold sockets forever.
-        sent = push.sendNotification(
-          JSON.parse(d.sub),
-          JSON.stringify(payload),
-          {
-            TTL: 3600,
-            timeout: 10000,
-          },
-        );
+        sent = sendWebPush(JSON.parse(d.sub), JSON.stringify(payload), vapid, {
+          ttl: 3600,
+          timeout: 10000,
+        });
       } catch (e) {
         sent = Promise.reject(e);
       }
@@ -653,7 +650,7 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
       if (b.userId !== undefined) check(b.userId === u, "Sign in again", 409);
       check(URL.canParse(b.sub?.endpoint));
       const url = new URL(b.sub.endpoint);
-      // web-push needs an uncompressed P-256 key and an auth secret of 16+ bytes.
+      // Push encryption uses an uncompressed P-256 key and an auth secret.
       const keys = b.sub.keys;
       check(
         typeof keys?.p256dh === "string" &&
@@ -716,7 +713,7 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
           u,
           u,
         ),
-        pub: vapidKeys().pub,
+        pub: publicKey,
         tasks: service.tasks(u),
         history: service.activity(u),
         voice: voice.ready(),
@@ -1318,6 +1315,5 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
     recover,
     allow,
     release: service.release,
-    vapidKeys,
   };
 }

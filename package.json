@@ -18,13 +18,14 @@
   "dependencies": {
     "@js-temporal/polyfill": "^0.5.1",
     "csv-parse": "^7.0.3",
-    "fflate": "^0.8.4",
-    "web-push": "^4.0.0"
+    "fflate": "^0.8.4"
   },
   "devDependencies": {
     "@types/node": "24.9.2",
+    "http_ece": "1.2.1",
     "lucide": "^1.91.0",
     "prettier": "3.10.2",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "web-push": "4.0.0"
   }
 }

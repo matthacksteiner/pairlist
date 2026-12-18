@@ -4,10 +4,10 @@ import { createServer } from "node:http";
 import { isIP } from "node:net";
 import { Readable } from "node:stream";
 import { gzipSync } from "node:zlib";
-import * as push from "web-push";
 import { createApp } from "./app.js";
 import { openDatabase } from "./db.js";
 import { baseHeaders, cacheControl, files } from "./files.js";
+import { validSubject } from "./push.js";
 
 // A wrong setting stops the start with one line instead of a stack trace.
 function fail(message) {
@@ -47,12 +47,12 @@ if (process.argv[2] === "recover") {
   db.close();
   process.exit();
 }
-const { pub, priv } = app.vapidKeys();
-try {
-  push.setVapidDetails(contact, pub, priv);
-} catch (e) {
-  fail("CONTACT must be an https: URL or a mailto: address. " + e.message);
-}
+if (!validSubject(contact))
+  fail("CONTACT must be an https: URL or a mailto: address.");
+if (new URL(contact).hostname === "localhost")
+  console.warn(
+    "Vapid subject points to a localhost web URI, which is unsupported by Apple's push notification server and will result in a BadJwtToken error when sending notifications.",
+  );
 let warned = false;
 // The compressed files, each with the version it was made from.
 const packed = new Map();

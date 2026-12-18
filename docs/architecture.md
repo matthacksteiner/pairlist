@@ -35,7 +35,7 @@ Data lives in one SQLite file (`pair.db`, WAL mode), including attachments. The 
 
 Clients stay current with long polling: a waiting `wait` request is answered after a change or after 25 seconds, so there are no WebSockets. Browsers keep a local snapshot and a write queue, so tasks can be changed offline and are replayed on reconnect (see [offline.md](offline.md)).
 
-The only runtime dependencies are `@js-temporal/polyfill`, `csv-parse`, `fflate` and `web-push`.
+The only runtime dependencies are `@js-temporal/polyfill`, `csv-parse` and `fflate`. Web Push is built on WebCrypto in `server/push.js`.
 
 ## Tests
 
