@@ -1,4 +1,4 @@
-// Keyboard shortcuts, taken over from Todoist. This one table feeds both the
+// Keyboard shortcuts. This one table feeds both the
 // key handler in app.js and the overview, so the two cannot drift apart.
 //
 // A row is [command, keys, German, English, context]. In `keys`, "|" separates

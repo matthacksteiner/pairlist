@@ -20,8 +20,6 @@ import kotlin.math.abs
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
-// The notifications look, read and act like those of Todoist.
-
 private const val completeAction = "app.pairlist.COMPLETE"
 private const val snoozeAction = "app.pairlist.SNOOZE"
 internal const val snoozedAction = "app.pairlist.SNOOZED"
@@ -173,7 +171,7 @@ internal fun dismissStale(context: Context, state: State) {
 
 internal val snoozedKey = stringSetPreferencesKey("snoozed")
 
-// Only on this device, like in Todoist: the reminder of the task stays as it is.
+// Only on this device: the reminder of the task stays as it is.
 internal data class Snoozed(val id: Long, val at: Long, val stamp: String) {
 	override fun toString() = "$id $at $stamp"
 

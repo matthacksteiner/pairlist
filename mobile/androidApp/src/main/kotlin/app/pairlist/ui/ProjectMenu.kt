@@ -53,7 +53,7 @@ internal fun deleteQuestion(p: Project?, state: State?): String = stringResource
 	if (p == null || state?.projects.orEmpty().none { it.parent == p.id }) ""
 	else " " + tr("Seine Unterprojekte rücken eine Ebene nach oben.", "Its subprojects move up one level.")
 
-// The three dots of the open project, like Todoist the only place to manage it. The lists only open projects.
+// The three dots of the open project, the only place to manage it. The lists only open projects.
 @Composable
 internal fun ProjectMenu(p: Project, model: PairModel, state: State, project: (String) -> Unit, run: (suspend () -> Unit) -> Unit,
 	message: (String) -> Unit, addSection: () -> Unit) = Box {

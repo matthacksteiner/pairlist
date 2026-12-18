@@ -1,6 +1,6 @@
 package app.pairlist.shared
 
-// Projects nest like in Todoist, over four levels.
+// Projects nest over four levels.
 private const val DEEPEST = 3
 
 data class Branch(val project: Project, val depth: Int, val hidden: Boolean)

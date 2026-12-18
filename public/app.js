@@ -325,7 +325,7 @@ function auth(register = false) {
 const local = (d) => new Date(d - d.getTimezoneOffset() * 60000).toISOString();
 const today = () => local(new Date()).slice(0, 10);
 const title = (p) => state.projects.find((x) => x.id === p)?.name || L("Inbox");
-// Sidebar views in Todoist's order: search first, then the task views, reports last.
+// Sidebar views in this order: search first, then the task views, reports last.
 const tabs = {
   Search: "search",
   Inbox: "inbox",
@@ -2224,7 +2224,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
             saved.id,
           );
         else if (!next && shown) {
-          // Like in Todoist, a task the list shows needs no message.
+          // A task the list shows needs no message.
           if (silent) message(L("Enable reminders"));
         } else if (!next)
           message(
@@ -2850,7 +2850,7 @@ const allLabels = () =>
   [...new Set(state.tasks.flatMap((t) => t.labels.split(" ")))]
     .filter(Boolean)
     .sort();
-// The row with the focus, otherwise the one under the mouse, as in Todoist.
+// The row with the focus, otherwise the one under the mouse.
 const focusedRow = () => document.activeElement.closest("article .row");
 const activeRow = () => focusedRow() || $("article .row:hover");
 const activeTask = () => byId(activeRow()?.dataset.task);

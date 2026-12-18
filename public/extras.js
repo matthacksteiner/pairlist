@@ -189,7 +189,7 @@ const kinds = {
     "Comments and files",
   ],
 };
-// Like in Todoist the report starts with the completed tasks of everyone.
+// The report starts with the completed tasks of everyone.
 export const reportPrefs = { p: "", who: "", kind: "done", days: "" };
 // The same filters for the server and for the events already on the device.
 export function reportQuery({ p, who, kind, days }) {
@@ -363,7 +363,7 @@ const dragCleanup = new WeakMap();
 // Short vibration pulse while dragging. Only Android browsers vibrate; elsewhere this does nothing.
 const buzz = (ms) => navigator.vibrate?.(ms);
 
-// Moving tasks works like Todoist on the web. A list is a flat row of entries
+// Moving tasks. A list is a flat row of entries
 // { task, section, depth, hidden }: tasks, and section headers with no task.
 // `hidden` marks the subtasks of a folded task, they have no row on screen.
 const DEEPEST = 4;
@@ -430,7 +430,7 @@ export function planDrop(entries, task, index, depth) {
 }
 
 // A finger has to rest on a task before it moves, a mouse has to pull it.
-// Both values are Todoist's: 250 ms without moving 5 px, or 10 px.
+// 250 ms without moving 5 px, or 10 px.
 const HOLD = 250;
 const SLOP = { touch: 5, mouse: 10 };
 

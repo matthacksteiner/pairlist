@@ -32,7 +32,7 @@ internal fun Fold(p: Project, folded: Boolean, run: (suspend () -> Unit) -> Unit
 		Icon(painterResource(R.drawable.ic_chevron_right), "$label: ${p.name}", Modifier.size(Tokens.s18).rotate(if (folded) 0f else 90f), tint = Tokens.muted)
 	}
 
-// "Manage projects" of Todoist: a tap edits a project. Holding it, or pulling its handle, moves it, sideways below another one.
+// Manage projects: a tap edits a project. Holding it, or pulling its handle, moves it, sideways below another one.
 @Composable
 internal fun Projects(model: PairModel, state: State, offline: Boolean, modifier: Modifier, project: (String) -> Unit, message: (String) -> Unit) {
 	val run = actionRunner(message)

@@ -44,7 +44,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 
-// Like Todoist's, the sheet leaves the top of the list visible until its content needs more room.
+// The sheet leaves the top of the list visible until its content needs more room.
 private const val sheetShare = .62f
 
 // One line of a page: icon, name, optionally a value at the end. [chosen] marks the current one of several choices.

@@ -1,6 +1,6 @@
 const german = () => navigator.language.startsWith("de");
 
-// When the task is due, like on the web in Todoist: "Today 08:21", "Saturday"
+// When the task is due: "Today 08:21", "Saturday"
 // or "24 Dec 18:00". A reminder on the due day is the time it is due.
 self.dueText = (due, alarm, now = new Date()) => {
   if (!due) return "";

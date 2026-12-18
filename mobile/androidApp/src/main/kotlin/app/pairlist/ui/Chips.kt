@@ -68,7 +68,7 @@ internal fun validParents(state: State, task: Task, originalParent: Long): List<
 
 internal enum class DueTone { Late, Today, Tomorrow, Week }
 
-// How close the due date is. Like in Todoist, a date a week or more away has no color.
+// How close the due date is. A date a week or more away has no color.
 internal fun dueTone(task: Task, now: ZonedDateTime): DueTone? {
 	val day = runCatching { LocalDate.parse(task.due) }.getOrNull() ?: return null
 	val days = ChronoUnit.DAYS.between(now.toLocalDate(), day)
@@ -146,7 +146,7 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 		"more" -> {
 			OutlinedTextField(task.labels, { edit(task.copy(labels = it.take(500))) }, Modifier.fillMaxWidth(),
 				label = { Text(tr("Etiketten", "Labels")) }, singleLine = true)
-			// Like in Todoist, a new task is no subtask. Those are added in the task above them or indented in the list.
+			// A new task is no subtask. Those are added in the task above them or indented in the list.
 			if (!quick) {
 				val parents = remember(state.tasks, task.id, task.p) { validParents(state, task, originalParent) }
 				EditChoice(tr("Übergeordnete Aufgabe", "Parent task"), task.parent,

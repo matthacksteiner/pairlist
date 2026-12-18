@@ -62,7 +62,7 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 	// The fill animates only for the user's own tap, a remote change just appears.
 	val animated by animateColorAsState(target, tween(Tokens.fast, easing = Tokens.ease))
 	val circle = if (pending) animated else target
-	// Laid out like Todoist: flat rows, the divider starts below the circle and follows the indentation.
+	// Flat rows, the divider starts below the circle and follows the indentation.
 	val indent = Tokens.s20 * depth.coerceAtMost(5)
 	val line = Tokens.line
 	Row(modifier.fillMaxWidth().drawBehind {

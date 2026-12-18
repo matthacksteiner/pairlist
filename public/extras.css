@@ -1,5 +1,5 @@
 /* Reordering, calendar, filters, activity and comments. */
-/* Moving a task looks like in Todoist: a copy of the row follows the pointer,
+/* Moving a task: a copy of the row follows the pointer,
    and a grey slot with a line shows where it lands. */
 .row {
   user-select: none;

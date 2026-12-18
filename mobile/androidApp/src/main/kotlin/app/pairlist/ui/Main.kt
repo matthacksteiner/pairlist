@@ -268,7 +268,7 @@ private fun DayHeader(value: String, today: LocalDate, modifier: Modifier) {
 		style = MaterialTheme.typography.titleMedium)
 }
 
-// Like Todoist: bold on the plain background, set apart by the space above and a full-width divider.
+// Bold on the plain background, set apart by the space above and a full-width divider.
 @Composable
 private fun SectionHeader(name: String, divider: Boolean, modifier: Modifier, add: () -> Unit, delete: () -> Unit) {
 	val line = Tokens.line

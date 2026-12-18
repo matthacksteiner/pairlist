@@ -1,4 +1,4 @@
-// The date picker of a task and the short lists at its fields, like Todoist's.
+// The date picker of a task and the short lists at its fields.
 // app.js says what is chosen and what happens then, this file draws it.
 //
 // A value is { due, time, repeat, interval, fromDone, until }, with the days as

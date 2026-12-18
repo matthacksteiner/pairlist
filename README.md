@@ -27,7 +27,7 @@ Pairlist is a self-hosted task manager for two people, such as a couple or two f
 
 - Recurring tasks anchored to the original day across daylight saving changes, with German and English quick-input parsing.
 - Subtasks to any depth, completed, repeated and deleted together with their parent.
-- Subprojects over four levels, as in Todoist: fold them, search and manage them on the **Projects** page, and drag them into another place or another project.
+- Subprojects over four levels: fold them, search and manage them on the **Projects** page, and drag them into another place or another project.
 - Comments and file attachments on shared tasks (up to 5 MiB each, stored in SQLite).
 - Paste images from the clipboard into new and existing tasks.
 - Import from Todoist (backup ZIP or project CSVs).
@@ -37,7 +37,7 @@ Pairlist is a self-hosted task manager for two people, such as a couple or two f
 - Calendar view, filters, favourite projects, drag-to-reorder and an activity report, grouped by day with filters for project, person, kind and date.
 - A project menu behind the three dots at the top of an open project: edit, favourite, add a section, share, copy the link, show its completed tasks or its activity, delete. The Inbox and Today have one for their completed tasks and activity, in Today those of the day. In the browser the same dots (or a right click) also sit next to each project in the sidebar, where they add a project above or below.
 - A menu on every task with date, priority, reminder, move, duplicate, copy and delete: right-click it, use its three dots or press `.`. On selected tasks it changes all of them. On Android a tap opens the task as a sheet from below, with the menu behind its three dots.
-- Todoist's keyboard shortcuts in the browser: press `?` for the overview, or open it from the account menu. They act on the focused task, otherwise on the one under the mouse. `Z` undoes the last steps, except deleting.
+- Keyboard shortcuts in the browser: press `?` for the overview, or open it from the account menu. They act on the focused task, otherwise on the one under the mouse. `Z` undoes the last steps, except deleting.
 - German and English interface, switchable in the account menu.
 - Seven themes with their own colors and font (Lemon, Lime, Neon, Amethyst, Brass, Lagoon, Coral), each in light and dark. Pick one in the account menu; it syncs to the other devices of your account. Light or dark stays a choice per device.
 
@@ -192,7 +192,7 @@ Choose the language when signing in or in the account menu. The input understand
 - `every 2 hours Drink water`, `every Mon, Wed at 5pm Gym` and `jeden 15. und letzten Tag im Monat Miete` work as well.
 - `no date` or `kein Datum` removes the date.
 
-Recognized parts are highlighted while you type. After `#`, `/` and `@` a list of projects, sections or labels appears. Tap an entry or choose it with the arrow keys and Enter. `#Inbox` (or `#Eingang`, depending on the interface language) puts the task into the inbox. Recognition is rule-based. Dates such as 31.12.2027 and 2027-12-31 work as well. It understands the German and English date phrases of Todoist, apart from durations such as `for 45 min` and relative reminders such as `!30 min before`. A bare number like `3.` or `24.12` counts as a date only at the end of the title or after a word such as `am` or `on`. A recognized time sets a reminder. Choose an existing project with `#` and an existing section of that project with `/`. Add new sections through the **Section** field. Unknown parts such as `#123` or `/milk` stay in the title. Search finds `@labels`. P1 is the highest priority, P4 the lowest.
+Recognized parts are highlighted while you type. After `#`, `/` and `@` a list of projects, sections or labels appears. Tap an entry or choose it with the arrow keys and Enter. `#Inbox` (or `#Eingang`, depending on the interface language) puts the task into the inbox. Recognition is rule-based. Dates such as 31.12.2027 and 2027-12-31 work as well. It understands common German and English date phrases, apart from durations such as `for 45 min` and relative reminders such as `!30 min before`. A bare number like `3.` or `24.12` counts as a date only at the end of the title or after a word such as `am` or `on`. A recognized time sets a reminder. Choose an existing project with `#` and an existing section of that project with `/`. Add new sections through the **Section** field. Unknown parts such as `#123` or `/milk` stay in the title. Search finds `@labels`. P1 is the highest priority, P4 the lowest.
 
 ### Recurring tasks and subtasks
 

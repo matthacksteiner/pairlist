@@ -55,7 +55,7 @@ class DropTest {
 		assertEquals(0..0, depths(entries, 8))
 	}
 
-	@Test fun depthEndsAtTodoistsLimit() {
+	@Test fun depthEndsAtFourLevels() {
 		val deep = (0..5).map { row(task(it + 1L, parent = it.toLong()), it) }
 		assertEquals(4..4, depths(deep, 4))
 		assertEquals(5..5, depths(deep, 5))

@@ -479,7 +479,7 @@ test("offline section moves advance nested versions before later edits", async (
   assert.equal(sent.at(-1).v, 2);
 });
 
-test("a push reads like in Todoist and opens its task", async () => {
+test("a push names its task and opens it", async () => {
   const shown = [];
   const opened = [];
   const windows = [];

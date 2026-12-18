@@ -57,7 +57,7 @@ internal fun CompletedMessage(model: PairModel, host: SnackbarHostState, message
 	}
 }
 
-// Says where a new task went and opens it on request. Like in Todoist, only if the current view does not show it.
+// Says where a new task went and opens it on request, but only if the current view does not show it.
 @Composable
 internal fun AddedMessage(model: PairModel, state: State, host: SnackbarHostState, open: (Task) -> Unit) {
 	val added = model.added

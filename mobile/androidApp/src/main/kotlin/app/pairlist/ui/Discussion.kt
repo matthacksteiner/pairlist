@@ -79,7 +79,7 @@ private fun Post(author: String, own: Boolean, created: Long, enabled: Boolean, 
 		}
 	}
 
-// Comments and files below [above], with the field for a new comment fixed at the bottom like Todoist's.
+// Comments and files below [above], with the field for a new comment fixed at the bottom.
 @Composable
 internal fun Discussion(modifier: Modifier, task: Task, me: Me, message: (String) -> Unit, above: @Composable () -> Unit) {
 	val id = task.id

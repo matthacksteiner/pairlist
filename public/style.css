@@ -504,7 +504,7 @@ article > .browse > .projects {
   align-self: center;
 }
 
-/* Task rows are flat like in Todoist: a divider below each, starting at the
+/* Task rows are flat: a divider below each, starting at the
    circle, and subtasks moved in by one step per level. */
 .row {
   display: flex;

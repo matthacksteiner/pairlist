@@ -20,7 +20,7 @@ class NotificationsTest {
 		assertEquals("Your task was due 45 seconds ago", english("2026-12-17", "2026-12-17T08:21"))
 		assertEquals("Deine Aufgabe ist jetzt fällig", german("2026-12-17", "2026-12-17T08:22"))
 		assertEquals("Deine Aufgabe war vor 1 Stunde fällig", german("2026-12-17", "2026-12-17T07:21"))
-		// Todoist rounds up the last three percent.
+		// The last three percent round up.
 		assertEquals("Deine Aufgabe war vor 30 Minuten fällig", german("2026-12-17", "2026-12-17T07:51"))
 		assertEquals("Deine Aufgabe wird in 1 Stunde fällig", german("2026-12-17", "2026-12-17T09:20"))
 		assertEquals("Deine Aufgabe war vor 2 Tagen fällig", german("2026-12-15", "2026-12-15T08:00"))

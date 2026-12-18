@@ -304,7 +304,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			focus.requestFocus()
 		}
 		val choosing = token?.groupValues?.get(1).takeIf { options.isNotEmpty() }
-		// Like Todoist, the button types the symbol, and the choices appear above the sheet. A second tap takes it back.
+		// The button types the symbol, and the choices appear above the sheet. A second tap takes it back.
 		fun choose(symbol: String) {
 			ranking = false
 			val open = choosing == symbol

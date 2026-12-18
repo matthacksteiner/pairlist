@@ -59,7 +59,7 @@ internal const val SECTION = "section:"
 internal const val LINE = "line"
 internal fun keyOf(entry: ListEntry): Any = entry.task?.id ?: (SECTION + entry.section)
 
-// Drag state of the open list, modelled on Todoist: holding a task lifts a copy of it that floats beside the finger, and the list
+// Drag state of the open list: holding a task lifts a copy of it that floats beside the finger, and the list
 // shows a line where it would land. Moving sideways indents. The gesture lives on the list, so a row that scrolls away cannot end it.
 internal class Drag {
 	// The lifted task, from pick-up until it has glided into its place.
@@ -258,7 +258,7 @@ internal class Drag {
 	}
 }
 
-// Todoist's drop indicator: a thin line that starts with a dot, in the accent color, indented like the task would be.
+// The drop indicator: a thin line that starts with a dot, in the accent color, indented like the task would be.
 @Composable
 internal fun DropLine(drag: Drag, modifier: Modifier) {
 	// Bright accents disappear on white; there the theme's dark counterpart takes over.

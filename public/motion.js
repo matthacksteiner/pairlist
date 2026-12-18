@@ -68,8 +68,8 @@ export function todayProgress(history, open, day) {
   return done + open ? { done, open, ratio: done / (done + open) } : null;
 }
 
-// How close a due date is, as the class of its chip. Like in Todoist, a date a
-// week or more away has no color. `alarm` and `now` are local "…T08:00".
+// How close a due date is, as the class of its chip. A date a week
+// or more away has no color. `alarm` and `now` are local "…T08:00".
 export function dueTone(due, alarm, now) {
   if (!due) return "";
   const days = (Date.parse(due) - Date.parse(now.slice(0, 10))) / 864e5;
