@@ -167,12 +167,19 @@ function assertMatches(actual, expected, path) {
     });
 }
 
-async function runCase(api, { zone = "Europe/Vienna", steps, state }) {
+async function runCase(api, { zone = "Europe/Vienna", project, steps, state }) {
   const today = Temporal.Instant.fromEpochMilliseconds(Date.now())
     .toZonedDateTimeISO(zone)
     .toPlainDate();
   const { me } = await api("state");
   const context = { me: me.id, today, replies: new Map() };
+  if (project !== undefined) {
+    await api("project", { name: project });
+    const { projects } = await api("state");
+    const created = projects.find(({ name }) => name === project);
+    assert.ok(created, `Missing project fixture ${project}`);
+    context.replies.set("project", { id: created.id });
+  }
   for (const [index, { action, data, as, status, reply }] of steps.entries()) {
     const actual = await api(action, resolve(data, context), status);
     if (reply !== undefined)

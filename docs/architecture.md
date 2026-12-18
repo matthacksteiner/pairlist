@@ -14,6 +14,7 @@ A short map of the code for people who want to change it. How to set up a develo
 - `types/`: type declarations for the checks with TypeScript. `data.d.ts` describes the data the server sends and the offline queue stores, `browser.d.ts` and `worker.d.ts` the globals of the web app and the service worker. `tsconfig.json` and `tsconfig.worker.json` configure the check; nothing is compiled.
 - `ops/`: backup service (`backup.mjs`), deploy and recovery scripts, the nginx example and the Compose overrides.
 - `mobile/`: the Android app. `shared/` holds the code shared with tests (including the Kotlin port of the quick-input parser), `androidApp/` the Compose app. See [android.md](android.md).
+- [`mobile/shared/.../local/`](../mobile/shared/src/commonMain/kotlin/app/pairlist/shared/local/): the local backend ports the server's task actions to SQLite on Android. The shared JSON cases check its API replies against the server's behaviour.
 
 ## Translations
 

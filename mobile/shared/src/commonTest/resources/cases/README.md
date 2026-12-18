@@ -7,6 +7,7 @@ An API case file is an array of objects with these fields:
 - `name` (string) is the test name.
 - `zone` (optional string) is the time zone for date tokens. It defaults to `Europe/Vienna`.
 - `targets` (optional array of `server` and/or `app`) selects the runners. It defaults to both.
+- `project` (optional string) creates a private project with that name before the steps. Refer to its ID with `$project.id`. Use this fixture when testing tasks in a project independently of project actions.
 - `steps` is an array of requests. Each has an `action` (string) and optional `data` (object), `as` (string), `status` (number, default `200`), and `reply` (any JSON value). The runner sends `{ ...data, action }`, checks the status and any expected `reply`, and stores the actual response under `as` when supplied.
 - `state` (optional object) is matched against the reply to a final `state` request made by the runner. Use explicit `state` steps to check intermediate results.
 

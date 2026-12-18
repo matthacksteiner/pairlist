@@ -142,6 +142,271 @@
         "reply": { "id": "$first.id", "v": "$first.v" }
       }
     ],
-    "state": { "tasks": [{ "id": "$first.id", "title": "Milk" }] }
+    "state": {
+      "tasks": [{ "id": "$first.id", "title": "Milk" }],
+      "history": [{ "task": "$first.id", "action": "create" }]
+    }
+  },
+  {
+    "name": "a project task creates its section and a subtask inherits it",
+    "project": "Shopping",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Groceries",
+          "p": "$project.id",
+          "section": " Weekly ",
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "parent"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Milk",
+          "p": "$project.id",
+          "section": "Other",
+          "parent": "$parent.id",
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "child"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": " ",
+          "p": "$project.id",
+          "section": "Rolled back",
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "status": 400,
+        "reply": { "error": "Invalid request" }
+      },
+      {
+        "action": "state",
+        "reply": {
+          "sections": [{ "p": "$project.id", "name": "Weekly" }],
+          "tasks": [
+            { "id": "$child.id", "parent": "$parent.id", "section": "Weekly" },
+            { "id": "$parent.id", "section": "Weekly" }
+          ]
+        }
+      },
+      {
+        "action": "save",
+        "data": {
+          "id": "$parent.id",
+          "v": 1,
+          "title": "Groceries",
+          "p": "$project.id",
+          "section": "This week",
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "reply": { "id": "$parent.id", "v": 2 }
+      }
+    ],
+    "state": {
+      "sections": {
+        "$includes": [
+          { "p": "$project.id", "name": "Weekly" },
+          { "p": "$project.id", "name": "This week" }
+        ]
+      },
+      "tasks": [
+        {
+          "id": "$child.id",
+          "parent": "$parent.id",
+          "section": "This week",
+          "v": 2
+        },
+        { "id": "$parent.id", "section": "This week", "v": 2 }
+      ]
+    }
+  },
+  {
+    "name": "saving stores notes, priority, labels and the checked place",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": " Pick up a parcel ",
+          "p": 0,
+          "notes": " Keep the pickup code handy.\n",
+          "due": "$today+1",
+          "alarm": 0,
+          "priority": 2,
+          "assigned": 0,
+          "labels": " errands,parcel ",
+          "place": "{\"lat\":48.0,\"lon\":16.37,\"radius\":100,\"leave\":false,\"name\":\" Post office \",\"extra\":true}"
+        }
+      }
+    ],
+    "state": {
+      "tasks": [
+        {
+          "title": "Pick up a parcel",
+          "notes": " Keep the pickup code handy.\n",
+          "due": "$today+1",
+          "priority": 2,
+          "labels": "errands,parcel",
+          "place": "{\"name\":\"Post office\",\"lat\":48,\"lon\":16.37,\"radius\":100,\"leave\":false}"
+        }
+      ]
+    }
+  },
+  {
+    "name": "an invalid place is refused",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Pick up a parcel",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "place": "{\"name\":\"Post office\",\"lat\":48,\"lon\":16.37,\"radius\":99,\"leave\":false}"
+        },
+        "status": 400,
+        "reply": { "error": "Invalid place" }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Pick up a parcel",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "place": "{"
+        },
+        "status": 400,
+        "reply": { "error": "Invalid place" }
+      }
+    ],
+    "state": { "tasks": [], "history": [] }
+  },
+  {
+    "name": "completing a parent takes its open subtasks along and records history",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Shopping",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "parent"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Milk",
+          "p": 0,
+          "parent": "$parent.id",
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "child"
+      },
+      {
+        "action": "toggle",
+        "data": { "id": "$parent.id", "v": 1 },
+        "reply": { "id": "$parent.id", "v": 2, "below": ["$child.id"] }
+      },
+      {
+        "action": "state",
+        "reply": {
+          "tasks": [
+            { "done": 1, "v": 2 },
+            { "done": 1, "v": 2 }
+          ]
+        }
+      },
+      {
+        "action": "toggle",
+        "data": { "id": "$parent.id", "v": 2, "below": ["$child.id"] },
+        "reply": { "id": "$parent.id", "v": 3, "below": ["$child.id"] }
+      }
+    ],
+    "state": {
+      "tasks": [
+        { "done": 0, "v": 3 },
+        { "done": 0, "v": 3 }
+      ],
+      "history": [
+        { "u": "$me", "task": "$child.id", "action": "reopen" },
+        { "u": "$me", "task": "$parent.id", "action": "reopen" },
+        {
+          "u": "$me",
+          "task": "$child.id",
+          "action": "complete",
+          "title": "Milk"
+        },
+        {
+          "u": "$me",
+          "task": "$parent.id",
+          "action": "complete",
+          "title": "Shopping"
+        },
+        { "u": "$me", "task": "$child.id", "action": "create" },
+        { "u": "$me", "task": "$parent.id", "action": "create" }
+      ]
+    }
+  },
+  {
+    "name": "local state uses the built-in user and server-only actions are refused",
+    "targets": ["app"],
+    "steps": [
+      {
+        "action": "login",
+        "status": 400,
+        "reply": { "error": "Request failed" }
+      },
+      {
+        "action": "mobile",
+        "status": 400,
+        "reply": { "error": "Request failed" }
+      },
+      {
+        "action": "unknown",
+        "status": 400,
+        "reply": { "error": "Request failed" }
+      }
+    ],
+    "state": {
+      "me": { "id": "$me", "name": "", "theme": "" },
+      "pushEnabled": false,
+      "notices": [],
+      "voice": false
+    }
   }
 ]
