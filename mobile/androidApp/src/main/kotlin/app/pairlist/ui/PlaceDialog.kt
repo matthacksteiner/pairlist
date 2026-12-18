@@ -133,7 +133,7 @@ internal fun PlaceDialog(state: State, current: Place?, onClose: () -> Unit, pic
 		if (spot == null) error = unknown else place = spot.copy(name = spot.name.ifEmpty { here })
 	}
 	val permission = rememberLauncherForActivityResult(RequestMultiplePermissions()) { if (canLocate(context)) locate() else error = unknown }
-	AlertDialog(onClose, title = { Text(tr("An einem Ort", "At a place")) }, text = {
+	PairDialog(onClose, title = { Text(tr("An einem Ort", "At a place")) }, text = {
 		Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(Tokens.s8)) {
 			SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
 				listOf(tr("Bei Ankunft", "Arriving"), tr("Beim Verlassen", "Leaving")).forEachIndexed { i, name ->
@@ -142,7 +142,7 @@ internal fun PlaceDialog(state: State, current: Place?, onClose: () -> Unit, pic
 			}
 			val chosen = place
 			if (chosen == null) {
-				OutlinedTextField(query, { query = it.take(200) }, Modifier.fillMaxWidth(), singleLine = true,
+				PairField(query, { query = it.take(200) }, Modifier.fillMaxWidth(), singleLine = true,
 					label = { Text(tr("Adresse oder Ort", "Address or place")) },
 					keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }),
 					trailingIcon = { IconButton(::search, enabled = !busy && query.isNotBlank()) { Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search), Modifier.size(Tokens.s20)) } })
@@ -158,7 +158,7 @@ internal fun PlaceDialog(state: State, current: Place?, onClose: () -> Unit, pic
 					}
 				}
 			} else {
-				OutlinedTextField(chosen.name, { place = chosen.copy(name = it.take(120)) }, Modifier.fillMaxWidth(), label = { Text(tr("Name", "Name")) }, maxLines = 3)
+				PairField(chosen.name, { place = chosen.copy(name = it.take(120)) }, Modifier.fillMaxWidth(), label = { Text(tr("Name", "Name")) }, maxLines = 3)
 				Text(tr("Umkreis", "Radius"), color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
 				FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) {
 					for (meters in listOf(100, 250, 500, 1000)) FilterChip(chosen.radius == meters, { place = chosen.copy(radius = meters) },

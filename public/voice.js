@@ -280,17 +280,26 @@ function review({ api, dialog, modal, paintMarks, state, p }, heard) {
   update();
 }
 
-// Names for the suggested model pairs the server sends along.
+// Names for the suggested model pairs the server sends along: the choice and the models behind it.
 const PRESET_NAMES = {
-  best: () =>
-    tr(
-      "Empfohlen: Voxtral + Claude Haiku",
-      "Recommended: Voxtral + Claude Haiku",
-    ),
-  cheap: () => tr("Günstig: Nemotron + MiMo", "Cheapest: Nemotron + MiMo"),
-  direct: () =>
-    tr("Ein Schritt: MiMo hört selbst zu", "One step: MiMo listens itself"),
+  best: () => [tr("Empfohlen", "Recommended"), "Voxtral + Claude Haiku"],
+  cheap: () => [tr("Günstig", "Cheapest"), "Nemotron + MiMo"],
+  direct: () => [
+    tr("Ein Schritt", "One step"),
+    tr("MiMo hört selbst zu", "MiMo listens itself"),
+  ],
 };
+
+// The suggestions are OpenRouter's model ids, so they are offered only for its address.
+/** @param {string} url */
+export function isOpenRouter(url) {
+  try {
+    const host = new URL(url.trim()).hostname.toLowerCase();
+    return host === "openrouter.ai" || host.endsWith(".openrouter.ai");
+  } catch {
+    return false;
+  }
+}
 
 /** @param {{ api: ApiRequest, dialog: Function, modal: HTMLDialogElement }} app */
 export async function voiceSettings({ api, dialog, modal }) {
@@ -301,11 +310,20 @@ export async function voiceSettings({ api, dialog, modal }) {
   const chosen = s.presets.find(
     (x) => x.transcribe === s.transcribe && x.model === s.model,
   );
-  const options = [
-    `<option value="">${tr("Eigene Modelle", "Own models")}</option>`,
-    ...s.presets.map(
-      (x) =>
-        `<option value="${x.id}" ${x === chosen ? "selected" : ""}>${esc(PRESET_NAMES[x.id]?.() ?? x.id)}</option>`,
+  /** @param {string} value @param {string[]} names @param {boolean} checked */
+  const choice = (value, [name, detail], checked) =>
+    `<label><input type="radio" name="preset" value="${esc(value)}" ${checked ? "checked" : ""}><span>${esc(name)}<small>${esc(detail)}</small></span></label>`;
+  const choices = [
+    ...s.presets.map((x) =>
+      choice(x.id, PRESET_NAMES[x.id]?.() ?? [x.id, ""], x === chosen),
+    ),
+    choice(
+      "",
+      [
+        tr("Eigene Modelle", "Own models"),
+        tr("Modell-IDs selbst eintragen", "Enter the model ids yourself"),
+      ],
+      !chosen,
     ),
   ].join("");
   dialog(
@@ -314,35 +332,59 @@ export async function voiceSettings({ api, dialog, modal }) {
  ${field("url", tr("Basis-URL", "Base URL"), s.url, 'type="url" maxlength="200" placeholder="https://openrouter.ai/api/v1"')}
  ${field("key", tr("API-Schlüssel", "API key"), "", `type="password" maxlength="500" placeholder="${s.keySet ? tr("Gespeichert. Leer lassen, um ihn zu behalten.", "Saved. Leave empty to keep it.") : ""}"`)}
  ${s.keySet ? `<label class="literal"><input type="checkbox" name="clearKey">${tr("Gespeicherten Schlüssel entfernen", "Remove the saved key")}</label>` : ""}
- <label>${tr("Vorschlag für OpenRouter", "Suggestion for OpenRouter")}<select name="preset">${options}</select></label>
+ <fieldset class="voice-models"><legend>${tr("Modelle", "Models")}</legend>${choices}</fieldset>
+ <div class="voice-own">
  ${field("transcribe", tr("Transkriptionsmodell (optional)", "Transcription model (optional)"), s.transcribe, 'maxlength="200" placeholder="mistralai/voxtral-mini-transcribe-3-0"')}
  <small>${tr("Leer lassen, wenn das Aufgabenmodell Audio selbst versteht.", "Leave empty if the task model understands audio itself.")}</small>
- ${field("model", tr("Aufgabenmodell", "Task model"), s.model, 'maxlength="200" placeholder="anthropic/claude-haiku-5.5"')}`,
-    (d) =>
-      api("voiceSettings", {
+ ${field("model", tr("Aufgabenmodell", "Task model"), s.model, 'maxlength="200" placeholder="anthropic/claude-haiku-5.5"')}
+ </div>`,
+    (d) => {
+      // A suggestion counts only where it is shown; otherwise the fields say what is used.
+      const x = isOpenRouter(d.url)
+        ? s.presets.find((x) => x.id === d.preset)
+        : undefined;
+      return api("voiceSettings", {
         save: true,
         url: d.url,
         key: d.key,
         clearKey: !!d.clearKey,
-        transcribe: d.transcribe,
-        model: d.model,
-      }),
+        transcribe: x ? x.transcribe : d.transcribe,
+        model: x ? x.model : d.model,
+      });
+    },
   );
   const form = modal.querySelector("form");
   const input = (name) =>
     /** @type {HTMLInputElement} */ (form.elements.namedItem(name));
-  const preset = /** @type {HTMLSelectElement} */ (
-    form.elements.namedItem("preset")
+  const models = /** @type {HTMLFieldSetElement} */ (
+    form.querySelector(".voice-models")
   );
-  // A suggestion fills both model fields; typing into one makes them your own.
-  preset.onchange = () => {
-    const x = s.presets.find((x) => x.id === preset.value);
-    if (!x) return;
-    input("transcribe").value = x.transcribe;
-    input("model").value = x.model;
+  const own = /** @type {HTMLElement} */ (form.querySelector(".voice-own"));
+  const picked = () =>
+    /** @type {HTMLInputElement | null} */ (models.querySelector(":checked"))
+      ?.value;
+  // The model fields show for own models, and always when the suggestions do not apply to the address.
+  const sync = () => {
+    const suggested = isOpenRouter(input("url").value) && s.presets.length > 0;
+    models.hidden = !suggested;
+    own.hidden = suggested && !!picked();
   };
+  // Choosing a suggestion fills both fields, so own models start from it.
+  models.onchange = () => {
+    const x = s.presets.find((x) => x.id === picked());
+    if (x) {
+      input("transcribe").value = x.transcribe;
+      input("model").value = x.model;
+    }
+    sync();
+  };
+  // Typing makes them own models, also while the suggestions are hidden for another address.
   for (const name of ["transcribe", "model"])
     input(name).oninput = () => {
-      preset.value = "";
+      /** @type {HTMLInputElement} */ (
+        models.querySelector('[value=""]')
+      ).checked = true;
     };
+  input("url").addEventListener("input", sync);
+  sync();
 }

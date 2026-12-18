@@ -74,7 +74,7 @@ import kotlin.time.Clock
 
 @Composable
 internal fun ConfirmEdit(question: String, confirm: String, dismiss: () -> Unit, accept: () -> Unit) {
-	AlertDialog(onDismissRequest = dismiss, text = { Text(question) }, confirmButton = {
+	PairDialog(onDismissRequest = dismiss, text = { Text(question) }, confirmButton = {
 		Button(accept) { Text(confirm) }
 	}, dismissButton = { TextButton(dismiss) { Text(tr("Abbrechen", "Cancel")) } })
 }
@@ -519,12 +519,12 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			}
 			Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = Tokens.s12),
 				verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
-				Text(tr("Aufgabe bearbeiten", "Edit task"), style = MaterialTheme.typography.headlineSmall)
-				OutlinedTextField(field, ::type, Modifier.fillMaxWidth().focusRequester(focus),
+				Text(tr("Aufgabe bearbeiten", "Edit task"), style = MaterialTheme.typography.titleLarge)
+				PairField(field, ::type, Modifier.fillMaxWidth().focusRequester(focus),
 					label = { Text(tr("Aufgabenname", "Task name")) }, singleLine = true, visualTransformation = marks,
 					placeholder = { Text(tr("Morgen 8 Uhr Tee kochen", "Tomorrow 8am Make tea")) })
 				if (!ranking) choices(Modifier.heightIn(max = Tokens.suggestions).fillMaxWidth())
-				OutlinedTextField(draft.notes, { draft = draft.copy(notes = it.take(4000)) }, Modifier.fillMaxWidth(),
+				PairField(draft.notes, { draft = draft.copy(notes = it.take(4000)) }, Modifier.fillMaxWidth(),
 					label = { Text(tr("Beschreibung", "Description")) })
 				hints()
 				Chips(state, draft, original.parent, false, ranking, { ranking = it }, ::update)
@@ -532,7 +532,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 				if (draft.alarm != 0L || draft.place.isNotEmpty()) EnableReminders()
 				EditChoice(tr("Projekt", "Project"), draft.p, projects, ::chooseProject)
 				if (draft.p != 0L) {
-					OutlinedTextField(draft.section, { draft = draft.copy(section = it.take(80)) }, Modifier.fillMaxWidth(),
+					PairField(draft.section, { draft = draft.copy(section = it.take(80)) }, Modifier.fillMaxWidth(),
 						label = { Text(tr("Abschnitt", "Section")) }, singleLine = true, readOnly = draft.parent != 0L)
 					if (draft.parent == 0L) FlowRow {
 						for (section in state.sections.filter { it.p == draft.p && it.name.startsWith(draft.section, true) }.take(5)) {

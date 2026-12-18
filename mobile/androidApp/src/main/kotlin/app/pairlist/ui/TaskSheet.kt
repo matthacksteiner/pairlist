@@ -51,10 +51,10 @@ private const val sheetShare = .62f
 @Composable
 private fun Entry(icon: Int, name: String, modifier: Modifier = Modifier, tint: Color = Tokens.ink, color: Color = Tokens.ink, value: String = "",
 	chosen: Boolean? = null, click: () -> Unit) {
-	Row(modifier.fillMaxWidth().clickable(role = Role.Button, onClick = click).heightIn(min = Tokens.s60).padding(horizontal = Tokens.s18)
+	Row(modifier.fillMaxWidth().clickable(role = Role.Button, onClick = click).heightIn(min = Tokens.s52).padding(horizontal = Tokens.s16)
 		.semantics { if (chosen != null) selected = chosen }, verticalAlignment = Alignment.CenterVertically) {
-		Icon(painterResource(icon), null, Modifier.size(Tokens.s24), tint = tint)
-		Text(name, Modifier.weight(1f).padding(start = Tokens.s18, top = Tokens.s8, bottom = Tokens.s8), color = color)
+		Icon(painterResource(icon), null, Modifier.size(Tokens.s20), tint = tint)
+		Text(name, Modifier.weight(1f).padding(start = Tokens.s16, top = Tokens.s8, bottom = Tokens.s8), color = color)
 		// The check mark stands in front of the value, so the values end at the same edge.
 		if (chosen == true) Icon(painterResource(R.drawable.ic_check), null, Modifier.padding(horizontal = Tokens.s8).size(Tokens.s20))
 		if (value.isNotEmpty()) Text(value, color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
@@ -167,8 +167,8 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 	}
 	@Composable fun chip(icon: Int, name: String, click: () -> Unit) =
 		Row(Modifier.clip(RoundedCornerShape(Tokens.s10)).background(raised).clickable(role = Role.Button, onClick = click)
-			.heightIn(min = Tokens.s40).padding(horizontal = Tokens.s12), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
-			Icon(painterResource(icon), null, Modifier.size(Tokens.s18), tint = Tokens.muted)
+			.heightIn(min = Tokens.chipHeight).padding(horizontal = Tokens.s10), Arrangement.spacedBy(Tokens.s6), Alignment.CenterVertically) {
+			Icon(painterResource(icon), null, Modifier.size(Tokens.s16), tint = Tokens.muted)
 			Text(name, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
 		}
 	@Composable fun details() {
@@ -188,9 +188,9 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 		Column(Modifier.padding(horizontal = Tokens.s8).clip(RoundedCornerShape(Tokens.s20)), Arrangement.spacedBy(Tokens.s2)) {
 			val part = Modifier.clip(RoundedCornerShape(Tokens.s4)).background(card)
 			Row(part.fillMaxWidth().padding(start = Tokens.s8)) {
-				Box(Modifier.padding(top = Tokens.s6)) { check() }
+				Box(Modifier.padding(top = Tokens.s4)) { check() }
 				Column(Modifier.weight(1f).clickable(onClickLabel = stringResource(R.string.edit_task)) { leave { edit(task) } }
-					.padding(start = Tokens.s8, end = Tokens.s16, top = Tokens.s16, bottom = Tokens.s16)) {
+					.padding(start = Tokens.s8, end = Tokens.s16, top = Tokens.s14, bottom = Tokens.s14)) {
 					state.tasks.find { it.id == task.parent }?.let { parent ->
 						Row(Modifier.padding(bottom = Tokens.s4).clip(RoundedCornerShape(Tokens.s8)).clickable(role = Role.Button) { open(parent) }
 							.heightIn(min = Tokens.s32).padding(end = Tokens.s8), Arrangement.spacedBy(Tokens.s4), Alignment.CenterVertically) {
@@ -210,7 +210,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 				part) { show("alarm") }
 			place?.let { Entry(R.drawable.ic_map_pin, placeText(it), part) { show("alarm") } }
 			if (task.labels.isNotBlank()) Entry(R.drawable.ic_tag, task.labels, part) { leave { edit(task) } }
-			Row(part.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(Tokens.s14), Arrangement.spacedBy(Tokens.s8)) {
+			Row(part.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Tokens.s12, vertical = Tokens.s10), Arrangement.spacedBy(Tokens.s6)) {
 				if (task.notes.isEmpty()) chip(R.drawable.ic_align_left, stringResource(R.string.description)) { leave { edit(task) } }
 				if (task.due.isEmpty()) chip(R.drawable.ic_calendar, stringResource(R.string.date)) { show("date") }
 				if (task.priority == 4) chip(R.drawable.ic_flag, stringResource(R.string.priority)) { show("priority") }
@@ -229,11 +229,12 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 					count = progress(state.tasks.filter { it.parent == t.id })) } }
 			}
 		}
-		Row(Modifier.padding(horizontal = Tokens.s8, vertical = Tokens.s12).fillMaxWidth().clip(RoundedCornerShape(Tokens.s12)).background(card)
-			.clickable(role = Role.Button) { addSubtask(Task(0, p = task.p, parent = task.id, section = task.section)) }.heightIn(min = Tokens.s48),
-			Arrangement.spacedBy(Tokens.s10, Alignment.CenterHorizontally), Alignment.CenterVertically) {
-			Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(Tokens.s20))
-			Text(stringResource(R.string.add_subtask), style = MaterialTheme.typography.labelLarge)
+		// A quiet line like the one under the list: the plus below the check circles, the label below the titles.
+		Row(Modifier.padding(horizontal = Tokens.s8, vertical = Tokens.s4).fillMaxWidth().clip(RoundedCornerShape(Tokens.s12))
+			.clickable(role = Role.Button) { addSubtask(Task(0, p = task.p, parent = task.id, section = task.section)) }.heightIn(min = Tokens.s48)
+			.padding(start = Tokens.s22), Arrangement.spacedBy(Tokens.s22), Alignment.CenterVertically) {
+			Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(Tokens.s20), tint = Tokens.muted)
+			Text(stringResource(R.string.add_subtask), color = Tokens.muted)
 		}
 	}
 

@@ -147,7 +147,7 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 		}
 		"assigned" -> if (project != null) EditChoice(assign, task.assigned, assignees) { edit(task.copy(assigned = it)) }
 		"more" -> {
-			OutlinedTextField(task.labels, { edit(task.copy(labels = it.take(500))) }, Modifier.fillMaxWidth(),
+			PairField(task.labels, { edit(task.copy(labels = it.take(500))) }, Modifier.fillMaxWidth(),
 				label = { Text(tr("Etiketten", "Labels")) }, singleLine = true)
 			// A new task is no subtask. Those are added in the task above them or indented in the list.
 			if (!quick) {

@@ -40,7 +40,7 @@ fun Auth() {
 			TextButton({ scope.launch { Repo.changeServer("") } }) { Text(stringResource(R.string.change_server)) }
 		}
 	}
-	if (reset) AlertDialog(
+	if (reset) PairDialog(
 		onDismissRequest = { reset = false },
 		title = { Text(stringResource(R.string.reset_password)) },
 		text = {
@@ -83,18 +83,18 @@ private fun Credentials(action: String) {
 			} finally { busy = false }
 		}
 	}
-	OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
+	PairField(name, { name = it }, Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
 		singleLine = true, label = { Text(stringResource(R.string.username)) },
 		keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None,
 			imeAction = ImeAction.Next))
-	OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth().semantics {
+	PairField(password, { password = it }, Modifier.fillMaxWidth().semantics {
 		contentType = if (action == "login") ContentType.Password else ContentType.NewPassword
 	}, singleLine = true, visualTransformation = PasswordVisualTransformation(),
 		keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None,
 			keyboardType = KeyboardType.Password, imeAction = if (action == "login") ImeAction.Done else ImeAction.Next),
 		keyboardActions = KeyboardActions(onDone = { submit() }),
 		label = { Text(stringResource(if (action == "reset") R.string.new_password else R.string.password)) })
-	if (action != "login") OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(), singleLine = true,
+	if (action != "login") PairField(code, { code = it }, Modifier.fillMaxWidth(), singleLine = true,
 		keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None,
 			imeAction = ImeAction.Done),
 		keyboardActions = KeyboardActions(onDone = { submit() }),

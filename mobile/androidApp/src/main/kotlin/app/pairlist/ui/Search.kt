@@ -21,6 +21,6 @@ import kotlinx.serialization.json.*
 internal fun Search(model: PairModel) {
 	val focus = remember { FocusRequester() }
 	LaunchedEffect(Unit) { focus.requestFocus() }
-	OutlinedTextField(model.query, { model.query = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
+	PairField(model.query, { model.query = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
 		placeholder = { Text(stringResource(R.string.search_tasks_notes_and_projects)) })
 }

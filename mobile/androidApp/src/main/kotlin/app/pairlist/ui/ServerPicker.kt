@@ -47,7 +47,7 @@ fun ServerPicker() {
 	val scope = rememberCoroutineScope()
 	Welcome(tr("Dein Pairlist-Server", "Your Pairlist server")) {
 		Text(tr("Verbinde dich nur mit deinem eigenen Server.", "Only connect to your own trusted server."))
-		OutlinedTextField(input, { input = it; invalid = false }, Modifier.fillMaxWidth(), singleLine = true,
+		PairField(input, { input = it; invalid = false }, Modifier.fillMaxWidth(), singleLine = true,
 			label = { Text(stringResource(R.string.server_address)) }, placeholder = { Text("https://") },
 			isError = invalid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
 		if (invalid) Text(stringResource(R.string.error_invalid_server), color = Tokens.danger)

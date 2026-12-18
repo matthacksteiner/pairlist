@@ -227,6 +227,9 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		}
 	}
 
+	// How loud the recording has been since the last call, from 0 to 1. Drives the level on the recording screen.
+	fun voiceLevel() = try { (recorder?.maxAmplitude ?: 0) / 32767f } catch (_: RuntimeException) { 0f }
+
 	private fun release() {
 		voiceJob?.cancel()
 		voiceJob = null

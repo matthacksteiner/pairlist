@@ -100,3 +100,42 @@ footer .voice-start:not([hidden]) + .primary {
   -webkit-touch-callout: none;
   user-select: none;
 }
+
+/* Voice settings: the suggested models as one choice, the fields only for own models */
+.voice-models {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+  margin: 1rem 0 0;
+  padding: 0;
+  border: 0;
+}
+.voice-models legend {
+  padding: 0 0 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.voice-models label {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  margin: 0;
+  font-weight: 500;
+}
+.voice-models input {
+  flex: none;
+  width: auto;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.voice-models small {
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
+}
+.voice-models[hidden],
+.voice-own[hidden] {
+  display: none;
+}
