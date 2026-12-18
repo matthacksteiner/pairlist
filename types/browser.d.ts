@@ -14,6 +14,15 @@ interface PairAndroid {
   sync(tasks: string): void;
 }
 
+/**
+ * A language file in `public/lang/`: the English text of the code mapped to
+ * the translation. A plural gives one text per plural form of the language.
+ */
+type Words = Record<
+  string,
+  string | ({ other: string } & Partial<Record<Intl.LDMLPluralRule, string>>)
+>;
+
 /** An event whose target is known, for listeners on a whole area. */
 type Targeted<E extends Event = Event, T = HTMLElement> = E & { target: T };
 

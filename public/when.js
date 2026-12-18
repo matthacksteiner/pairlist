@@ -3,11 +3,11 @@
 //
 // A value is { due, time, repeat, interval, fromDone, until }, with the days as
 // "2026-12-17" and the time as "18:30".
-import { day as iso, esc, tr } from "./extras.js";
+import { day as iso, esc } from "./extras.js";
 import { parseTask } from "./input.js";
 import { combo } from "./keys.js";
-import { lang, L } from "./language.js";
-import { onChoices, onText, presets, readRule, settle } from "./repeat.js";
+import { lang, L, plural } from "./language.js";
+import { onChoices, onDays, presets, readRule, settle } from "./repeat.js";
 
 const icon = (name) => '<i data-lucide="' + name + '"></i>';
 const at = (due) => new Date(due + "T12:00");
@@ -130,8 +130,8 @@ export function openWhen(host, from, value, { repeats, text, apply, done }) {
   el.role = "dialog";
   const today = iso(new Date()),
     weekend = [0, 6].includes(new Date().getDay())
-      ? tr("Nächstes Wochenende", "Next weekend")
-      : tr("Dieses Wochenende", "This weekend"),
+      ? L("Next weekend")
+      : L("This weekend"),
     days = [
       ["today", "calendar", L("Today"), today],
       ["tomorrow", "sun", L("Tomorrow"), inDays(1)],
@@ -139,11 +139,9 @@ export function openWhen(host, from, value, { repeats, text, apply, done }) {
       ["next", "calendar-days", L("Next week"), nextWeekday(1)],
       ["", "ban", L("No date"), ""],
     ],
-    hint = repeats
-      ? tr("z. B. jeden Montag 8 Uhr", "e.g. every Monday 8am")
-      : tr("z. B. morgen 8 Uhr", "e.g. tomorrow 8am");
+    hint = repeats ? L("e.g. every Monday 8am") : L("e.g. tomorrow 8am");
   el.innerHTML = `<div class="pick">
- <input class="say" aria-label="${tr("Datum eintippen", "Type a date")}" placeholder="${hint}" maxlength="100" autocomplete="off" enterkeyhint="done">
+ <input class="say" aria-label="${L("Type a date")}" placeholder="${hint}" maxlength="100" autocomplete="off" enterkeyhint="done">
  <button type="button" class="said" hidden>${icon("check")}<span role="status"></span></button>
  <div class="days">${days
    .map(
@@ -151,10 +149,10 @@ export function openWhen(host, from, value, { repeats, text, apply, done }) {
        `<button type="button" data-day="${due}" class="${tone}">${icon(i)}<span>${name}</span><small>${due && at(due).toLocaleDateString(lang, { weekday: "short" }).replace(".", "")}</small></button>`,
    )
    .join("")}</div>
- <div class="month"><header><strong aria-live="polite"></strong><button type="button" data-month="-1" aria-label="${tr("Voriger Monat", "Previous month")}">${icon("chevron-right")}</button><button type="button" data-month="1" aria-label="${tr("Nächster Monat", "Next month")}">${icon("chevron-right")}</button></header>
+ <div class="month"><header><strong aria-live="polite"></strong><button type="button" data-month="-1" aria-label="${L("Previous month")}">${icon("chevron-right")}</button><button type="button" data-month="1" aria-label="${L("Next month")}">${icon("chevron-right")}</button></header>
  <div class="names" aria-hidden="true">${[1, 2, 3, 4, 5, 6, 7].map((n) => "<small>" + weekdayName(n, "short").replace(".", "").slice(0, 2) + "</small>").join("")}</div>
  <div class="grid"></div></div>
- <div class="line">${icon("alarm-clock")}<label>${tr("Uhrzeit", "Time")}<input type="time"></label><button type="button" class="no-time" aria-label="${tr("Uhrzeit entfernen", "Remove time")}">${icon("x")}</button></div>
+ <div class="line">${icon("alarm-clock")}<label>${L("Time")}<input type="time"></label><button type="button" class="no-time" aria-label="${L("Remove time")}">${icon("x")}</button></div>
  ${repeats ? `<button type="button" class="line again" aria-haspopup="menu" aria-expanded="false">${icon("repeat")}<span></span>${icon("chevron-right")}</button>` : ""}
  </div>`;
   const $ = (selector) => el.querySelector(selector),
@@ -254,7 +252,7 @@ export function openWhen(host, from, value, { repeats, text, apply, done }) {
     said.hidden = !say.value.trim();
     said.disabled = !typed;
     said.querySelector("span").textContent = !typed
-      ? tr("Nicht erkannt", "Not recognized")
+      ? L("Not recognized")
       : typed.due
         ? text({ ...value, ...typed })
         : L("No date");
@@ -304,7 +302,7 @@ export function openWhen(host, from, value, { repeats, text, apply, done }) {
           value.interval === 1 && !value.fromDone && !value.until
             ? value.repeat
             : "-",
-        offers = presets(due, lang),
+        offers = presets(due),
         set = (repeat) => () => {
           change({
             interval: 1,
@@ -315,14 +313,14 @@ export function openWhen(host, from, value, { repeats, text, apply, done }) {
           again.focus();
         };
       openList(el, again, L("Repeat"), [
-        { name: tr("Keine", "Never"), on: !value.repeat, run: set("") },
+        { name: L("repeat|Never"), on: !value.repeat, run: set("") },
         ...offers.map((x) => ({
           ...x,
           on: simple === x.repeat,
           run: set(x.repeat),
         })),
         {
-          name: tr("Benutzerdefiniert …", "Custom…"),
+          name: L("Custom…"),
           on: value.repeat && !offers.some((x) => x.repeat === simple),
           run: custom,
         },
@@ -335,33 +333,36 @@ export function openWhen(host, from, value, { repeats, text, apply, done }) {
       rule = readRule(value.repeat || "weekly", value.interval, due),
       radio = (name, v, label, on) =>
         `<label><input type="radio" name="${name}" value="${v}" ${on ? "checked" : ""}>${label}</label>`,
+      /** @type {Record<string, [one: string, other: string]>} */
       unitNames = {
-        hour: tr("Stunde Stunden", "hour hours"),
-        day: tr("Tag Tage", "day days"),
-        weekday: tr("Werktag Werktage", "weekday weekdays"),
-        week: tr("Woche Wochen", "week weeks"),
-        month: tr("Monat Monate", "month months"),
-        year: tr("Jahr Jahre", "year years"),
+        hour: ["hour", "hours"],
+        day: ["day", "days"],
+        weekday: ["weekday", "weekdays"],
+        week: ["week", "weeks"],
+        month: ["month", "months"],
+        year: ["year", "years"],
       },
       form = document.createElement("form");
     form.className = "custom";
-    form.innerHTML = `<h3>${tr("Eigene Wiederholung", "Custom repeat")}</h3>
- <fieldset><legend>${tr("Basiert auf", "Based on")}</legend>${radio("from", 0, tr("Fälligkeit", "Due date"), !value.fromDone) + radio("from", 1, tr("Erledigung", "Completion"), value.fromDone)}</fieldset>
- <fieldset class="every"><legend>${L("Every")}</legend><input type="number" name="interval" min="1" max="365" required aria-label="${L("Interval")}" value="${value.interval}"><select name="unit" aria-label="${tr("Einheit", "Unit")}">${Object.keys(
+    form.innerHTML = `<h3>${L("Custom repeat")}</h3>
+ <fieldset><legend>${L("Based on")}</legend>${radio("from", 0, L("based on|Due date"), !value.fromDone) + radio("from", 1, L("Completion"), value.fromDone)}</fieldset>
+ <fieldset class="every"><legend>${L("Every")}</legend><input type="number" name="interval" min="1" max="365" required aria-label="${L("Interval")}" value="${value.interval}"><select name="unit" aria-label="${L("Unit")}">${Object.keys(
    unitNames,
  )
    .map((x) => `<option value="${x}" ${x === rule.unit ? "selected" : ""}>`)
    .join("")}</select></fieldset>
- <fieldset class="on"><legend>${tr("Am", "On")}</legend><div></div></fieldset>
- <fieldset><legend>${tr("Endet", "Ends")}</legend>${radio("ends", 0, tr("Nie", "Never"), !value.until)}<div class="end">${radio("ends", 1, tr("Am Datum", "On date"), value.until)}<input type="date" name="until" aria-label="${tr("Enddatum", "End date")}" min="${due}" value="${value.until}"></div></fieldset>
- <footer><button type="button">${tr("Abbrechen", "Cancel")}</button><button class="primary">${L("Save")}</button></footer>`;
+ <fieldset class="on"><legend>${L("On")}</legend><div></div></fieldset>
+ <fieldset><legend>${L("Ends")}</legend>${radio("ends", 0, L("Never"), !value.until)}<div class="end">${radio("ends", 1, L("On date"), value.until)}<input type="date" name="until" aria-label="${L("End date")}" min="${due}" value="${value.until}"></div></fieldset>
+ <footer><button type="button">${L("Cancel")}</button><button class="primary">${L("Save")}</button></footer>`;
     /** @type {HTMLFormControlsCollection & { interval: HTMLInputElement, unit: HTMLSelectElement, until: HTMLInputElement, ends: RadioNodeList, from: RadioNodeList, on?: { value: string } }} */
     const f = /** @type {any} */ (form.elements),
       on = form.querySelector(".on");
     function names() {
       for (const option of f.unit.options)
-        option.textContent =
-          unitNames[option.value].split(" ")[+f.interval.value === 1 ? 0 : 1];
+        option.textContent = plural(
+          +f.interval.value,
+          ...unitNames[option.value],
+        );
     }
     function fields() {
       const unit = f.unit.value,
@@ -386,7 +387,7 @@ export function openWhen(host, from, value, { repeats, text, apply, done }) {
                   "on",
                   x,
                   // The heading already says "on".
-                  onText(x, due, lang).replace(/^(am|on the) /, ""),
+                  onDays(x, due),
                   x === (unit === rule.unit ? rule.on : rules[0]),
                 ),
               )
@@ -428,7 +429,7 @@ export function openWhen(host, from, value, { repeats, text, apply, done }) {
         const first = form.querySelector(
           /** @type {"input"} */ ("[name=days]"),
         );
-        first.setCustomValidity(tr("Wochentag wählen", "Choose a weekday"));
+        first.setCustomValidity(L("Choose a weekday"));
         return first.reportValidity();
       }
       const interval = +f.interval.value,
@@ -443,9 +444,7 @@ export function openWhen(host, from, value, { repeats, text, apply, done }) {
         ),
         until = f.ends.value === "1" ? f.until.value : "";
       if (until && until < next.due) {
-        f.until.setCustomValidity(
-          tr("Liegt vor dem ersten Termin", "Is before the first date"),
-        );
+        f.until.setCustomValidity(L("Is before the first date"));
         return f.until.reportValidity();
       }
       change({ ...next, interval, fromDone: +f.from.value, until });

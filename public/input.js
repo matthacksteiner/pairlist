@@ -51,47 +51,6 @@ export function fits(rule, y, m, d) {
   });
 }
 
-// The named days of a rule in words.
-export function ruleText(rule, lang) {
-  const de = lang === "de",
-    [unit, on] = rule.split(":");
-  // 2024-01-01 was a Monday.
-  const weekday = (n, style) =>
-    new Date(2024, 0, n, 12).toLocaleDateString(lang, { weekday: style });
-  const nth = (n) => {
-    if (de) return n + ".";
-    const end = n > 3 && n < 21 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n % 10];
-    return n + (end || "th");
-  };
-  const monthday = (item) => {
-    const [n, kind] = item.split("#");
-    const noun = !kind
-      ? de
-        ? "Tag"
-        : "day"
-      : kind === "w"
-        ? de
-          ? "Werktag"
-          : "weekday"
-        : weekday(+kind, "long");
-    if (n === "-1") return (de ? "letzter " : "last ") + noun;
-    return nth(+n) + (kind ? " " + noun : "");
-  };
-  return on
-    .split(",")
-    .map((item) => {
-      if (unit === "weekly") return weekday(+item, "short").replace(".", "");
-      if (unit === "monthly") return monthday(item);
-      const [month, day] = item.split("/");
-      const name = new Date(2024, month - 1, 1, 12).toLocaleDateString(lang, {
-        month: "long",
-      });
-      const plain = /^\d+$/.test(day);
-      return monthday(day) + (de ? (plain ? " " : " im ") : " of ") + name;
-    })
-    .join(", ");
-}
-
 // ---- Vocabulary
 
 const WEEKDAY =

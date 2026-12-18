@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parseTask, ruleText } from "./public/input.js";
+import { parseTask } from "./public/input.js";
 import { nextOccurrence } from "./recurrence.js";
 
 const now = new Date(2026, 11, 16, 16);
@@ -196,25 +196,5 @@ test("hourly tasks move on by the clock and skip missed hours", () => {
   assert.equal(
     nextOccurrence({ ...task, alarm: 0 }, at("2026-12-16T23:00+01:00")).due,
     "2026-12-17",
-  );
-});
-
-test("rules read as text in both languages", () => {
-  assert.equal(ruleText("weekly:1,3,5", "de"), "Mo, Mi, Fr");
-  assert.equal(ruleText("weekly:1,3,5", "en"), "Mon, Wed, Fri");
-  assert.equal(ruleText("monthly:1,15,-1", "de"), "1., 15., letzter Tag");
-  assert.equal(
-    ruleText("monthly:1,2,3,11,22", "en"),
-    "1st, 2nd, 3rd, 11th, 22nd",
-  );
-  assert.equal(
-    ruleText("monthly:3#1,-1#w", "de"),
-    "3. Montag, letzter Werktag",
-  );
-  assert.equal(ruleText("monthly:3#1,-1#w", "en"), "3rd Monday, last weekday");
-  assert.equal(ruleText("yearly:5/3#1,7/1", "de"), "3. Montag im Mai, 1. Juli");
-  assert.equal(
-    ruleText("yearly:5/3#1,7/1", "en"),
-    "3rd Monday of May, 1st of July",
   );
 });

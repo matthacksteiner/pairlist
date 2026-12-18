@@ -8,7 +8,6 @@
 // `command`, the key from keys.js is shown and works while the menu is open.
 import { esc } from "./extras.js";
 import { combo, findCommand, shortcut } from "./keys.js";
-import { lang } from "./language.js";
 
 const box = () => {
   const el = document.createElement("div");
@@ -39,13 +38,13 @@ export const menuOpen = () => menu.matches(":popover-open");
 const submenuOpen = () => submenu.matches(":popover-open");
 
 function itemHtml(x) {
-  const keys = x.command && shortcut(x.command, lang),
+  const keys = x.command && shortcut(x.command),
     i = entries.push(x) - 1;
   return `<button type="button" role="menuitem" tabindex="-1" data-item="${i}" class="${x.danger ? "danger" : ""}" ${x.items ? 'aria-haspopup="menu" aria-expanded="false"' : ""}>${x.icon}<span>${esc(x.name)}</span>${x.items ? '<i data-lucide="chevron-right"></i>' : keys ? `<small aria-hidden="true">${keys}</small>` : ""}</button>`;
 }
 function choicesHtml(x) {
   entries.push(x);
-  return `<div role="group" aria-label="${esc(x.name)}"><strong aria-hidden="true">${esc(x.name)}<small>${shortcut(x.command, lang)}</small></strong>${x.choices
+  return `<div role="group" aria-label="${esc(x.name)}"><strong aria-hidden="true">${esc(x.name)}<small>${shortcut(x.command)}</small></strong>${x.choices
     .map(
       (c) =>
         `<button type="button" tabindex="-1" data-item="${entries.push(c) - 1}" class="${c.tone || ""}" title="${esc(c.name)}" aria-label="${esc(c.name)}" ${c.checked === undefined ? 'role="menuitem"' : `role="menuitemradio" aria-checked="${c.checked}"`}>${c.icon}</button>`,
