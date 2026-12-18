@@ -20,12 +20,15 @@ test("Todoist ZIP and standalone CSV preserve hierarchy, Unicode, comments, mult
       "note,Comment,,,,",
       "task,Tea,4,2,every 3 weeks,",
       "task,Other,4,1,18 Sept.,",
+      "task,Call,4,1,Mar 1 2027 18:00,",
     ].join("\r\n");
   const zip = zipSync({
     "☀️ Urlaub [abc].csv": Buffer.from(csv),
     "Inbox.csv": Buffer.from(header + "meta,view_style=list,,,,"),
+    "Empty.csv": Buffer.from(header),
   });
-  const [p] = parseExport([file("Backup.zip", zip)]);
+  const [p, empty] = parseExport([file("Backup.zip", zip)]);
+  assert.deepEqual([empty.name, empty.tasks], ["Empty", []]);
   assert.deepEqual([p], parseExport([file("☀️ Urlaub [abc].csv", csv)]));
   assert.equal(p.name, "☀️ Urlaub");
   assert.deepEqual(p.sections, ["Sommer"]);
@@ -37,8 +40,13 @@ test("Todoist ZIP and standalone CSV preserve hierarchy, Unicode, comments, mult
   assert.equal(p.tasks[1].parent, 0);
   assert.equal(p.tasks[1].repeat, "weekly");
   assert.equal(p.tasks[1].interval, 3);
+  assert.match(p.tasks[1].next, /^\d{4}-\d\d-\d\d$/);
   assert.equal(p.tasks[2].raw, "18 Sept.");
   assert.equal(p.tasks[2].due, "");
+  assert.equal(p.tasks[2].next, undefined);
+  assert.equal(p.tasks[3].due, "2027-03-01");
+  assert.equal(p.tasks[3].raw, undefined);
+  assert.deepEqual(p.tasks[3].notes, ["Todoist · Mar 1 2027 18:00"]);
 });
 test("Todoist repetitions keep their days and their end", () => {
   const rows = [

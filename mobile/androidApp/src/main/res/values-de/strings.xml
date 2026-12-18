@@ -211,7 +211,7 @@
 	<string name="please_wait">Bitte warten …</string>
 	<string name="text_5_mib_maximum">Maximal 5 MiB</string>
 	<string name="each_selected_project_is_created_separately_and_stays_p">Jedes gewählte Projekt wird neu und privat angelegt, sofern du es nicht ausdrücklich teilst.</string>
-	<string name="unresolved_dates_times_reminders_and_task_comments_are_">Offene Termine, Uhrzeiten, Erinnerungen und Aufgabenkommentare bleiben als Notizen erhalten. Für Wiederholungen das nächste Datum wählen. Anhänge werden nicht heruntergeladen.</string>
+	<string name="unresolved_dates_times_reminders_and_task_comments_are_">Offene Termine, Uhrzeiten, Erinnerungen und Aufgabenkommentare bleiben als Notizen erhalten. Für Wiederholungen bitte das vorgeschlagene nächste Datum prüfen. Anhänge werden nicht heruntergeladen.</string>
 	<string name="back">Zurück</string>
 	<string name="share_these_projects">Diese Projekte teilen?</string>
 	<string name="import_complete">Import abgeschlossen</string>

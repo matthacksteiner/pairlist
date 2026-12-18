@@ -37,7 +37,7 @@ function projectRow(project) {
        t,
        i,
      ) => `<div class="import-task">${t.parent != null ? "↳ " : ""}${esc(t.title)} ${t.due ? "<small>" + esc(t.due) + "</small>" : ""}
- ${t.raw ? `<label>${esc(t.raw)} · ${t.repeat ? tr("Nächste Wiederholung", "Next occurrence") : tr("Datum", "Date")}<input type="date" data-index="${i}"></label>` : ""}</div>`,
+ ${t.raw ? `<label>${esc(t.raw)} · ${t.repeat ? tr("Nächste Wiederholung", "Next occurrence") : tr("Datum", "Date")}<input type="date" data-index="${i}" value="${esc(t.next || "")}"></label>` : ""}</div>`,
    )
    .join("")}
  </details>`
@@ -124,7 +124,7 @@ export function importTodoist({ api, dialog, modal, refresh, me }) {
         if (!modal.open || !form.isConnected) return;
         projects = result.projects;
         box.innerHTML = `<p>${tr("Jedes gewählte Projekt wird neu und privat angelegt, sofern du es nicht ausdrücklich teilst.", "Each selected project is created separately and stays private unless you share it.")}</p>
- <small>${tr("Offene Termine, Uhrzeiten, Erinnerungen und Aufgabenkommentare bleiben als Notizen erhalten. Für Wiederholungen das nächste Datum wählen. Anhänge werden nicht heruntergeladen.", "Unresolved dates, times, reminders and task comments are kept in notes. Choose the next date to start a recurrence. Attachments are not downloaded.")}</small>
+ <small>${tr("Offene Termine, Uhrzeiten, Erinnerungen und Aufgabenkommentare bleiben als Notizen erhalten. Für Wiederholungen bitte das vorgeschlagene nächste Datum prüfen. Anhänge werden nicht heruntergeladen.", "Unresolved dates, times, reminders and task comments are kept in notes. Check the suggested next date of each recurrence. Attachments are not downloaded.")}</small>
  ${projects.map(projectRow).join("")}`;
         if (projects.filter((p) => !p.duplicate).length > 1) {
           const toggle = document.createElement("button");
@@ -273,6 +273,20 @@ export function importTodoist({ api, dialog, modal, refresh, me }) {
           tr(
             "Bitte Aufgabentitel, Prioritäten und Etiketten prüfen. Titel dürfen maximal 300 Zeichen enthalten.",
             "Check task titles, priorities and labels. Titles can contain up to 300 characters.",
+          ),
+        ],
+        [
+          "Invalid section",
+          tr(
+            "Ein Abschnittsname ist leer oder länger als 80 Zeichen.",
+            "A section name is empty or longer than 80 characters.",
+          ),
+        ],
+        [
+          "Unsupported row type",
+          tr(
+            "Die CSV enthält einen unbekannten Zeilentyp.",
+            "The CSV contains an unknown row type.",
           ),
         ],
         [

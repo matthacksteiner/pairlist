@@ -48,51 +48,31 @@ function readFiles(files) {
   return entries;
 }
 
+const isDay = (value) =>
+  /^\d{4}-\d\d-\d\d$/.test(value) &&
+  Number.isFinite(Date.parse(value)) &&
+  new Date(value).toISOString().startsWith(value);
+
+// Todoist exports a date as the text it shows, such as "1 Mar 2027 18:00",
+// "18 Sep" or "every monday". `raw` is a date the user has to review.
 function timing(raw) {
   if (!raw) return { due: "" };
-  let due = raw;
-  const numeric = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(raw);
-  if (numeric)
-    due = [
-      numeric[3],
-      numeric[2].padStart(2, "0"),
-      numeric[1].padStart(2, "0"),
-    ].join("-");
-  const written = raw.replace(/^([a-z]+)\.? (\d{1,2}),? (\d{4})$/i, "$2 $1 $3");
-  const months = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
-  const match = /^(\d{1,2})\.?\s+([a-zä]+)\.?\s+(\d{4})$/i.exec(written);
-  if (match) {
-    const month = match[2]
-      .toLowerCase()
-      .slice(0, 3)
-      .replace("mär", "mar")
-      .replace("mai", "may")
-      .replace("okt", "oct")
-      .replace("dez", "dec");
-    due = [
-      match[3],
-      String(months.indexOf(month) + 1).padStart(2, "0"),
-      match[1].padStart(2, "0"),
-    ].join("-");
-  }
-  if (
-    /^\d{4}-\d\d-\d\d$/.test(due) &&
-    Number.isFinite(Date.parse(due)) &&
-    new Date(due).toISOString().startsWith(due)
-  )
-    return { due };
-  const result = { due: "", raw };
+  if (isDay(raw)) return { due: raw };
   // Real dates are short. A long one stays in the notes unread, since the
   // parser needs about half a second for 30,000 characters.
-  if (raw.length > 120) return result;
+  if (raw.length > 120) return { due: "", raw };
   // In Todoist "every 3rd day" is the third of the month.
-  const { title, repeat, interval, fromDone, until, invalid } = parseTask(
-    raw.replace(/(\d(?:\.|st|nd|rd|th))\s+(?:tag|day)$/i, "$1"),
-    [],
-  );
-  if (repeat && !title && !invalid)
-    Object.assign(result, { repeat, interval, fromDone, until });
-  return result;
+  const { title, due, alarm, repeat, interval, fromDone, until, invalid } =
+    parseTask(raw.replace(/(\d(?:\.|st|nd|rd|th))\s+(?:tag|day)$/i, "$1"), []);
+  if (title || invalid || !due) return { due: "", raw };
+  // The export lacks the next date of a repetition. The next one from today
+  // is only a suggestion the user confirms.
+  if (repeat)
+    return { due: "", raw, next: due, repeat, interval, fromDone, until };
+  // Without a year "18 Sep" may be overdue or next year's.
+  if (!/(?<!\d)\d{4}(?!\d)/.test(raw)) return { due: "", raw };
+  // Reminders are not imported, so a time stays in the notes.
+  return alarm ? { due, time: raw } : { due };
 }
 
 export function parseExport(files) {
@@ -101,8 +81,10 @@ export function parseExport(files) {
     let count = 0;
     for (const [filename, bytes] of readFiles(files)) {
       const csv = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      let headed = false;
       const rows = parse(csv, {
         columns: (header) => {
+          headed = true;
           requireValid(
             ["TYPE", "CONTENT", "PRIORITY", "INDENT"].every((key) =>
               header.includes(key),
@@ -119,7 +101,8 @@ export function parseExport(files) {
         max_record_size: 32000,
         to: 15001,
       });
-      requireValid(rows.length);
+      // An empty project is a header without rows.
+      requireValid(headed);
       count += rows.length;
       requireValid(count <= 15000, "Too many rows");
       const source = filename
@@ -224,6 +207,7 @@ export function parseExport(files) {
           person: personIndex.get(responsible) ?? -1,
           ...timing(row.DATE?.trim()),
         };
+        if (last.time) notes.push("Todoist · " + last.time);
         stack.length = depth;
         stack.push(tasks.length);
         tasks.push(last);
@@ -321,14 +305,17 @@ export function todoist({ db, one, all, run, check, str, service }, me, b) {
         comments: p.comments.length,
         sections: p.sections.length,
         people: p.people,
-        tasks: p.tasks.map(({ title, raw, due, repeat, person, parent }) => ({
-          title,
-          raw,
-          due,
-          repeat,
-          person,
-          parent,
-        })),
+        tasks: p.tasks.map(
+          ({ title, raw, due, next, repeat, person, parent }) => ({
+            title,
+            raw,
+            due,
+            next,
+            repeat,
+            person,
+            parent,
+          }),
+        ),
       })),
     };
   check(
@@ -388,13 +375,7 @@ export function todoist({ db, one, all, run, check, str, service }, me, b) {
         if (t.person >= 0 && !assigned)
           t.notes.push("Todoist · " + project.people[t.person].split(" (")[0]);
         const due = t.due || (t.raw && choice.dates?.[index]) || "";
-        check(
-          typeof due === "string" &&
-            (!due ||
-              (/^\d{4}-\d\d-\d\d$/.test(due) &&
-                Number.isFinite(Date.parse(due)) &&
-                new Date(due).toISOString().startsWith(due))),
-        );
+        check(typeof due === "string" && (!due || isDay(due)));
         if (t.raw) t.notes.push("Todoist · " + t.raw);
         const notes = t.notes.join("\n\n");
         check(notes.length <= 4000, "Notes exceed 4000 characters");
