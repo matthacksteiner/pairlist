@@ -20,7 +20,7 @@ RUN pnpm install --prod --frozen-lockfile \
  && rm -rf /home/node/.local/share/pnpm /home/node/.cache
 # Only production modules allowed through .dockerignore (including service.js).
 # Copied without --chown: the application code stays root-owned and read-only for node.
-COPY server.js recurrence.js service.js todoist.js ./
+COPY server.js recurrence.js service.js todoist.js voice.js ./
 COPY public public
 ENV HOST=0.0.0.0
 EXPOSE 3847

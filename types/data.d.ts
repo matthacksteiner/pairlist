@@ -112,6 +112,22 @@ interface State {
   pub: string;
   tasks: Task[];
   history: HistoryEntry[];
+  /** Whether the first account has set up a speech service for voice input. */
+  voice: boolean;
+}
+
+/** The answer to `voice`: what was said and one quick-input line per task. */
+interface VoiceResult {
+  transcript: string;
+  tasks: string[];
+}
+
+/** The answer to `voiceSettings`. The key itself never leaves the server. */
+interface VoiceSettings {
+  url: string;
+  transcribe: string;
+  model: string;
+  keySet: boolean;
 }
 
 /** The server's answer to `save`, `toggle` and `delete`. */

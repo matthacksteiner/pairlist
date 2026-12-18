@@ -35,7 +35,7 @@ fun isTemporary(e: Throwable): Boolean {
 }
 
 private val token = Regex("[a-f0-9]+")
-private val attachmentActions = setOf("upload", "todoistPreview", "todoistImport")
+private val attachmentActions = setOf("upload", "todoistPreview", "todoistImport", "voice")
 /** Long-running calls: no request timeout, and callers never hold a lock across them. */
 val transferActions = setOf("upload", "download", "todoistPreview", "todoistImport", "todoistUndo")
 private const val maxBody = 8L * 1024 * 1024
@@ -63,6 +63,11 @@ class Api(private val origin: String, private val cookies: CookieJar, private va
 						"wait" -> {
 							requestTimeoutMillis = 40_000
 							socketTimeoutMillis = 40_000
+						}
+						// The server gives the speech service up to 55 seconds.
+						"voice" -> {
+							requestTimeoutMillis = 70_000
+							socketTimeoutMillis = 70_000
 						}
 						else -> {
 							requestTimeoutMillis = 20_000

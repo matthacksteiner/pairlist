@@ -11,7 +11,10 @@ import app.pairlist.ui.Tokens
 import app.pairlist.ui.animationsOn
 import app.pairlist.ui.errorText
 import app.pairlist.ui.formatDate
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toKotlinLocalDate
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 class PairModel(app: Application) : AndroidViewModel(app) {
 	var ready by mutableStateOf(false)
@@ -44,6 +47,7 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		added = null
 		completed = null
 		images.clear()
+		cancelVoice()
 	}
 
 	fun start() = viewModelScope.launch {
@@ -181,6 +185,128 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 			}
 			complete
 		} == true
+	}
+
+	// Voice input. The recording and what came of it live here, so a rotation cannot lose them.
+	// "" while idle, then "recording", "working" (sent, waiting for the lines) and "review".
+	var voice by mutableStateOf("")
+		private set
+	var voiceStart = 0L
+		private set
+	val voiceLines = mutableStateListOf<String>()
+	var voiceTranscript by mutableStateOf("")
+		private set
+	// The message of the last failure, as the server or the recorder gave it.
+	var voiceError by mutableStateOf("")
+	private var recorder: android.media.MediaRecorder? = null
+	private var voiceJob: Job? = null
+	private var voiceLang = "en"
+	private var voiceProject = 0L
+	private val voiceFile get() = java.io.File(getApplication<Application>().cacheDir, "voice.m4a")
+
+	fun startVoice(lang: String, project: Long) {
+		if (voice.isNotEmpty()) return
+		voiceError = ""
+		try {
+			recorder = startRecorder(getApplication(), voiceFile)
+		} catch (e: Exception) {
+			voiceFile.delete()
+			voiceError = "Recording failed"
+			return
+		}
+		voiceLang = lang
+		voiceProject = project
+		voiceStart = android.os.SystemClock.elapsedRealtime()
+		voice = "recording"
+		// Stops by itself after five minutes.
+		voiceJob = viewModelScope.launch {
+			delay(300_000)
+			sendVoice()
+		}
+	}
+
+	private fun release() {
+		voiceJob?.cancel()
+		voiceJob = null
+		recorder?.let { try { it.stop() } catch (_: RuntimeException) {}; it.release() }
+		recorder = null
+	}
+
+	fun cancelVoice() {
+		release()
+		voiceFile.delete()
+		voice = ""
+		voiceLines.clear()
+		voiceTranscript = ""
+	}
+
+	// Stops the recording and sends it. The file is deleted either way.
+	fun sendVoice() {
+		val active = recorder ?: return
+		voiceJob?.cancel()
+		recorder = null
+		try { active.stop() } catch (_: RuntimeException) {
+			// Nothing was recorded yet.
+			active.release()
+			voiceFile.delete()
+			voice = ""
+			voiceError = "Recording failed"
+			return
+		}
+		active.release()
+		voice = "working"
+		val file = voiceFile
+		val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+		voiceJob = viewModelScope.launch {
+			try {
+				val bytes = withContext(Dispatchers.IO) { file.readBytes() }
+				val (transcript, lines) = voiceReply(Repo.online("voice", voiceBody(bytes, now, voiceLang, voiceProject)))
+				if (lines.isEmpty()) throw ApiError(400, "No tasks recognized")
+				voiceTranscript = transcript
+				voiceLines.clear()
+				voiceLines += lines
+				voice = "review"
+			} catch (e: CancellationException) {
+				throw e
+			} catch (e: Exception) {
+				voiceError = errorText(getApplication(), e.message ?: "Request failed")
+				voice = ""
+			} finally { withContext(NonCancellable) { file.delete() } }
+		}
+	}
+
+	// All lines of the review in one write, so they reach the queue together. The sheet closes on saveDone like for one task.
+	fun saveVoice(payloads: List<JsonObject>) {
+		if (saving) return
+		saving = true
+		saveError = ""
+		saveDone = false
+		viewModelScope.launch {
+			try {
+				Repo.writeAll { _, add -> for (payload in payloads) add("save", payload) }
+				viewModelScope.launch { saved() }
+				voice = ""
+				voiceLines.clear()
+				voiceTranscript = ""
+				saveDone = true
+			} catch (e: CancellationException) {
+				throw e
+			} catch (e: Exception) {
+				// Only "Sync first" comes before the lines are queued. After that some may be sent already,
+				// so the review closes instead of offering them twice.
+				if (e.message != "Sync first") {
+					voice = ""
+					voiceLines.clear()
+					voiceTranscript = ""
+				}
+				saveError = errorText(getApplication(), e.message ?: "Request failed")
+			} finally { saving = false }
+		}
+	}
+
+	override fun onCleared() {
+		release()
+		voiceFile.delete()
 	}
 
 	// A change from the task sheet. It runs here, so closing the sheet cannot cut it off.

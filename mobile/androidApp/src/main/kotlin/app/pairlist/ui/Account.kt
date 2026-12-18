@@ -199,6 +199,7 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 				dialog = "invite"
 			}
 		}
+		if (state.me.id == 1L) Act(R.drawable.ic_mic, tr("Spracheingabe", "Voice input"), !busy) { dialog = "voice" }
 		HorizontalDivider()
 		Act(R.drawable.ic_server, tr("Server wechseln", "Change server"), !busy) { dialog = "server" }
 		Act(R.drawable.ic_log_out, tr("Abmelden", "Sign out"), !busy, Tokens.danger) { if (status.pending > 0) message(sync) else perform { Repo.signOut() } }
@@ -210,6 +211,7 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 		Text(build, Modifier.padding(top = Tokens.s16), color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
 	}
 	if (dialog == "server") ChangeServerDialog(settings.server, status.pending, ::dismiss)
+	else if (dialog == "voice") VoiceSettings(::dismiss)
 	else if (dialog.isNotBlank()) AlertDialog(onDismissRequest = { if (!busy) dismiss() }, title = {
 		Text(if (dialog == "invite") invite else recovery)
 	}, text = {

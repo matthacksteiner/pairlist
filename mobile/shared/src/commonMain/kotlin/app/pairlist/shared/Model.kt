@@ -103,6 +103,8 @@ data class State(
 	val sections: List<Section> = emptyList(),
 	val tasks: List<Task> = emptyList(),
 	val history: List<History> = emptyList(),
+	/** The server can turn speech into tasks. */
+	val voice: Boolean = false,
 )
 
 @Serializable
