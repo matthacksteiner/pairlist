@@ -564,7 +564,55 @@
     }
   },
   {
-    "name": "project requests cannot set sharing fields on the device",
+    "name": "a project can be renamed with empty sharing fields on the device",
+    "targets": ["app"],
+    "project": "House",
+    "steps": [
+      {
+        "action": "project",
+        "data": {
+          "id": "$project.id",
+          "name": "Home",
+          "members": null,
+          "guest": ""
+        },
+        "reply": {}
+      },
+      {
+        "action": "state",
+        "reply": { "projects": [{ "id": "$project.id", "name": "Home" }] }
+      },
+      {
+        "action": "project",
+        "data": {
+          "id": "$project.id",
+          "name": "Our home",
+          "members": [],
+          "guest": null,
+          "partner": ""
+        },
+        "reply": {}
+      },
+      {
+        "action": "project",
+        "data": { "id": "$project.id", "name": "New home", "partner": null },
+        "reply": {}
+      }
+    ],
+    "state": {
+      "projects": [
+        {
+          "id": "$project.id",
+          "name": "New home",
+          "members": [],
+          "partner": null,
+          "guest": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "project saves with non-empty sharing fields are refused on the device",
     "targets": ["app"],
     "project": "House",
     "steps": [
@@ -576,7 +624,7 @@
       },
       {
         "action": "project",
-        "data": { "id": "$project.id", "name": "Renamed", "members": null },
+        "data": { "id": "$project.id", "name": "Renamed", "members": ["x"] },
         "status": 400,
         "reply": { "error": "Request failed" }
       },
@@ -588,19 +636,7 @@
       },
       {
         "action": "project",
-        "data": { "id": "$project.id", "name": "Renamed", "partner": null },
-        "status": 400,
-        "reply": { "error": "Request failed" }
-      },
-      {
-        "action": "project",
         "data": { "name": "New", "guest": "someone" },
-        "status": 400,
-        "reply": { "error": "Request failed" }
-      },
-      {
-        "action": "project",
-        "data": { "id": "$project.id", "name": "Renamed", "guest": "" },
         "status": 400,
         "reply": { "error": "Request failed" }
       }

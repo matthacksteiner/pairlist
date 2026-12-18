@@ -81,7 +81,10 @@ internal fun mutateProject(db: Db, action: String, b: JsonObject): JsonObject {
 			} else db.run("INSERT OR IGNORE INTO sections VALUES(?,?)", p, name)
 		}
 		"project" -> {
-			checkRequest("members" !in b && "guest" !in b && "partner" !in b, "Request failed")
+			val members = b["members"]
+			val noMembers = members == null || members == JsonNull || (members is JsonArray && members.isEmpty())
+			val noPartner = listOf(b["guest"], b["partner"]).all { it == null || it == JsonNull || it.string() == "" }
+			checkRequest(noMembers && noPartner, "Request failed")
 			if (!b["id"].truthy()) {
 				val id = db.run("INSERT INTO projects(name,owner) VALUES(?,?)", str(b["name"], 100), localUser).lastInsertRowid
 				val next = b["above"]?.takeUnless { it is JsonNull } ?: b["below"]
