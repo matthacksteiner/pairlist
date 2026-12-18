@@ -527,7 +527,7 @@
       },
       {
         "action": "order",
-        "data": { "ids": ["$paint.id", "$sweep.id"] },
+        "data": { "accountId": "$me", "ids": ["$paint.id", "$sweep.id"] },
         "reply": {}
       },
       {

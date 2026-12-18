@@ -34,6 +34,8 @@ Data lives in one SQLite file (`pair.db`, WAL mode), including attachments. The 
 
 Clients stay current with long polling: a waiting `wait` request is answered after a change or after 25 seconds, so there are no WebSockets. Browsers keep a local snapshot and a write queue, so tasks can be changed offline and are replayed on reconnect (see [offline.md](offline.md)).
 
+On Android, `Repo` routes the internal `local:` origin to `pairlist-local.db` on the device. Local actions use the same snapshot and write queue, and writes reach SQLite immediately. If the app is interrupted before it saves the reply, it retries with the same operation ID. Widgets and reminders read the same state as the app. Long polling and Live belong to server sessions.
+
 The only runtime dependencies are `@js-temporal/polyfill`, `csv-parse`, `fflate` and `web-push`.
 
 ## Tests

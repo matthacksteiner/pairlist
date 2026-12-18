@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteCursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteProgram
 
-fun openAndroidDb(context: Context, name: String = localDatabase): Db {
+fun openAndroidDb(context: Context, name: String = localDatabase): AndroidDb {
 	val database = context.openOrCreateDatabase(name, Context.MODE_ENABLE_WRITE_AHEAD_LOGGING, null)
 	try {
 		database.setForeignKeyConstraintsEnabled(true)
@@ -17,7 +17,9 @@ fun openAndroidDb(context: Context, name: String = localDatabase): Db {
 	}
 }
 
-private class AndroidDb(private val database: SQLiteDatabase) : Db {
+class AndroidDb internal constructor(private val database: SQLiteDatabase) : Db, AutoCloseable {
+	override fun close() = database.close()
+
 	override fun exec(sql: String) = database.execSQL(sql)
 
 	override fun run(sql: String, vararg args: Any?): Changes = transaction {

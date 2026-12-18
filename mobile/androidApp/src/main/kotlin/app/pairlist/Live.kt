@@ -7,7 +7,7 @@ import kotlinx.coroutines.*
 
 fun setLiveService(context: Context, enabled: Boolean) {
 	val service = Intent(context, Live::class.java)
-	if (enabled) context.startForegroundService(service) else context.stopService(service)
+	if (enabled && !Repo.settings.value.local) context.startForegroundService(service) else context.stopService(service)
 }
 
 class Live : Service() {
@@ -15,6 +15,10 @@ class Live : Service() {
 	override fun onBind(intent: Intent?) = null
 
 	override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+		if (Repo.settings.value.local) {
+			stopSelf()
+			return START_NOT_STICKY
+		}
 		val title = "Pairlist " + getString(R.string.live)
 		getSystemService(NotificationManager::class.java).createNotificationChannel(
 			NotificationChannel("live", title, NotificationManager.IMPORTANCE_LOW),
@@ -42,7 +46,7 @@ class Live : Service() {
 				Repo.init(applicationContext)
 				var cursor = ""
 				var backoff = 1000L
-				while (isActive && Repo.settings.value.live && Repo.status.value.signedIn) {
+				while (isActive && !Repo.settings.value.local && Repo.settings.value.live && Repo.status.value.signedIn) {
 					try {
 						val start = SystemClock.elapsedRealtime()
 						val next = Repo.waitForChange(cursor)
@@ -57,7 +61,7 @@ class Live : Service() {
 					} catch (e: CancellationException) {
 						throw e
 					} catch (_: Exception) {
-						if (!Repo.status.value.signedIn) break
+						if (Repo.settings.value.local || !Repo.status.value.signedIn) break
 						delay(backoff)
 						backoff = (backoff * 2).coerceAtMost(60_000L)
 					}

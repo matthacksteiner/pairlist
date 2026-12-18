@@ -96,8 +96,9 @@ private fun PairApp(stored: Settings, model: PairModel = viewModel()) {
 		}
 		val context = LocalContext.current
 		LaunchedEffect(prefs.appearance) { AppCompatDelegate.setDefaultNightMode(nightMode(prefs.appearance)) }
-		LaunchedEffect(owner, prefs.live, status.signedIn) {
-			if (prefs.live && status.signedIn) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+		LaunchedEffect(owner, prefs.local, prefs.live, status.signedIn) {
+			if (prefs.local) setLiveService(context, false)
+			else if (prefs.live && status.signedIn) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
 				if (context.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled())
 					runCatching { setLiveService(context, true) }
 			}

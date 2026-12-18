@@ -19,6 +19,39 @@
     "state": { "tasks": [{ "title": "Milk", "p": 0, "done": 0 }] }
   },
   {
+    "name": "an Android task save carries the full task and a queue receipt",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "accountId": "$me",
+          "op": "b89075db-e016-4c75-8535-eafc6725db3d",
+          "anchor": 1,
+          "title": "Milk",
+          "notes": "Two bottles",
+          "labels": "@shopping",
+          "place": "",
+          "p": 0,
+          "section": "",
+          "parent": 0,
+          "assigned": 0,
+          "priority": 4,
+          "due": "",
+          "alarm": 0,
+          "repeat": "",
+          "interval": 1,
+          "fromDone": 0,
+          "until": "",
+          "zone": "Europe/Vienna"
+        },
+        "reply": { "id": "$any", "v": 1 }
+      }
+    ],
+    "state": {
+      "tasks": [{ "title": "Milk", "notes": "Two bottles", "labels": "@shopping" }]
+    }
+  },
+  {
     "name": "toggling completes and reopens",
     "steps": [
       {

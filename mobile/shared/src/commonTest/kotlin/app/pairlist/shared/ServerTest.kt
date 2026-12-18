@@ -6,6 +6,13 @@ import kotlin.test.assertNull
 
 class ServerTest {
 	@Test
+	fun `local origin is not a server address`() {
+		assertNull(normalizeServer(localOrigin))
+		assertNull(normalizeServer("local"))
+		assertNull(normalizeServer("file:///x"))
+	}
+
+	@Test
 	fun normalizesOrigins() {
 		assertEquals("https://tasks.example.org", normalizeServer("HTTPS://Tasks.Example.org/"))
 		assertEquals("https://a.b", normalizeServer("https://a.b:443"))

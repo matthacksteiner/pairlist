@@ -405,10 +405,20 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 			}
 		}
 		syncFailed = false
+		if (Repo.settings.value.local) {
+			try {
+				Repo.refresh()
+			} catch (e: CancellationException) {
+				throw e
+			} catch (_: Exception) {
+				syncFailed = true
+			}
+			return@coroutineScope
+		}
 		var cursor = ""
 		var failures = 0
 		try {
-			while (isActive && Repo.status.value.signedIn) {
+			while (isActive && !Repo.settings.value.local && Repo.status.value.signedIn) {
 				try {
 					var next = cursor
 					// An empty cursor makes the server answer at once: seed it first, so a change

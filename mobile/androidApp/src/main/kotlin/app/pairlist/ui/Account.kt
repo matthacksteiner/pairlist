@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import app.pairlist.R
 import app.pairlist.Repo
+import app.pairlist.shared.localOrigin
 import app.pairlist.shared.normalizeServer
 import app.pairlist.setLiveService
 import app.pairlist.shared.State
@@ -170,7 +171,7 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 	Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Tokens.s20, vertical = Tokens.s16),
 		verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
 		BackTitle(state.me.name, !busy, onClose)
-		Text(settings.server, color = Tokens.muted)
+		if (!settings.local) Text(settings.server, color = Tokens.muted)
 		HorizontalDivider()
 		val system = stringResource(R.string.system)
 		// Android's own settings can change it too.
@@ -294,7 +295,7 @@ private fun OneUseCode(code: String, share: Boolean) {
 @Composable
 internal fun ChangeServerDialog(current: String, pending: Int, dismiss: () -> Unit) {
 	val scope = rememberCoroutineScope()
-	var server by rememberSaveable { mutableStateOf(current) }
+	var server by rememberSaveable { mutableStateOf(if (current == localOrigin) "" else current) }
 	var invalid by rememberSaveable { mutableStateOf(false) }
 	var busy by remember { mutableStateOf(false) }
 	var error by remember { mutableStateOf("") }

@@ -1,5 +1,7 @@
 package app.pairlist.shared
 
+const val localOrigin = "local:"
+
 private val httpsOrigin = Regex("https://[a-zA-Z0-9.-]+(:[0-9]+)?")
 private val defaultPort = Regex("^(https://[^/]+):443$")
 

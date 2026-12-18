@@ -5,6 +5,10 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.edit
 import app.pairlist.shared.*
 import app.pairlist.shared.Record
+import app.pairlist.shared.local.AndroidDb
+import app.pairlist.shared.local.LocalEnv
+import app.pairlist.shared.local.localCall
+import app.pairlist.shared.local.openAndroidDb
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -39,7 +43,7 @@ private val client by lazy {
 private fun unauthorized(): Nothing = throw ApiError(401, "Sign in again")
 // Like offline.js, only 401 ends the session. flush already maps a queued write's 409 "Sign in again" to 401.
 private fun ApiError.expired() = status == 401
-// transferActions have no timeout (Api.kt), so they never hold the mutex: a stalled transfer must not block toggles or refreshes.
+// Remote transfers run outside the mutex so a stalled connection cannot block toggles or refreshes.
 
 object Repo {
 	private val mutex = Mutex()
@@ -47,6 +51,9 @@ object Repo {
 	private val settingsLock = Mutex()
 	private lateinit var store: Store
 	private lateinit var request: Request
+	private var initialized = false
+	// Opened on the first local request. Access stays under mutex, including transfers.
+	private var localDb: AndroidDb? = null
 	private val current = MutableStateFlow<State?>(null)
 	private val sync = MutableStateFlow(Status())
 	private val prefs = MutableStateFlow(Settings())
@@ -63,12 +70,17 @@ object Repo {
 
 	suspend fun init(context: Context) = withContext(Dispatchers.IO) {
 		mutex.withLock {
-			if (::store.isInitialized) return@withLock
+			if (initialized) return@withLock
 			val app = context.applicationContext
 			migrateFromWebView(app)
 			restore(Store(app.filesDir, app.preferences)) { server, jar, action, body ->
-				Api(server, jar, client).call(action, body)
+				if (server == localOrigin) {
+					val db = localDb ?: openAndroidDb(app).also { localDb = it }
+					localCall(LocalEnv(db, System::currentTimeMillis), action, body)
+				} else Api(server, jar, client).call(action, body)
 			}
+			if (prefs.value.local && token != null) refreshLocked()
+			initialized = true
 		}
 	}
 
@@ -112,7 +124,7 @@ object Repo {
 		val expected = generation
 		withContext(Dispatchers.IO + NonCancellable) {
 			settingsLock.withLock {
-				if (value && (expected != generation || token == null)) return@withLock
+				if (value && (expected != generation || token == null || prefs.value.local)) return@withLock
 				store.preferences.edit { it[liveKey] = value }.also { prefs.value = it.settings() }
 			}
 		}
@@ -139,7 +151,7 @@ object Repo {
 				try {
 					block()
 				} catch (e: ApiError) {
-					if (e.expired() && token != null) detach()
+					if (e.expired() && token != null && !prefs.value.local) detach()
 					throw e
 				}
 			}
@@ -160,20 +172,28 @@ object Repo {
 	// Like the WebView app, every server keeps its own cookie and queue; switching back resumes that session.
 	suspend fun changeServer(origin: String) = locked {
 		val server = if (origin.isBlank()) "" else normalizeServer(origin) ?: throw ApiError(400, "Invalid server")
-		if (server == this.origin) return@locked
-		withContext(NonCancellable) {
-			val saved = edit {
-				it[serverKey] = server
-				it[liveKey] = false
-			}
-			token = saved[cookieKey(server)]
-			generation++
-			publish(token?.let { saved[accountKey(server)]?.let { id -> store.load(server, id) } }, false)
+		if (server != this.origin) switchOrigin(server)
+	}
+
+	suspend fun startLocal() = locked {
+		if (!prefs.value.local || token == null) switchOrigin(localOrigin)
+		refreshLocked()
+		Unit
+	}
+
+	private suspend fun switchOrigin(server: String) = withContext(NonCancellable) {
+		val saved = edit {
+			it[serverKey] = server
+			it[liveKey] = false
+			if (server == localOrigin) it[cookieKey(server)] = "local"
 		}
+		token = saved[cookieKey(server)]
+		generation++
+		publish(token?.let { saved[accountKey(server)]?.let { id -> store.load(server, id) } }, false)
 	}
 
 	suspend fun signIn(action: String, data: JsonObject) = locked {
-		if (action !in setOf("login", "register", "reset")) throw ApiError(400, "Request failed")
+		if (prefs.value.local || action !in setOf("login", "register", "reset")) throw ApiError(400, "Request failed")
 		if (origin.isEmpty()) throw ApiError(400, "Invalid server")
 		detach()
 		var cookie: String? = null
@@ -192,6 +212,7 @@ object Repo {
 	// Like app.js: log out on the server first, so offline the user stays signed in and sees the error.
 	// An explicit sign-out then deletes the account's snapshot (offline.js forgetOffline); 401 keeps it.
 	suspend fun signOut() = locked {
+		if (prefs.value.local) throw ApiError(400, "Request failed")
 		if (sync.value.pending > 0) throw ApiError(409, "Sync first")
 		if (token != null) {
 			try {
@@ -209,6 +230,7 @@ object Repo {
 
 	private suspend fun send(action: String, data: JsonObject = empty): JsonElement {
 		val cookie = token ?: unauthorized()
+		if (action == "wait" && prefs.value.local) throw ApiError(400, "Request failed")
 		return request(origin, CookieJar({ cookie }, {}), action, data)
 	}
 
@@ -219,13 +241,14 @@ object Repo {
 		return locked { send(action, data) }
 	}
 
-	// Never keep the write mutex during a long poll or a transfer. Discard replies for an old session.
-	// IO for the whole call: encoding and parsing up to 8 MiB must never run on the caller's (Main) thread.
+	// Release the mutex for remote long polls and transfers. Discard replies for an old session.
+	// Encoding and parsing up to 8 MiB runs on IO for both backends.
 	private suspend fun unlocked(action: String, data: JsonObject): JsonElement {
 		val expected = generation
 		return withContext(Dispatchers.IO) {
 			val (server, cookie) = mutex.withLock {
 				if (expected != generation) unauthorized()
+				if (prefs.value.local) return@withContext send(action, data)
 				origin to (token ?: unauthorized())
 			}
 			val result = try {
@@ -268,7 +291,7 @@ object Repo {
 			publish(active, false)
 		}
 		if (active.queue.isNotEmpty() && active.conflict == null) {
-			val (updated, offline) = flush(active, { a, d -> send(a, d).jsonObject }, System.currentTimeMillis(), false, ::persist)
+			val (updated, offline) = flushPending(active, System.currentTimeMillis(), false)
 			if (offline) {
 				publish(updated, true)
 				return current.value
@@ -294,7 +317,7 @@ object Repo {
 		return current.value
 	}
 
-	// The theme belongs to the account and follows it to every device. Light or dark stays with the device.
+	// Persist the theme with the active data. Light or dark stays in device settings.
 	private suspend fun syncTheme(me: Me) {
 		val theme = me.theme ?: return
 		val mine = "$origin ${me.id}"
@@ -312,7 +335,7 @@ object Repo {
 	}
 
 	private fun disconnected(e: Exception): State? {
-		if (!isTemporary(e)) throw e
+		if (prefs.value.local || !isTemporary(e)) throw e
 		publish(record, true)
 		return current.value
 	}
@@ -322,9 +345,27 @@ object Repo {
 
 	suspend fun write(action: String, data: JsonObject): JsonObject = writeAll { _, add -> add(action, data) }.single()
 
+	private suspend fun flushPending(
+		queued: Record, now: Long, direct: Boolean, onReply: (JsonObject) -> Unit = {},
+	): Pair<Record, Boolean> {
+		var failure: Exception? = null
+		val result = flush(queued, { action, data ->
+			try {
+				send(action, data).jsonObject.also(onReply)
+			} catch (e: Exception) {
+				failure = e
+				throw e
+			}
+		}, now, direct, ::persist)
+		// Keep the receipt and preview for a retry, but report a local storage failure to the caller.
+		if (result.second && prefs.value.local) throw failure ?: ApiError(500, "Request failed")
+		return result
+	}
+
 	// Writes that belong together. [build] sees the state they apply to, and no sync runs before all of them are queued,
 	// so a later one can build on the id or version an earlier one returned. Gives the replies in order.
 	suspend fun writeAll(build: (State, add: (String, JsonObject) -> JsonObject) -> Unit): List<JsonObject> = locked {
+		if (prefs.value.local && loaded().queue.isNotEmpty()) refreshLocked()
 		val previous = loaded()
 		val now = System.currentTimeMillis()
 		var queued = previous
@@ -341,14 +382,14 @@ object Repo {
 		try {
 			if (previous.queue.isNotEmpty()) return@locked local
 			val replies = mutableListOf<JsonObject>()
-			val (updated, offline) = flush(queued, { a, d -> send(a, d).jsonObject.also { replies += it } }, now, true, ::persist)
+			val (updated, offline) = flushPending(queued, now, true) { replies += it }
 			if (offline) publish(updated, true)
 			// A reply flush could not use counts as not sent.
 			val sent = queued.queue.size - updated.queue.size
 			replies.take(sent) + local.drop(sent)
 		} finally {
 			// Background sync only when something is left to send, not after every direct write.
-			if (record?.queue?.isNotEmpty() == true) onWrite()
+			if (!prefs.value.local && record?.queue?.isNotEmpty() == true) onWrite()
 		}
 	}
 

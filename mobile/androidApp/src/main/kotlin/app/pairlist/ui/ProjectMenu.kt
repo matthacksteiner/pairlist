@@ -59,6 +59,7 @@ internal fun deleteQuestion(p: Project?, state: State?): String = stringResource
 internal fun ProjectMenu(p: Project, model: PairModel, state: State, project: (String) -> Unit, run: (suspend () -> Unit) -> Unit,
 	message: (String) -> Unit, addSection: () -> Unit) = Box {
 	val context = LocalContext.current
+	val settings by Repo.settings.collectAsStateWithLifecycle()
 	var expanded by remember { mutableStateOf(false) }
 	var delete by rememberSaveable { mutableStateOf(false) }
 	Glyph(R.drawable.ic_ellipsis, stringResource(R.string.project_options, p.name)) { expanded = true }
@@ -74,14 +75,16 @@ internal fun ProjectMenu(p: Project, model: PairModel, state: State, project: (S
 		item(stringResource(R.string.add_section), R.drawable.ic_list_plus, action = addSection)
 		if (own) item(stringResource(R.string.share), R.drawable.ic_user_plus) { project("${p.id}?share=1") }
 		HorizontalDivider(color = Tokens.line)
-		val copied = stringResource(R.string.ui_copied)
-		item(stringResource(R.string.ui_copy_link_to_project), R.drawable.ic_link) {
-			context.getSystemService(ClipboardManager::class.java)
-				.setPrimaryClip(ClipData.newPlainText(p.name, "${Repo.settings.value.server}/#project-${p.id}"))
-			// Newer systems confirm it themselves.
-			if (Build.VERSION.SDK_INT < 33) message(copied)
+		if (!settings.local) {
+			val copied = stringResource(R.string.ui_copied)
+			item(stringResource(R.string.ui_copy_link_to_project), R.drawable.ic_link) {
+				context.getSystemService(ClipboardManager::class.java)
+					.setPrimaryClip(ClipData.newPlainText(p.name, "${settings.server}/#project-${p.id}"))
+				// Newer systems confirm it themselves.
+				if (Build.VERSION.SDK_INT < 33) message(copied)
+			}
+			HorizontalDivider(color = Tokens.line)
 		}
-		HorizontalDivider(color = Tokens.line)
 		DoneAndHistory(View.ProjectView(p.id), model, state, run, message) { expanded = false }
 		if (own) {
 			HorizontalDivider(color = Tokens.line)

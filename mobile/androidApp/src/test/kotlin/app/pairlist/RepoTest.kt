@@ -299,6 +299,101 @@ class RepoTest {
 		assertEquals(1L, Repo.state.value?.me?.id)
 	}
 
+	private suspend fun useLocalRequest(
+		tasks: MutableMap<Long, Task> = mutableMapOf(),
+		onLocal: suspend (String, String, JsonObject) -> Unit = { _, _, _ -> },
+	) = Repo.start(store) { server, cookies, action, data ->
+		if (server != localOrigin) request(server, cookies, action, data)
+		else {
+			assertEquals("local", cookies.read())
+			onLocal(server, action, data)
+			when (action) {
+				"state" -> json.encodeToJsonElement(State(Me(1, ""), tasks = tasks.values.toList()))
+				"save" -> {
+					val id = (tasks.keys.maxOrNull() ?: 0) + 1
+					tasks[id] = Task(id, data.getValue("title").jsonPrimitive.content, v = 1)
+					buildJsonObject { put("id", id); put("v", 1) }
+				}
+				else -> error("Unexpected local action $action")
+			}
+		}
+	}
+
+	@Test fun `local writes go to the local request`() = runBlocking {
+		val calls = mutableListOf<Pair<String, String>>()
+		useLocalRequest { server, action, _ -> calls += server to action }
+		Repo.startLocal()
+		val reply = Repo.write("save", taskPayload(Task(0, "Local task")))
+		assertEquals(listOf(localOrigin to "state", localOrigin to "save"), calls)
+		assertEquals(1L, reply.getValue("id").jsonPrimitive.long)
+		assertEquals("Local task", Repo.state.value?.tasks?.single()?.title)
+		assertEquals(Status(signedIn = true), Repo.status.value)
+	}
+
+	@Test fun `starting local keeps an existing database`() = runBlocking {
+		store.preferences.edit { it.clear() }
+		val task = Task(42, "Restored task", v = 1)
+		useLocalRequest(mutableMapOf(task.id to task))
+		assertNull(Repo.state.value)
+		Repo.startLocal()
+		assertTrue(Repo.settings.value.local)
+		assertTrue(Repo.status.value.signedIn)
+		assertEquals(listOf(task), Repo.state.value?.tasks)
+		assertEquals(listOf(task), store.load(localOrigin, 1)?.base?.tasks)
+	}
+
+	@Test fun `switching to a server and back resumes local`() = runBlocking {
+		enqueueOffline()
+		val serverQueue = store.load(origin, 1)?.queue
+		assertEquals(1, serverQueue?.size)
+		useLocalRequest()
+		Repo.startLocal()
+		Repo.write("save", taskPayload(Task(0, "Local task")))
+		Repo.changeServer("https://a.example")
+		assertFalse(Repo.status.value.signedIn)
+		Repo.startLocal()
+		assertEquals("Local task", Repo.state.value?.tasks?.single()?.title)
+		assertEquals(0, Repo.status.value.pending)
+		assertEquals(serverQueue, store.load(origin, 1)?.queue)
+	}
+
+	@Test fun `local mode rejects session operations without sending a request`() = runBlocking {
+		useLocalRequest()
+		Repo.startLocal()
+		Repo.setLive(true)
+		assertFalse(Repo.settings.value.live)
+		assertEquals(400, assertFailsWith<ApiError> { Repo.signOut() }.status)
+		assertEquals(400, assertFailsWith<ApiError> { Repo.signIn("login", empty) }.status)
+		assertEquals(400, assertFailsWith<ApiError> { Repo.waitForChange("") }.status)
+		assertEquals(400, assertFailsWith<ApiError> { Repo.changeServer(localOrigin) }.status)
+		assertTrue(Repo.status.value.signedIn)
+	}
+
+	@Test fun `a local write failure keeps its op without going offline`() = runBlocking {
+		val sent = mutableListOf<String>()
+		var failLocally = true
+		var scheduled = 0
+		Repo.onWrite = { scheduled++ }
+		useLocalRequest { _, action, body ->
+			if (action == "save") {
+				sent += body.getValue("op").jsonPrimitive.content
+				if (failLocally) throw IOException("Database unavailable")
+			}
+		}
+		Repo.startLocal()
+		assertFailsWith<IOException> { Repo.write("save", taskPayload(Task(0, "Retry"))) }
+		assertFalse(Repo.status.value.offline)
+		assertEquals(1, Repo.status.value.pending)
+		assertEquals(0, scheduled)
+		Repo.changeServer("https://a.example")
+		failLocally = false
+		Repo.startLocal()
+		assertEquals(2, sent.size)
+		assertEquals(sent.first(), sent.last())
+		assertEquals(Status(signedIn = true), Repo.status.value)
+		assertEquals("Retry", Repo.state.value?.tasks?.single()?.title)
+	}
+
 	@Test fun onlineConflictDoesNotSignOut() = runBlocking {
 		fail = 409
 		assertFailsWith<ApiError> { Repo.online("widget") }

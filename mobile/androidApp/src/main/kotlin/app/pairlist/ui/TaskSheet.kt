@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pairlist.*
 import app.pairlist.R
 import app.pairlist.shared.*
@@ -99,6 +100,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 		return
 	}
 	val context = LocalContext.current
+	val settings by Repo.settings.collectAsStateWithLifecycle()
 	val locale = LocalConfiguration.current.locales[0]
 	val scope = rememberCoroutineScope()
 	val focus = LocalFocusManager.current
@@ -265,8 +267,9 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 		}
 		line()
 		val copied = stringResource(R.string.ui_copied)
-		// A task made offline has no address yet.
-		if (task.id > 0) Entry(R.drawable.ic_link, stringResource(R.string.ui_copy_link_to_task)) { copy("${Repo.settings.value.server}/#task-${task.id}", copied) }
+		if (!settings.local && task.id > 0) {
+			Entry(R.drawable.ic_link, stringResource(R.string.ui_copy_link_to_task)) { copy("${settings.server}/#task-${task.id}", copied) }
+		}
 		Entry(R.drawable.ic_copy, stringResource(R.string.ui_copy_name)) { copy(task.title, copied) }
 		line()
 		Entry(R.drawable.ic_trash2, stringResource(R.string.ui_delete_task), tint = Tokens.danger, color = Tokens.danger) { confirm = "delete" }

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import app.pairlist.shared.Record
 import app.pairlist.shared.json
 import app.pairlist.shared.View
+import app.pairlist.shared.localOrigin
 import app.pairlist.shared.projectOf
 import kotlinx.coroutines.flow.first
 import java.io.File
@@ -34,6 +35,8 @@ data class Settings(
 	// Minutes until a snoozed reminder comes back.
 	val snooze: Int = 30,
 ) {
+	val local: Boolean get() = server == localOrigin
+
 	private fun here(keys: Set<String>): Set<Long> = keys.filter { it.startsWith("$server ") }.mapNotNull { it.substringAfterLast(' ').toLongOrNull() }.toSet()
 	fun foldedProjects() = here(folded)
 	fun foldedTasks() = here(foldedTasks)
