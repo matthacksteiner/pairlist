@@ -72,6 +72,8 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.*
 import kotlin.time.Clock
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 
 @Composable
 internal fun ConfirmEdit(question: String, confirm: String, dismiss: () -> Unit, accept: () -> Unit) {
@@ -512,8 +514,9 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 								// Next to the send button, so it is in reach and not lost among the chips.
 								if (!subtask && state.voice && model.voice.isEmpty() && draft.title.isBlank() && notes.text.isBlank() && model.images.isEmpty()) QuickIcon(R.drawable.ic_mic, "", tr("Aufgaben sprechen", "Speak tasks"), false) { record() }
 								val ready = !busy && reading == 0 && draft.title.isNotBlank()
+								val haptics = LocalHapticFeedback.current
 								Box(Modifier.size(Tokens.s44).alpha(if (ready) 1f else .4f).clip(CircleShape).background(Tokens.brand)
-									.clickable(ready, role = Role.Button) { submit() }, contentAlignment = Alignment.Center) {
+									.clickable(ready, role = Role.Button) { haptics.performHapticFeedback(HapticFeedbackType.VirtualKey); submit() }, contentAlignment = Alignment.Center) {
 									Icon(painterResource(R.drawable.ic_arrow_up), stringResource(R.string.add_task), Modifier.size(Tokens.s22), tint = Tokens.onBrand)
 								}
 							}

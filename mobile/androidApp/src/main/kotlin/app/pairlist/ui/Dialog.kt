@@ -27,6 +27,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogWindowProvider
@@ -208,21 +210,26 @@ internal fun SheetScreen(close: () -> Unit, closeEnabled: Boolean = true, conten
 internal fun InputSheet(close: () -> Unit, closeEnabled: Boolean = true, content: @Composable ColumnScope.() -> Unit) =
 	Dialog({ if (closeEnabled) close() }, wholeScreen) { SheetScreen(close, closeEnabled, content) }
 
-// The round send button of the sheets: dark with a bright arrow, faded while it cannot send.
+// The round send button of the sheets: dark with a bright arrow, faded while it cannot send. A tap clicks lightly.
 @Composable
-internal fun SendButton(label: String, enabled: Boolean, send: () -> Unit) =
+internal fun SendButton(label: String, enabled: Boolean, send: () -> Unit) {
+	val haptics = LocalHapticFeedback.current
 	Box(Modifier.size(Tokens.s44).clip(CircleShape).background(Tokens.brand.copy(alpha = if (enabled) 1f else .4f))
-		.clickable(enabled, role = Role.Button, onClickLabel = label, onClick = send), contentAlignment = Alignment.Center) {
+		.clickable(enabled, role = Role.Button, onClickLabel = label) { haptics.performHapticFeedback(HapticFeedbackType.VirtualKey); send() },
+		contentAlignment = Alignment.Center) {
 		Icon(painterResource(R.drawable.ic_arrow_up), label, Modifier.size(Tokens.s22), tint = Tokens.onBrand)
 	}
+}
 
 // A heading inside a form: muted and small, with room above.
 @Composable
 internal fun FormHeading(text: String) =
 	Text(text, Modifier.padding(top = Tokens.s12).semantics { heading() }, color = Tokens.muted, style = MaterialTheme.typography.labelLarge)
 
-// A filled button with the corners of the other controls instead of a pill.
+// A filled button with the corners of the other controls instead of a pill. As the main action of a screen, a tap clicks lightly.
 @Composable
 internal fun PairButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-	colors: ButtonColors = ButtonDefaults.buttonColors(), content: @Composable RowScope.() -> Unit) =
-	Button(onClick, modifier, enabled, RoundedCornerShape(Tokens.controlRadius), colors, content = content)
+	colors: ButtonColors = ButtonDefaults.buttonColors(), content: @Composable RowScope.() -> Unit) {
+	val haptics = LocalHapticFeedback.current
+	Button({ haptics.performHapticFeedback(HapticFeedbackType.VirtualKey); onClick() }, modifier, enabled, RoundedCornerShape(Tokens.controlRadius), colors, content = content)
+}

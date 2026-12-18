@@ -41,6 +41,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -99,6 +101,12 @@ internal fun VoiceFlow(model: PairModel, state: State, initial: Task, busy: Bool
 	SideEffect { if (model.voice.isNotEmpty()) last = model.voice }
 	val open = model.voice.isNotEmpty()
 	val animated = animationsOn(LocalContext.current)
+	// The lines arriving for review answer clearly, a failed recording or recognition with a buzz.
+	// The error is read here, as the sheet behind clears it once it has said it.
+	val haptics = LocalHapticFeedback.current
+	val error = model.voiceError
+	LaunchedEffect(model.voice) { if (model.voice == "review") haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
+	LaunchedEffect(error) { if (error.isNotEmpty()) haptics.performHapticFeedback(HapticFeedbackType.Reject) }
 	if (phase.isEmpty()) return
 	val review = phase == "review"
 	// While recording, Back would throw the recording away; the cancel button says that it does.

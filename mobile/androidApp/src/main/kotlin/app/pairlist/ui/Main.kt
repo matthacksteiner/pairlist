@@ -44,10 +44,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.material3.ripple
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.datetime.TimeZone
@@ -94,6 +96,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	BackHandler(!tab && view != View.Browse) { model.goBack() }
 	val manual = p != null || view == View.Inbox
 	val run = actionRunner(message)
+	val haptics = LocalHapticFeedback.current
 	val drag = remember { Drag() }
 	val reorder = reorderer(drag, model, message)
 	// A dropped task shows in its new place at once, like the web, until the server answer replaces it.
@@ -166,7 +169,10 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 					Avatar(state.me.name, true)
 					for (other in p.people()) if (other.id != state.me.id) Avatar(other.name, false)
 				}
-				if (p != null) IconToggleButton(p.favorite != 0, { on -> run { favorite(p, on) } }) {
+				if (p != null) IconToggleButton(p.favorite != 0, { on ->
+					haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+					run { favorite(p, on) }
+				}) {
 					Icon(painterResource(R.drawable.ic_star), stringResource(R.string.favorite), Modifier.size(Tokens.s22),
 						tint = if (p.favorite != 0) Tokens.p2 else Tokens.muted)
 				}
@@ -266,13 +272,21 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	section?.let { name -> if (p != null) SectionDialog(p.id, name, { section = null }, message) }
 }
 
-// Pull down at the top of a list to send pending changes and load the latest state, like in Todoist.
+// Pull down at the top of a list to send pending changes and load the latest state. A tick says the pull is far
+// enough to sync on release; as the spinner stops, a light click says it went through, a firmer buzz that it did not.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Pull(model: PairModel, message: (String) -> Unit, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
 	val offline = tr("Offline – Änderungen werden später synchronisiert", "Offline – changes will sync later")
 	val pull = rememberPullToRefreshState()
-	PullToRefreshBox(model.pulling, { model.pull(offline, message) }, modifier.fillMaxSize(), pull, indicator = {
+	val haptics = LocalHapticFeedback.current
+	LaunchedEffect(pull) {
+		// Only the finger's pull: the indicator also moves while it settles after a sync.
+		snapshotFlow { pull.distanceFraction > 1f && !pull.isAnimating }.collect { far -> if (far && !model.pulling) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }
+	}
+	PullToRefreshBox(model.pulling, {
+		model.pull(offline, message) { synced -> haptics.performHapticFeedback(if (synced) HapticFeedbackType.ContextClick else HapticFeedbackType.Reject) }
+	}, modifier.fillMaxSize(), pull, indicator = {
 		PullToRefreshDefaults.Indicator(pull, model.pulling, Modifier.align(Alignment.TopCenter),
 			containerColor = Tokens.surface, color = if (LocalDark.current) Tokens.accent else Tokens.ink)
 	}, content = content)
@@ -328,15 +342,36 @@ private fun AddButton(voice: Boolean, listening: Boolean, add: () -> Unit, speak
 	val pressed by press.collectIsPressedAsState()
 	var held by remember { mutableStateOf(false) }
 	LaunchedEffect(pressed) { if (!pressed) held = false }
+	val context = LocalContext.current
+	val timeout = LocalViewConfiguration.current.longPressTimeoutMillis.toInt()
+	// While the finger stays down the ticks grow stronger until the hold counts. Letting go first stops them.
+	// Read from the presses themselves, so a release stops the ramp at once and not a frame later.
+	LaunchedEffect(press, voice, timeout) {
+		if (!voice) return@LaunchedEffect
+		var ramp: Job? = null
+		try {
+			press.interactions.collect { interaction ->
+				if (interaction is PressInteraction.Press) {
+					ramp?.cancel()
+					ramp = launch { delay(rampStart.toLong()); startRamp(context, timeout - rampStart) }
+				} else if (interaction is PressInteraction.Release || interaction is PressInteraction.Cancel) {
+					ramp?.cancel()
+					stopRamp(context)
+				}
+			}
+		} finally { stopRamp(context) }
+	}
 	val scale by animateFloatAsState(if (pressed && voice) .9f else 1f, spring(stiffness = Spring.StiffnessMediumLow), label = "press")
 	var middle by remember { mutableStateOf(Offset.Zero) }
 	val view = LocalView.current
 	Surface(Modifier.size(Tokens.s60).graphicsLayer { scaleX = scale; scaleY = scale }
 		// On the screen, as the recording screen is a window of its own. The window's place plus the middle in it.
 		.onGloballyPositioned { at -> middle = IntArray(2).also(view::getLocationOnScreen).let { Offset(it[0].toFloat(), it[1].toFloat()) } + at.boundsInWindow().center }
-		.clip(shape).combinedClickable(press, ripple(), role = Role.Button, onClick = add,
+		.clip(shape).combinedClickable(press, ripple(), role = Role.Button, onClick = { haptics.performHapticFeedback(HapticFeedbackType.VirtualKey); add() },
 			onLongClickLabel = if (voice) tr("Aufgaben sprechen", "Speak tasks") else null,
-			onLongClick = if (voice) ({ held = true; haptics.performHapticFeedback(HapticFeedbackType.LongPress); speak(middle) }) else null),
+			onLongClick = if (voice) ({ held = true; stopRamp(context); haptics.performHapticFeedback(HapticFeedbackType.LongPress); speak(middle) }) else null,
+			// The click above comes after the ramp has stopped; the built-in one could come while it still plays.
+			hapticFeedbackEnabled = false),
 		shape = shape, color = Tokens.accent, contentColor = Tokens.onAccent, shadowElevation = 6.dp) {
 		Crossfade(held || listening, Modifier.fillMaxSize(), tween(Tokens.fast), label = "icon") { mic ->
 			Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
