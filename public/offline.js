@@ -246,6 +246,10 @@ function enqueue(record, action, data) {
   const state = preview(record);
   const create = action === "save" && !data.id;
   const task = state.tasks.find((x) => x.id === data.id);
+  // Deleted, or the project is no longer shared with this account. A task
+  // made offline instead loses its negative id once it has synced.
+  if (!create && !task && data.id > 0)
+    throw Object.assign(Error("Task unavailable"), { status: 403 });
   if (!create && (!task || task.v !== data.v))
     throw Object.assign(
       Error("Task changed. Reopen it to see the latest version."),
