@@ -1,5 +1,5 @@
 // The shapes that travel between the server, the web app, the offline queue
-// and the Android app. The server builds them from SQLite rows in server/index.js and
+// and the Android app. The server builds them from SQLite rows in server/app.js and
 // server/service.js; the field names are the column names.
 
 type DbInput = null | number | bigint | string | NodeJS.ArrayBufferView;
@@ -20,6 +20,21 @@ interface Db {
     ...args: DbInput[]
   ): Row[];
   transaction<T>(fn: () => T): T;
+}
+
+interface AppConfig {
+  secure: boolean;
+  contact: string;
+}
+
+interface App {
+  handle(request: Request, ip: string): Promise<Response>;
+  tick(now: number): Promise<void>;
+  nextWake(now: number): number;
+  invite(): string;
+  recover(name: string): string;
+  allow(key: string, max: number): boolean;
+  release(): void;
 }
 
 /**

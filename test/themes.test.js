@@ -140,7 +140,7 @@ test("every theme can be picked and its font is served and kept offline", () => 
   const fonts = css.match(/\/fonts\/[\w.]+\.woff2/g);
   assert.equal(fonts.length, 7);
   for (const path of [...fonts, "/themes.css", "/theme.js"]) {
-    assert.ok(read("../server/index.js").includes(`"${path}"`), path);
+    assert.ok(read("../server/files.js").includes(`"${path}"`), path);
     assert.ok(read("../public/sw.js").includes(`"${path}"`), path);
   }
 });

@@ -37,7 +37,8 @@ export function setup({ db, run, one, all, transaction, check, str }) {
       for (const finish of listeners.get(u) || []) finish();
     }
   }
-  function wait(u, previous, res) {
+  /** @param {AbortSignal} signal */
+  function wait(u, previous, signal) {
     if (previous !== cursor(u)) return { cursor: cursor(u) };
     const group = listeners.get(u) || new Set();
     check(group.size < 12, "Try again in a minute", 429);
@@ -47,11 +48,12 @@ export function setup({ db, run, one, all, transaction, check, str }) {
       function finish() {
         group.delete(finish);
         clearTimeout(timer);
-        res.off("close", finish);
+        signal.removeEventListener("abort", finish);
         resolve({ cursor: cursor(u) });
       }
       group.add(finish);
-      res.once("close", finish);
+      if (signal.aborted) finish();
+      else signal.addEventListener("abort", finish, { once: true });
     });
   }
   // Answers every waiting request at once, so a shutdown need not wait 25 s.
