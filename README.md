@@ -6,7 +6,8 @@
 
 <p align="center">
   <strong>Shared tasks for your household, on your own server.</strong><br>
-  Type them, speak them, share them. In the browser and on Android.
+  Type them, speak them, share them. In the browser and on Android.<br>
+  Free and open source, with every feature for everyone.
 </p>
 
 <p align="center">
@@ -19,6 +20,8 @@
 ---
 
 Pairlist is a task manager for a couple, a family or flatmates. Everyone has a private inbox, and you share projects with the people they concern. Reminders reach you in the browser and on your phone, and your tasks never leave your server.
+
+Pairlist is free. There is no paid plan, no locked feature and no cap on people, projects or tasks.
 
 It is deliberately small: a Node server with a single SQLite file, a web app without a build step and a native Android app. One `docker compose up` gives you all of it, with HTTPS and daily backups.
 
