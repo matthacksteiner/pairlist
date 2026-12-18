@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -72,10 +73,11 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 			finally { busy = false }
 		}
 	}
-	Surface(shape = MaterialTheme.shapes.extraLarge) {
-		Column(Modifier.verticalScroll(rememberScrollState()).padding(Tokens.s22), verticalArrangement = Arrangement.spacedBy(Tokens.s12)) {
+	// The measure and the action row of PairDialog, inside the dialog the navigation opens.
+	Surface(shape = RoundedCornerShape(Tokens.dialogRadius), color = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = Tokens.ink) {
+		Column(Modifier.verticalScroll(rememberScrollState()).padding(Tokens.dialogPadding), verticalArrangement = Arrangement.spacedBy(Tokens.s12)) {
 			Text(stringResource(if (project == null) R.string.new_project else R.string.project_settings), style = MaterialTheme.typography.titleLarge)
-			OutlinedTextField(name, { name = it.take(100) }, singleLine = true, readOnly = !owner,
+			PairField(name, { name = it.take(100) }, singleLine = true, readOnly = !owner,
 				label = { Text(stringResource(R.string.project_name)) })
 			EditChoice(tr("Hauptprojekt", "Parent project"), parent, listOf(0L to tr("Kein Hauptprojekt", "No parent")) +
 				parentChoices(projects, project?.id ?: 0).map { it.project.id to "\u2003".repeat(it.depth) + it.project.name }) { parent = it }
@@ -84,16 +86,18 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 				if (notes) Text(project?.importNotes.orEmpty())
 			}
 			if (owner && project != null) {
-				OutlinedTextField(members, { members = it }, Modifier.focusRequester(focus), singleLine = true,
+				PairField(members, { members = it }, Modifier.focusRequester(focus), singleLine = true,
 					label = { Text(stringResource(R.string.share_with)) }, placeholder = { Text(stringResource(R.string.usernames_separated_by_commas)) })
 				Text(stringResource(R.string.they_can_edit_all_tasks_remove_a_name), style = MaterialTheme.typography.bodySmall)
 				TextButton({ confirm = "delete" }, enabled = !busy) { Text(stringResource(R.string.text_delete), color = Tokens.danger) }
 			}
 			if (error.isNotEmpty()) Text(error, color = Tokens.danger)
-			AccentButton(stringResource(R.string.save), !busy && name.isNotBlank()) {
-				if (changed) confirm = "share" else save()
+			// Wraps like the actions of PairDialog when large text leaves no room for both.
+			FlowRow(Modifier.fillMaxWidth().padding(top = Tokens.s4), Arrangement.spacedBy(Tokens.s8, Alignment.End), Arrangement.spacedBy(Tokens.s4),
+				itemVerticalAlignment = Alignment.CenterVertically) {
+				TextButton(close) { Text(stringResource(R.string.close)) }
+				Button({ if (changed) confirm = "share" else save() }, enabled = !busy && name.isNotBlank()) { Text(stringResource(R.string.save)) }
 			}
-			TextButton(close) { Text(stringResource(R.string.close)) }
 		}
 	}
 	if (confirm.isNotEmpty()) {
@@ -115,9 +119,9 @@ internal fun SectionDialog(id: Long, section: String, close: () -> Unit, message
 	var name by rememberSaveable { mutableStateOf(section) }
 	val run = actionRunner(message)
 	val remove = section.isNotBlank()
-	AlertDialog(onDismissRequest = close,
+	PairDialog(onDismissRequest = close,
 		title = { Text(stringResource(if (remove) R.string.remove_empty_section else R.string.add_section)) },
-		text = { if (remove) Text(name) else OutlinedTextField(name, { name = it.take(80) }, singleLine = true) },
+		text = { if (remove) Text(name) else PairField(name, { name = it.take(80) }, singleLine = true) },
 		confirmButton = {
 			TextButton({
 				run {

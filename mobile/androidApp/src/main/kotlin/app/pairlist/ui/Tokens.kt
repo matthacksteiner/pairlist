@@ -53,6 +53,13 @@ object Tokens {
 	val progressHeight = 5.6.dp
 	val rowRadius = 19.2.dp
 	val navItemHeight = 44.dp
+	// Dialogs, fields and chips take their measure from the task list: 15 sp text, 14 dp above and below a title.
+	val dialogPadding = 20.dp
+	val dialogRadius = rowRadius
+	val fieldRadius = 12.dp
+	val fieldPadding = 12.dp
+	val fieldHeight = 44.dp
+	val chipHeight = 34.dp
 	// Six choices and half of the next one, so it shows that the list scrolls.
 	val suggestions = 298.dp
 	val quickLabel = 128.dp

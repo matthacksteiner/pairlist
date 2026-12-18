@@ -110,9 +110,9 @@ private fun ImportProject(row: ImportRow, busy: Boolean) {
 		Text(tr("Projekt & Freigabe", "Project & sharing") + " · " + row.guest.ifBlank { tr("Privat", "Private") })
 	}
 	if (row.sharing && enabled) {
-		OutlinedTextField(row.name, { row.name = it.take(100) }, Modifier.fillMaxWidth(),
+		PairField(row.name, { row.name = it.take(100) }, Modifier.fillMaxWidth(),
 			singleLine = true, label = { Text(tr("Neuer Projektname", "New project name")) })
-		OutlinedTextField(row.guest, { name ->
+		PairField(row.guest, { name ->
 			row.guest = name.take(32)
 			if (row.guest.isBlank()) row.assigned.indices.forEach { if (row.assigned[it] == "guest") row.assigned[it] = "" }
 		}, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Teilen mit", "Share with")) },

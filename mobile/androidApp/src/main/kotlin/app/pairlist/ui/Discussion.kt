@@ -199,10 +199,10 @@ internal fun Discussion(modifier: Modifier, task: Task, me: Me, message: (String
 				if (busy) LinearProgressIndicator()
 			}
 		}
-		if (entries != null) Row(Modifier.padding(Tokens.s8).fillMaxWidth().clip(RoundedCornerShape(Tokens.s28))
-			.background(Tokens.ink.copy(alpha = .1f)).heightIn(min = Tokens.s56).padding(start = Tokens.s20, end = Tokens.s4),
+		if (entries != null) Row(Modifier.padding(Tokens.s8).fillMaxWidth().clip(RoundedCornerShape(Tokens.s24))
+			.background(Tokens.ink.copy(alpha = .08f)).heightIn(min = Tokens.s48).padding(start = Tokens.s16, end = Tokens.s4),
 			verticalAlignment = Alignment.CenterVertically) {
-			BasicTextField(draft, Modifier.weight(1f).pastesImages(::paste).padding(vertical = Tokens.s12), inputTransformation = InputTransformation.maxLength(4000),
+			BasicTextField(draft, Modifier.weight(1f).pastesImages(::paste).padding(vertical = Tokens.s10), inputTransformation = InputTransformation.maxLength(4000),
 				lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
 				textStyle = MaterialTheme.typography.bodyLarge.copy(color = Tokens.ink), cursorBrush = SolidColor(Tokens.ink), decorator = { field ->
 					Box {

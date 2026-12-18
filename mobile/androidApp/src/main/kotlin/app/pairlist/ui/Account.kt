@@ -212,13 +212,13 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 	}
 	if (dialog == "server") ChangeServerDialog(settings.server, status.pending, ::dismiss)
 	else if (dialog == "voice") VoiceSettings(::dismiss)
-	else if (dialog.isNotBlank()) AlertDialog(onDismissRequest = { if (!busy) dismiss() }, title = {
+	else if (dialog.isNotBlank()) PairDialog(onDismissRequest = { if (!busy) dismiss() }, title = {
 		Text(if (dialog == "invite") invite else recovery)
 	}, text = {
 		if (code.isBlank()) Column(verticalArrangement = Arrangement.spacedBy(Tokens.s12)) {
 			if (dialog == "recovery") Text(tr("Erstellt einen Einmalcode für ein Jahr. Der bisherige Code wird ungültig.",
 				"Creates a one-use code valid for one year. This invalidates any previous code."))
-			OutlinedTextField(password, { password = it }, singleLine = true,
+			PairField(password, { password = it }, singleLine = true,
 				visualTransformation = PasswordVisualTransformation(), label = { Text(tr("Passwort", "Password")) })
 			if (error.isNotEmpty()) Text(error, color = Tokens.danger)
 		}
@@ -256,11 +256,11 @@ internal fun ChangeServerDialog(current: String, pending: Int, dismiss: () -> Un
 	var busy by remember { mutableStateOf(false) }
 	var error by remember { mutableStateOf("") }
 	val sync = tr("Bitte synchronisiere zuerst die offenen Änderungen.", "Sync pending changes before changing server.")
-	AlertDialog(onDismissRequest = { if (!busy) dismiss() },
+	PairDialog(onDismissRequest = { if (!busy) dismiss() },
 		title = { Text(tr("Dein Pairlist-Server", "Your Pairlist server")) }, text = {
 			Column(verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
 				Text(tr("Verbinde dich nur mit deinem eigenen Server.", "Only connect to your own trusted server."))
-				OutlinedTextField(server, { server = it; invalid = false; error = "" }, Modifier.fillMaxWidth(), singleLine = true,
+				PairField(server, { server = it; invalid = false; error = "" }, Modifier.fillMaxWidth(), singleLine = true,
 					label = { Text(stringResource(R.string.server_address)) }, placeholder = { Text("https://") },
 					isError = invalid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
 				if (invalid) Text(stringResource(R.string.error_invalid_server), color = Tokens.danger)

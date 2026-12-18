@@ -19,7 +19,7 @@ import androidx.compose.foundation.lazy.*
 @Composable
 internal fun Notices(state: State, close: () -> Unit, open: (Task) -> Unit, message: (String) -> Unit) {
 	val run = actionRunner(message)
-	AlertDialog(onDismissRequest = close, title = { Text(stringResource(R.string.notifications)) },
+	PairDialog(onDismissRequest = close, title = { Text(stringResource(R.string.notifications)) },
 		text = {
 			if (state.notices.isEmpty()) Text(stringResource(R.string.no_new_assignments))
 			else LazyColumn {
