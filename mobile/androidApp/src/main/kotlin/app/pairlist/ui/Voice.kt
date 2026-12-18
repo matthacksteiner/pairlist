@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +22,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -305,6 +308,48 @@ private fun presetName(id: String) = when (id) {
 	else -> id to ""
 }
 
+internal enum class KeyMode { Keep, Replace, Remove }
+
+// Whether two addresses reach the same service, as the server decides whether a saved key stays.
+internal fun sameService(before: String, after: String): Boolean {
+	if (after.isBlank()) return false
+	fun origin(url: String) = runCatching {
+		val u = java.net.URI(url.trim())
+		val scheme = u.scheme?.lowercase()
+		val port = if (u.port != -1) u.port else if (scheme == "https") 443 else 80
+		"$scheme://${u.host?.lowercase()}:$port"
+	}.getOrNull()
+	// An unreadable address is refused on save.
+	return origin(after)?.let { it == origin(before) } ?: true
+}
+
+// A saved key in one line instead of an empty field: it says so and offers to replace or remove it.
+// [moved]: the address now points to another service, which drops the key on save.
+@Composable
+private fun SavedKey(mode: KeyMode, moved: Boolean, enabled: Boolean, change: (KeyMode) -> Unit) {
+	val gone = mode == KeyMode.Remove || moved
+	val color = if (gone) Tokens.danger else Tokens.ink
+	val shape = RoundedCornerShape(Tokens.fieldRadius)
+	Row(Modifier.fillMaxWidth().heightIn(min = Tokens.fieldHeight).background(Tokens.ink.copy(alpha = .06f), shape)
+		.padding(start = Tokens.fieldPadding, end = Tokens.s4), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
+		Icon(painterResource(if (gone) R.drawable.ic_trash2 else R.drawable.ic_key_round), null, Modifier.size(Tokens.s16), tint = color)
+		Text(when {
+			moved -> tr("Wird mit der neuen Adresse entfernt", "Removed with the new address")
+			gone -> tr("Wird beim Speichern entfernt", "Removed when you save")
+			else -> tr("Gespeichert", "Saved")
+		}, Modifier.weight(1f).padding(vertical = Tokens.s10).semantics { liveRegion = LiveRegionMode.Polite }, color = color,
+			fontWeight = FontWeight.Medium)
+		TextButton({ change(if (mode == KeyMode.Remove) KeyMode.Keep else KeyMode.Replace) }, enabled = enabled) {
+			Text(when {
+				mode == KeyMode.Remove -> tr("Rückgängig", "Undo")
+				moved -> tr("Neuer Schlüssel", "New key")
+				else -> tr("Ersetzen", "Replace")
+			}, color = Tokens.ink)
+		}
+		if (!gone) TextButton({ change(KeyMode.Remove) }, enabled = enabled) { Text(tr("Entfernen", "Remove"), color = Tokens.ink) }
+	}
+}
+
 // The suggestions are OpenRouter's model ids, so they are offered only for its address.
 internal fun isOpenRouter(url: String) = runCatching { java.net.URI(url.trim()).host?.lowercase() }.getOrNull()
 	?.let { it == "openrouter.ai" || it.endsWith(".openrouter.ai") } == true
@@ -319,7 +364,10 @@ internal fun VoiceSettings(dismiss: () -> Unit) {
 	var url by remember { mutableStateOf("") }
 	var key by remember { mutableStateOf("") }
 	var keySet by remember { mutableStateOf(false) }
-	var clear by remember { mutableStateOf(false) }
+	// A saved key is kept, replaced by a new one, or removed on save.
+	var keyMode by remember { mutableStateOf(KeyMode.Keep) }
+	// The address the saved key belongs to.
+	var savedUrl by remember { mutableStateOf("") }
 	var transcribe by remember { mutableStateOf("") }
 	var model by remember { mutableStateOf("") }
 	// Suggested model pairs from the server: id, transcription model, task model.
@@ -340,8 +388,9 @@ internal fun VoiceSettings(dismiss: () -> Unit) {
 			Triple(field("id"), field("transcribe"), field("model"))
 		}
 		choice = presets.find { it.second == transcribe && it.third == model }?.first.orEmpty()
+		savedUrl = url
 		key = ""
-		clear = false
+		keyMode = if (keySet) KeyMode.Keep else KeyMode.Replace
 	}
 	fun perform(action: suspend () -> Unit) {
 		busy = true
@@ -367,10 +416,10 @@ internal fun VoiceSettings(dismiss: () -> Unit) {
 			read(Repo.online("voiceSettings", buildJsonObject {
 				put("save", true)
 				put("url", url.trim())
-				put("key", key.trim())
+				put("key", if (keyMode == KeyMode.Replace) key.trim() else "")
 				put("transcribe", (chosen?.second ?: transcribe).trim())
 				put("model", (chosen?.third ?: model).trim())
-				put("clearKey", clear)
+				put("clearKey", keyMode == KeyMode.Remove)
 			}))
 			// The microphone shows up with the next state.
 			try { Repo.refresh() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
@@ -383,13 +432,23 @@ internal fun VoiceSettings(dismiss: () -> Unit) {
 			color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
 		PairField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = enabled, title = tr("Basis-URL", "Base URL"),
 			placeholder = { Text("https://openrouter.ai/api/v1") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-		PairField(key, { key = it; if (it.isNotEmpty()) clear = false }, Modifier.fillMaxWidth(), singleLine = true, enabled = enabled && !clear,
-			visualTransformation = PasswordVisualTransformation(), title = tr("API-Schlüssel", "API key"),
-			placeholder = if (keySet && !clear) { { Text(tr("Gespeichert. Leer lassen, um ihn zu behalten.", "Saved. Leave empty to keep it.")) } } else null)
-		if (keySet) Row(Modifier.fillMaxWidth().toggleable(clear, enabled, Role.Checkbox) { clear = it; if (it) key = "" }
-			.heightIn(min = Tokens.s48), Arrangement.spacedBy(Tokens.s12), Alignment.CenterVertically) {
-			Checkbox(clear, null, enabled = enabled)
-			Text(tr("Gespeicherten Schlüssel entfernen", "Remove the saved key"))
+		if (keySet && keyMode != KeyMode.Replace) {
+			Column {
+				Text(tr("API-Schlüssel", "API key"), Modifier.padding(bottom = Tokens.s6), color = Tokens.muted, style = MaterialTheme.typography.labelLarge)
+				SavedKey(keyMode, !sameService(savedUrl, url), enabled) { keyMode = it; key = "" }
+			}
+		} else {
+			val focus = remember { FocusRequester() }
+			// Opened by "Replace": the field takes the keyboard right away.
+			if (keySet) LaunchedEffect(Unit) { focus.requestFocus() }
+			PairField(key, { key = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true, enabled = enabled,
+				visualTransformation = PasswordVisualTransformation(),
+				title = if (keySet) tr("Neuer API-Schlüssel", "New API key") else tr("API-Schlüssel", "API key"),
+				trailingIcon = if (keySet) { {
+					IconButton({ keyMode = KeyMode.Keep; key = "" }, enabled = enabled) {
+						Icon(painterResource(R.drawable.ic_x), tr("Gespeicherten Schlüssel behalten", "Keep the saved key"), Modifier.size(Tokens.s20))
+					}
+				} } else null)
 		}
 		FormHeading(tr("Modelle", "Models"))
 		if (suggested) Column {
