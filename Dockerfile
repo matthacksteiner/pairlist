@@ -1,5 +1,5 @@
 # Pinned Node patch release. CI checks that this line matches the Node version it
-# tests with, so change both together (see OPERATIONS.md).
+# tests with, so change both together (see docs/operations.md).
 FROM node:24.24.0-alpine AS backup
 WORKDIR /app
 # /data and /backups are mount points for the named volumes. Docker copies this

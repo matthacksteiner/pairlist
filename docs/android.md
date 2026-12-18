@@ -1,14 +1,14 @@
-# Pairlist Android 2.0.0
+# Pairlist for Android
+
+The native app targets Android 16 (API 36) and supports Android 8 (API 26) and later. It talks to a Pairlist server you choose (HTTPS only, plus `http://127.0.0.1:3847` for local development). See the [README](../README.md) for running the server and [the user guide](user-guide.md#android-app) for using the app.
+
+There are no prebuilt downloads. Build the APK yourself as described below: the dev variant for a quick try, a signed release for everyday use. Its build number and name come from Git (see [Signing](#signing)).
 
 ## Upgrading from the WebView app
 
 **Open your old app online first and wait until all pending changes have synced.** Verify important changes in the browser. The native app cannot read the WebView’s offline queue. Update the server first.
 
 Install an update with the same package name and signing certificate. Keep the existing app installed and preserve its data. On first launch the native app reads the saved server, language, Live preference, seen notification IDs and session cookie. If your session has expired, sign in again. Check your tasks and reminder permissions before relying on alerts.
-
-Version code 6 targets Android 16 (API 36) and supports Android 8 (API 26) and later.
-
-The app talks to a Pairlist server you choose (HTTPS only, plus `http://127.0.0.1:3847` for local development). See the main README for running the server.
 
 ## Prerequisites
 
@@ -40,7 +40,7 @@ The test APK is `androidApp/build/outputs/apk/dev/androidApp-dev.apk`. The same 
 
 ## Use a local server
 
-Start the server as described in the main README (it listens on `127.0.0.1:3847`). Install the dev variant and forward the port from the phone to your computer:
+Start the server as described in the [README](../README.md#try-it-on-your-own-computer) (it listens on `127.0.0.1:3847`). Install the dev variant and forward the port from the phone to your computer:
 
 ```sh
 ./gradlew :androidApp:installDev

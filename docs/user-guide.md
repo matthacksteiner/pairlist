@@ -1,0 +1,108 @@
+# User guide
+
+How to use Pairlist in the browser and on Android. For running the server, see the [README](../README.md).
+
+## Features
+
+**Tasks and projects**
+
+- Recurring tasks anchored to the original day across daylight saving changes, with German and English quick input.
+- Subtasks to any depth, completed, repeated and deleted together with their parent.
+- Subprojects over four levels: fold them, search and manage them on the **Projects** page, and drag them into another place or another project.
+- Comments and file attachments on shared tasks (up to 5 MiB each, stored in SQLite).
+- Paste images from the clipboard into new and existing tasks.
+- Import from Todoist (backup ZIP or project CSVs).
+
+**Views and interface**
+
+- Calendar view, filters, favourite projects, drag-to-reorder and an activity report, grouped by day with filters for project, person, kind and date.
+- A project menu behind the three dots at the top of an open project: edit, favourite, add a section, share, copy the link, show its completed tasks or its activity, delete. The Inbox and Today have one for their completed tasks and activity, in Today those of the day. In the browser the same dots (or a right click) also sit next to each project in the sidebar, where they add a project above or below.
+- A menu on every task with date, priority, reminder, move, duplicate, copy and delete: right-click it, use its three dots or press `.`. On selected tasks it changes all of them. On Android a tap opens the task as a sheet from below, with the menu behind its three dots.
+- Keyboard shortcuts in the browser: press `?` for the overview, or open it from the account menu. They act on the focused task, otherwise on the one under the mouse. `Z` undoes the last steps, except deleting.
+- German and English interface, switchable in the account menu.
+- Seven themes with their own colours and font (Lemon, Lime, Neon, Amethyst, Brass, Lagoon, Coral), each in light and dark. Pick one in the account menu; it syncs to the other devices of your account. Light or dark stays a choice per device.
+
+**Reminders and sync**
+
+- Offline mode in the browser with automatic re-sync and conflict detection (see [offline.md](offline.md)).
+- Web push for browsers.
+- Instant Android push through a foreground "Live" service, native alarms and two home-screen widgets (a task list and an add button).
+- Reminders at places: when you arrive somewhere or leave. They are set and delivered by the Android app; the browser can reuse places you already have.
+
+## Accounts and invitations
+
+Signup needs a one-time invitation code, valid for 24 hours. Create one on the server with `node server.js invite` (in Docker: `docker compose exec -T app node server.js invite`). The first account can also create codes in the app under **Invite partner** in the account menu; other accounts cannot. Passwords have 10 to 200 characters.
+
+There is no email-based password reset. If someone forgets their password, they select **Forgot password?** on the sign-in screen and enter a recovery code with a new password. Two ways to get such a code:
+
+- A signed-in user creates one in the account menu. It asks for the password, is valid for one year, and a new code replaces the old one. Keep it in a password manager.
+- The operator issues one on the server with `node server.js recover USERNAME`. It is valid for 15 minutes.
+
+A reset signs the account out everywhere.
+
+## Sharing and projects
+
+Every project has one owner and any number of members. Create a project with **New** beside Projects. Open it, choose **Share** and enter the exact usernames of the people to share it with, separated by commas. Everyone you name needs an account on your server (see above).
+
+- Every member can add, edit, complete, move and delete tasks, comment, attach files and add sections.
+- Only the owner renames the project, deletes it and changes the members. **Manage** revokes access when you remove a name. A removed member loses access at once, and tasks assigned to them become unassigned.
+- Assign a task to the owner or any member. **Both** (with two people) or **Everyone** (with more) means nobody in particular.
+- The inbox is private. Moving a task into your inbox removes it from the shared list.
+
+An Android app from before members shows only the first member and can change the members only of a project with at most one; update it to manage more.
+
+To create a subproject, pick a **Parent project** in the project dialog. In the browser, drag a project in the sidebar or on the **Projects** page (click the heading above the list). In the Android app, open **Browse → Manage projects** and drag the handle. Moving sideways changes the level. Each person arranges the projects for themselves, so a shared project can sit in a different place for each member. Deleting a project moves its subprojects up one level.
+
+## Quick input
+
+Type a date, a project or a priority into the task title and Pairlist sets them for you. The input understands German and English regardless of the interface language. **Use exact title** keeps the wording unchanged.
+
+- `tomorrow 8am Make tea p1 #Home /Kitchen @early`
+- `every Monday at 9am Review notes p3 @work`
+- `jeden letzten Freitag im Monat Abrechnung` repeats on the last Friday of every month.
+- `alle 3 Tage Pflanzen gießen` keeps the planned rhythm.
+- `jeden! 3 Tage Pflanzen gießen` counts from the day you complete it.
+- `jeden Werktag um 7:30 Uhr Tasche packen` applies Monday to Friday, without a holiday calendar.
+- `in 3 Monaten Zahnarzt`, `in two weeks`, `Ende des Monats`, `next weekend` and `übermorgen Abend` count from today.
+- `every 3rd Monday and last workday until 31 Dec Report` repeats on the named days. The end date itself still counts.
+- `every 2 hours Drink water`, `every Mon, Wed at 5pm Gym` and `jeden 15. und letzten Tag im Monat Miete` work as well.
+- `no date` or `kein Datum` removes the date.
+
+Recognized parts are highlighted while you type. After `#`, `/` and `@` a list of projects, sections or labels appears. Tap an entry or choose it with the arrow keys and Enter. `#Inbox` (or `#Eingang`, depending on the interface language) puts the task into the inbox.
+
+Recognition is rule-based. Dates such as 31.12.2027 and 2027-12-31 work as well. It understands common German and English date phrases, apart from durations such as `for 45 min` and relative reminders such as `!30 min before`. A bare number like `3.` or `24.12` counts as a date only at the end of the title or after a word such as `am` or `on`. A recognized time sets a reminder. Choose an existing project with `#` and an existing section of that project with `/`. Add new sections through the **Section** field. Unknown parts such as `#123` or `/milk` stay in the title. Search finds `@labels`. P1 is the highest priority, P4 the lowest.
+
+## Recurring tasks and subtasks
+
+Completing a recurring task keeps the finished date in the history and calculates the next future one. Missed dates are skipped. A repetition ends when you select **None**, or after its end date under **Until**.
+
+**Add subtask** in an open task lets you divide it to any depth; you type one after the other and tick them off right there. Subtasks inherit project and section. To make an existing task a subtask, indent it in the list or choose its **Parent task** in the open task. Lists show how many subtasks are done and fold them. Completing a task completes its open subtasks as well, and **Undo** in the message reopens exactly those. When a recurring task moves on, its subtasks are open again and their dates move by the same number of days. Subtasks with their own repetition keep their rhythm. Deleting a task deletes its subtasks.
+
+## Reminders in the browser
+
+A due date controls Today and Upcoming. Set **Remind at** separately for a one-time notification. Everyone in a shared project receives its unassigned reminders. Assigned reminders go to the assignee, and a task assigned to someone else shows up in their notifications. Reminder timestamps follow the device time zone. Due dates are calendar dates.
+
+On each device open your account and select **Enable reminders**, then allow notifications.
+
+- Web push needs HTTPS (or localhost) and a supported browser with permission. Pairlist accepts only the push services of Chrome, Firefox, Safari and Edge.
+- The server checks for due reminders every ten seconds and attempts delivery once. Delivery depends on the browser's push provider, so reminders are best effort. Reminders missed during an interruption are not delivered later.
+- Pairlist checks an enabled subscription when you sign in, open the app, return to the page and after a lost connection. If the permission is missing, the app shows a hint; allow notifications in the browser settings and tap it. Signing out removes the local activation.
+
+## Android app
+
+The native app needs Android 8 or later and talks to your server over HTTPS. Enter the full HTTPS origin without a path, for example `https://tasks.example.org`. Use **Change server** on the sign-in screen or under your username to switch servers. Accounts on different servers are separate. How to build and install the app is in [android.md](android.md).
+
+**Before upgrading from the old WebView app, open it online and let all pending changes sync.** The new app can reuse your server and session on an in-place update. It cannot import unsent edits from browser storage.
+
+- Android schedules alarms locally and refreshes the list on boot from the last saved schedule. While open it waits for server changes using long polling. Pull down at the top of a list to sync at once. WorkManager requests background sync every 15 minutes. Battery saving, connectivity and Android scheduling can delay it. Open the app after urgent changes. A previously scheduled alarm can still fire before a cancellation syncs.
+- On each device open your account, select **Enable reminders**, and allow notifications and, for precise timing, alarms and reminders. A time picked together with the date sets the reminder too.
+- A reminder shows the task, its project and when it is due, with three buttons: **Complete**, **Schedule** (pick another date without opening the app) and **Snooze**. Snoozing only affects this device and leaves the task as it is. Choose the length, from 5 minutes to a day, in your account under **When snoozed**. A reminder that came due while the phone was off is marked as missed.
+- For a reminder at a place, open a task, tap **Reminder** and then **At a place**. Android needs the precise location **all the time** and **Location Accuracy** switched on. Google Play services watches the places on the device; your position is never sent to the Pairlist server. The chosen place (name, coordinates, radius) is stored with the task, so in a shared project the other members see it. Searching an address uses Android's geocoder, usually Google's. Up to 100 places are watched, the newest first. Android may report an arrival a few minutes late, and devices without Google Play services do not report it.
+
+## Import from Todoist
+
+Open your account menu while online and select **Import from Todoist**. Choose a Todoist backup ZIP or one or more UTF-8 project CSVs. Preview sends the files to your own Pairlist server without saving the archive or creating projects. The limits per import are 5 MiB uploaded, 100 CSVs, 8 MiB unpacked and 15,000 rows.
+
+- Select projects, review dates and rename any conflicting projects. Each selection creates a new private project, including a nonempty Todoist Inbox. To share it with one other person, enter their username under **Project & sharing**; add more members afterwards with **Share**. Map assignees to yourself or that person there. Unmapped names stay in notes.
+- Sections, nested tasks, descriptions, priorities and inline labels are supported. Recognized dates are filled in. Check the suggested next occurrence of each supported recurrence. A time of day becomes a reminder, except a passed one on a single task. Todoist reminders, unresolved schedules and task comments stay in notes. Project comments appear in project settings, up to 50,000 characters per project. Attachment files are not copied.
+- The import is atomic. Pairlist detects repeats by Todoist project ID in backup filenames or by project name and CSV contents. The confirmation dialog lets you undo the entire batch for 15 minutes while the projects remain unchanged.

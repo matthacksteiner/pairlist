@@ -4,7 +4,7 @@ set -euo pipefail
 umask 077
 die() { echo "android-release.sh: $*" >&2; exit 1; }
 # The signing key lives in the macOS Keychain and ~/Library; nothing here works elsewhere.
-[[ "$(uname -s)" == Darwin ]] || die "macOS only (uses the Keychain). On other systems build with ./gradlew in mobile/ and sign the APK yourself, see ANDROID.md."
+[[ "$(uname -s)" == Darwin ]] || die "macOS only (uses the Keychain). On other systems build with ./gradlew in mobile/ and sign the APK yourself, see docs/android.md."
 for tool in security openssl keytool; do
   command -v "$tool" >/dev/null || die "'$tool' not found. Install a JDK 21 (keytool) and the macOS command line tools."
 done

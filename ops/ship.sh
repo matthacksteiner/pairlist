@@ -32,7 +32,7 @@ fi
 target=${TARGET:-/opt/pairlist}
 project=${PROJECT:-pairlist}
 domain=${DOMAIN:-}
-[[ -n $domain ]] || fail "DOMAIN is not set. Create $config containing DOMAIN=your.hostname (see OPERATIONS.md)."
+[[ -n $domain ]] || fail "DOMAIN is not set. Create $config containing DOMAIN=your.hostname (see docs/operations.md)."
 
 exec 9>/run/lock/pairlist-deploy.lock
 flock -n 9 || fail 'Another deploy is running'

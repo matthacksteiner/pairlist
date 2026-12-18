@@ -2,7 +2,7 @@
 # Use it with:  PROXY=host bash ops/deploy.sh init|upgrade PROJECT tasks.example.org
 # (the app then listens on 127.0.0.1:3847, or on APP_PORT if you set one).
 #
-# Install (see OPERATIONS.md, "nginx on the host"):
+# Install (see docs/operations.md, "nginx on the host"):
 #   sudo cp ops/nginx.conf.example /etc/nginx/sites-available/pairlist
 #   sudo sed -i 's/tasks\.example\.org/YOUR.DOMAIN/g' /etc/nginx/sites-available/pairlist
 #   sudo ln -s /etc/nginx/sites-available/pairlist /etc/nginx/sites-enabled/pairlist
@@ -73,7 +73,7 @@ server {
 	# address for rate limiting, which is only correct with exactly one
 	# trusted proxy. Overwriting also stops clients from spoofing an address
 	# to dodge the login rate limit. If something else (a CDN, another
-	# proxy) sits in front of nginx, this must change: see OPERATIONS.md.
+	# proxy) sits in front of nginx, this must change: see docs/operations.md.
 	proxy_set_header X-Forwarded-For $remote_addr;
 
 	# The longest hold of a long poll is 25 s. Keep the read timeout well

@@ -1,4 +1,4 @@
-# Pairlist: app + backup + Caddy (automatic HTTPS). Quick start in OPERATIONS.md.
+# Pairlist: app + backup + Caddy (automatic HTTPS). Quick start in README.md, details in docs/operations.md.
 # `docker compose up` reads DOMAIN and the optional settings from .env (see
 # .env.example). ops/deploy.sh does not read .env: it passes DOMAIN itself.
 

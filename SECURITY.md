@@ -17,7 +17,7 @@ Include:
 
 ## Security model
 
-Pairlist is built for two people who trust each other and for a server that its operator controls. It is not a multi-tenant service. The points below describe what the code does today.
+Pairlist is built for a few people who trust each other, such as a couple, a family or flatmates, and for a server that its operator controls. It is not a multi-tenant service. The points below describe what the code does today.
 
 - **Accounts.** Signup is by one-time invitation code only. A code is valid for 24 hours and is stored as a SHA-256 hash. Only the first account can create codes in the app; the operator can create more on the server. The owner and every member can read and change the tasks of a shared project; only the owner adds or removes members, and removed members lose access at once. The inbox is private.
 - **Passwords.** Passwords have 10 to 200 characters and are hashed with scrypt (N = 2^17, r = 8, p = 1) with a per-user salt. Older hashes are upgraded on a successful sign-in. A password reset signs the account out everywhere. Recovery codes are stored as hashes.
@@ -29,7 +29,7 @@ Pairlist is built for two people who trust each other and for a server that its 
 - **Attachments.** Files (up to 5 MiB) are stored inside the SQLite database and can be read only through the access check of their task. Large request bodies are accepted only from signed-in sessions; other requests are limited to 32 kB.
 - **Web push.** Subscriptions are accepted only for the push services of Chrome, Firefox, Safari and Edge.
 - **Backups.** Snapshots in the `backups` volume are plain, unencrypted copies of the database, including sessions and attachments. Protect Docker access to the host and copy snapshots to encrypted storage.
-- **Browser storage.** The offline queue keeps unencrypted task snapshots in the browser's local storage until sign-out. Use trusted devices only. See [OFFLINE.md](OFFLINE.md).
+- **Browser storage.** The offline queue keeps unencrypted task snapshots in the browser's local storage until sign-out. Use trusted devices only. See [docs/offline.md](docs/offline.md).
 - **Containers.** The Compose services run with a read-only root file system, no Linux capabilities (Caddy keeps only the one that binds ports 80 and 443) and `no-new-privileges`. The backup service has no network.
 
 Out of scope: attacks that need access to the host, the Docker daemon or the database file; denial of service by someone who is already signed in; and findings that depend on running the app without a TLS proxy outside development.

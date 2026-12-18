@@ -1,6 +1,6 @@
 {
   "name": "pairlist",
-  "description": "Self-hosted tasks for two: Node, SQLite, a plain JavaScript web app and a native Android app",
+  "description": "Self-hosted shared tasks for a household or a small group: Node, SQLite, a plain JavaScript web app and a native Android app",
   "license": "MIT",
   "private": true,
   "engines": {

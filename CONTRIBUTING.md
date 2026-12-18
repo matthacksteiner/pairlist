@@ -1,12 +1,12 @@
 # Contributing to Pairlist
 
-Thank you for helping. Pairlist is a small project for two-person households, so changes that keep it small are the easiest to accept. For anything larger than a bug fix, open an issue first and describe what you want to change.
+Thank you for helping. Pairlist is a small project for households and small groups who share their tasks, so changes that keep it small are the easiest to accept. For anything larger than a bug fix, open an issue first and describe what you want to change.
 
 ## Prerequisites
 
 - Node 24 (`engines` is `>=24 <25`) and pnpm, which `corepack enable` provides.
 - Docker with Compose, only for `ops/smoke.sh` and the Docker deployment.
-- JDK 21 and Android SDK 36, only for the Android app. See [ANDROID.md](ANDROID.md).
+- JDK 21 and Android SDK 36, only for the Android app. See [docs/android.md](docs/android.md).
 
 ## Setup
 
@@ -60,7 +60,7 @@ The script needs network access, because it runs `esbuild` through `pnpm dlx`. I
 
 - Keep each pull request focused on one change, with a short description of what and why.
 - `pnpm run check` must pass. CI runs the same checks plus the Docker rehearsal.
-- Update the documentation (`README.md`, `OPERATIONS.md`, `ANDROID.md`, `OFFLINE.md`) when behaviour, configuration or commands change.
+- Update the documentation (`README.md` and the files in `docs/`, see `AGENTS.md`) when behaviour, configuration or commands change.
 - Do not commit secrets, `.env`, data directories or signing keys.
 - Report security problems privately, not in a pull request. See [SECURITY.md](SECURITY.md).
 

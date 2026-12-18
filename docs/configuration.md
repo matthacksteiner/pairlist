@@ -1,0 +1,84 @@
+# Configuration and deployment
+
+This page lists every setting and the supported ways to put Pairlist on a server. The [README](../README.md#quick-start) has the short path. [operations.md](operations.md) has the step-by-step procedures for scripts, nginx, backups and recovery.
+
+## Server settings
+
+The server reads its settings from environment variables. Invalid values stop the start with a one-line message that begins with `pairlist:`.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PORT` | `3847` | Port to listen on, 0 to 65535. |
+| `HOST` | `127.0.0.1` | Address to listen on. The Docker image sets `0.0.0.0`. |
+| `DATA` | `data` | Directory for the SQLite database (`pair.db`). The image uses `/data`. |
+| `INSECURE` | `0` | `1` sends cookies without the `Secure` flag so sign-in works over plain HTTP. Only honoured when `HOST` is `127.0.0.1`, otherwise ignored with a warning. For development only. |
+| `TRUST_PROXY` | `0` | `1` takes the client address from the last `X-Forwarded-For` entry. Only for a server that is reachable solely through exactly one trusted proxy. Compose sets it for the app container. |
+| `CONTACT` | `mailto:admin@example.org` | Contact for the web push (VAPID) subject: an `https:` URL or a `mailto:` address. Compose sets it to `https://` plus your `DOMAIN`. |
+
+None of them is required.
+
+## Docker Compose settings (`.env`)
+
+| Variable | Default | Required | Meaning |
+| --- | --- | --- | --- |
+| `DOMAIN` | none | yes | Public hostname. Caddy requests its certificate for it. |
+| `BACKUP_KEEP` | `14` | no | Number of backup snapshots to keep (positive integer). |
+| `BACKUP_HOURS` | `24` | no | Hours between snapshots, 1 to 168. |
+| `APP_PORT` | `3847` | no | Only with `PROXY=host`: loopback port the app is published on. |
+
+[`.env.example`](../.env.example) is the template. Plain `docker compose` reads `.env` next to `compose.yaml`. The scripts in `ops/` deliberately do not: they run Compose with `--env-file /dev/null`, take `DOMAIN` from their arguments and the optional settings from the environment of the command, for example `BACKUP_KEEP=30 bash ops/deploy.sh upgrade pairlist tasks.example.org`. Never commit `.env`.
+
+`PROXY=host` is not a `.env` setting either. It is an environment variable of `ops/deploy.sh` that skips Caddy (see below).
+
+## Deployment options
+
+### Caddy through Compose (default)
+
+This is the [Quick start](../README.md#quick-start). Compose runs three services:
+
+- `app`: the Pairlist server.
+- `backup`: a snapshot loop without network access.
+- `proxy`: Caddy with automatic HTTPS.
+
+Only Caddy publishes ports (80 and 443). Data lives in the named volume `tasks`, snapshots in `backups`. Keep the project directory name the same between runs, because Compose derives the volume names from it. All containers run with a read-only root file system, no Linux capabilities (Caddy keeps the one that binds ports 80 and 443) and `no-new-privileges`.
+
+### Existing nginx on the host
+
+If the host already serves ports 80 and 443, skip Caddy and publish the app on `127.0.0.1:3847` only:
+
+```sh
+PROXY=host bash ops/deploy.sh init pairlist tasks.example.org
+```
+
+Use the same `PROXY=host` for every later `upgrade`, otherwise the script starts Caddy and it collides with nginx. [`ops/nginx.conf.example`](../ops/nginx.conf.example) is a complete, commented vhost for this setup: HTTP to HTTPS redirect, TLS, an 8 MB request limit for attachments, 60 s proxy timeouts and `X-Forwarded-For` overwritten with the client address. [operations.md](operations.md#nginx-on-the-host) has the step-by-step installation, including the certificate. Without the scripts, use `docker compose -f compose.yaml -f ops/host-proxy.yaml up -d --build app backup`.
+
+### One trusted proxy only
+
+The app is built for exactly one reverse proxy in front of it (Caddy or nginx). With `TRUST_PROXY=1` it uses the last `X-Forwarded-For` entry as the client address for its sign-in rate limit. With a second proxy or a CDN in front, the app sees that proxy's address, and everyone shares one limit. Never expose the app port directly to the internet when `TRUST_PROXY=1` is set.
+
+### Automatic deploys
+
+The workflow in `.github/workflows/check.yml` can deploy `main` over SSH after the checks pass. It does nothing unless the repository secret `DEPLOY_HOST` is set, so forks are not affected. See [operations.md](operations.md#automatic-deploys-from-github).
+
+### Without Docker
+
+Production without Docker is not a supported setup, and this repository has no systemd unit or similar. If you want it anyway, you need:
+
+- Node 24 and `pnpm install --prod --frozen-lockfile`.
+- A writable `DATA` directory that you back up yourself. The backup service exists only in Compose.
+- A TLS-terminating proxy in front. The app speaks plain HTTP, and without `INSECURE=1` it sets `Secure` cookies that the browser keeps only over HTTPS.
+
+Start it with `node server.js` (or `pnpm start`) and set `TRUST_PROXY=1` only as described above. The server stops cleanly on `SIGTERM` and `SIGINT`, and `GET /` works as a health check.
+
+## Server commands
+
+Run these on the server. In Docker, prefix them with `docker compose exec -T app`.
+
+| Command | What it does |
+| --- | --- |
+| `node server.js invite` | Prints a one-time signup code, valid for 24 hours. |
+| `node server.js recover USERNAME` | Prints a password recovery code for that account, valid for 15 minutes. |
+
+## Resource needs
+
+Plan for about 1 GiB of RAM on a small server. Each sign-in hashes the password with scrypt (about 128 MiB per calculation, at most two at the same time). The database grows with attachments, which are stored inside it (up to 5 MiB each). Budget disk space for the database, every retained snapshot and one staging copy.
