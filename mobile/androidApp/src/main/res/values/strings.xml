@@ -24,6 +24,13 @@
 	<string name="already_registered_sign_in">Already registered? Sign in</string>
 	<string name="have_an_invitation_create_account">Have an invitation? Create account</string>
 	<string name="change_server">Change server</string>
+	<string name="ui_welcome_to_pairlist">Welcome to Pairlist</string>
+	<string name="ui_use_on_this_device">Use on this device</string>
+	<string name="ui_local_tasks_stay_on_phone">No account. Your tasks stay on this phone.</string>
+	<string name="ui_connect_to_a_server">Connect to a server</string>
+	<string name="ui_export_data">Export data</string>
+	<string name="ui_import_data">Import data</string>
+	<string name="ui_settings">Settings</string>
 	<string name="inbox">Inbox</string>
 	<string name="upcoming">Upcoming</string>
 	<string name="today">Today</string>

@@ -170,7 +170,7 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 	val sync = stringResource(R.string.sync_pending_changes_before_signing_out)
 	Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Tokens.s20, vertical = Tokens.s16),
 		verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
-		BackTitle(state.me.name, !busy, onClose)
+		BackTitle(if (settings.local) stringResource(R.string.ui_settings) else state.me.name, !busy, onClose)
 		if (!settings.local) Text(settings.server, color = Tokens.muted)
 		HorizontalDivider()
 		val system = stringResource(R.string.system)
@@ -189,7 +189,7 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 			listOf("system" to system, "light" to stringResource(R.string.light), "dark" to stringResource(R.string.dark))) {
 			perform { Repo.setAppearance(it) }
 		}
-		Row(verticalAlignment = Alignment.CenterVertically) {
+		if (!settings.local) Row(verticalAlignment = Alignment.CenterVertically) {
 			Column(Modifier.weight(1f).padding(end = Tokens.s12)) {
 				Text(stringResource(R.string.live_background_notifications))
 				Text(stringResource(R.string.ui_live_notifications_hint),
@@ -212,19 +212,28 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 		// The other person may have set a place this device cannot notice yet.
 		if (watched(state).isNotEmpty()) EnablePlaces()
 		HorizontalDivider()
-		Act(R.drawable.ic_key_round, recovery, !busy) { dialog = "recovery" }
+		if (!settings.local) Act(R.drawable.ic_key_round, recovery, !busy) { dialog = "recovery" }
 		Act(R.drawable.ic_list_plus, stringResource(R.string.import_from_todoist), !busy, click = onTodoist)
-		if (state.me.id == 1L) Act(R.drawable.ic_user_plus, invite, !busy) {
-			perform {
-				error = ""
-				code = Repo.online("invite").jsonObject.getValue("code").jsonPrimitive.content
-				dialog = "invite"
+		if (!settings.local && state.me.id == 1L) {
+			Act(R.drawable.ic_user_plus, invite, !busy) {
+				perform {
+					error = ""
+					code = Repo.online("invite").jsonObject.getValue("code").jsonPrimitive.content
+					dialog = "invite"
+				}
 			}
+			Act(R.drawable.ic_mic, stringResource(R.string.ui_voice_input), !busy) { dialog = "voice" }
 		}
-		if (state.me.id == 1L) Act(R.drawable.ic_mic, stringResource(R.string.ui_voice_input), !busy) { dialog = "voice" }
 		HorizontalDivider()
-		Act(R.drawable.ic_server, stringResource(R.string.change_server), !busy) { dialog = "server" }
-		Act(R.drawable.ic_log_out, stringResource(R.string.sign_out), !busy, Tokens.danger) { if (status.pending > 0) message(sync) else perform { Repo.signOut() } }
+		if (settings.local) {
+			Act(R.drawable.ic_server, stringResource(R.string.ui_connect_to_a_server), !busy) { dialog = "server" }
+			// The file actions are wired up with local backup and export.
+			Act(R.drawable.ic_copy, stringResource(R.string.ui_export_data), enabled = false) {}
+			Act(R.drawable.ic_folder_input, stringResource(R.string.ui_import_data), enabled = false) {}
+		} else {
+			Act(R.drawable.ic_server, stringResource(R.string.change_server), !busy) { dialog = "server" }
+			Act(R.drawable.ic_log_out, stringResource(R.string.sign_out), !busy, Tokens.danger) { if (status.pending > 0) message(sync) else perform { Repo.signOut() } }
+		}
 		if (busy) LinearProgressIndicator()
 		val build = remember {
 			val info = context.packageManager.getPackageInfo(context.packageName, 0)
@@ -233,8 +242,8 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 		Text(build, Modifier.padding(top = Tokens.s16), color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
 	}
 	if (dialog == "server") ChangeServerDialog(settings.server, status.pending, ::dismiss)
-	else if (dialog == "voice") VoiceSettings(::dismiss)
-	else if (dialog.isNotBlank()) {
+	else if (!settings.local && dialog == "voice") VoiceSettings(::dismiss)
+	else if (!settings.local && dialog.isNotBlank()) {
 		fun create() = perform {
 			error = ""
 			val data = buildJsonObject { put("password", password) }
@@ -299,7 +308,24 @@ internal fun ChangeServerDialog(current: String, pending: Int, dismiss: () -> Un
 	var invalid by rememberSaveable { mutableStateOf(false) }
 	var busy by remember { mutableStateOf(false) }
 	var error by remember { mutableStateOf("") }
+	val context = LocalContext.current
 	val sync = stringResource(R.string.ui_sync_pending_changes_before_server)
+	fun onDevice() {
+		if (pending > 0) {
+			error = sync
+			return
+		}
+		busy = true
+		scope.launch {
+			try {
+				Repo.startLocal()
+			} catch (e: CancellationException) {
+				throw e
+			} catch (e: Exception) {
+				error = errorText(context, e.message ?: "Request failed")
+			} finally { busy = false }
+		}
+	}
 	fun connect() {
 		val next = normalizeServer(server)
 		if (next == null) invalid = true
@@ -324,6 +350,9 @@ internal fun ChangeServerDialog(current: String, pending: Int, dismiss: () -> Un
 			title = stringResource(R.string.server_address), placeholder = { Text("https://") },
 			isError = invalid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
 		if (invalid) Text(stringResource(R.string.error_invalid_server), color = Tokens.danger)
+		if (current != localOrigin) {
+			TextButton(::onDevice, Modifier.offset(x = -Tokens.s12), enabled = !busy) { Text(stringResource(R.string.ui_use_on_this_device)) }
+		}
 		if (error.isNotEmpty()) Text(error, color = Tokens.danger)
 	}
 }

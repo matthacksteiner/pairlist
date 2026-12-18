@@ -25,8 +25,8 @@ import kotlinx.serialization.json.*
 
 @Composable
 internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean, select: (Long) -> Unit) {
+	val settings by Repo.settings.collectAsState()
 	val focus = remember { FocusRequester() }
-	if (share) LaunchedEffect(Unit) { focus.requestFocus() }
 	val scope = rememberCoroutineScope()
 	val context = LocalContext.current
 	var name by rememberSaveable { mutableStateOf(project?.name.orEmpty()) }
@@ -39,6 +39,8 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 	var error by rememberSaveable { mutableStateOf("") }
 	val snapshot by Repo.state.collectAsState()
 	val owner = project == null || project.owner == snapshot?.me?.id
+	val canShare = owner && !settings.local && project != null
+	if (share && canShare) LaunchedEffect(Unit) { focus.requestFocus() }
 	val projects = snapshot?.projects.orEmpty()
 	val above = rememberSaveable { project?.parent ?: 0 }
 	var parent by rememberSaveable { mutableLongStateOf(above) }
@@ -46,7 +48,7 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 	fun missing(from: List<String>, names: List<String>) = names.filter { name -> from.none { it.equals(name, ignoreCase = true) } }
 	val added = missing(names(before), names(members))
 	val removed = missing(names(members), names(before))
-	val changed = owner && project != null && (added.isNotEmpty() || removed.isNotEmpty())
+	val changed = canShare && (added.isNotEmpty() || removed.isNotEmpty())
 	fun save(delete: Boolean = false) {
 		if (busy) return
 		busy = true
@@ -103,7 +105,7 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 			TextButton({ notes = !notes }, Modifier.offset(x = -Tokens.s12)) { Text(stringResource(R.string.todoist_project_comments)) }
 			if (notes) Text(project.importNotes.orEmpty())
 		}
-		if (owner) {
+		if (canShare) {
 			PairField(members, { members = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true, title = stringResource(R.string.share_with),
 				placeholder = { Text(stringResource(R.string.usernames_separated_by_commas)) })
 			Text(stringResource(R.string.they_can_edit_all_tasks_remove_a_name), color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
@@ -114,7 +116,7 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 			Text(stringResource(R.string.text_delete), color = Tokens.danger)
 		}
 	}
-	if (confirm.isNotEmpty()) {
+	if (confirm == "delete" || (confirm == "share" && canShare)) {
 		val delete = confirm == "delete"
 		val share = stringResource(R.string.share_all_project_tasks_with).trim()
 		val revoke = stringResource(R.string.remove_access_for).trim()

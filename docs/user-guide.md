@@ -103,13 +103,27 @@ On each device open your account and select **Enable reminders**, then allow not
 
 ## Android app
 
-The native app needs Android 8 or later and talks to your server over HTTPS. Enter the full HTTPS origin without a path, for example `https://tasks.example.org`. Use **Change server** on the sign-in screen or under your username to switch servers. Accounts on different servers are separate. Download the app from the [releases page](https://github.com/matthacksteiner/pairlist/releases), or build it yourself as described in [android.md](android.md).
+The native app needs Android 8 or later. On first start, choose **Use on this device** or **Connect to a server**. Download the app from the [releases page](https://github.com/matthacksteiner/pairlist/releases), or build it yourself as described in [android.md](android.md).
+
+### Using the app without a server
+
+**Use on this device** opens your inbox without an account. Tasks, projects, reminders, comments and attachments are stored on your phone. Repeating tasks, calendars, filters, activity, widgets and the Todoist import work in this mode too.
+
+Sharing, task assignment, invitations, sync between devices and Live notifications require a server. To switch, open **Browse → Settings → Connect to a server**. Your local tasks stay on your phone when you connect. To return to them, choose **Use on this device** from **Change server**.
+
+### Using the app with a server
+
+Enter the full HTTPS origin without a path, for example `https://tasks.example.org`. Use **Change server** on the sign-in screen or under your username to switch servers. Accounts on different servers are separate.
 
 **Before upgrading from the old WebView app, open it online and let all pending changes sync.** The new app can reuse your server and session on an in-place update. It cannot import unsent edits from browser storage.
 
-- Android schedules alarms locally and refreshes the list on boot from the last saved schedule. While open it waits for server changes using long polling. Pull down at the top of a list to sync at once. WorkManager requests background sync every 15 minutes. Battery saving, connectivity and Android scheduling can delay it. Open the app after urgent changes. A previously scheduled alarm can still fire before a cancellation syncs.
-- On each device open your account, select **Enable reminders**, and allow notifications and, for precise timing, alarms and reminders. A time picked together with the date sets the reminder too.
-- A reminder shows the task, its project and when it is due, with three buttons: **Complete**, **Schedule** (pick another date without opening the app) and **Snooze**. Snoozing only affects this device and leaves the task as it is. Choose the length, from 5 minutes to a day, in your account under **When snoozed**. A reminder that came due while the phone was off is marked as missed.
+While open, the app waits for server changes using long polling. Pull down at the top of a list to sync at once. WorkManager requests background sync every 15 minutes. Battery saving, connectivity and Android scheduling can delay it. Open the app after urgent changes. A previously scheduled alarm can still fire before a cancellation syncs.
+
+### Reminders and touch feedback
+
+- Android schedules alarms locally and refreshes the list on boot from the last saved schedule.
+- From **Browse**, open **Settings** or tap your username, select **Enable reminders**, and allow notifications and, for precise timing, alarms and reminders. A time picked together with the date sets the reminder too.
+- A reminder shows the task, its project and when it is due, with three buttons: **Complete**, **Schedule** (pick another date without opening the app) and **Snooze**. Snoozing only affects this device and leaves the task as it is. Choose the length, from 5 minutes to a day, under **When snoozed**. A reminder that came due while the phone was off is marked as missed.
 - For a reminder at a place, open a task, tap **Reminder** and then **At a place**. Android needs the precise location **all the time** and **Location Accuracy** switched on. Google Play services watches the places on the device; your position is never sent to the Pairlist server. The chosen place (name, coordinates, radius) is stored with the task, so in a shared project the other members see it. Searching an address uses Android's geocoder, usually Google's. Up to 100 places are watched, the newest first. Android may report an arrival a few minutes late, and devices without Google Play services do not report it.
 - The app answers important moments with a short vibration: completing a task, the main button of a screen, pulling far enough to sync and how the sync ended, and the result of voice input. Holding the plus button builds up a rising vibration until voice input starts. Everything follows Android's **Touch feedback** setting; switch that off to keep the app silent.
 

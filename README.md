@@ -19,7 +19,7 @@
 
 ---
 
-Pairlist is a task manager for a couple, a family or flatmates. Everyone has a private inbox, and you share projects with the people they concern. Reminders reach you in the browser and on your phone, and your tasks never leave your server.
+Pairlist is a task manager for personal tasks and shared projects. Run it on your own server to share projects with your household or a small group. The Android app also works on its own, without a server or account.
 
 Pairlist is free. There is no paid plan, no locked feature and no cap on people, projects or tasks.
 
@@ -136,7 +136,9 @@ pnpm dev
 
 ## Android app
 
-The app needs Android 8 or later. Download the APK from the [releases page](https://github.com/matthacksteiner/pairlist/releases) and install it, or build it yourself as described in [docs/android.md](docs/android.md). For automatic updates, add the repository's address to an app that installs from GitHub releases, such as Obtainium. In the app, enter your server's address, for example `https://tasks.example.org`, and sign in with your account.
+The app needs Android 8 or later. Download the APK from the [releases page](https://github.com/matthacksteiner/pairlist/releases) and install it, or build it yourself as described in [docs/android.md](docs/android.md). For automatic updates, add the repository's address to an app that installs from GitHub releases, such as Obtainium.
+
+On first start, choose **Use on this device** to keep your tasks on your phone. Choose **Connect to a server** to use an account and sync across devices.
 
 ## Updating
 

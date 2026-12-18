@@ -25,6 +25,13 @@
 	<string name="have_an_invitation_create_account">Hai un invito? Crea un account</string>
 	<string name="change_server">Cambia server</string>
 	<string name="inbox">Posta in arrivo</string>
+	<string name="ui_welcome_to_pairlist">Ti diamo il benvenuto in Pairlist</string>
+	<string name="ui_use_on_this_device">Usa su questo dispositivo</string>
+	<string name="ui_local_tasks_stay_on_phone">Nessun account. Le tue attività restano su questo telefono.</string>
+	<string name="ui_connect_to_a_server">Connetti a un server</string>
+	<string name="ui_export_data">Esporta dati</string>
+	<string name="ui_import_data">Importa dati</string>
+	<string name="ui_settings">Impostazioni</string>
 	<string name="upcoming">In programma</string>
 	<string name="today">Oggi</string>
 	<string name="search">Cerca</string>

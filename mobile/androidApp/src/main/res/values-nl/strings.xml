@@ -25,6 +25,13 @@
 	<string name="have_an_invitation_create_account">Heb je een uitnodiging? Maak een account aan</string>
 	<string name="change_server">Andere server</string>
 	<string name="inbox">Inbox</string>
+	<string name="ui_welcome_to_pairlist">Welkom bij Pairlist</string>
+	<string name="ui_use_on_this_device">Op dit apparaat gebruiken</string>
+	<string name="ui_local_tasks_stay_on_phone">Geen account. Je taken blijven op deze telefoon.</string>
+	<string name="ui_connect_to_a_server">Verbinden met een server</string>
+	<string name="ui_export_data">Gegevens exporteren</string>
+	<string name="ui_import_data">Gegevens importeren</string>
+	<string name="ui_settings">Instellingen</string>
 	<string name="upcoming">Binnenkort</string>
 	<string name="today">Vandaag</string>
 	<string name="search">Zoeken</string>

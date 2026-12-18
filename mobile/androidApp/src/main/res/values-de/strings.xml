@@ -25,6 +25,13 @@
 	<string name="have_an_invitation_create_account">Einladung erhalten? Konto erstellen</string>
 	<string name="change_server">Server wechseln</string>
 	<string name="inbox">Eingang</string>
+	<string name="ui_welcome_to_pairlist">Willkommen bei Pairlist</string>
+	<string name="ui_use_on_this_device">Auf diesem Gerät starten</string>
+	<string name="ui_local_tasks_stay_on_phone">Kein Konto. Deine Aufgaben bleiben auf diesem Handy.</string>
+	<string name="ui_connect_to_a_server">Mit Server verbinden</string>
+	<string name="ui_export_data">Daten exportieren</string>
+	<string name="ui_import_data">Daten importieren</string>
+	<string name="ui_settings">Einstellungen</string>
 	<string name="upcoming">Demnächst</string>
 	<string name="today">Heute</string>
 	<string name="search">Suchen</string>

@@ -46,8 +46,10 @@ internal fun Browse(model: PairModel, state: State, modifier: Modifier, account:
 	Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
 		Row(Modifier.fillMaxWidth().padding(start = Tokens.s20, end = Tokens.s6, top = Tokens.s8), verticalAlignment = Alignment.CenterVertically) {
 			Row(Modifier.weight(1f).clickable(onClick = account).heightIn(min = Tokens.s48), verticalAlignment = Alignment.CenterVertically) {
-				Avatar(state.me.name, true)
-				Text(state.me.name, Modifier.padding(start = Tokens.s12), maxLines = 1, overflow = TextOverflow.Ellipsis,
+				if (settings.local) Icon(painterResource(R.drawable.ic_sliders_horizontal), null, Modifier.size(Tokens.s24))
+				else Avatar(state.me.name, true)
+				Text(if (settings.local) stringResource(R.string.ui_settings) else state.me.name, Modifier.padding(start = Tokens.s12),
+					maxLines = 1, overflow = TextOverflow.Ellipsis,
 					style = MaterialTheme.typography.titleMedium)
 			}
 			BadgedBox(badge = { if (state.notices.isNotEmpty()) Badge { Text(state.notices.size.toString()) } }) {

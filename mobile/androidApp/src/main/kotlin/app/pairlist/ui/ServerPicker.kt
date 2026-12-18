@@ -1,20 +1,25 @@
 package app.pairlist.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.*
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import app.pairlist.R
 import app.pairlist.Repo
 import app.pairlist.shared.normalizeServer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
@@ -56,19 +61,60 @@ internal fun AccentButton(label: String, enabled: Boolean = true, onClick: () ->
 
 @Composable
 fun ServerPicker() {
-	var input by remember { mutableStateOf("") }
-	var invalid by remember { mutableStateOf(false) }
+	var connecting by rememberSaveable { mutableStateOf(false) }
+	var input by rememberSaveable { mutableStateOf("") }
+	var invalid by rememberSaveable { mutableStateOf(false) }
+	var busy by remember { mutableStateOf(false) }
+	var error by rememberSaveable { mutableStateOf("") }
+	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
-	Welcome(stringResource(R.string.ui_your_pairlist_server)) {
-		Text(stringResource(R.string.ui_only_connect_to_your_own_trusted_server))
-		PairField(input, { input = it; invalid = false }, Modifier.fillMaxWidth(), singleLine = true,
-			label = { Text(stringResource(R.string.server_address)) }, placeholder = { Text("https://") },
-			isError = invalid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-		if (invalid) Text(stringResource(R.string.error_invalid_server), color = Tokens.danger)
-		AccentButton(stringResource(R.string.text_continue)) {
-			val server = normalizeServer(input)
-			if (server == null) invalid = true
-			else scope.launch { runCatching { Repo.changeServer(server) }.onFailure { invalid = true } }
+	BackHandler(connecting || busy) { if (!busy) connecting = false }
+	Welcome(stringResource(if (connecting) R.string.ui_your_pairlist_server else R.string.ui_welcome_to_pairlist)) {
+		if (connecting) {
+			Text(stringResource(R.string.ui_only_connect_to_your_own_trusted_server))
+			PairField(input, { input = it; invalid = false }, Modifier.fillMaxWidth(), singleLine = true,
+				label = { Text(stringResource(R.string.server_address)) }, placeholder = { Text("https://") },
+				isError = invalid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+			if (invalid) Text(stringResource(R.string.error_invalid_server), color = Tokens.danger)
+			AccentButton(stringResource(R.string.text_continue), !busy) {
+				val server = normalizeServer(input)
+				if (server == null) invalid = true
+				else {
+					busy = true
+					scope.launch {
+						try {
+							Repo.changeServer(server)
+						} catch (e: CancellationException) {
+							throw e
+						} catch (_: Exception) {
+							invalid = true
+						} finally { busy = false }
+					}
+				}
+			}
+			TextButton({ connecting = false }, Modifier.offset(x = -Tokens.s12), enabled = !busy) { Text(stringResource(R.string.back)) }
+		} else {
+			Column(verticalArrangement = Arrangement.spacedBy(Tokens.s6)) {
+				AccentButton(stringResource(R.string.ui_use_on_this_device), !busy) {
+					error = ""
+					busy = true
+					scope.launch {
+						try {
+							Repo.startLocal()
+						} catch (e: CancellationException) {
+							throw e
+						} catch (e: Exception) {
+							error = errorText(context, e.message ?: "Request failed")
+						} finally { busy = false }
+					}
+				}
+				Text(stringResource(R.string.ui_local_tasks_stay_on_phone), color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
+			}
+			if (error.isNotEmpty()) Text(error, color = Tokens.danger)
+			OutlinedButton({ connecting = true }, Modifier.fillMaxWidth().heightIn(min = Tokens.s50), enabled = !busy,
+				shape = RoundedCornerShape(Tokens.controlRadius)) {
+				Text(stringResource(R.string.ui_connect_to_a_server), style = MaterialTheme.typography.titleMedium)
+			}
 		}
 	}
 }

@@ -73,7 +73,7 @@ internal fun ProjectMenu(p: Project, model: PairModel, state: State, project: (S
 			run { favorite(p, !on) }
 		}
 		item(stringResource(R.string.add_section), R.drawable.ic_list_plus, action = addSection)
-		if (own) item(stringResource(R.string.share), R.drawable.ic_user_plus) { project("${p.id}?share=1") }
+		if (own && !settings.local) item(stringResource(R.string.share), R.drawable.ic_user_plus) { project("${p.id}?share=1") }
 		HorizontalDivider(color = Tokens.line)
 		if (!settings.local) {
 			val copied = stringResource(R.string.ui_copied)
