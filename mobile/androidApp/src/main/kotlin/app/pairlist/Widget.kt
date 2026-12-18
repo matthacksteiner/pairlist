@@ -60,7 +60,7 @@ internal suspend fun updateWidgetTheme(context: Context) {
 }
 
 internal fun openApp(context: Context, launch: Launch) = actionStartActivity(
-	Intent(Intent.ACTION_VIEW, Uri.parse(launchUri(launch))).setClass(context, MainActivity::class.java),
+	Intent(Intent.ACTION_VIEW, Uri.parse(launchUri(launch))).setClass(context, PairActivity::class.java),
 )
 
 class Widget : GlanceAppWidgetReceiver() {

@@ -32,14 +32,53 @@
       <meta-data android:name="autoStoreLocales" android:value="true" />
     </service>
     <activity
-      android:name=".MainActivity"
+      android:name=".PairActivity"
       android:exported="true"
-      android:launchMode="singleTask">
+      android:launchMode="singleTask" />
+    <!-- One launcher entry per theme, each with that theme's icon. AppIcon.kt enables the one for the chosen theme.
+      Lemon keeps the name the activity had before, so a home screen icon from an older version survives the update. -->
+    <activity-alias android:name=".MainActivity" android:targetActivity=".PairActivity" android:exported="true" android:icon="@mipmap/ic_launcher">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
-    </activity>
+    </activity-alias>
+    <activity-alias android:name=".IconLime" android:targetActivity=".PairActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_launcher_lime">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".IconNeon" android:targetActivity=".PairActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_launcher_neon">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".IconAmethyst" android:targetActivity=".PairActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_launcher_amethyst">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".IconBrass" android:targetActivity=".PairActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_launcher_brass">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".IconLagoon" android:targetActivity=".PairActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_launcher_lagoon">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".IconCoral" android:targetActivity=".PairActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_launcher_coral">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
     <service android:name=".Live" android:foregroundServiceType="specialUse" android:exported="false">
       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled continuous self-hosted long-poll listener for immediate shared task assignment alerts without FCM" />
     </service>

@@ -1,5 +1,19 @@
 <resources>
+	<!-- The app icon of each theme: its brand color behind the check marks in onBrand, as in ui/Themes.kt. -->
 	<color name="ic_launcher_background">#121726</color>
+	<color name="ic_launcher_mark">#FFF46B</color>
+	<color name="ic_launcher_background_lime">#000000</color>
+	<color name="ic_launcher_mark_lime">#C6FF33</color>
+	<color name="ic_launcher_background_neon">#0C0E09</color>
+	<color name="ic_launcher_mark_neon">#FCFF1A</color>
+	<color name="ic_launcher_background_amethyst">#141414</color>
+	<color name="ic_launcher_mark_amethyst">#C79BF0</color>
+	<color name="ic_launcher_background_brass">#222222</color>
+	<color name="ic_launcher_mark_brass">#CAC426</color>
+	<color name="ic_launcher_background_lagoon">#0F2A2A</color>
+	<color name="ic_launcher_mark_lagoon">#00BFA6</color>
+	<color name="ic_launcher_background_coral">#0B1F3A</color>
+	<color name="ic_launcher_mark_coral">#FF6B5B</color>
 	<color name="window_background">#FFFFFF</color>
 	<style name="Theme.Pairlist" parent="Theme.AppCompat.DayNight.NoActionBar">
 		<item name="android:windowBackground">@color/window_background</item>
