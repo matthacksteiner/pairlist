@@ -1195,13 +1195,15 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
     let status = 200;
     let result;
     try {
-      if (!contact && url.origin !== vapid.subject) {
-        run("INSERT OR REPLACE INTO settings VALUES('contact',?)", url.origin);
-        vapid.subject = url.origin;
-      }
       check(
         request.method === "POST" && request.headers.get("x-pairlist") === "1",
       );
+      // Without a configured contact, the first HTTPS origin the app is used on
+      // becomes the push contact and stays, so other hostnames do not flip it.
+      if (!contact && !vapid.subject && url.protocol === "https:") {
+        run("INSERT OR REPLACE INTO settings VALUES('contact',?)", url.origin);
+        vapid.subject = url.origin;
+      }
       const key = hash(
         request.headers.get("cookie")?.match(/(?:^|; )pair=([a-f0-9]+)/)?.[1] ||
           "",

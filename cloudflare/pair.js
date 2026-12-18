@@ -12,11 +12,17 @@ export class Pair extends DurableObject {
   /** @param {DurableObjectState} ctx @param {Env} env */
   constructor(ctx, env) {
     super(ctx, env);
+    if (env.CONTACT && !validSubject(env.CONTACT))
+      console.warn(
+        "pairlist: CONTACT is not an https: URL or a mailto: address; using the site's origin",
+      );
     void ctx.blockConcurrencyWhile(async () => {
       this.#app = await createApp(cloudDb(ctx.storage.sql, ctx.storage), {
         secure: true,
         contact: validSubject(env.CONTACT) ? env.CONTACT : "",
       });
+      // A restored database may carry no alarm or a stale one.
+      await this.#schedule();
     });
   }
 
@@ -52,13 +58,16 @@ export class Pair extends DurableObject {
 
   async alarm() {
     await this.#app.tick(Date.now());
-    await this.#schedule();
+    // A reminder that is still due after a tick (its write failed) is retried
+    // after 10 s, as on Node, not in a tight loop.
+    await this.#schedule(Date.now() + 10000);
   }
 
-  async #schedule() {
+  /** @param {number} [earliest] */
+  async #schedule(earliest = 0) {
     const { storage } = this.ctx;
     const scheduled = await storage.getAlarm();
-    const next = this.#app.nextWake(Date.now());
+    const next = Math.max(this.#app.nextWake(Date.now()), earliest);
     if (next !== scheduled) await storage.setAlarm(next);
   }
 

@@ -194,8 +194,6 @@ Wait for the restart and verify the data again. The reversal also returns an `un
 
 If you deployed from a clone, run `git pull`, `pnpm install --frozen-lockfile` and `pnpm exec wrangler deploy` from that checkout. Keep the Worker name and account the same so the deployment continues to use its existing database. Wrangler keeps the deployed `ADMIN_TOKEN` secret.
 
-If you created a repository copy with a Deploy to Cloudflare button, pull changes from this repository into your copy (`git pull --no-rebase https://github.com/matthacksteiner/pairlist.git main`). Review the merged configuration, then push to the branch connected to Cloudflare for deployment.
-
 ## Local verification and runtime upgrades
 
 Run `bash ops/smoke.sh` on a Docker development machine. It uses unique project names, internal networking, synthetic data and separate volumes. It never starts the proxy. CI additionally checks the shell syntax of the ops scripts and runs `nginx -t` on `ops/nginx.conf.example`. The test waits for an automatic backup, adds a probe, takes manual and upgrade backups, checks retention of two, drops the source probe, restores to another project, checks overwrite refusal, waits for app health and reads the recovered probe. Cleanup removes both temporary projects and their volumes.
