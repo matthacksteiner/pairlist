@@ -8,9 +8,9 @@ import {
   keyCaps,
   shortcut,
   startsSequence,
-} from "./public/keys.js";
-import { parseTask } from "./public/input.js";
-import { setLanguage } from "./public/language.js";
+} from "../public/keys.js";
+import { parseTask } from "../public/input.js";
+import { setLanguage } from "../public/language.js";
 
 globalThis.localStorage ??= { getItem: () => null, setItem() {} };
 

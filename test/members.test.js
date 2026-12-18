@@ -10,13 +10,17 @@ import test from "node:test";
 
 async function start(t, dataDir) {
   const env = { ...process.env, DATA: dataDir, PORT: "0", HOST: "127.0.0.1" };
-  const invitation = execFileSync(process.execPath, ["server.js", "invite"], {
-    env,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-    timeout: 10000,
-  }).trim();
-  const server = spawn(process.execPath, ["server.js"], {
+  const invitation = execFileSync(
+    process.execPath,
+    ["server/index.js", "invite"],
+    {
+      env,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 10000,
+    },
+  ).trim();
+  const server = spawn(process.execPath, ["server/index.js"], {
     env,
     stdio: ["ignore", "ignore", "ignore", "ipc"],
   });

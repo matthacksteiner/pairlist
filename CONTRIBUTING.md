@@ -17,7 +17,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-`pnpm dev` serves <http://127.0.0.1:3847> over plain HTTP and stores data in `./data`. Run `node server.js invite` in a second terminal to get a signup code.
+`pnpm dev` serves <http://127.0.0.1:3847> over plain HTTP and stores data in `./data`. Run `node server/index.js invite` in a second terminal to get a signup code.
 
 ## Checks
 
@@ -31,7 +31,7 @@ It checks formatting with Prettier, checks the types with TypeScript (`pnpm run 
 
 ## Tests
 
-- Root `*.test.js` files run with `node --test` (`pnpm test`). Most of them start the real server with a temporary database. Some read Kotlin sources and test resources in `mobile/`, so run them from a complete checkout.
+- The `*.test.js` files in `test/` run with `node --test` (`pnpm test`). Most of them start the real server with a temporary database. Some read Kotlin sources and test resources in `mobile/`, so run them from a complete checkout.
 - Android tests run from `mobile/`: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`. GitHub Actions runs them when `mobile/` changes.
 - `bash ops/smoke.sh` rehearses backup and restore with Docker, using synthetic data and isolated projects. It never starts the proxy. Run it when you change `compose.yaml`, `Dockerfile` or anything in `ops/`.
 

@@ -38,7 +38,7 @@ jobs:
         if: ${{ !cancelled() }}
       - run: bash ops/smoke.sh
         if: ${{ !cancelled() }}
-      - run: pnpm exec prettier --check "*.js" public package.json compose.yaml ops .github types "tsconfig*.json"
+      - run: pnpm exec prettier --check server test public package.json compose.yaml ops .github types "tsconfig*.json"
         if: ${{ !cancelled() }}
   # Ships main to the VPS once the checks pass. The key may only run ops/ship.sh
   # (installed as /usr/local/bin/pairlist-deploy), which reads the archive from stdin.

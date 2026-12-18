@@ -40,7 +40,8 @@ flock -n 9 || fail 'Another deploy is running'
 bundle=$(mktemp -d)
 trap 'rm -rf "$bundle"' EXIT
 tar -xzf - --no-same-owner --no-same-permissions -C "$bundle"
-for required in compose.yaml ops/deploy.sh server.js; do
+# Only files whose path stays put, so the installed copy survives a change in the code layout.
+for required in compose.yaml Dockerfile ops/deploy.sh; do
   [[ -f $bundle/$required ]] || fail "Archive is incomplete: $required is missing."
 done
 

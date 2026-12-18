@@ -4,9 +4,9 @@ import { readFileSync } from "node:fs";
 
 const read = (path) =>
   readFileSync(new URL(path, import.meta.url), "utf8").replaceAll("\r", "");
-const css = read("./public/themes.css");
+const css = read("../public/themes.css");
 const kotlin = read(
-  "./mobile/androidApp/src/main/kotlin/app/pairlist/ui/Themes.kt",
+  "../mobile/androidApp/src/main/kotlin/app/pairlist/ui/Themes.kt",
 );
 
 // { lemon: { bg: ["#ffffff", "#121726"], … }, … } as [light, dark]
@@ -73,7 +73,7 @@ test("the circle to complete a task stands out in every theme", () => {
 });
 
 test("orange and the borders of text fields stand out in every theme", () => {
-  const style = read("./public/style.css"),
+  const style = read("../public/style.css"),
     orange = style.match(/--p2: light-dark\(([^)]+)\)/)[1].split(", "),
     part = style.match(/var\(--field\) (\d+)%, var\(--check\)/)[1] / 100,
     mix = (a, b) =>
@@ -101,7 +101,7 @@ test("orange and the borders of text fields stand out in every theme", () => {
       }
   }
   const tokens = read(
-    "./mobile/androidApp/src/main/kotlin/app/pairlist/ui/Tokens.kt",
+    "../mobile/androidApp/src/main/kotlin/app/pairlist/ui/Tokens.kt",
   );
   assert.deepEqual(
     [...tokens.matchAll(/val p2(?:Light|Dark) = Color\(0xff(\w+)\)/g)].map(
@@ -112,7 +112,7 @@ test("orange and the borders of text fields stand out in every theme", () => {
 });
 
 test("due dates stay readable in every theme, light and dark", () => {
-  const style = read("./public/style.css");
+  const style = read("../public/style.css");
   for (const name of ["today", "tomorrow", "week"]) {
     const tones = style
       .match(new RegExp(`--${name}: light-dark\\(([^)]+)\\)`))[1]
@@ -130,7 +130,7 @@ test("due dates stay readable in every theme, light and dark", () => {
 });
 
 test("every theme can be picked and its font is served and kept offline", () => {
-  const picker = read("./public/extras.js").match(
+  const picker = read("../public/extras.js").match(
     /const themes = \[(.+?)\n\]/s,
   );
   assert.deepEqual(
@@ -140,8 +140,8 @@ test("every theme can be picked and its font is served and kept offline", () => 
   const fonts = css.match(/\/fonts\/[\w.]+\.woff2/g);
   assert.equal(fonts.length, 7);
   for (const path of [...fonts, "/themes.css", "/theme.js"]) {
-    assert.ok(read("./server.js").includes(`"${path}"`), path);
-    assert.ok(read("./public/sw.js").includes(`"${path}"`), path);
+    assert.ok(read("../server/index.js").includes(`"${path}"`), path);
+    assert.ok(read("../public/sw.js").includes(`"${path}"`), path);
   }
 });
 

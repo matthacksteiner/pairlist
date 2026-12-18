@@ -2,11 +2,8 @@
 *
 !package.json
 !pnpm-lock.yaml
-!server.js
-!recurrence.js
-!service.js
-!todoist.js
-!voice.js
+!server
+!server/**
 !public
 !public/**
 !ops/backup.mjs

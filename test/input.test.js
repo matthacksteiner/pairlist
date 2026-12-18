@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parseTask, setInputLanguage } from "./public/input.js";
-import { nextOccurrence } from "./recurrence.js";
+import { parseTask, setInputLanguage } from "../public/input.js";
+import { nextOccurrence } from "../server/recurrence.js";
 
 const now = new Date(2026, 11, 16, 16);
 const lines = readFileSync(
   new URL(
-    "mobile/shared/src/commonTest/resources/phrases.txt",
+    "../mobile/shared/src/commonTest/resources/phrases.txt",
     import.meta.url,
   ),
   "utf8",

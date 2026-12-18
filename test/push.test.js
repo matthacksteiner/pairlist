@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { reconcilePush } from "./public/push.js";
+import { reconcilePush } from "../public/push.js";
 
 function fixture() {
   const saved = [];

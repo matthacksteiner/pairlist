@@ -68,7 +68,7 @@ Production without Docker is not a supported setup, and this repository has no s
 - A writable `DATA` directory that you back up yourself. The backup service exists only in Compose.
 - A TLS-terminating proxy in front. The app speaks plain HTTP, and without `INSECURE=1` it sets `Secure` cookies that the browser keeps only over HTTPS.
 
-Start it with `node server.js` (or `pnpm start`) and set `TRUST_PROXY=1` only as described above. The server stops cleanly on `SIGTERM` and `SIGINT`, and `GET /` works as a health check.
+Start it with `node server/index.js` (or `pnpm start`) and set `TRUST_PROXY=1` only as described above. The server stops cleanly on `SIGTERM` and `SIGINT`, and `GET /` works as a health check.
 
 ## Server commands
 
@@ -76,8 +76,8 @@ Run these on the server. In Docker, prefix them with `docker compose exec -T app
 
 | Command | What it does |
 | --- | --- |
-| `node server.js invite` | Prints a one-time signup code, valid for 24 hours. |
-| `node server.js recover USERNAME` | Prints a password recovery code for that account, valid for 15 minutes. |
+| `node server/index.js invite` | Prints a one-time signup code, valid for 24 hours. |
+| `node server/index.js recover USERNAME` | Prints a password recovery code for that account, valid for 15 minutes. |
 
 ## Voice input
 

@@ -5,8 +5,8 @@ import { createServer } from "node:http";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
-import { readReply, taskLines, voicePrompt } from "./voice.js";
-import { parseTask } from "./public/input.js";
+import { readReply, taskLines, voicePrompt } from "../server/voice.js";
+import { parseTask } from "../public/input.js";
 
 const home = { name: "Home", sections: ["Kitchen"], people: ["one", "two"] };
 const context = {
@@ -115,11 +115,11 @@ test("voice input calls the configured service and keeps its key", async (t) => 
 
   const DATA = mkdtempSync(tmpdir() + "/pair-"),
     env = { ...process.env, PORT: "0", DATA, HOST: "127.0.0.1" };
-  const code = execFileSync(process.execPath, ["server.js", "invite"], {
+  const code = execFileSync(process.execPath, ["server/index.js", "invite"], {
     env,
     encoding: "utf8",
   }).trim();
-  const server = spawn(process.execPath, ["server.js"], {
+  const server = spawn(process.execPath, ["server/index.js"], {
     env,
     stdio: ["ignore", "ignore", "inherit", "ipc"],
   });

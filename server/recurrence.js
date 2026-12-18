@@ -1,5 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { fits } from "./public/input.js";
+import { fits } from "../public/input.js";
 
 // The first day after `base` and `today` that a rule such as "weekly:1,3" names.
 // Weeks, months or years that the interval leaves out are skipped as a whole.

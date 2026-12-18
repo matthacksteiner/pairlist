@@ -8,9 +8,9 @@ import {
   readRule,
   ruleText,
   settle,
-} from "./public/repeat.js";
-import { validRule } from "./public/input.js";
-import { setLanguage } from "./public/language.js";
+} from "../public/repeat.js";
+import { validRule } from "../public/input.js";
+import { setLanguage } from "../public/language.js";
 
 globalThis.localStorage ??= { getItem: () => null, setItem() {} };
 const german = () => setLanguage("de");

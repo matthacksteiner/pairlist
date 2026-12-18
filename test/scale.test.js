@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 
 // Sizes come from one grid: 1rem is 16px, lengths are whole steps of 2px
 // (0.125rem), font sizes come from a short list. AGENTS.md explains it.
-const dir = new URL("./public/", import.meta.url);
+const dir = new URL("../public/", import.meta.url);
 const sheets = readdirSync(dir)
   .filter((name) => name.endsWith(".css"))
   .map((name) => [name, readFileSync(new URL(name, dir), "utf8")]);

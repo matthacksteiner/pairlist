@@ -7,7 +7,7 @@ import {
   localDay,
   todayProgress,
   dueTone,
-} from "./public/motion.js";
+} from "../public/motion.js";
 
 function fakeDocument({ reduced = false, finished } = {}) {
   const calls = [];

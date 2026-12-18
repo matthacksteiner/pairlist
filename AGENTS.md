@@ -4,7 +4,7 @@
 
 Pairlist is not a clone of Todoist or any other task manager. Do not name, describe or justify anything by reference to another product.
 
-- Mention Todoist only where it is literally about Todoist: the import from a Todoist export (`todoist.js`, `public/todoist.js`, its tests, the `todoist*` actions and tables, and the import section in the README and the UI strings).
+- Mention Todoist only where it is literally about Todoist: the import from a Todoist export (`server/todoist.js`, `public/todoist.js`, its tests, the `todoist*` actions and tables, and the import section in the README and the UI strings).
 - Everywhere else, describe a feature on its own terms. Write "Type a date into the task title and it is set as the due date", not "quick add like in Todoist". This applies to code, comments, function and variable names, commit messages, docs, UI strings and test names.
 - Do not copy another product's feature names, wording or look as a reference point ("Todoist-style", "same as in Todoist", "like Things"). If a behaviour was inspired by another app, the inspiration stays out of the repo.
 - When you touch existing text that breaks this rule outside the import, reword it.
@@ -17,11 +17,11 @@ The code stays plain JavaScript with no build step. TypeScript only checks it: `
 - Browser globals and the DOM lookups go in `types/browser.d.ts`, the service worker's in `types/worker.d.ts`. `public/sw.js` is checked on its own with `tsconfig.worker.json`, because it has no DOM.
 - Annotate where a value enters: function parameters, rows from SQLite, `localStorage`, event targets in listeners on a whole area (`Targeted<MouseEvent>`). Let TypeScript infer the rest.
 - Fix an error with a correct type or a cast at that spot, `/** @type {HTMLInputElement} */ (x)`. Do not add `@ts-ignore`, `@ts-nocheck` or `any` just to silence a check; if the type is really unknown, say why in a comment.
-- Tests (`*.test.js`) are not type checked. Their stand-ins for the DOM do not match its types on purpose.
+- Tests (`test/*.test.js`) are not type checked. Their stand-ins for the DOM do not match its types on purpose.
 
 ## Sizes: one grid for web and Android
 
-Web and Android share one set of sizes. `scale.test.js` checks the CSS side.
+Web and Android share one set of sizes. `test/scale.test.js` checks the CSS side.
 
 - `1rem` is 16px. Lengths are whole steps of 2px, `0.125rem` on the web and even `Tokens.sN` in `Tokens.kt`. Only hairlines (`0.0625rem`, `Tokens.s1`) and the ring of the check circle (`0.09375rem`, `Tokens.ring`) are thinner.
 - Padding, margins and gaps take 2 to 24px in steps of 2, then 32 and 40.
@@ -33,7 +33,7 @@ Web and Android share one set of sizes. `scale.test.js` checks the CSS side.
 - Touch targets are at least 44px: `--tap` and `2.75rem` on coarse pointers, `Tokens.fieldHeight` and `navItemHeight` on Android. Grow the hit area with padding or negative margins, not by making the icon bigger.
 - The subtask indent is 26px in three places that must agree: `--indent` on `[data-depth]` in `style.css`, the `1.625` factor in `public/extras.js` and `Tokens.indent`.
 - A size that exists on both sides has the same value on both. When you change one, change its twin in the same commit.
-- When you add a size, pick it from these steps rather than tuning a value by eye. Keep `scale.test.js` passing; if a new step is really needed, add it to the test and to this list together.
+- When you add a size, pick it from these steps rather than tuning a value by eye. Keep `test/scale.test.js` passing; if a new step is really needed, add it to the test and to this list together.
 
 ## Keep the README and docs current
 
@@ -57,7 +57,7 @@ Rules:
 
 - Update the docs in the same change as the code. This applies to anything a user or operator notices: a feature, a UI label, a command, an environment variable, a default, a limit, a port, a required version, a Compose service or a migration that blocks going back.
 - When a feature changes who can do what (sharing, members, invitations, assignment), check the pitch in `README.md`, the sharing section in `docs/user-guide.md`, the security model in `SECURITY.md` and the `description` in `package.json`.
-- Check facts against the code, not against older docs: commands against `package.json`, `compose.yaml`, `Dockerfile` and `server.js`, settings against `.env.example`, UI labels against `public/lang/` and `mobile/androidApp/src/main/res/values/strings.xml`.
+- Check facts against the code, not against older docs: commands against `package.json`, `compose.yaml`, `Dockerfile` and `server/index.js`, settings against `.env.example`, UI labels against `public/lang/` and `mobile/androidApp/src/main/res/values/strings.xml`.
 - Run the quick start commands in the README mentally against the current files after changing `compose.yaml`, `Dockerfile`, `.env.example` or the `invite`/`recover` commands. A quick start that fails is the worst documentation bug.
 - Do not put numbers into the docs that change with every build (version codes, commit counts). Describe where they come from instead.
 - Write the docs in English. Link between them with relative paths; files in `docs/` link to the root as `../README.md`. When you rename a heading, search for links to its anchor.

@@ -27,7 +27,7 @@ All variables are listed in `.env.example`. Pick one way of operating a host, pl
 
 ## Deployment with the scripts
 
-Keep an encrypted off-host copy of the previous data and release. Ensure adequate free disk space, DNS pointing to the VPS, ports 80 and 443 available to Caddy and outbound access for certificates and notifications. Use the complete release including ops/, public/, service.js and the pnpm lockfile.
+Keep an encrypted off-host copy of the previous data and release. Ensure adequate free disk space, DNS pointing to the VPS, ports 80 and 443 available to Caddy and outbound access for certificates and notifications. Use the complete release including ops/, public/, server/ and the pnpm lockfile.
 
 For a first installation, run `bash ops/deploy.sh init pairlist tasks.example.org`. Init refuses existing containers or the default tasks volume. For an existing running deployment, confirm the original project name with `docker compose ls` and run the following in a maintenance window.
 

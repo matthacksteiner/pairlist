@@ -18,10 +18,10 @@ COPY --chown=node package.json pnpm-lock.yaml ./
 # The pnpm store is only a download cache. Remove it so it does not stay in the layer.
 RUN pnpm install --prod --frozen-lockfile \
  && rm -rf /home/node/.local/share/pnpm /home/node/.cache
-# Only production modules allowed through .dockerignore (including service.js).
+# Only production modules allowed through .dockerignore (including server/).
 # Copied without --chown: the application code stays root-owned and read-only for node.
-COPY server.js recurrence.js service.js todoist.js voice.js ./
+COPY server server
 COPY public public
 ENV HOST=0.0.0.0
 EXPOSE 3847
-CMD ["node","server.js"]
+CMD ["node","server/index.js"]

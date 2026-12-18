@@ -1,6 +1,6 @@
 // The shapes that travel between the server, the web app, the offline queue
-// and the Android app. The server builds them from SQLite rows in server.js and
-// service.js; the field names are the column names.
+// and the Android app. The server builds them from SQLite rows in server/index.js and
+// server/service.js; the field names are the column names.
 
 /**
  * A task as `state` sends it: one row of `tasks` plus its personal position.

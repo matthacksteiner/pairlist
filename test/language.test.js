@@ -4,8 +4,8 @@ import { readdirSync, readFileSync } from "node:fs";
 
 globalThis.localStorage ??= { getItem: () => null, setItem() {} };
 const { languages, L, plural, ordinal, setLanguage } =
-  await import("./public/language.js");
-const { groups } = await import("./public/keys.js");
+  await import("../public/language.js");
+const { groups } = await import("../public/keys.js");
 
 const code = readdirSync("public")
   .filter((name) => name.endsWith(".js"))
@@ -15,7 +15,7 @@ const files = readdirSync("public/lang").map((name) => name.slice(0, -3));
 /** @type {Record<string, Record<string, any>>} */
 const words = {};
 for (const name of files)
-  words[name] = (await import(`./public/lang/${name}.js`)).default;
+  words[name] = (await import(`../public/lang/${name}.js`)).default;
 const string = '"((?:[^"\\\\]|\\\\.)*)"';
 const literals = (pattern) =>
   [...code.matchAll(new RegExp(pattern, "g"))].map((m) =>
@@ -26,7 +26,7 @@ const placeholders = (text) =>
 
 test("Every language in the list has its file, and every file is listed", () => {
   assert.deepEqual(Object.keys(languages).sort(), ["en", ...files].sort());
-  const server = readFileSync("server.js", "utf8");
+  const server = readFileSync("server/index.js", "utf8");
   const worker = readFileSync("public/sw.js", "utf8");
   for (const name of files) {
     assert.match(
@@ -127,7 +127,7 @@ test("The language chosen last wins and is remembered", async () => {
 });
 
 test("The server names the inbox for voice input as each app does", async () => {
-  const { INBOX, LANGUAGES } = await import("./voice.js");
+  const { INBOX, LANGUAGES } = await import("../server/voice.js");
   assert.deepEqual(Object.keys(INBOX).sort(), Object.keys(languages).sort());
   assert.deepEqual(
     Object.keys(LANGUAGES).sort(),

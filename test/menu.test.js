@@ -54,7 +54,7 @@ globalThis.window = { addEventListener() {} };
 globalThis.innerWidth = 800;
 globalThis.innerHeight = 600;
 globalThis.lucide = { createIcons() {} };
-const { openMenu, menuOpen } = await import("./public/menu.js");
+const { openMenu, menuOpen } = await import("../public/menu.js");
 const [menu, submenu] = boxes;
 
 const open = () => {

@@ -18,7 +18,7 @@ Problems people run into when they host Pairlist. Errors that only occur behind 
 
 **Sign-in returns 429 "Try again in a minute".** The server allows 30 attempts per client address, 3 failed attempts per account and address, and two password calculations at once, each per minute. Wait a minute. If it happens to several people at once, the app sees the proxy's address for every request: check that the proxy sets `X-Forwarded-For` and that `TRUST_PROXY=1` is set.
 
-**Someone forgot their password.** Run `docker compose exec -T app node server.js recover USERNAME` and pass them the code privately. It is valid for 15 minutes; they enter it under **Forgot password?**.
+**Someone forgot their password.** Run `docker compose exec -T app node server/index.js recover USERNAME` and pass them the code privately. It is valid for 15 minutes; they enter it under **Forgot password?**.
 
 **The server stops with `pairlist: PORT must be…`, `INSECURE must be 0 or 1…` or `cannot open the database in DATA=…`.** The message names the variable. `PORT` must be a whole number up to 65535, `INSECURE` and `TRUST_PROXY` must be `0` or `1`, and `DATA` must be a directory the server can create and write to.
 
