@@ -36,7 +36,7 @@ fun startRecorder(context: Context, file: File): MediaRecorder {
 // A line from the review as the save request for a new task, parsed like a typed one. [initial] is the task the sheet opened with:
 // the open project and its date. Throws the message the sheet shows when the line cannot be saved.
 fun voiceTask(line: String, state: State, initial: Task, inbox: String, now: LocalDateTime): JsonObject {
-	val parsed = parseTask(line, state.projects + Project(0, inbox), now, state.sections, initial.p)
+	val parsed = parseTask(line, state.projects + Project(0, inbox), now, state.sections, initial.p, lang = java.util.Locale.getDefault().language)
 	val task = initial.previewTitle(parsed, null, initial)
 	// The Kotlin parser does not read "+name" yet, so a person of a shared project is picked here.
 	val people = state.projects.find { it.id == task.p }?.takeIf { it.shared }?.people().orEmpty()
