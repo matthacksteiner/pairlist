@@ -80,7 +80,7 @@ Speak freely, for example "call the dentist tomorrow at 9, pay the rent on Frida
 
 - Tap the microphone next to the save button when you add a task, or hold the plus button on a phone. In the browser, `Shift+Q` starts it as well; in the Android app, long-press the app icon and choose **Speak tasks**. Allow the microphone when asked.
 - Speak, then select **Done** or press `Enter`. `Escape` drops the recording. A recording stops by itself after 5 minutes. In the Android app the recording fills the screen and shows an example of what you can say; the arrow button is **Done**, the cross drops the recording.
-- **Review tasks** shows one line per task, written as [quick input](#quick-input) with the recognized parts highlighted. Change a line by typing, remove one with the cross, and see what was understood under **Transcript**. **Add 3 tasks** adds them all. Nothing is saved before that.
+- **Review tasks** shows one line per task, written as [quick input](#quick-input) with the recognized parts highlighted. Change a line by typing, remove one with the cross, and see what was understood under **Transcript**. **Add 3 tasks** adds them all. Nothing is saved before that. If nothing to do was heard, for example only a date, the review says so and shows the transcript; try again with what is to be done.
 - Tasks go into the open project unless you name another one. Names of projects, sections, people and labels count only if they already exist. People can be assigned in shared projects.
 
 The button appears only once the first account has set up a speech service under **Voice input** in the account menu (see [configuration.md](configuration.md#voice-input)). The recording is sent through your Pairlist server to that service, so it needs a connection.

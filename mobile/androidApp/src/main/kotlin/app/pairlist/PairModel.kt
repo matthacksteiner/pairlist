@@ -267,8 +267,8 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		voiceJob = viewModelScope.launch {
 			try {
 				val bytes = withContext(Dispatchers.IO) { file.readBytes() }
+				// Without lines the review says that no task was heard and shows the transcript.
 				val (transcript, lines) = voiceReply(Repo.online("voice", voiceBody(bytes, now, voiceLang, voiceProject)))
-				if (lines.isEmpty()) throw ApiError(400, "No tasks recognized")
 				voiceTranscript = transcript
 				voiceLines.clear()
 				voiceLines += lines

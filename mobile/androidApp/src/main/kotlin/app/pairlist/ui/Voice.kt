@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -81,7 +82,6 @@ import kotlin.time.Clock
 internal fun voiceMessage(raw: String) = when (raw) {
 	"Voice input is not set up" -> stringResource(R.string.ui_voice_input_is_not_set_up)
 	"Recording failed" -> stringResource(R.string.ui_recording_failed)
-	"No tasks recognized" -> stringResource(R.string.ui_no_tasks_recognized)
 	else -> raw
 }
 
@@ -107,7 +107,10 @@ internal fun VoiceFlow(model: PairModel, state: State, initial: Task, busy: Bool
 	// The error is read here, as the sheet behind clears it once it has said it.
 	val haptics = LocalHapticFeedback.current
 	val error = model.voiceError
-	LaunchedEffect(model.voice) { if (model.voice == "review") haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
+	LaunchedEffect(model.voice) {
+		if (model.voice == "review")
+			haptics.performHapticFeedback(if (model.voiceLines.isEmpty()) HapticFeedbackType.Reject else HapticFeedbackType.Confirm)
+	}
 	LaunchedEffect(error) { if (error.isNotEmpty()) haptics.performHapticFeedback(HapticFeedbackType.Reject) }
 	if (phase.isEmpty()) return
 	val review = phase == "review"
@@ -241,12 +244,15 @@ private fun VoiceReview(model: PairModel, state: State, initial: Task, busy: Boo
 	val inbox = stringResource(R.string.inbox)
 	var problem by remember { mutableStateOf("") }
 	var transcript by remember { mutableStateOf(false) }
+	// Nothing to do was heard, such as a date alone: the review says so, shows the transcript and can only close.
+	// Read once, so removing every line keeps the button instead.
+	val none = rememberSaveable { model.voiceLines.isEmpty() }
 	val count = model.voiceLines.count { it.isNotBlank() }
 	val line = Tokens.line
 	Column(Modifier.fillMaxSize()) {
 		Column(Modifier.padding(start = Tokens.s20, end = Tokens.s20, top = Tokens.s16, bottom = Tokens.s4)) {
 			Text(stringResource(R.string.ui_review_tasks), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-			Text(stringResource(R.string.ui_tap_a_line_to_change_it), color = Tokens.muted,
+			Text(stringResource(if (none) R.string.ui_no_task_heard else R.string.ui_tap_a_line_to_change_it), color = Tokens.muted,
 				style = MaterialTheme.typography.bodyMedium)
 		}
 		Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -282,8 +288,8 @@ private fun VoiceReview(model: PairModel, state: State, initial: Task, busy: Boo
 		}
 		Row(Modifier.fillMaxWidth().padding(horizontal = Tokens.s16, vertical = Tokens.s12), Arrangement.spacedBy(Tokens.s8, Alignment.End),
 			Alignment.CenterVertically) {
-			TextButton(model::cancelVoice, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-			PairButton({
+			TextButton(model::cancelVoice, enabled = !busy) { Text(stringResource(if (none) R.string.close else R.string.cancel)) }
+			if (!none) PairButton({
 				model.voiceError = ""
 				try {
 					add(model.voiceLines.filter { it.isNotBlank() })

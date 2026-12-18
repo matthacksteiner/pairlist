@@ -410,7 +410,7 @@
 	<string name="ui_open">Open</string>
 	<string name="ui_voice_input_is_not_set_up">Voice input is not set up</string>
 	<string name="ui_recording_failed">Recording failed</string>
-	<string name="ui_no_tasks_recognized">No tasks recognized</string>
+	<string name="ui_no_task_heard">No task heard. Try again.</string>
 	<string name="ui_voice_example_1">“Call the dentist tomorrow at 9, buy milk and bread, and file the taxes by Thursday, that one is urgent.”</string>
 	<string name="ui_voice_example_2">“Send the quote to Lisa next Monday and water the plants every Sunday.”</string>
 	<string name="ui_voice_example_3">“Get wrapping paper tonight, clean the bike this weekend and change the tyres in two weeks.”</string>
