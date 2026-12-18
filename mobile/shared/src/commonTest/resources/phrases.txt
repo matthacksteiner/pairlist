@@ -567,14 +567,20 @@ Tee 3am Montag | 2026-12-21 | 03:00 | | | Tee
 # "mar" is March in English, but Tuesday in French, Spanish and Italian.
 3 mar | 2027-03-03
 
+# An hour alone after "at" or "um" is a time, whatever follows.
+Standup at 9 daily | 2026-12-17 | 09:00 | daily | | Standup
+Treffen um 9 mit Anna | 2026-12-17 | 09:00 | | | Treffen mit Anna
+Lunch at 12 with Tom | 2026-12-17 | 12:00 | | | Lunch with Tom
+Sport um 18 im Park | 2026-12-16 | 18:00 | | | Sport im Park
+
 # lang: en
-# An hour alone needs the end of the title or a date after it.
-Call at 9 people | | | | | Call at 9 people
 # An English interface reads German too.
 morgen | 2026-12-17
 lundi | | | | | lundi
 
 # lang: fr
+Dîner à 20 avec Paul | 2026-12-16 | 20:00 | | | Dîner avec Paul
+Réunion à 9 tous les lundis | 2026-12-21 | 09:00 | weekly | | Réunion
 Réunion à 8 h 30 | 2026-12-17 | 08:30 | | | Réunion
 Acheter du matériel à 9 euros | | | | | Acheter du matériel à 9 euros
 Réunion à 9 demain | 2026-12-17 | 09:00 | | | Réunion
@@ -647,6 +653,7 @@ Préparer le 2e chapitre | | | | | Préparer le 2e chapitre
 morgen | | | | | morgen
 
 # lang: es
+Cena a las 9 con Ana | 2026-12-17 | 09:00 | | | Cena con Ana
 mañana 9 h 30 | 2026-12-17 | 09:30
 Llamar en 3 h | 2026-12-16 | 19:00 | | | Llamar
 Ir al mar. | | | | | Ir al mar.
@@ -708,6 +715,7 @@ Tengo dos gatos | | | | | Tengo dos gatos
 heute | | | | | heute
 
 # lang: it
+Cena alle 20 con Luca | 2026-12-16 | 20:00 | | | Cena con Luca
 Rispondere alle 9 persone | | | | | Rispondere alle 9 persone
 # "Due by" stays English, "due" alone is two.
 Call due by Monday | 2026-12-21 | | | | Call
@@ -766,6 +774,7 @@ Sei bravo | | | | | Sei bravo
 Comprare due mele | | | | | Comprare due mele
 
 # lang: nl
+Eten om 6 met Tim | 2026-12-17 | 06:00 | | | Eten met Tim
 # "Tot en met" holds "en", the word for "and".
 van maandag tot en met vrijdag | 2026-12-16 | | weekdays
 Bel ma. | | | | | Bel ma.

@@ -566,6 +566,8 @@ const words = {
     during: "pendant",
     to: "au|jusqu['’]au",
     clockAt: "à",
+    // "À 9 avec Paul" is a time, "à 9 euros" is not.
+    afterTime: "avec|pour|chez|au|à|dans|en|le|la|les",
     clockNear: "vers|d[èe]s|avant|jusqu['’]à",
     oclock: "heures?",
     // "9h" and "14h30" are times.
@@ -711,6 +713,7 @@ const words = {
     during: "durante",
     to: "al|hasta\\s+el",
     clockAt: "a\\s+las?",
+    afterTime: "con|para|en|al|de|el|la|los|las",
     clockNear: "hacia\\s+las?|desde\\s+las?|hasta\\s+las?|antes\\s+de\\s+las?",
     oclock: "horas?",
     hMark: "h",
@@ -855,6 +858,7 @@ const words = {
     during: "durante",
     to: "al",
     clockAt: "alle(?:\\s+ore)?|ore",
+    afterTime: "con|per|al|allo|alla|in|da|dal|il|la|lo",
     clockNear: "verso\\s+le|dalle|fino\\s+alle|entro\\s+le",
     noDate: "senza\\s+data",
   },
@@ -992,6 +996,7 @@ const words = {
     during: "gedurende",
     to: "tot",
     clockAt: "om",
+    afterTime: "met|voor|in|bij|naar|de|het|op",
     clockNear: "rond|vanaf|tot|voor",
     oclock: "uur",
     // "Half 9" is 8:30.
@@ -1843,11 +1848,14 @@ function grammar(codes) {
   // "Over 3 uur" is in three hours, "9 uur" nine o'clock.
   const afterIn = rx(`(?:^|\\s)${IN}\\s*$`);
   const isUnit = rx(`^${UNIT}$`);
-  // "At 9 tomorrow" and "à 9 le matin" go on with a date, "à 9 euros" does not.
+  // In French, Spanish, Italian and Dutch "à 9 euros" is an amount. There an
+  // hour alone is a time only when a date, a capital or a word that starts a
+  // phrase follows. German and English read it as a time anyway.
+  const guarded = !!langs[0].afterTime;
   const wordAfter = /^\s+\p{Ll}/u;
   const dateAfter = rx(
     `^\\s+(?:(?:${v("partAt")}|${v("partOf")}|${OF}|${ARTICLE})\\s+)?` +
-      `(?:${PART}|${WEEKDAY}|${MONTH}|${v("today")}|${v("tomorrow")}|${v("afterTomorrow")}|${v("yesterday")}|${NEXT}|${SOON_AFTER}|${IN}|${EVERY}|${AND_WORD}|${v("on")}|${v("dayThe")}|${v("untilWord")}|${v("fromWord")}|${v("forWord")}|${v("to")})(?=[\\s,;.]|$)`,
+      `(?:${PART}|${WEEKDAY}|${MONTH}|${v("today")}|${v("tomorrow")}|${v("afterTomorrow")}|${v("yesterday")}|${NEXT}|${SOON_AFTER}|${IN}|${EVERY}|${v("everyOther")}|${AND_WORD}|${v("on")}|${v("dayThe")}|${v("untilWord")}|${v("fromWord")}|${v("forWord")}|${v("to")}|${v("afterTime")})(?=[\\s,;.]|$)`,
   );
   const timeRules = [
     [
@@ -1859,8 +1867,7 @@ function grammar(codes) {
         if (g[3] === "-" && !g[6]) return null;
         if (!named && g[3] !== ":" && !clear.test(g[1] || "")) return null;
         if (g[6] && isUnit.test(g[6]) && afterIn.test(c.before)) return null;
-        // An hour alone is a time at the end of the title or before a date.
-        const bare = !named && !g[3] && !g[5];
+        const bare = guarded && !named && !g[3] && !g[5];
         if (bare && wordAfter.test(c.after) && !dateAfter.test(c.after))
           return null;
         const half = /^[ap]/i.exec(g[6] || g[7] || "")?.[0].toLowerCase();
