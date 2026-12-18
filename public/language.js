@@ -85,8 +85,6 @@ const de = {
   "Remind at": "Erinnerung am",
   "Assigned to": "Zugewiesen an",
   Both: "Beide",
-  "Move task and change who can see it?":
-    "Aufgabe verschieben und Sichtbarkeit ändern?",
   "Move cancelled": "Verschieben abgebrochen",
   "Delete task permanently?": "Aufgabe endgültig löschen?",
   "Projects can only be nested four levels":
@@ -99,8 +97,6 @@ const de = {
   "Sign out": "Abmelden",
   "Share this one-use code privately. It expires in 24 hours. Once they register, share a project with their username.":
     "Teile den Einmalcode privat. Er gilt 24 Stunden. Nach der Registrierung kannst du Projekte über den Benutzernamen teilen.",
-  "Allow notifications in a supported HTTPS browser.":
-    "Erlaube Benachrichtigungen in einem unterstützten HTTPS-Browser.",
   "Reminders enabled": "Benachrichtigungen aktiviert",
   "Could not sync. Retrying…":
     "Synchronisierung fehlgeschlagen. Neuer Versuch …",
@@ -115,12 +111,10 @@ const de = {
   "Last matching weekday of the month": "Letzter gleicher Wochentag im Monat",
   Interval: "Intervall",
   "From completion": "Ab Erledigung",
-  "From due date": "Ab Fälligkeit",
   Next: "Nächster Termin",
   Section: "Abschnitt",
   "Add section": "Abschnitt hinzufügen",
   "Section name": "Name des Abschnitts",
-  "No section": "Ohne Abschnitt",
   "Remove empty section?": "Leeren Abschnitt entfernen?",
   "Parent task": "Übergeordnete Aufgabe",
   "Add subtask": "Unteraufgabe hinzufügen",
@@ -131,7 +125,6 @@ const de = {
   "Enter a task name": "Aufgabennamen eingeben",
   "Tomorrow 8am Make tea": "Morgen 8 Uhr Tee aufstellen",
   Description: "Beschreibung",
-  Title: "Titel",
   Date: "Datum",
   Tomorrow: "Morgen",
   "Next week": "Nächste Woche",

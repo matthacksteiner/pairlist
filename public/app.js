@@ -1,5 +1,6 @@
 import {
   tr,
+  esc,
   label,
   day,
   prefs,
@@ -96,15 +97,14 @@ const $ = (s) => document.querySelector(s),
   root = $("#root"),
   modal = $("dialog"),
   toast = $("[role=alert]");
-const esc = (v) =>
-  String(v ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
 const icon = (name) => '<i data-lucide="' + name + '"></i>';
+// `label` is HTML. Its tags become spaces in the name for screen readers, so
+// "Title<small>Assigned by Anna</small>" does not read as "TitleAssigned".
 const btn = (a, label, i = "", c = "") =>
-  `<button type="button" class="${c}" data-a="${a}" aria-label="${label.replace(/<[^>]*>/g, "").replaceAll('"', "&quot;")}">${i ? icon(i) : ""}${label}</button>`;
+  `<button type="button" class="${c}" data-a="${a}" aria-label="${label
+    .replace(/<[^>]*>/g, " ")
+    .trim()
+    .replaceAll('"', "&quot;")}">${i ? icon(i) : ""}${label}</button>`;
 const brand =
   '<strong class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12"/><path d="M9 25l6 6 12-15M21 25l6 6 12-15"/></svg>Pairlist</strong>';
 // The brand mark as one big check, used on sign-in and in empty views.
@@ -223,7 +223,8 @@ window.onunhandledrejection = (e) =>
             "Für diese Aktion brauchst du eine Verbindung.",
             "This action requires a connection.",
           )
-        : e.reason.message,
+        : // Not every rejection carries an Error.
+          e.reason?.message,
   );
 function resetAccount() {
   revision++;
@@ -272,8 +273,14 @@ async function request(action, data = {}) {
           : {}),
       },
       body: JSON.stringify({ ...data, action }),
-      // A hung connection must not block the serialized queue forever.
-      signal: ["upload", "download"].includes(action)
+      // A hung connection must not block the serialized queue forever. Files
+      // and Todoist exports of up to 5 MiB take longer on a slow uplink.
+      signal: [
+        "upload",
+        "download",
+        "todoistPreview",
+        "todoistImport",
+      ].includes(action)
         ? undefined
         : AbortSignal.timeout?.(20000),
     });
@@ -681,7 +688,7 @@ function render() {
  ${btn("account", esc(state.me.name), "circle-user-round", "account")}</aside>
  <main><header class="view-head"><div class="view-top">${view in barViews ? "" : btn("go:Browse", L("Back"), "arrow-left", "only mobile")}<h1>${esc(p ? p.name : label(L(view)))}</h1>
  ${p ? `<div class="view-actions">${people}<button type="button" class="only favorite" data-a="favorite:${p.id}" aria-pressed="${!!p.favorite}" aria-label="${tr("Favorit", "Favorite")}" title="${p.favorite ? tr("Aus Favoriten entfernen", "Remove from favorites") : tr("Zu Favoriten hinzufügen", "Add to favorites")}">${icon("star")}</button>${p.owner === state.me.id ? btn("editProject", p.partner ? L("Manage") : L("Share"), "users") : ""}${projectDots(p)}</div>` : view === "Inbox" || view === "Today" ? `<div class="view-actions">${projectDots({ id: here(), name: L(view) })}</div>` : ""}</div><p class="view-meta"></p><button type="button" class="sorted" data-a="unsort" hidden></button><div class="progress" hidden><i></i></div></header>
- ${view === "Search" ? '<input id="query" placeholder="' + L("Search tasks, notes and projects") + '"  type="search" value="' + esc(query) + '">' : view === "Projects" ? `<input id="project-query" type="search" aria-label="${tr("Projekte durchsuchen", "Search projects")}" placeholder="${tr("Projekte durchsuchen", "Search projects")}" value="${esc(projectQuery)}">` : ""}
+ ${view === "Search" ? '<input id="query" aria-label="' + L("Search") + '" placeholder="' + L("Search tasks, notes and projects") + '"  type="search" value="' + esc(query) + '">' : view === "Projects" ? `<input id="project-query" type="search" aria-label="${tr("Projekte durchsuchen", "Search projects")}" placeholder="${tr("Projekte durchsuchen", "Search projects")}" value="${esc(projectQuery)}">` : ""}
  <button id="sync-status" data-a="sync" hidden></button>
  ${view === "Calendar" ? calendar(state.tasks, today()) : view === "Filters" ? filters(state) : view === "Activity" ? reportFilters(state) : ""}
  <button id="push-status" type="button" data-a="notify" hidden></button>
@@ -1084,8 +1091,12 @@ let redrawTask = null;
 function dialog(title, html, save, extra = "") {
   // The quick-add sheet sets these for its own session only.
   modal.oncancel = modal.onclick = modal.onpointerdown = redrawTask = null;
-  modal.removeAttribute("aria-label");
   modal.innerHTML = `<form><header><h2>${title}</h2>${btn("close", L("Close"), "x", "only")}</header>${html}<footer>${extra}${save ? '<button class="primary">' + L("Save") + "</button>" : ""}</footer></form>`;
+  // Screen readers announce the dialog by its heading. The quick-add sheet and
+  // an open task name it themselves.
+  const heading = modal.querySelector("h2").textContent.trim();
+  if (heading) modal.ariaLabel = heading;
+  else modal.removeAttribute("aria-label");
   modal.showModal();
   modal.scrollTop = 0;
   lucide.createIcons();
@@ -1417,10 +1428,13 @@ async function act(action, button) {
     case "add":
       task();
       break;
-    case "task":
-      if (!t) return message(L("Task unavailable"));
-      task(t);
+    case "task": {
+      // "Open" on a toast may still name the offline id of a task that synced since.
+      const found = t || byId(serverIds.get(id));
+      if (!found) return message(L("Task unavailable"));
+      task(found);
       break;
+    }
     case "new":
       project();
       break;
@@ -1537,7 +1551,7 @@ async function act(action, button) {
             "Share this one-use code privately. It expires in 24 hours. Once they register, share a project with their username.",
           ) +
           `</p><input readonly aria-label="${L("Invitation code")}" value="` +
-          (await api("invite")).code +
+          esc((await api("invite")).code) +
           '">',
       );
       modal.querySelector("input").select();
@@ -1837,7 +1851,8 @@ function quickAdd(form) {
   form.elements.title.enterKeyHint = "send";
   modal.ariaLabel = form.querySelector("h2").textContent;
   send.ariaLabel = send.textContent;
-  send.innerHTML = "<span>" + send.textContent + "</span>" + icon("arrow-up");
+  send.innerHTML =
+    "<span>" + esc(send.textContent) + "</span>" + icon("arrow-up");
   lucide.createIcons();
   modal.oncancel = (e) => {
     if (phone.matches && typed() && !confirm(L("Discard this task?")))
@@ -3602,9 +3617,16 @@ function copyHash(hash) {
   );
 }
 function openLink() {
-  const hash = decodeURIComponent(location.hash.slice(1));
-  if (!hash || !state) return;
+  if (!location.hash || !state) return;
+  let hash;
+  try {
+    hash = decodeURIComponent(location.hash.slice(1));
+  } catch {
+    // A broken link like "#%E0" would otherwise throw on every redraw.
+    hash = "";
+  }
   history.replaceState(null, "", location.pathname);
+  if (!hash) return message(L("Invalid request"));
   const [, kind, id] = /^(task|project)-(\d+)$/.exec(hash) || [];
   if (kind === "task") return act("task:" + id);
   const name = [...Object.keys(tabs), "Projects"].find(

@@ -14,7 +14,7 @@ const units = {
 };
 const plain = { hour: "hourly", day: "daily", weekday: "weekdays" };
 const parts = (due) => due.split("-").map(Number);
-export const weekdayOf = (due) => new Date(due + "T12:00").getDay() || 7;
+const weekdayOf = (due) => new Date(due + "T12:00").getDay() || 7;
 
 // The same rule with its days spelled out, or "" if it has none.
 export function named(repeat, due) {

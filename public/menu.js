@@ -19,10 +19,11 @@ const box = () => {
   el.onclick = onClick;
   el.onpointermove = onHover;
   el.oncontextmenu = (e) => e.preventDefault();
-  el.onfocusout = (e) => {
+  // Chromium has no onfocusout property, only the event.
+  el.addEventListener("focusout", (e) => {
     const to = e.relatedTarget;
     if (to && !menu.contains(to) && !submenu.contains(to)) closeMenu(false);
-  };
+  });
   document.body.append(el);
   return el;
 };

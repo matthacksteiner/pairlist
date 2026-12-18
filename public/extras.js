@@ -8,7 +8,7 @@ export const esc = (v) =>
     .replaceAll('"', "&quot;");
 export const avatar = (name, who, size = "") =>
   `<span class="avatar ${who} ${size}" role="img" title="${esc(name)}" aria-label="${esc(name)}">${esc([...(name || "?")][0])}</span>`;
-export const names = {
+const names = {
   Calendar: ["Kalender", "Calendar"],
   Activity: ["Verlauf", "Activity"],
   Filters: ["Filter", "Filters"],
