@@ -217,7 +217,7 @@ Android reminders are described in the next section.
 Open your account menu while online and select **Import from Todoist**. Choose a Todoist backup ZIP or one or more UTF-8 project CSVs. Preview sends the files to your own Pairlist server without saving the archive or creating projects. The limits per import are 5 MiB uploaded, 100 CSVs, 8 MiB unpacked and 15,000 rows.
 
 - Select projects, review dates and rename any conflicting projects. Each selection creates a new private project, including a nonempty Todoist Inbox. To share, enter a registered partner's username under **Project & sharing**. Map assignees to yourself or your partner there. Unmapped names stay in notes.
-- Sections, nested tasks, descriptions, priorities and inline labels are supported. Recognized dates are filled in. Enter the next occurrence to activate a supported recurrence. Unresolved schedules, reminders and task comments stay in notes. No alarms are scheduled. Project comments appear in project settings, up to 50,000 characters per project. Attachment files are not copied.
+- Sections, nested tasks, descriptions, priorities and inline labels are supported. Recognized dates are filled in. Check the suggested next occurrence of each supported recurrence. A time of day becomes a reminder, except a passed one on a single task. Todoist reminders, unresolved schedules and task comments stay in notes. Project comments appear in project settings, up to 50,000 characters per project. Attachment files are not copied.
 - The import is atomic. Pairlist detects repeats by Todoist project ID in backup filenames or by project name and CSV contents. The confirmation dialog lets you undo the entire batch for 15 minutes while the projects remain unchanged.
 
 ## Android app

@@ -356,10 +356,13 @@ test("private inbox, partner editing, conflicts and revocation", async (t) => {
         ).toString("base64"),
       });
       const files = [
-        csv("Books", "task,Read,1,1,,2027-01-03"),
+        csv(
+          "Books",
+          "task,Read,1,1,,3 Jan 2099 18:00\ntask,Old,4,1,,1 Jan 2020 08:00",
+        ),
         csv(
           "Travel [abc]",
-          "section,Plans,,,,\ntask,Trip,4,1,A (1),alle 2 Monate\ntask,Pack,4,2,,",
+          "section,Plans,,,,\ntask,Trip,4,1,A (1),alle 2 Monate um 9\ntask,Pack,4,2,,",
         ),
       ];
       const payload = { files, accountId: 1, zone: "Europe/Vienna" };
@@ -386,19 +389,29 @@ test("private inbox, partner editing, conflicts and revocation", async (t) => {
       assert.equal(trip.repeat, "monthly");
       assert.equal(trip.interval, 2);
       assert.equal(trip.anchor, 28);
+      // Times become reminders in the zone of the import, unless they passed.
+      assert.equal(trip.alarm, Date.UTC(2027, 1, 28, 8));
+      const own = (await a("state")).tasks;
+      const read = own.find((t) => t.title === "Read");
+      assert.equal(read.alarm, Date.UTC(2099, 0, 3, 17));
+      const old = own.find((t) => t.title === "Old");
+      assert.deepEqual([old.due, old.alarm], ["2020-01-01", 0]);
+      assert.match(old.notes, /08:00/);
       assert.equal(tasks.find((t) => t.title === "Pack").parent, trip.id);
       assert.ok(
         (await a("todoistPreview", payload)).projects.every((p) => p.duplicate),
       );
       await a("todoistImport", data, 409);
       await b("todoistUndo", { batch, accountId: 2 }, 409);
+      // A reminder that rang is no edit.
+      db.prepare("UPDATE tasks SET sent=1 WHERE id=?").run(read.id);
       await a("todoistUndo", { batch, accountId: 1 });
       assert.equal((await a("state")).tasks.length, before);
       const again = await a("todoistImport", data);
       const edited = (await b("state")).tasks[0];
       await b("save", { ...edited, title: "Changed by partner" });
       await a("todoistUndo", { batch: again.batch, accountId: 1 }, 409);
-      assert.equal((await a("state")).tasks.length, before + 3);
+      assert.equal((await a("state")).tasks.length, before + 4);
     },
   );
 });

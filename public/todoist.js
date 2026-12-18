@@ -36,7 +36,7 @@ function projectRow(project) {
      (
        t,
        i,
-     ) => `<div class="import-task">${t.parent != null ? "↳ " : ""}${esc(t.title)} ${t.due ? "<small>" + esc(t.due) + "</small>" : ""}
+     ) => `<div class="import-task">${t.parent != null ? "↳ " : ""}${esc(t.title)} ${t.due ? "<small>" + esc(t.due + (t.time ? " " + t.time : "")) + "</small>" : ""}
  ${t.raw ? `<label>${esc(t.raw)} · ${t.repeat ? tr("Nächste Wiederholung", "Next occurrence") : tr("Datum", "Date")}<input type="date" data-index="${i}" value="${esc(t.next || "")}"></label>` : ""}</div>`,
    )
    .join("")}
@@ -124,7 +124,7 @@ export function importTodoist({ api, dialog, modal, refresh, me }) {
         if (!modal.open || !form.isConnected) return;
         projects = result.projects;
         box.innerHTML = `<p>${tr("Jedes gewählte Projekt wird neu und privat angelegt, sofern du es nicht ausdrücklich teilst.", "Each selected project is created separately and stays private unless you share it.")}</p>
- <small>${tr("Offene Termine, Uhrzeiten, Erinnerungen und Aufgabenkommentare bleiben als Notizen erhalten. Für Wiederholungen bitte das vorgeschlagene nächste Datum prüfen. Anhänge werden nicht heruntergeladen.", "Unresolved dates, times, reminders and task comments are kept in notes. Check the suggested next date of each recurrence. Attachments are not downloaded.")}</small>
+ <small>${tr("Uhrzeiten werden zu Erinnerungen. Offene Termine, Todoist-Erinnerungen und Aufgabenkommentare bleiben als Notizen erhalten. Für Wiederholungen bitte das vorgeschlagene nächste Datum prüfen. Anhänge werden nicht heruntergeladen.", "Times become reminders. Unresolved dates, Todoist reminders and task comments are kept in notes. Check the suggested next date of each recurrence. Attachments are not downloaded.")}</small>
  ${projects.map(projectRow).join("")}`;
         if (projects.filter((p) => !p.duplicate).length > 1) {
           const toggle = document.createElement("button");

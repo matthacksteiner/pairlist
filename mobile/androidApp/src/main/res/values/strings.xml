@@ -211,7 +211,7 @@
 	<string name="please_wait">Please wait …</string>
 	<string name="text_5_mib_maximum">5 MiB maximum</string>
 	<string name="each_selected_project_is_created_separately_and_stays_p">Each selected project is created separately and stays private unless you share it.</string>
-	<string name="unresolved_dates_times_reminders_and_task_comments_are_">Unresolved dates, times, reminders and task comments are kept in notes. Check the suggested next date of each recurrence. Attachments are not downloaded.</string>
+	<string name="unresolved_dates_times_reminders_and_task_comments_are_">Times become reminders. Unresolved dates, Todoist reminders and task comments are kept in notes. Check the suggested next date of each recurrence. Attachments are not downloaded.</string>
 	<string name="back">Back</string>
 	<string name="share_these_projects">Share these projects?</string>
 	<string name="import_complete">Import complete</string>

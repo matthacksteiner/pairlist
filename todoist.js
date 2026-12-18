@@ -1,6 +1,7 @@
 import { parse } from "csv-parse/sync";
 import { unzipSync } from "fflate";
 import { randomUUID, createHash } from "node:crypto";
+import { Temporal } from "@js-temporal/polyfill";
 import { parseTask } from "./public/input.js";
 
 const digest = (value) => createHash("sha256").update(value).digest("hex");
@@ -65,14 +66,16 @@ function timing(raw) {
   const { title, due, alarm, repeat, interval, fromDone, until, invalid } =
     parseTask(raw.replace(/(\d(?:\.|st|nd|rd|th))\s+(?:tag|day)$/i, "$1"), []);
   if (title || invalid || !due) return { due: "", raw };
+  // A time of day becomes a reminder on the date the task ends up with. An
+  // hourly repetition has none in the export, the parser takes the clock.
+  const time = repeat === "hourly" ? "" : alarm.slice(11);
   // The export lacks the next date of a repetition. The next one from today
   // is only a suggestion the user confirms.
   if (repeat)
-    return { due: "", raw, next: due, repeat, interval, fromDone, until };
+    return { due: "", raw, next: due, time, repeat, interval, fromDone, until };
   // Without a year "18 Sep" may be overdue or next year's.
-  if (!/(?<!\d)\d{4}(?!\d)/.test(raw)) return { due: "", raw };
-  // Reminders are not imported, so a time stays in the notes.
-  return alarm ? { due, time: raw } : { due };
+  if (!/(?<!\d)\d{4}(?!\d)/.test(raw)) return { due: "", raw, time };
+  return { due, time };
 }
 
 export function parseExport(files) {
@@ -207,7 +210,6 @@ export function parseExport(files) {
           person: personIndex.get(responsible) ?? -1,
           ...timing(row.DATE?.trim()),
         };
-        if (last.time) notes.push("Todoist · " + last.time);
         stack.length = depth;
         stack.push(tasks.length);
         tasks.push(last);
@@ -241,7 +243,10 @@ function snapshot(all, ids) {
         "SELECT * FROM projects WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id",
         params,
       ),
-      all("SELECT * FROM tasks WHERE " + scope + " ORDER BY id", params),
+      // A reminder that rings marks its task as sent, which is no edit.
+      all("SELECT * FROM tasks WHERE " + scope + " ORDER BY id", params).map(
+        ({ sent, ...task }) => task,
+      ),
       all("SELECT * FROM sections WHERE " + scope + " ORDER BY rowid", params),
       ...["comments", "attachments"].map((table) =>
         all(
@@ -306,11 +311,12 @@ export function todoist({ db, one, all, run, check, str, service }, me, b) {
         sections: p.sections.length,
         people: p.people,
         tasks: p.tasks.map(
-          ({ title, raw, due, next, repeat, person, parent }) => ({
+          ({ title, raw, due, next, time, repeat, person, parent }) => ({
             title,
             raw,
             due,
             next,
+            time,
             repeat,
             person,
             parent,
@@ -376,17 +382,29 @@ export function todoist({ db, one, all, run, check, str, service }, me, b) {
           t.notes.push("Todoist · " + project.people[t.person].split(" (")[0]);
         const due = t.due || (t.raw && choice.dates?.[index]) || "";
         check(typeof due === "string" && (!due || isDay(due)));
+        const repeat = due ? t.repeat || "" : "";
+        const timed = !!(due && t.time);
+        const alarm = timed
+          ? Temporal.PlainDateTime.from(due + "T" + t.time).toZonedDateTime(
+              zone,
+            ).epochMilliseconds
+          : 0;
+        const past = timed && alarm <= Date.now();
+        // A reminder that has passed would ring at once. A repetition keeps
+        // it for its next date, a single task only the time in its notes.
+        if (past && !repeat) t.notes.push("Todoist · " + t.time);
         if (t.raw) t.notes.push("Todoist · " + t.raw);
         const notes = t.notes.join("\n\n");
         check(notes.length <= 4000, "Notes exceed 4000 characters");
-        const repeat = due ? t.repeat || "" : "";
         const id = run(
-          "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,parent,section,labels,repeat,interval,fromDone,until,anchor,zone) VALUES(?,?,?,?,?,0,?,?,?,?,?,?,?,?,?,?,?)",
+          "INSERT INTO tasks(title,notes,p,u,due,alarm,sent,priority,assigned,parent,section,labels,repeat,interval,fromDone,until,anchor,zone) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
           t.title,
           notes,
           p,
           u,
           due,
+          past && !repeat ? 0 : alarm,
+          Number(past),
           t.priority,
           assigned,
           ids[t.parent] || 0,

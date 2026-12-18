@@ -226,8 +226,8 @@ fun Todoist(state: State, onClose: () -> Unit, message: (String) -> Unit, model:
 				item {
 					Text(tr("Jedes gewählte Projekt wird neu und privat angelegt, sofern du es nicht ausdrücklich teilst.",
 						"Each selected project is created separately and stays private unless you share it."))
-					Text(tr("Offene Termine, Uhrzeiten, Erinnerungen und Aufgabenkommentare bleiben als Notizen erhalten. Für Wiederholungen bitte das vorgeschlagene nächste Datum prüfen. Anhänge werden nicht heruntergeladen.",
-						"Unresolved dates, times, reminders and task comments are kept in notes. Check the suggested next date of each recurrence. Attachments are not downloaded."),
+					Text(tr("Uhrzeiten werden zu Erinnerungen. Offene Termine, Todoist-Erinnerungen und Aufgabenkommentare bleiben als Notizen erhalten. Für Wiederholungen bitte das vorgeschlagene nächste Datum prüfen. Anhänge werden nicht heruntergeladen.",
+						"Times become reminders. Unresolved dates, Todoist reminders and task comments are kept in notes. Check the suggested next date of each recurrence. Attachments are not downloaded."),
 						style = MaterialTheme.typography.bodySmall)
 					val pick = projects.any { !it.duplicate && !it.selected }
 					if (projects.count { !it.duplicate } > 1) TextButton({
@@ -239,7 +239,8 @@ fun Todoist(state: State, onClose: () -> Unit, message: (String) -> Unit, model:
 					if (row.expanded && row.selected) itemsIndexed(row.tasks) { index, element ->
 						val task = element.jsonObject
 						Column {
-							Text((if (task.field("parent").isNotEmpty()) "↳ " else "") + task.field("title") + " " + task.field("due"))
+							Text((if (task.field("parent").isNotEmpty()) "↳ " else "") + task.field("title") + " " + task.field("due") +
+								(if (task.field("due").isNotEmpty() && task.field("time").isNotEmpty()) " " + task.field("time") else ""))
 							if (task.field("raw").isNotEmpty()) {
 								val day = row.dates[index].orEmpty()
 								FlowRow {

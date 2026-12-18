@@ -44,9 +44,11 @@ test("Todoist ZIP and standalone CSV preserve hierarchy, Unicode, comments, mult
   assert.equal(p.tasks[2].raw, "18 Sept.");
   assert.equal(p.tasks[2].due, "");
   assert.equal(p.tasks[2].next, undefined);
+  assert.equal(p.tasks[2].time, "");
   assert.equal(p.tasks[3].due, "2027-03-01");
   assert.equal(p.tasks[3].raw, undefined);
-  assert.deepEqual(p.tasks[3].notes, ["Todoist · Mar 1 2027 18:00"]);
+  assert.equal(p.tasks[3].time, "18:00");
+  assert.deepEqual(p.tasks[3].notes, []);
 });
 test("Todoist repetitions keep their days and their end", () => {
   const rows = [
@@ -66,6 +68,17 @@ test("Todoist repetitions keep their days and their end", () => {
       // Todoist means the third of the month.
       ["monthly", 1, "", false],
       [undefined, undefined, undefined, undefined],
+    ],
+  );
+});
+test("a time without a year waits for the date, an hourly one is none", () => {
+  const rows = ["task,Late,4,1,18 Sep 18:00,", "task,Often,4,1,every 2 hours,"];
+  const [p] = parseExport([file("Times.csv", header + rows.join("\r\n"))]);
+  assert.deepEqual(
+    p.tasks.map((t) => [t.due, t.raw, t.time]),
+    [
+      ["", "18 Sep 18:00", "18:00"],
+      ["", "every 2 hours", ""],
     ],
   );
 });

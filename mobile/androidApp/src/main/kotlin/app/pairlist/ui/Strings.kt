@@ -241,7 +241,7 @@ private val labels = mapOf(
 	"Please wait …" to R.string.please_wait,
 	"5 MiB maximum" to R.string.text_5_mib_maximum,
 	"Each selected project is created separately and stays private unless you share it." to R.string.each_selected_project_is_created_separately_and_stays_p,
-	"Unresolved dates, times, reminders and task comments are kept in notes. Check the suggested next date of each recurrence. Attachments are not downloaded." to R.string.unresolved_dates_times_reminders_and_task_comments_are_,
+	"Times become reminders. Unresolved dates, Todoist reminders and task comments are kept in notes. Check the suggested next date of each recurrence. Attachments are not downloaded." to R.string.unresolved_dates_times_reminders_and_task_comments_are_,
 	"Back" to R.string.back,
 	"Share these projects?" to R.string.share_these_projects,
 	"Import complete" to R.string.import_complete,
