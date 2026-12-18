@@ -195,6 +195,8 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		private set
 	// Set by holding the plus button or by the app shortcut: the next new-task sheet starts recording right away.
 	var voiceNext = false
+	// The middle of the plus button on the screen when holding it started voice input: the recording screen grows from there.
+	var voiceOrigin: androidx.compose.ui.geometry.Offset? = null
 	val voiceLines = mutableStateListOf<String>()
 	var voiceTranscript by mutableStateOf("")
 		private set

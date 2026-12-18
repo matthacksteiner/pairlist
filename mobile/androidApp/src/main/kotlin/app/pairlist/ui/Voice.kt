@@ -2,11 +2,9 @@ package app.pairlist.ui
 
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,6 +23,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -83,40 +93,80 @@ private fun examples() = listOf(
 // [add] saves the lines and throws an ApiError with the message to show when one cannot be saved.
 @Composable
 internal fun VoiceFlow(model: PairModel, state: State, initial: Task, busy: Boolean, add: (List<String>) -> Unit) {
-	if (model.voice.isEmpty()) return
-	val review = model.voice == "review"
+	// What the screen shows while it closes, when the model has already moved on.
+	var last by remember { mutableStateOf("") }
+	val phase = model.voice.ifEmpty { last }
+	SideEffect { if (model.voice.isNotEmpty()) last = model.voice }
+	val open = model.voice.isNotEmpty()
+	val animated = animationsOn(LocalContext.current)
+	if (phase.isEmpty()) return
+	val review = phase == "review"
 	// While recording, Back would throw the recording away; the cancel button says that it does.
-	Dialog({ if (review && !busy) model.cancelVoice() }, DialogProperties(dismissOnBackPress = review, dismissOnClickOutside = false,
+	Dialog({ if (open && review && !busy) model.cancelVoice() }, DialogProperties(dismissOnBackPress = review, dismissOnClickOutside = false,
 		usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
 		WindowLook(0f)
-		val shown = remember { MutableTransitionState(false) }.apply { targetState = true }
-		AnimatedVisibility(shown, enter = fadeIn(tween(Tokens.normal, easing = Tokens.ease)) +
-			slideInVertically(tween(Tokens.normal, easing = Tokens.ease)) { it / 16 }) {
-			Surface(Modifier.fillMaxSize(), color = Tokens.bg) {
-				AnimatedContent(review, Modifier.fillMaxSize().systemBarsPadding().imePadding(),
-					transitionSpec = { fadeIn(tween(Tokens.normal, easing = Tokens.ease)) togetherWith fadeOut(tween(Tokens.fast)) }, label = "voice") {
-					if (it) VoiceReview(model, state, initial, busy, add) else Listening(model)
-				}
+		// The screen is a circle growing from the plus button, or from the bottom edge when it opened elsewhere.
+		// It starts once the window has drawn, else the first frames go by before it shows.
+		val reveal = remember { Animatable(if (animated) 0f else 1f) }
+		val content = remember { Animatable(if (animated) 0f else 1f) }
+		var drawn by remember { mutableStateOf(false) }
+		LaunchedEffect(open, drawn) {
+			if (!drawn) return@LaunchedEffect
+			if (open) {
+				launch { reveal.animateTo(1f, tween(if (animated) Tokens.grow else 0, easing = Tokens.emphasized)) }
+				content.animateTo(1f, tween(if (animated) Tokens.normal else 0, if (animated) Tokens.fast else 0, Tokens.ease))
+			} else {
+				content.snapTo(0f)
+				reveal.animateTo(0f, tween(if (animated) Tokens.shrink else 0, easing = Tokens.accelerate))
+				last = ""
+				model.voiceOrigin = null
+			}
+		}
+		val view = LocalView.current
+		val bg = Tokens.bg
+		val accent = Tokens.accent
+		Box(Modifier.fillMaxSize().drawWithContent {
+			if (!drawn) drawn = true
+			val at = IntArray(2).also(view::getLocationOnScreen)
+			val origin = model.voiceOrigin?.let { Offset(it.x - at[0], it.y - at[1]) } ?: Offset(size.width / 2, size.height)
+			val far = maxOf(origin.getDistance(), (origin - Offset(size.width, 0f)).getDistance(),
+				(origin - Offset(0f, size.height)).getDistance(), (origin - Offset(size.width, size.height)).getDistance())
+			val start = 30.dp.toPx()
+			val radius = start + (far - start) * reveal.value
+			// The list behind settles back a little, so the edge of the page stays visible on the same white.
+			drawRect(Color.Black, alpha = .14f * reveal.value)
+			// It leaves the button in the button's color and becomes the page on the way.
+			drawCircle(lerp(accent, bg, ((reveal.value - .1f) / .5f).coerceIn(0f, 1f)), radius, origin)
+			clipPath(Path().apply { addOval(Rect(origin, radius)) }) { this@drawWithContent.drawContent() }
+		}) {
+			AnimatedContent(review, Modifier.fillMaxSize().systemBarsPadding().imePadding()
+				// Gone at once when it closes: the lines are cleared with the save, and an empty review should not show.
+				.graphicsLayer { alpha = if (open) content.value else 0f; translationY = (1 - content.value) * 12.dp.toPx() },
+				transitionSpec = { fadeIn(tween(Tokens.normal, easing = Tokens.ease)) togetherWith fadeOut(tween(Tokens.fast)) }, label = "voice") {
+				if (it) VoiceReview(model, state, initial, busy, add) else Listening(model, phase == "recording")
 			}
 		}
 	}
 }
 
 @Composable
-private fun Listening(model: PairModel) {
-	val recording = model.voice == "recording"
+private fun Listening(model: PairModel, recording: Boolean) {
 	val example = examples().let { list -> remember { list.indices.random() }.let(list::get) }
 	var seconds by remember { mutableLongStateOf(0L) }
-	val level by produceState(0f, recording) {
+	// The loudness of the last few seconds, newest last, and how far the newest bar has slid in.
+	// Starts as silence, so the line is there from the first moment.
+	val levels = remember { mutableStateListOf<Float>().apply { repeat(96) { add(0f) } } }
+	val slide = remember { Animatable(1f) }
+	LaunchedEffect(recording) {
 		while (recording) {
-			value = model.voiceLevel()
+			levels.add(model.voiceLevel())
+			levels.removeAt(0)
 			seconds = (SystemClock.elapsedRealtime() - model.voiceStart) / 1000
-			delay(90)
+			slide.snapTo(0f)
+			launch { slide.animateTo(1f, tween(60, easing = LinearEasing)) }
+			delay(60)
 		}
-		value = 0f
 	}
-	// The ring behind the done button follows the voice; square root, so quiet speech still moves it.
-	val ring by animateFloatAsState(1f + sqrt(level) * .45f, tween(90), label = "level")
 	val pulse by rememberInfiniteTransition(label = "dot").animateFloat(1f, .3f,
 		infiniteRepeatable(tween(700, easing = Tokens.ease), RepeatMode.Reverse), label = "dot")
 	Column(Modifier.fillMaxSize().padding(horizontal = Tokens.s28)) {
@@ -125,6 +175,7 @@ private fun Listening(model: PairModel) {
 				Text(tr("Zum Beispiel", "For example"), color = Tokens.muted, style = MaterialTheme.typography.labelLarge)
 				Text(example, Modifier.padding(top = Tokens.s12), color = Tokens.muted,
 					style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold))
+				Waveform(levels, { slide.value }, Modifier.padding(top = Tokens.s32).fillMaxWidth().height(Tokens.s40))
 			} else {
 				Text(tr("Aufgaben werden erkannt …", "Finding the tasks…"), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
 					style = MaterialTheme.typography.headlineSmall)
@@ -145,13 +196,32 @@ private fun Listening(model: PairModel) {
 				.clickable(role = Role.Button, onClickLabel = tr("Abbrechen", "Cancel"), onClick = model::cancelVoice), contentAlignment = Alignment.Center) {
 				Icon(painterResource(R.drawable.ic_x), tr("Abbrechen", "Cancel"), Modifier.size(Tokens.s22))
 			}
-			Box(contentAlignment = Alignment.Center) {
-				Box(Modifier.size(Tokens.s64).graphicsLayer { scaleX = ring; scaleY = ring }.background(Tokens.brand.copy(alpha = .16f), CircleShape))
-				Box(Modifier.size(Tokens.s64).alpha(if (recording) 1f else .4f).clip(CircleShape).background(Tokens.brand)
-					.clickable(recording, role = Role.Button, onClick = model::sendVoice), contentAlignment = Alignment.Center) {
-					Icon(painterResource(R.drawable.ic_arrow_up), tr("Fertig", "Done"), Modifier.size(Tokens.s26), tint = Tokens.onBrand)
-				}
+			Box(Modifier.size(Tokens.s64).alpha(if (recording) 1f else .4f).clip(CircleShape).background(Tokens.brand)
+				.clickable(recording, role = Role.Button, onClick = model::sendVoice), contentAlignment = Alignment.Center) {
+				Icon(painterResource(R.drawable.ic_arrow_up), tr("Fertig", "Done"), Modifier.size(Tokens.s26), tint = Tokens.onBrand)
 			}
+		}
+	}
+}
+
+// The voice as it comes in: thin bars that enter on the right in the partner color and fade to the left into the accent.
+// Silence leaves a dotted line. Square root and some gain, so speech at arm's length still moves them.
+@Composable
+private fun Waveform(levels: List<Float>, slide: () -> Float, modifier: Modifier) {
+	val older = Tokens.accent
+	val newer = Tokens.partner
+	Canvas(modifier.clipToBounds().clearAndSetSemantics {}) {
+		val bar = 3.dp.toPx()
+		val pitch = bar * 2
+		val count = (size.width / pitch).toInt() + 2
+		val brush = Brush.horizontalGradient(listOf(older, newer), 0f, size.width)
+		val offset = (1 - slide()) * pitch
+		for (i in 0 until minOf(count, levels.size)) {
+			val level = (sqrt(levels[levels.size - 1 - i].coerceIn(0f, 1f)) * 1.6f).coerceAtMost(1f)
+			val height = bar + (size.height - bar) * level
+			val x = size.width - bar - i * pitch + offset
+			drawRoundRect(brush, Offset(x, (size.height - height) / 2), Size(bar, height), CornerRadius(bar / 2),
+				alpha = (1f - i.toFloat() / count).coerceAtLeast(0f))
 		}
 	}
 }

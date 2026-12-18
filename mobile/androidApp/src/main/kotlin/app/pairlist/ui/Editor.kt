@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.DialogWindowProvider
 import app.pairlist.R
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.rememberScrollState
@@ -226,6 +227,9 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		}
 		// Adding a subtask composes the parent's editor and the sheet at once; only the one that started the save reacts to its result.
 		var started by rememberSaveable { mutableStateOf(false) }
+		var fromVoice by rememberSaveable { mutableStateOf(false) }
+		// Opened by holding the plus button: the sheet stays out of sight behind the recording screen, unless recording fails.
+		var quiet by rememberSaveable { mutableStateOf(model.voiceNext && task == null && initial.parent == 0L) }
 		// Restored after the process died mid-save: that save is gone, so it must not claim someone else's result.
 		LaunchedEffect(Unit) { if (!model.saving && !model.saveDone && model.saveError.isEmpty()) started = false }
 		// While the voice review is open, a failed save shows in its dialog instead.
@@ -279,6 +283,10 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		LaunchedEffect(model.saveDone) {
 			if (!started || !model.saveDone) return@LaunchedEffect
 			started = false
+			// Spoken tasks close the recording screen into the button first, with a few frames to spare, as it starts a frame late.
+			// Cleared only then: this effect restarts on it.
+			if (fromVoice && animationsOn(context)) delay(Tokens.shrink + 80L)
+			fromVoice = false
 			model.saveDone = false
 			if (!subtask) return@LaunchedEffect onClose()
 			// Subtasks usually come in groups, so the sheet is ready for the next one. That may already be in the field.
@@ -376,7 +384,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		// Speaking tasks: the recording lives in the model, the lines of the review are saved together.
 		val lang = if (LocalConfiguration.current.locales[0].language == "de") "de" else "en"
 		val denied = tr("Mikrofon in den Einstellungen erlauben", "Allow the microphone in settings")
-		val microphone = rememberLauncherForActivityResult(RequestPermission()) { if (it) model.startVoice(lang, original.p) else notify(denied) }
+		val microphone = rememberLauncherForActivityResult(RequestPermission()) { if (it) model.startVoice(lang, original.p) else { quiet = false; notify(denied) } }
 		fun record() {
 			if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) model.startVoice(lang, original.p)
 			else microphone.launch(Manifest.permission.RECORD_AUDIO)
@@ -386,6 +394,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
 			val payloads = lines.map { voiceTask(it, state, original, inbox, now) }
 			started = true
+			fromVoice = true
 			model.saveVoice(payloads)
 		}
 		// Opened by the microphone button: record at once, and close again when the recording ends without tasks.
@@ -403,12 +412,12 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			when {
 				model.saving -> sending = true
 				model.voice.isNotEmpty() -> { heard = true; sending = false }
-				heard && !sending -> onClose()
+				heard && !sending -> { if (animationsOn(context)) delay(Tokens.shrink + 80L); onClose() }
 			}
 		}
 		val failure = voiceMessage(model.voiceError)
 		LaunchedEffect(model.voiceError) {
-			if (task == null && model.voiceError.isNotEmpty() && model.voice != "review") { notify(failure); model.voiceError = "" }
+			if (task == null && model.voiceError.isNotEmpty() && model.voice != "review") { quiet = false; notify(failure); model.voiceError = "" }
 		}
 		fun submit(delete: Boolean = false) {
 			if (busy || reading > 0) return
@@ -468,8 +477,8 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		}
 		if (task == null) {
 			val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-			SideEffect { window?.setDimAmount(.4f) }
-			Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.BottomCenter) {
+			SideEffect { window?.setDimAmount(if (quiet) 0f else .4f) }
+			if (!quiet) Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.BottomCenter) {
 				Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { if (!busy) dismiss() })
 				Column(Modifier.statusBarsPadding()) {
 					SnackbarHost(host)
@@ -548,7 +557,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 				}
 			}
 		}
-		LaunchedEffect(Unit) { if (task == null) focus.requestFocus() }
+		LaunchedEffect(quiet) { if (task == null && !quiet) focus.requestFocus() }
 		if (task == null && !subtask) VoiceFlow(model, state, original, busy, ::addVoice)
 		if (confirm == "discard") ConfirmEdit(tr("Entwurf verwerfen?", "Discard draft?"), tr("Verwerfen", "Discard"), { confirm = "" }, onClose)
 		if (confirm == "delete") ConfirmEdit(deleteQuestion(state, original), delete, { confirm = "" }) { submit(true) }
