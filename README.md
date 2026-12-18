@@ -1,21 +1,75 @@
-# Pairlist
+<p align="center">
+  <img src="public/icon.svg" width="96" height="96" alt="Pairlist logo: two check marks">
+</p>
 
-Pairlist is a task manager you host yourself, for a household or a small group: a couple, a family, flatmates. Everyone has a private inbox, and you share projects with the people they concern. Reminders reach you in the browser and on Android. Your tasks stay on your server.
+<h1 align="center">Pairlist</h1>
 
-It is deliberately small: a Node server with a single SQLite file, a web app without a build step and a native Android app. One `docker compose up` gives you all of it with HTTPS and daily backups.
+<p align="center">
+  <strong>Shared tasks for your household, on your own server.</strong><br>
+  Type them, speak them, share them. In the browser and on Android.
+</p>
 
-## What you get
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/user-guide.md">User guide</a> ·
+  <a href="docs/android.md">Android app</a> ·
+  <a href="#documentation">All docs</a>
+</p>
 
-- **Shared projects with any number of members.** Everyone can add, edit and complete tasks; assign them to one person or leave them for everyone.
-- **Quick input in German and English.** Type `tomorrow 8am Buy milk #Home p1` or `jeden letzten Freitag im Monat Abrechnung` and the date, project, priority and repetition are set.
-- **Voice input.** Speak several tasks in one go, check them and add them all. You choose the speech service: OpenRouter, OpenAI or any other with an OpenAI-compatible API, including one on your own hardware.
-- **Recurring tasks, subtasks, sections, labels and subprojects**, plus comments and file attachments on shared tasks.
-- **Today, Upcoming, a calendar, filters and an activity report.**
-- **Reminders** by web push and on Android by alarm, including reminders when you arrive at or leave a place.
-- **Works offline** in the browser and on Android, and syncs when you are back.
-- **Android app** with home-screen widgets, built from this repository.
-- **Seven colour themes**, light and dark, and keyboard shortcuts in the browser.
-- **Import from Todoist** (backup ZIP or project CSVs).
+---
+
+Pairlist is a task manager for a couple, a family or flatmates. Everyone has a private inbox, and you share projects with the people they concern. Reminders reach you in the browser and on your phone, and your tasks never leave your server.
+
+It is deliberately small: a Node server with a single SQLite file, a web app without a build step and a native Android app. One `docker compose up` gives you all of it, with HTTPS and daily backups.
+
+## Speak your tasks
+
+Hold the plus button on your phone, or tap the microphone, and say everything at once:
+
+> 🎙️ *“Call the dentist tomorrow at 9, pay the rent on Friday, it's urgent, and buy milk for home.”*
+
+Pairlist splits it into separate tasks and shows them for a quick check before anything is saved:
+
+```text
+Call the dentist   tomorrow 9am
+Pay the rent       Friday p1
+Buy milk           #Home
+```
+
+Fix a line, drop one, then add them all with one tap. You choose the speech service: OpenRouter, OpenAI or any other with an OpenAI-compatible API, including one on your own hardware. [Set it up](docs/configuration.md#voice-input) once for the whole server.
+
+## Type your tasks
+
+Write a task the way you would say it, and the date, project, priority and repetition are set for you:
+
+```text
+tomorrow 8am Buy milk #Home p1
+every last Friday of the month Pay the bills
+```
+
+The input understands English plus the interface language: German, French, Spanish, Italian or Dutch.
+
+## What else you get
+
+**Together**
+- Shared projects with any number of members. Everyone can add, edit and complete tasks.
+- Assign a task to one person or leave it for everyone.
+- Comments and file attachments on shared tasks.
+
+**Organised**
+- Recurring tasks, subtasks, sections, labels and subprojects.
+- Today, Upcoming, a calendar, filters and an activity report.
+- Import from Todoist (backup ZIP or project CSVs).
+
+**Always with you**
+- Reminders by web push, and on Android by alarm, even when you arrive at or leave a place.
+- Works offline in the browser and on Android, and syncs when you are back.
+- An Android app with home-screen widgets, built from this repository.
+
+**Yours**
+- Seven colour themes, each in light and dark.
+- Keyboard shortcuts in the browser.
+- The interface in English, German, French, Spanish, Italian and Dutch.
 
 The [user guide](docs/user-guide.md) describes every feature.
 
@@ -56,6 +110,10 @@ This prints a one-time signup code that is valid for 24 hours. Open `https://tas
 **4. Invite the others**
 
 Each person needs their own code. Create one with the command above, or in the app: select your username in the sidebar (on phones under **Browse**) and choose **Invite partner**. Only the first account has this button. Send the address and the code privately. Once they have signed up, open a project, choose **Share** and enter their usernames.
+
+**5. Turn on voice input (optional)**
+
+With the first account, open **Voice input** in the account menu, enter the API key of your speech service and save. The microphone then appears for everyone. Details are in [Configuration](docs/configuration.md#voice-input).
 
 There is no email-based password reset. Create a recovery code in the account menu and keep it in your password manager. As the operator you can always issue one with `docker compose exec -T app node server.js recover USERNAME`.
 
@@ -104,8 +162,8 @@ Never run `docker compose down -v`: it deletes the volumes and with them all tas
 
 | Document | Contents |
 | --- | --- |
-| [User guide](docs/user-guide.md) | Accounts, sharing, quick input, reminders, the Android app, Todoist import |
-| [Configuration](docs/configuration.md) | Environment variables, `.env`, nginx instead of Caddy, running without Docker |
+| [User guide](docs/user-guide.md) | Accounts, sharing, quick input, voice input, reminders, the Android app, Todoist import |
+| [Configuration](docs/configuration.md) | Environment variables, `.env`, voice input, nginx instead of Caddy, running without Docker |
 | [Operations](docs/operations.md) | Deploy scripts, automatic deploys, backup policy, recovery |
 | [Troubleshooting](docs/troubleshooting.md) | Common errors and their fixes |
 | [Android](docs/android.md) | Building, signing and testing the Android app |
