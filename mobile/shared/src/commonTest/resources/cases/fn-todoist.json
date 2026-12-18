@@ -1,0 +1,237 @@
+[
+  {
+    "name": "Todoist CSV preserves hierarchy, Unicode, notes and dates",
+    "function": "parseExport",
+    "args": [
+      [
+        {
+          "name": "☀️ Urlaub [abc].csv",
+          "data": "77u/VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxEQVRFLERFU0NSSVBUSU9ODQptZXRhLHZpZXdfc3R5bGU9bGlzdCwsLCwNCnByb2plY3Rfbm90ZSxMaW5rLCwsLA0Kc2VjdGlvbixTb21tZXIsLCwsDQp0YXNrLCLDlmwsIFRlZSBAc2hvcCIsMSwxLDEgTcOkcnogMjAyNywiTGluZSAxDQpMaW5lIDIiDQpub3RlLENvbW1lbnQsLCwsDQp0YXNrLFRlYSw0LDIsZXZlcnkgMyB3ZWVrcywNCnRhc2ssT3RoZXIsNCwxLDE4IFNlcHQuLA0KdGFzayxDYWxsLDQsMSxNYXIgMSAyMDI3IDE4OjAwLA=="
+        }
+      ]
+    ],
+    "result": [
+      {
+        "name": "☀️ Urlaub",
+        "key": "c8cd7a447458353faae5e0889299b8032731b3047bba7a2623d3a3c45a6719e5",
+        "sections": ["Sommer"],
+        "comments": ["Link"],
+        "people": [],
+        "tasks": [
+          {
+            "title": "Öl, Tee",
+            "priority": 1,
+            "labels": "@shop",
+            "notes": ["Line 1\r\nLine 2", "Comment"],
+            "due": "2027-03-01",
+            "section": "Sommer"
+          },
+          {
+            "title": "Tea",
+            "parent": 0,
+            "raw": "every 3 weeks",
+            "due": "",
+            "repeat": "weekly",
+            "interval": 3
+          },
+          {
+            "title": "Other",
+            "raw": "18 Sept.",
+            "due": "",
+            "time": ""
+          },
+          {
+            "title": "Call",
+            "due": "2027-03-01",
+            "time": "18:00",
+            "notes": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Todoist ZIP skips metadata and the empty Inbox",
+    "function": "parseExport",
+    "args": [
+      [
+        {
+          "name": "Backup.zip",
+          "data": "UEsDBBQAAAgIADy/kl1+uGoQ3AAAABgBAAAXAAAA4piA77iPIFVybGF1YiBbYWJjXS5jc3Y1jUGKwkAQRfeB3KHIuhiSjDAyMDBDkkXDmISkN66kkQJjOunQ3Sh6EE/gLVy48EBewaTVqkVR/8N798uVL8sMkyLnWc6xrFhRMb5ElqfTn/7xDNOsTipWclbkvteRFbhraL8y9iDpRzbG4ji+N2i1pbVd9coS/jd9+4zNmDWqx1p1HelnZoVpMbidJAIngl+zUUOA0bSwuJ31EeIw/sJgpBBEvuduHPieYycTqX9ZHYqTwBnGSDvSB/iEPVFr3mVhN6N3NsHnUNNgP95NIqR0xUJoiJwTovl3GOIDUEsDBBQAAAAIADy/kl1E10E7SAAAAEoAAAAJAAAASW5ib3guY3N2e797f0hkgKuOs79fiKtfiE5AkKd/kGdIpI6nnwuI7+IY4qrj4hrsHOQZEOLp78fLlZtakqhTlplaHl9cUpmTapuTWVyiAwQAUEsDBBQAAAAIADy/kl0U6SkHMgAAADIAAAAJAAAARW1wdHkuY3N2e797f0hkgKuOs79fiKtfiE5AkKd/kGdIpI6nnwuI7+IY4qrj4hrsHOQZEOLp78fLBQBQSwMEFAAAAAgAPL+SXU5B1NYJAAAABwAAABMAAABfX01BQ09TWC9VcmxhdWIuY3N2y0zPyy9KTQEAUEsBAhQAFAAACAgAPL+SXX64ahDcAAAAGAEAABcAAAAAAAAAAAAAAAAAAAAAAOKYgO+4jyBVcmxhdWIgW2FiY10uY3N2UEsBAhQAFAAAAAgAPL+SXUTXQTtIAAAASgAAAAkAAAAAAAAAAAAAAAAAEQEAAEluYm94LmNzdlBLAQIUABQAAAAIADy/kl0U6SkHMgAAADIAAAAJAAAAAAAAAAAAAAAAAIABAABFbXB0eS5jc3ZQSwECFAAUAAAACAA8v5JdTkHU1gkAAAAHAAAAEwAAAAAAAAAAAAAAAADZAQAAX19NQUNPU1gvVXJsYXViLmNzdlBLBQYAAAAABAAEAPQAAAATAgAAAAA="
+        }
+      ]
+    ],
+    "result": [
+      {
+        "name": "☀️ Urlaub",
+        "key": "c8cd7a447458353faae5e0889299b8032731b3047bba7a2623d3a3c45a6719e5",
+        "sections": ["Sommer"],
+        "comments": ["Link"],
+        "people": [],
+        "tasks": [
+          {
+            "title": "Öl, Tee",
+            "priority": 1,
+            "labels": "@shop",
+            "notes": ["Line 1\r\nLine 2", "Comment"],
+            "due": "2027-03-01",
+            "section": "Sommer"
+          },
+          {
+            "title": "Tea",
+            "parent": 0,
+            "raw": "every 3 weeks",
+            "due": "",
+            "repeat": "weekly",
+            "interval": 3
+          },
+          {
+            "title": "Other",
+            "raw": "18 Sept.",
+            "due": "",
+            "time": ""
+          },
+          {
+            "title": "Call",
+            "due": "2027-03-01",
+            "time": "18:00",
+            "notes": []
+          }
+        ]
+      },
+      {
+        "name": "Empty",
+        "key": "d942bc676b28f2a8f2706c832a52dc71ec981c72c882c74b461460bd4bd86bb3",
+        "tasks": []
+      }
+    ]
+  },
+  {
+    "name": "Todoist CSV project keys hash the parsed rows without an export ID",
+    "function": "parseExport",
+    "args": [
+      [
+        {
+          "name": "Quotes.csv",
+          "data": "VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVAoKdGFzaywiU2F5ICIiaGkiIiIsNCwxCg=="
+        }
+      ]
+    ],
+    "result": [
+      {
+        "name": "Quotes",
+        "key": "d882bef566e0cc5e69656c4a91c3b84c563092d18a39f72358f24fb95eff4b62",
+        "tasks": [
+          {
+            "title": "Say \"hi\""
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Todoist repeats keep their rules and ambiguous dates wait for review",
+    "function": "parseExport",
+    "args": [
+      [
+        {
+          "name": "Tea.csv",
+          "data": "77u/VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxEQVRFLERFU0NSSVBUSU9ODQp0YXNrLFRlYSw0LDEsZXZlcnkgM3JkIG1vbmRheSwNCnRhc2ssVGVhLDQsMSwiamVkZW4gTW8sIE1pIGJpcyAzMS4xMi4yMDMwIiwNCnRhc2ssVGVhLDQsMSxldmVyeSEgMiBtb250aHMsDQp0YXNrLFRlYSw0LDEsamVkZW4gMy4gVGFnLA0KdGFzayxUZWEsNCwxLGV2ZXJ5IGJsdWUgbW9vbiwNCnRhc2ssVGVhLDQsMSwxOCBTZXAgMTg6MDAsDQp0YXNrLFRlYSw0LDEsZXZlcnkgMiBob3Vycyw="
+        }
+      ]
+    ],
+    "result": [
+      {
+        "tasks": [
+          {
+            "repeat": "monthly:3#1",
+            "interval": 1,
+            "until": "",
+            "fromDone": false
+          },
+          {
+            "repeat": "weekly:1,3",
+            "interval": 1,
+            "until": "2030-12-31",
+            "fromDone": false
+          },
+          {
+            "repeat": "monthly",
+            "interval": 2,
+            "until": "",
+            "fromDone": true
+          },
+          {
+            "repeat": "monthly",
+            "interval": 1,
+            "until": "",
+            "fromDone": false
+          },
+          {
+            "raw": "every blue moon",
+            "due": ""
+          },
+          {
+            "raw": "18 Sep 18:00",
+            "due": "",
+            "time": "18:00"
+          },
+          {
+            "raw": "every 2 hours",
+            "due": "",
+            "time": "",
+            "repeat": "hourly"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Todoist rejects a damaged ZIP",
+    "function": "parseExport",
+    "args": [
+      [
+        {
+          "name": "broken.zip",
+          "data": "YmFk"
+        }
+      ]
+    ],
+    "error": {
+      "status": 400,
+      "message": "Invalid Todoist export"
+    }
+  },
+  {
+    "name": "Todoist rejects a malformed CSV quote",
+    "function": "parseExport",
+    "args": [
+      [
+        {
+          "name": "bad.csv",
+          "data": "77u/VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxEQVRFLERFU0NSSVBUSU9ODQp0YXNrLCJicm9rZW4sNCwxLCw="
+        }
+      ]
+    ],
+    "error": {
+      "status": 400,
+      "message": "Invalid Todoist export"
+    }
+  },
+  {
+    "name": "Todoist rejects invalid UTF-8",
+    "function": "parseExport",
+    "args": [
+      [
+        {
+          "name": "bad.csv",
+          "data": "77u/VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxEQVRFLERFU0NSSVBUSU9ODQp0YXNrLP8sNCwxLCw="
+        }
+      ]
+    ],
+    "error": {
+      "status": 400,
+      "message": "Invalid Todoist export"
+    }
+  }
+]

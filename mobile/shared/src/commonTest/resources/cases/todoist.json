@@ -1,0 +1,555 @@
+[
+  {
+    "name": "Todoist previews, imports once and undoes the batch",
+    "steps": [
+      {
+        "action": "todoistPreview",
+        "data": {
+          "accountId": "$me",
+          "zone": "Europe/Vienna",
+          "files": [
+            {
+              "name": "☀️ Urlaub [abc].csv",
+              "data": "77u/VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxEQVRFLERFU0NSSVBUSU9ODQptZXRhLHZpZXdfc3R5bGU9bGlzdCwsLCwNCnByb2plY3Rfbm90ZSxMaW5rLCwsLA0Kc2VjdGlvbixTb21tZXIsLCwsDQp0YXNrLCLDlmwsIFRlZSBAc2hvcCIsMSwxLDEgTcOkcnogMjAyNywiTGluZSAxDQpMaW5lIDIiDQpub3RlLENvbW1lbnQsLCwsDQp0YXNrLFRlYSw0LDIsZXZlcnkgMyB3ZWVrcywNCnRhc2ssT3RoZXIsNCwxLDE4IFNlcHQuLA0KdGFzayxDYWxsLDQsMSxNYXIgMSAyMDI3IDE4OjAwLA=="
+            }
+          ]
+        },
+        "as": "preview",
+        "reply": {
+          "projects": [
+            {
+              "name": "☀️ Urlaub",
+              "duplicate": false,
+              "sections": 1,
+              "comments": 1,
+              "people": [],
+              "tasks": [
+                {
+                  "title": "Öl, Tee"
+                },
+                {
+                  "title": "Tea",
+                  "parent": 0,
+                  "repeat": "weekly",
+                  "next": "$any"
+                },
+                {
+                  "title": "Other"
+                },
+                {
+                  "title": "Call",
+                  "time": "18:00"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "action": "state",
+        "reply": {
+          "projects": [],
+          "tasks": []
+        }
+      },
+      {
+        "action": "todoistImport",
+        "data": {
+          "accountId": "$me",
+          "zone": "Europe/Vienna",
+          "files": [
+            {
+              "name": "☀️ Urlaub [abc].csv",
+              "data": "77u/VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxEQVRFLERFU0NSSVBUSU9ODQptZXRhLHZpZXdfc3R5bGU9bGlzdCwsLCwNCnByb2plY3Rfbm90ZSxMaW5rLCwsLA0Kc2VjdGlvbixTb21tZXIsLCwsDQp0YXNrLCLDlmwsIFRlZSBAc2hvcCIsMSwxLDEgTcOkcnogMjAyNywiTGluZSAxDQpMaW5lIDIiDQpub3RlLENvbW1lbnQsLCwsDQp0YXNrLFRlYSw0LDIsZXZlcnkgMyB3ZWVrcywNCnRhc2ssT3RoZXIsNCwxLDE4IFNlcHQuLA0KdGFzayxDYWxsLDQsMSxNYXIgMSAyMDI3IDE4OjAwLA=="
+            }
+          ],
+          "selected": [
+            {
+              "key": "$preview.projects.0.key",
+              "name": "Holiday",
+              "guest": "",
+              "people": [],
+              "dates": {
+                "1": "$preview.projects.0.tasks.1.next",
+                "2": "$today+7"
+              }
+            }
+          ]
+        },
+        "as": "imported",
+        "reply": {
+          "imported": [
+            {
+              "id": "$any",
+              "count": 4
+            }
+          ],
+          "batch": "$any"
+        }
+      },
+      {
+        "action": "state",
+        "reply": {
+          "projects": [
+            {
+              "id": "$imported.imported.0.id",
+              "name": "Holiday",
+              "importNotes": "Link",
+              "members": []
+            }
+          ],
+          "sections": [
+            {
+              "p": "$imported.imported.0.id",
+              "name": "Sommer"
+            }
+          ],
+          "tasks": {
+            "$includes": [
+              {
+                "title": "Öl, Tee",
+                "priority": 1,
+                "due": "2027-03-01",
+                "section": "Sommer",
+                "labels": "@shop",
+                "notes": "Line 1\r\nLine 2\n\nComment"
+              },
+              {
+                "title": "Tea",
+                "repeat": "weekly",
+                "interval": 3,
+                "due": "$preview.projects.0.tasks.1.next"
+              },
+              {
+                "title": "Other",
+                "due": "$today+7"
+              }
+            ]
+          }
+        },
+        "as": "importState"
+      },
+      {
+        "action": "todoistPreview",
+        "data": {
+          "accountId": "$me",
+          "zone": "Europe/Vienna",
+          "files": [
+            {
+              "name": "☀️ Urlaub [abc].csv",
+              "data": "77u/VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxEQVRFLERFU0NSSVBUSU9ODQptZXRhLHZpZXdfc3R5bGU9bGlzdCwsLCwNCnByb2plY3Rfbm90ZSxMaW5rLCwsLA0Kc2VjdGlvbixTb21tZXIsLCwsDQp0YXNrLCLDlmwsIFRlZSBAc2hvcCIsMSwxLDEgTcOkcnogMjAyNywiTGluZSAxDQpMaW5lIDIiDQpub3RlLENvbW1lbnQsLCwsDQp0YXNrLFRlYSw0LDIsZXZlcnkgMyB3ZWVrcywNCnRhc2ssT3RoZXIsNCwxLDE4IFNlcHQuLA0KdGFzayxDYWxsLDQsMSxNYXIgMSAyMDI3IDE4OjAwLA=="
+            }
+          ]
+        },
+        "reply": {
+          "projects": [
+            {
+              "duplicate": true
+            }
+          ]
+        }
+      },
+      {
+        "action": "todoistImport",
+        "data": {
+          "accountId": "$me",
+          "zone": "Europe/Vienna",
+          "files": [
+            {
+              "name": "☀️ Urlaub [abc].csv",
+              "data": "77u/VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxEQVRFLERFU0NSSVBUSU9ODQptZXRhLHZpZXdfc3R5bGU9bGlzdCwsLCwNCnByb2plY3Rfbm90ZSxMaW5rLCwsLA0Kc2VjdGlvbixTb21tZXIsLCwsDQp0YXNrLCLDlmwsIFRlZSBAc2hvcCIsMSwxLDEgTcOkcnogMjAyNywiTGluZSAxDQpMaW5lIDIiDQpub3RlLENvbW1lbnQsLCwsDQp0YXNrLFRlYSw0LDIsZXZlcnkgMyB3ZWVrcywNCnRhc2ssT3RoZXIsNCwxLDE4IFNlcHQuLA0KdGFzayxDYWxsLDQsMSxNYXIgMSAyMDI3IDE4OjAwLA=="
+            }
+          ],
+          "selected": [
+            {
+              "key": "$preview.projects.0.key",
+              "name": "Holiday again",
+              "guest": "",
+              "people": [],
+              "dates": {}
+            }
+          ]
+        },
+        "status": 409,
+        "reply": {
+          "error": "Already imported"
+        }
+      },
+      {
+        "action": "state",
+        "reply": {
+          "projects": [
+            {
+              "id": "$imported.imported.0.id"
+            }
+          ],
+          "tasks": "$importState.tasks"
+        }
+      },
+      {
+        "action": "todoistUndo",
+        "data": {
+          "accountId": "$me",
+          "batch": "$imported.batch"
+        },
+        "reply": {}
+      },
+      {
+        "action": "todoistUndo",
+        "data": {
+          "accountId": "$me",
+          "batch": "$imported.batch"
+        },
+        "status": 409,
+        "reply": {
+          "error": "Undo expired"
+        }
+      }
+    ],
+    "state": {
+      "projects": [],
+      "sections": [],
+      "tasks": []
+    }
+  },
+  {
+    "name": "Todoist import rolls back when the second project conflicts",
+    "steps": [
+      {
+        "action": "todoistPreview",
+        "data": {
+          "accountId": "$me",
+          "zone": "Europe/Vienna",
+          "files": [
+            {
+              "name": "☀️ Urlaub [abc].csv",
+              "data": "77u/VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxEQVRFLERFU0NSSVBUSU9ODQptZXRhLHZpZXdfc3R5bGU9bGlzdCwsLCwNCnByb2plY3Rfbm90ZSxMaW5rLCwsLA0Kc2VjdGlvbixTb21tZXIsLCwsDQp0YXNrLCLDlmwsIFRlZSBAc2hvcCIsMSwxLDEgTcOkcnogMjAyNywiTGluZSAxDQpMaW5lIDIiDQpub3RlLENvbW1lbnQsLCwsDQp0YXNrLFRlYSw0LDIsZXZlcnkgMyB3ZWVrcywNCnRhc2ssT3RoZXIsNCwxLDE4IFNlcHQuLA0KdGFzayxDYWxsLDQsMSxNYXIgMSAyMDI3IDE4OjAwLA=="
+            },
+            {
+              "name": "Other.csv",
+              "data": "77u/VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxEQVRFLERFU0NSSVBUSU9ODQp0YXNrLFNlY29uZCBwcm9qZWN0LDQsMSws"
+            }
+          ]
+        },
+        "as": "preview"
+      },
+      {
+        "action": "todoistImport",
+        "data": {
+          "accountId": "$me",
+          "zone": "Europe/Vienna",
+          "files": [
+            {
+              "name": "☀️ Urlaub [abc].csv",
+              "data": "77u/VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxEQVRFLERFU0NSSVBUSU9ODQptZXRhLHZpZXdfc3R5bGU9bGlzdCwsLCwNCnByb2plY3Rfbm90ZSxMaW5rLCwsLA0Kc2VjdGlvbixTb21tZXIsLCwsDQp0YXNrLCLDlmwsIFRlZSBAc2hvcCIsMSwxLDEgTcOkcnogMjAyNywiTGluZSAxDQpMaW5lIDIiDQpub3RlLENvbW1lbnQsLCwsDQp0YXNrLFRlYSw0LDIsZXZlcnkgMyB3ZWVrcywNCnRhc2ssT3RoZXIsNCwxLDE4IFNlcHQuLA0KdGFzayxDYWxsLDQsMSxNYXIgMSAyMDI3IDE4OjAwLA=="
+            },
+            {
+              "name": "Other.csv",
+              "data": "77u/VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxEQVRFLERFU0NSSVBUSU9ODQp0YXNrLFNlY29uZCBwcm9qZWN0LDQsMSws"
+            }
+          ],
+          "selected": [
+            {
+              "key": "$preview.projects.0.key",
+              "name": "Same",
+              "guest": "",
+              "people": [],
+              "dates": {}
+            },
+            {
+              "key": "$preview.projects.1.key",
+              "name": "same",
+              "guest": "",
+              "people": [],
+              "dates": {}
+            }
+          ]
+        },
+        "status": 400,
+        "reply": {
+          "error": "Project name taken"
+        }
+      },
+      {
+        "action": "todoistPreview",
+        "data": {
+          "accountId": "$me",
+          "zone": "Europe/Vienna",
+          "files": [
+            {
+              "name": "☀️ Urlaub [abc].csv",
+              "data": "77u/VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxEQVRFLERFU0NSSVBUSU9ODQptZXRhLHZpZXdfc3R5bGU9bGlzdCwsLCwNCnByb2plY3Rfbm90ZSxMaW5rLCwsLA0Kc2VjdGlvbixTb21tZXIsLCwsDQp0YXNrLCLDlmwsIFRlZSBAc2hvcCIsMSwxLDEgTcOkcnogMjAyNywiTGluZSAxDQpMaW5lIDIiDQpub3RlLENvbW1lbnQsLCwsDQp0YXNrLFRlYSw0LDIsZXZlcnkgMyB3ZWVrcywNCnRhc2ssT3RoZXIsNCwxLDE4IFNlcHQuLA0KdGFzayxDYWxsLDQsMSxNYXIgMSAyMDI3IDE4OjAwLA=="
+            },
+            {
+              "name": "Other.csv",
+              "data": "77u/VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxEQVRFLERFU0NSSVBUSU9ODQp0YXNrLFNlY29uZCBwcm9qZWN0LDQsMSws"
+            }
+          ]
+        },
+        "reply": {
+          "projects": [
+            {
+              "duplicate": false
+            },
+            {
+              "duplicate": false
+            }
+          ]
+        }
+      }
+    ],
+    "state": {
+      "projects": [],
+      "sections": [],
+      "tasks": []
+    }
+  },
+  {
+    "name": "Todoist undo refuses to remove a changed project",
+    "steps": [
+      {
+        "action": "todoistPreview",
+        "data": {
+          "accountId": "$me",
+          "zone": "Europe/Vienna",
+          "files": [
+            {
+              "name": "Other.csv",
+              "data": "77u/VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxEQVRFLERFU0NSSVBUSU9ODQp0YXNrLFNlY29uZCBwcm9qZWN0LDQsMSws"
+            }
+          ]
+        },
+        "as": "preview"
+      },
+      {
+        "action": "todoistImport",
+        "data": {
+          "accountId": "$me",
+          "zone": "Europe/Vienna",
+          "files": [
+            {
+              "name": "Other.csv",
+              "data": "77u/VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxEQVRFLERFU0NSSVBUSU9ODQp0YXNrLFNlY29uZCBwcm9qZWN0LDQsMSws"
+            }
+          ],
+          "selected": [
+            {
+              "key": "$preview.projects.0.key",
+              "name": "Imported",
+              "guest": "",
+              "people": [],
+              "dates": {}
+            }
+          ]
+        },
+        "as": "imported"
+      },
+      {
+        "action": "project",
+        "data": {
+          "id": "$imported.imported.0.id",
+          "name": "Renamed",
+          "members": null
+        }
+      },
+      {
+        "action": "todoistUndo",
+        "data": {
+          "accountId": "$me",
+          "batch": "$imported.batch"
+        },
+        "status": 409,
+        "reply": {
+          "error": "Import changed"
+        }
+      }
+    ],
+    "state": {
+      "projects": [
+        {
+          "name": "Renamed"
+        }
+      ],
+      "tasks": [
+        {
+          "title": "Second project"
+        }
+      ]
+    }
+  },
+  {
+    "name": "Todoist imports a partner on the server",
+    "targets": ["server"],
+    "steps": [
+      {
+        "action": "todoistPreview",
+        "data": {
+          "accountId": "$me",
+          "zone": "Europe/Vienna",
+          "files": [
+            {
+              "name": "Shared [xyz].csv",
+              "data": "VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxSRVNQT05TSUJMRQp0YXNrLEJyaW5nIHRlYSw0LDEsUGF0IChwYXRAZXhhbXBsZS50ZXN0KQp0YXNrLEJyaW5nIGNha2UsNCwxLFNhbQ=="
+            }
+          ]
+        },
+        "as": "preview",
+        "reply": {
+          "projects": [
+            {
+              "people": ["Pat (pat@example.test)", "Sam"]
+            }
+          ]
+        }
+      },
+      {
+        "action": "todoistImport",
+        "data": {
+          "accountId": "$me",
+          "zone": "Europe/Vienna",
+          "files": [
+            {
+              "name": "Shared [xyz].csv",
+              "data": "VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxSRVNQT05TSUJMRQp0YXNrLEJyaW5nIHRlYSw0LDEsUGF0IChwYXRAZXhhbXBsZS50ZXN0KQp0YXNrLEJyaW5nIGNha2UsNCwxLFNhbQ=="
+            }
+          ],
+          "selected": [
+            {
+              "key": "$preview.projects.0.key",
+              "name": "Shared",
+              "guest": "admin",
+              "people": ["guest", "me"],
+              "dates": {}
+            }
+          ]
+        },
+        "as": "imported"
+      },
+      {
+        "action": "state",
+        "reply": {
+          "projects": [
+            {
+              "name": "Shared",
+              "members": [
+                {
+                  "name": "admin",
+                  "id": "$any"
+                }
+              ]
+            }
+          ],
+          "tasks": {
+            "$includes": [
+              {
+                "title": "Bring tea",
+                "assigned": "$any"
+              },
+              {
+                "title": "Bring cake",
+                "assigned": "$me"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "action": "todoistUndo",
+        "data": {
+          "accountId": "$me",
+          "batch": "$imported.batch"
+        }
+      }
+    ],
+    "state": {
+      "projects": [],
+      "tasks": []
+    }
+  },
+  {
+    "name": "Todoist imports the same selection privately on the device",
+    "targets": ["app"],
+    "steps": [
+      {
+        "action": "todoistPreview",
+        "data": {
+          "accountId": "$me",
+          "zone": "Europe/Vienna",
+          "files": [
+            {
+              "name": "Shared [xyz].csv",
+              "data": "VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxSRVNQT05TSUJMRQp0YXNrLEJyaW5nIHRlYSw0LDEsUGF0IChwYXRAZXhhbXBsZS50ZXN0KQp0YXNrLEJyaW5nIGNha2UsNCwxLFNhbQ=="
+            }
+          ]
+        },
+        "as": "preview",
+        "reply": {
+          "projects": [
+            {
+              "people": ["Pat (pat@example.test)", "Sam"]
+            }
+          ]
+        }
+      },
+      {
+        "action": "todoistImport",
+        "data": {
+          "accountId": "$me",
+          "zone": "Europe/Vienna",
+          "files": [
+            {
+              "name": "Shared [xyz].csv",
+              "data": "VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxSRVNQT05TSUJMRQp0YXNrLEJyaW5nIHRlYSw0LDEsUGF0IChwYXRAZXhhbXBsZS50ZXN0KQp0YXNrLEJyaW5nIGNha2UsNCwxLFNhbQ=="
+            }
+          ],
+          "selected": [
+            {
+              "key": "$preview.projects.0.key",
+              "name": "Shared",
+              "guest": "admin",
+              "people": ["guest", "me"],
+              "dates": {}
+            }
+          ]
+        },
+        "as": "imported"
+      },
+      {
+        "action": "state",
+        "reply": {
+          "projects": [
+            {
+              "name": "Shared",
+              "members": []
+            }
+          ],
+          "tasks": {
+            "$includes": [
+              {
+                "title": "Bring tea",
+                "assigned": 0,
+                "notes": "Todoist · Pat"
+              },
+              {
+                "title": "Bring cake",
+                "assigned": 0,
+                "notes": "Todoist · Sam"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "action": "todoistUndo",
+        "data": {
+          "accountId": "$me",
+          "batch": "$imported.batch"
+        }
+      }
+    ],
+    "state": {
+      "projects": [],
+      "tasks": []
+    }
+  }
+]

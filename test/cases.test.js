@@ -8,6 +8,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { Temporal } from "@js-temporal/polyfill";
 import { nextOccurrence, shifted } from "../server/recurrence.js";
+import { parseExport } from "../server/todoist.js";
 
 const casesDir = new URL(
   "../mobile/shared/src/commonTest/resources/cases/",
@@ -16,6 +17,7 @@ const casesDir = new URL(
 const functions = new Map([
   ["nextOccurrence", nextOccurrence],
   ["shifted", shifted],
+  ["parseExport", parseExport],
 ]);
 const anyValue = Symbol("$any");
 
@@ -216,6 +218,10 @@ for (const file of readdirSync(casesDir).sort()) {
       test(entry.name, async () => {
         const fn = functions.get(entry.function);
         assert.ok(fn, `Unknown function ${entry.function} in ${file}`);
+        if (entry.error !== undefined) {
+          await assert.rejects(async () => fn(...entry.args), entry.error);
+          return;
+        }
         assertMatches(
           await fn(...entry.args),
           entry.result,

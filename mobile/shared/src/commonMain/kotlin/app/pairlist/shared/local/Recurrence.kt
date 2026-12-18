@@ -126,14 +126,14 @@ private fun shiftAlarm(alarm: Long, zone: String, days: Int): Long {
 // Temporal accepts fixed offsets beyond the range of a Kotlin UtcOffset.
 internal val offsetZone = Regex("[+-](?:[01][0-9]|2[0-3])(?::?[0-5][0-9])?")
 
-private fun offsetMillis(zone: String): Long? {
+internal fun offsetMillis(zone: String): Long? {
 	if (!offsetZone.matches(zone)) return null
 	val digits = zone.drop(1).replace(":", "")
 	val minutes = digits.take(2).toInt() * 60 + (digits.drop(2).toIntOrNull() ?: 0)
 	return minutes * if (zone.startsWith('-')) -60_000L else 60_000L
 }
 
-private fun recurrenceZone(zone: String): TimeZone {
+internal fun recurrenceZone(zone: String): TimeZone {
 	val ids = TimeZone.availableZoneIds
 	val id = if (zone in ids) zone else ids.firstOrNull { it.equals(zone, ignoreCase = true) } ?: zone
 	return TimeZone.of(id)

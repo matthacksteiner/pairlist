@@ -16,7 +16,8 @@ suspend fun localCall(env: LocalEnv, action: String, body: JsonObject): JsonElem
 	when (action) {
 		"state", "save", "delete", "toggle", "section", "project", "moveProject", "favoriteProject", "deleteProject", "order",
 		"details", "comment", "upload", "download", "removeFile", "removeComment",
-		"activity", "projectActivity", "widget", "alarms", "read", "theme" -> Unit
+		"activity", "projectActivity", "widget", "alarms", "read", "theme",
+		"todoistPreview", "todoistImport", "todoistUndo" -> Unit
 		else -> throw ApiError(400, "Request failed")
 	}
 	if ("accountId" in body) checkRequest(body["accountId"].integer() == localUser, "Sign in again", 409)
@@ -32,6 +33,7 @@ suspend fun localCall(env: LocalEnv, action: String, body: JsonObject): JsonElem
 			"alarms" -> alarms(env)
 			"read" -> read(body)
 			"theme" -> theme(env.db, body)
+			"todoistPreview", "todoistImport", "todoistUndo" -> todoist(env, action, body)
 			else -> mutateProject(env.db, action, body)
 		}
 	}

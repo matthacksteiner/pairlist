@@ -25,6 +25,7 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import kotlin.io.encoding.Base64
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.fail
 import kotlin.time.Instant
 
@@ -84,15 +85,28 @@ class CasesTest(private val name: String, private val file: String, private val 
 	}
 
 	private fun runFunctionCase() {
+		val error = entry["error"]?.jsonObject
+		if (error == null) {
+			val result = callFunction()
+			assertMatches(result, entry.getValue("result"), "$name, function result")
+		} else {
+			val failure = assertFailsWith<ApiError> { callFunction() }
+			assertEquals(error.getValue("status").jsonPrimitive.int, failure.status)
+			assertEquals(error.getValue("message").jsonPrimitive.content, failure.message)
+		}
+	}
+
+	private fun callFunction(): JsonElement {
 		val function = entry.getValue("function").jsonPrimitive.content
 		val args = entry.getValue("args").jsonArray
-		val result = when (function) {
+		return when (function) {
+			"parseExport" -> parseExport(args[0].jsonArray)
 			"nextOccurrence" -> {
 				val task = args[0].jsonObject.mapValues { (_, value) ->
 					val field = value.jsonPrimitive
 					if (field.isString) field.content else field.long
 				}
-				nextOccurrence(task, args[1].jsonPrimitive.long)
+				nextOccurrence(task, args[1].jsonPrimitive.long)?.toJsonObject() ?: JsonNull
 			}
 			"shifted" -> {
 				val task = args[0].jsonObject
@@ -102,11 +116,10 @@ class CasesTest(private val name: String, private val file: String, private val 
 					task.getValue("zone").jsonPrimitive.content,
 					args[1].jsonPrimitive.content,
 					args[2].jsonPrimitive.content,
-				)
+				).toJsonObject()
 			}
 			else -> fail("$name: Unknown function $function in $file")
 		}
-		assertMatches(result?.toJsonObject() ?: JsonNull, entry.getValue("result"), "$name, $function result")
 	}
 }
 

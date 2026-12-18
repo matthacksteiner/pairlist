@@ -28,8 +28,10 @@ Keep each API file to at most 25 cases and split larger files. The Node runner s
 ## Function cases
 
 A file named `fn-*.json` contains an array of `{ "name": string, "function": string, "args": any[], "result": any }` cases. The runners call the named function with `args` and match its return value against `result`.
+For a function that throws, use `"error": { "status": number, "message": string }` in place of `result`.
 
 | Function         | Server export                                                                                                                 |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `nextOccurrence` | `server/recurrence.js`, called with a task object and the current epoch milliseconds.                                         |
 | `shifted`        | `server/recurrence.js`, called with an object containing `due`, `alarm` and `zone`, followed by the old and new parent dates. |
+| `parseExport`    | `server/todoist.js`, called with an array of files containing a `name` and base64 `data`.                                     |
