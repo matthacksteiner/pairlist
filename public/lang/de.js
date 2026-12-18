@@ -391,9 +391,13 @@ export default {
     "Pairlist schickt Aufnahmen an einen Sprachdienst mit OpenAI-kompatibler Schnittstelle. Voreingestellt ist OpenRouter, es gehen aber auch OpenAI, Groq oder ein lokales Ollama. Die Einstellung gilt für alle Konten auf diesem Server.",
   "Base URL": "Basis-URL",
   "API key": "API-Schlüssel",
-  "Saved. Leave empty to keep it.":
-    "Gespeichert. Leer lassen, um ihn zu behalten.",
-  "Remove the saved key": "Gespeicherten Schlüssel entfernen",
+  Saved: "Gespeichert",
+  Replace: "Ersetzen",
+  "New key": "Neuer Schlüssel",
+  "New API key": "Neuer API-Schlüssel",
+  "Keep the saved key": "Gespeicherten Schlüssel behalten",
+  "Removed when you save": "Wird beim Speichern entfernt",
+  "Removed with the new address": "Wird mit der neuen Adresse entfernt",
   Models: "Modelle",
   "Transcription model (optional)": "Transkriptionsmodell (optional)",
   "Leave empty if the task model understands audio itself.":

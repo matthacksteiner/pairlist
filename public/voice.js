@@ -291,6 +291,9 @@ export function isOpenRouter(url) {
 export async function voiceSettings({ api, dialog, modal }) {
   /** @type {VoiceSettings} */
   const s = await api("voiceSettings");
+  // A saved key is kept, replaced by a new one, or removed on save.
+  /** @type {"keep" | "replace" | "remove"} */
+  let keyMode = s.keySet ? "keep" : "replace";
   const field = (name, label, value, extra = "") =>
     `<label>${label}<input name="${name}" value="${esc(value)}" autocomplete="off" spellcheck="false" ${extra}></label>`;
   const chosen = s.presets.find(
@@ -309,8 +312,14 @@ export async function voiceSettings({ api, dialog, modal }) {
     L("Voice input"),
     `<p>${L("Pairlist sends recordings to a speech service with an OpenAI-compatible API. OpenRouter is set by default, but OpenAI, Groq or a local Ollama work too. The setting applies to every account on this server.")}</p>
  ${field("url", L("Base URL"), s.url, 'type="url" maxlength="200" placeholder="https://openrouter.ai/api/v1"')}
- ${field("key", L("API key"), "", `type="password" maxlength="500" placeholder="${s.keySet ? L("Saved. Leave empty to keep it.") : ""}"`)}
- ${s.keySet ? `<label class="literal"><input type="checkbox" name="clearKey">${L("Remove the saved key")}</label>` : ""}
+ ${
+   s.keySet
+     ? `<fieldset class="voice-key"><legend>${L("API key")}</legend>
+ <div class="voice-key-saved"><span><i data-lucide="key-round"></i><i data-lucide="trash-2"></i><span></span></span><button type="button" data-key="replace"></button><button type="button" data-key="remove">${L("Remove")}</button></div>
+ <div class="voice-key-new"><input name="key" type="password" maxlength="500" autocomplete="off" spellcheck="false" aria-label="${L("New API key")}" placeholder="${L("New API key")}"><button type="button" class="only" data-key="keep" aria-label="${L("Keep the saved key")}" title="${L("Keep the saved key")}"><i data-lucide="x"></i></button></div>
+ </fieldset>`
+     : field("key", L("API key"), "", 'type="password" maxlength="500"')
+ }
  <fieldset class="voice-models"><legend>${L("Models")}</legend>${choices}</fieldset>
  <div class="voice-own">
  ${field("transcribe", L("Transcription model (optional)"), s.transcribe, 'maxlength="200" placeholder="mistralai/voxtral-mini-transcribe-3-0"')}
@@ -325,8 +334,8 @@ export async function voiceSettings({ api, dialog, modal }) {
       return api("voiceSettings", {
         save: true,
         url: d.url,
-        key: d.key,
-        clearKey: !!d.clearKey,
+        key: keyMode === "replace" ? d.key : "",
+        clearKey: keyMode === "remove",
         transcribe: x ? x.transcribe : d.transcribe,
         model: x ? x.model : d.model,
       });
@@ -366,4 +375,60 @@ export async function voiceSettings({ api, dialog, modal }) {
     };
   input("url").addEventListener("input", sync);
   sync();
+  const box = /** @type {HTMLFieldSetElement | null} */ (
+    form.querySelector(".voice-key")
+  );
+  if (!box) return;
+  const saved = /** @type {HTMLElement} */ (
+    box.querySelector(".voice-key-saved")
+  );
+  const fresh = /** @type {HTMLElement} */ (
+    box.querySelector(".voice-key-new")
+  );
+  const status = /** @type {HTMLElement} */ (saved.querySelector("span span"));
+  const replace = /** @type {HTMLButtonElement} */ (
+    saved.querySelector('[data-key="replace"]')
+  );
+  const remove = /** @type {HTMLButtonElement} */ (
+    saved.querySelector('[data-key="remove"]')
+  );
+  // The server drops the saved key when the address moves to another service.
+  const paintKey = () => {
+    const moved = keyMode === "keep" && !sameService(s.url, input("url").value);
+    const gone = keyMode === "remove" || moved;
+    saved.hidden = keyMode === "replace";
+    fresh.hidden = keyMode !== "replace";
+    saved.classList.toggle("gone", gone);
+    status.textContent = moved
+      ? L("Removed with the new address")
+      : gone
+        ? L("Removed when you save")
+        : L("Saved");
+    replace.textContent =
+      keyMode === "remove" ? L("Undo") : moved ? L("New key") : L("Replace");
+    remove.hidden = gone;
+  };
+  box.onclick = (e) => {
+    const button = /** @type {HTMLElement} */ (e.target).closest("[data-key]");
+    if (!button) return;
+    const asked = /** @type {HTMLElement} */ (button).dataset.key;
+    const back = keyMode === "remove" && asked === "replace";
+    keyMode = back ? "keep" : /** @type {typeof keyMode} */ (asked);
+    if (keyMode !== "replace") input("key").value = "";
+    paintKey();
+    (keyMode === "replace" ? input("key") : replace).focus();
+  };
+  input("url").addEventListener("input", paintKey);
+  paintKey();
+}
+
+// Whether two addresses reach the same service, as the server decides whether a saved key stays.
+/** @param {string} before @param {string} after */
+export function sameService(before, after) {
+  try {
+    return new URL(before).origin === new URL(after.trim()).origin;
+  } catch {
+    // An unreadable address is refused on save; an empty one drops the key.
+    return !!after.trim();
+  }
 }
