@@ -214,7 +214,8 @@ object Repo {
 
 	suspend fun online(action: String, data: JsonObject = empty): JsonElement {
 		if (action in setOf("login", "register", "reset", "logout", "save", "toggle", "delete")) throw ApiError(400, "Request failed")
-		if (action in transferActions) return unlocked(action, data)
+		// A recording takes a while to understand, so it never holds the write mutex either.
+		if (action in transferActions || action == "voice") return unlocked(action, data)
 		return locked { send(action, data) }
 	}
 

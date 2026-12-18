@@ -79,6 +79,25 @@ Run these on the server. In Docker, prefix them with `docker compose exec -T app
 | `node server.js invite` | Prints a one-time signup code, valid for 24 hours. |
 | `node server.js recover USERNAME` | Prints a password recovery code for that account, valid for 15 minutes. |
 
+## Voice input
+
+Voice input sends a recording to a speech service and gets the tasks back. Pairlist works with any service that offers an OpenAI-compatible API. Nothing is preset: until someone sets it up, the feature stays hidden.
+
+Sign in with the first account and open **Voice input** in the account menu (in the Android app under your username). The settings apply to every account on the server.
+
+| Field | Meaning |
+| --- | --- |
+| **Base URL** | The API address up to and including the version, for example `https://openrouter.ai/api/v1` or `https://api.openai.com/v1`. Pairlist appends `/audio/transcriptions` and `/chat/completions`. `http:` is allowed for a service in your own network. |
+| **API key** | Sent as `Authorization: Bearer`. Leave it empty to keep the saved key; tick **Remove the saved key** to delete it. A new address on another host deletes the saved key unless you enter one again. A local service without a key works too. |
+| **Transcription model** (optional) | A speech-to-text model such as `openai/whisper-1` on OpenRouter or `whisper-1` on OpenAI. Pairlist first gets the transcript and then sends the text to the task model. |
+| **Task model** | A chat model that turns the transcript into tasks. Without a transcription model it receives the recording itself as WebM, Ogg, MP4 or M4A audio, so it must understand audio in these formats, such as `google/gemini-3.5-flash-lite` on OpenRouter. OpenAI's own chat models take WAV and MP3 only: with OpenAI, set a transcription model. |
+
+Model names change often. Take them from your provider's model list; on OpenRouter you can filter it by input modality (audio) and output (transcription).
+
+How it works: the browser or app records (WebM, Ogg or MP4 in the browser, MP4/AAC on Android) and sends the recording to your server, which forwards it to the service. Both calls together may take up to 55 seconds, which stays below the 60 second timeouts of the nginx example. A recording may be up to 5 MiB, which is far more than the 5 minutes a client records. Each account can start 6 recognitions per minute. Costs depend on your provider.
+
+What leaves your server: the recording or its transcript, the current date and time, and the names of the account's projects, sections, people and labels, so the service can assign them. Pick a provider whose data policy you accept. On OpenRouter you can restrict your key to providers without data retention.
+
 ## Resource needs
 
 Plan for about 1 GiB of RAM on a small server. Each sign-in hashes the password with scrypt (about 128 MiB per calculation, at most two at the same time). The database grows with attachments, which are stored inside it (up to 5 MiB each). Budget disk space for the database, every retained snapshot and one staging copy.

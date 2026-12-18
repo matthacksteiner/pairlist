@@ -77,3 +77,11 @@ class ModelTest {
 		assertEquals(5L, details.files.single().size)
 	}
 }
+
+class VoiceStateTest {
+	@Test
+	fun voiceDefaultsToOffForOldServers() {
+		assertFalse(json.decodeFromString<State>("""{"me":{"id":1,"name":"a"}}""").voice)
+		assertTrue(json.decodeFromString<State>("""{"me":{"id":1,"name":"a"},"voice":true}""").voice)
+	}
+}

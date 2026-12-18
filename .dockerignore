@@ -6,6 +6,7 @@
 !recurrence.js
 !service.js
 !todoist.js
+!voice.js
 !public
 !public/**
 !ops/backup.mjs

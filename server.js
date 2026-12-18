@@ -1,5 +1,6 @@
 import { todoist } from "./todoist.js";
 import { setup } from "./service.js";
+import { voiceSetup } from "./voice.js";
 import { promisify } from "node:util";
 import { isIP } from "node:net";
 import { nextOccurrence, shifted } from "./recurrence.js";
@@ -154,6 +155,7 @@ if (
   db.exec("ALTER TABLE projects DROP COLUMN partner");
 }
 const service = setup({ db, run, one, all, check, str });
+const voice = voiceSetup({ db, run, all, check });
 if (undated)
   run(
     "UPDATE tasks SET doneAt=COALESCE((SELECT max(created) FROM history WHERE task=tasks.id AND action='complete'),0) WHERE done=1",
@@ -475,6 +477,7 @@ async function api(b, key, res, ip) {
     check(++bucket("todoist:" + u).count <= 20, "Try again in a minute", 429);
     return todoist({ db, one, all, run, check, str, service }, me, b);
   }
+  if (a === "voiceSettings") return voice.settings(u, b);
   if (a === "wait") return service.wait(u, b.cursor, res);
   if (a === "widget") return service.widget(u);
   if (a === "recovery") {
@@ -737,8 +740,44 @@ async function api(b, key, res, ip) {
       pub,
       tasks: service.tasks(u),
       history: service.activity(u),
+      voice: voice.ready(),
     };
     return state;
+  } else if (a === "voice") {
+    check(++bucket("voice:" + u).count <= 6, "Try again in a minute", 429);
+    const sections = all(
+      "SELECT * FROM sections WHERE p IN (" + service.mine + ")",
+      u,
+      u,
+    );
+    const known = projects().map((x) => ({
+      id: x.id,
+      name: x.name,
+      sections: sections.filter((s) => s.p === x.id).map((s) => s.name),
+      people: x.members.length
+        ? [x.creator, ...x.members.map((m) => m.name)]
+        : [],
+    }));
+    const labels = new Set(
+      service
+        .tasks(u)
+        .flatMap((t) => (t.labels || "").split(/\s+/))
+        .map((x) => x.replace(/^@+/, ""))
+        .filter(Boolean),
+    );
+    // The inbox under the name the client's parser knows it by.
+    const inbox = {
+      id: 0,
+      name: b.lang === "de" ? "Eingang" : "Inbox",
+      sections: [],
+      people: [],
+    };
+    known.push(inbox);
+    return voice.recognize(b, {
+      projects: known.map(({ id, ...x }) => x),
+      current: known.find((x) => x.id === b.p),
+      labels: [...labels].slice(0, 200),
+    });
   } else if (a === "section") {
     project(b.p);
     const name = str(b.name, 80);
@@ -1167,6 +1206,7 @@ async function api(b, key, res, ip) {
 const files = {
   "/": ["public/index.html", "text/html"],
   "/todoist.js": ["public/todoist.js", "text/javascript"],
+  "/voice.js": ["public/voice.js", "text/javascript"],
   "/input.js": ["public/input.js", "text/javascript"],
   "/keys.js": ["public/keys.js", "text/javascript"],
   "/menu.js": ["public/menu.js", "text/javascript"],
@@ -1198,6 +1238,7 @@ const files = {
   "/keys.css": ["public/keys.css", "text/css"],
   "/menu.css": ["public/menu.css", "text/css"],
   "/when.css": ["public/when.css", "text/css"],
+  "/voice.css": ["public/voice.css", "text/css"],
   "/app.js": ["public/app.js", "text/javascript"],
   "/manifest.webmanifest": [
     "public/manifest.webmanifest",
@@ -1212,6 +1253,7 @@ const files = {
   "/icons.1.5.0.js": ["public/icons.min.js", "text/javascript"],
   "/icons.1.6.0.js": ["public/icons.min.js", "text/javascript"],
   "/icons.1.7.0.js": ["public/icons.min.js", "text/javascript"],
+  "/icons.1.8.0.js": ["public/icons.min.js", "text/javascript"],
   "/icons-license.txt": ["public/icons-license.txt", "text/plain"],
 };
 let warned = false;
@@ -1296,7 +1338,7 @@ const server = createServer(async (req, res) => {
         payload !== null &&
         !Array.isArray(payload) &&
         (body.length < 32000 ||
-          ["upload", "todoistPreview", "todoistImport"].includes(
+          ["upload", "voice", "todoistPreview", "todoistImport"].includes(
             payload.action,
           )),
     );

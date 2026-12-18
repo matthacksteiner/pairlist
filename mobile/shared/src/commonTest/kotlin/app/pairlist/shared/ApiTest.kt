@@ -45,6 +45,7 @@ class ApiTest {
 		val timeouts = mapOf(
 			"state" to 20_000L, "wait" to 40_000L, "upload" to infinite, "download" to infinite,
 			"todoistPreview" to infinite, "todoistImport" to infinite, "todoistUndo" to infinite,
+			"voice" to 70_000L,
 		)
 		for ((action, millis) in timeouts) {
 			val seen = mutableListOf<HttpRequestData>()
@@ -54,6 +55,25 @@ class ApiTest {
 			assertEquals(12_000L, config.connectTimeoutMillis, action)
 			val socket = if (millis == infinite) 60_000L else millis
 			assertEquals(socket, config.socketTimeoutMillis, action)
+		}
+	}
+
+	@Test
+	fun voiceIsSentAsAnAttachment() = runTest {
+		for ((action, header) in mapOf("voice" to "1", "state" to null)) {
+			val seen = mutableListOf<HttpRequestData>()
+			api("https://a.b", Jar().cookies, engine(seen = seen)).call(action)
+			assertEquals(header, seen.single().headers["X-Attachment"], action)
+		}
+	}
+
+	@Test
+	fun voiceErrorsCarryTheServerMessage() = runTest {
+		for (status in listOf(409, 424, 429)) {
+			val failure = assertFailsWith<ApiError> {
+				api("https://a.b", Jar().cookies, engine(HttpStatusCode.fromValue(status), """{"error":"Voice input is not set up"}""")).call("voice")
+			}
+			assertEquals(status to "Voice input is not set up", failure.status to failure.message)
 		}
 	}
 

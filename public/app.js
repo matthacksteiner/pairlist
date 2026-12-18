@@ -27,6 +27,7 @@ import {
   isShared,
 } from "./extras.js";
 import { importTodoist } from "./todoist.js";
+import { canRecord, speak, voiceSettings } from "./voice.js";
 import {
   descendants,
   offlineApi,
@@ -110,6 +111,11 @@ const btn = (a, label, i = "", c = "") =>
     .replace(/<[^>]*>/g, " ")
     .trim()
     .replaceAll('"', "&quot;")}">${i ? icon(i) : ""}${label}</button>`;
+// Shown once the first account has set up a speech service.
+const voiceButton = (c) =>
+  state.voice && canRecord()
+    ? btn("voice", tr("Aufgaben sprechen", "Speak tasks"), "mic", c)
+    : "";
 const brand =
   '<strong class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12"/><path d="M9 25l6 6 12-15M21 25l6 6 12-15"/></svg>Pairlist</strong>';
 // The brand mark as one big check, used on sign-in and in empty views.
@@ -268,6 +274,19 @@ async function api(action, data = {}) {
     throw e;
   }
 }
+// Voice recognition can take a minute, so it skips the offline queue and
+// does not keep saves in other tabs waiting.
+async function direct(action, data) {
+  try {
+    return await request(action, data);
+  } catch (e) {
+    if (e.status === 401) {
+      resetAccount();
+      auth();
+    }
+    throw e;
+  }
+}
 async function request(action, data = {}) {
   let r, result;
   try {
@@ -275,7 +294,9 @@ async function request(action, data = {}) {
       method: "POST",
       headers: {
         "X-Pairlist": "1",
-        ...(["upload", "todoistPreview", "todoistImport"].includes(action)
+        ...(["upload", "voice", "todoistPreview", "todoistImport"].includes(
+          action,
+        )
           ? { "X-Attachment": "1" }
           : {}),
       },
@@ -289,7 +310,8 @@ async function request(action, data = {}) {
         "todoistImport",
       ].includes(action)
         ? undefined
-        : AbortSignal.timeout?.(20000),
+        : // The server gives the speech service up to 55 seconds.
+          AbortSignal.timeout?.(action === "voice" ? 70000 : 20000),
     });
     result = await r.json();
   } catch {
@@ -704,7 +726,7 @@ function render() {
     : "";
   const unread = state.notices.length;
   root.innerHTML = `<aside><div class="top">${brand}${btn("notices", L("Notifications") + (unread ? " · " + unread : ""), "bell", "only bell" + (unread ? " unread" : ""))}</div>
- ${btn("add", L("Add task"), "plus", "add")}
+ ${btn("add", L("Add task"), "plus", "add")}${voiceButton("add voice")}
  <nav aria-label="${tr("Ansichten", "Views")}">${Object.entries(tabs)
    .map(([v, i]) => nav(v, label(L(v)), i))
    .join("")}</nav>
@@ -716,7 +738,7 @@ function render() {
  <button id="sync-status" data-a="sync" hidden></button>
  ${view === "Calendar" ? calendar(state.tasks, today()) : view === "Filters" ? filters(state) : view === "Activity" ? reportFilters(state) : ""}
  <button id="push-status" type="button" data-a="notify" hidden></button>
- <article></article>${!["Search", "Activity", "Projects"].includes(String(view)) ? btn("add", L("Add task"), "plus", "add") + btn("add", L("Add task"), "plus", "fab only") : ""}</main>${tabBar()}${selectionBar()}`;
+ <article></article>${!["Search", "Activity", "Projects"].includes(String(view)) ? btn("add", L("Add task"), "plus", "add") + btn("add", L("Add task"), "plus", "fab only") + voiceButton("fab voice only") : ""}</main>${tabBar()}${selectionBar()}`;
   showPushStatus();
   syncStatus();
   if ($("#query"))
@@ -1267,7 +1289,8 @@ function account() {
         "list-plus",
       ) +
       (state.me.id === 1
-        ? btn("invite", L("Invite partner"), "user-plus")
+        ? btn("invite", L("Invite partner"), "user-plus") +
+          btn("voiceSettings", tr("Spracheingabe", "Voice input"), "mic")
         : "") +
       (native ? btn("server", L("Change server"), "server") : "") +
       btn("logout", L("Sign out"), "log-out"),
@@ -1502,6 +1525,22 @@ async function act(action, button) {
       break;
     case "add":
       task();
+      break;
+    case "voice":
+      await speak({
+        api,
+        // Answered for this account only, even if another tab switched it.
+        listen: (data) => direct("voice", { ...data, accountId: state.me.id }),
+        dialog,
+        modal,
+        message,
+        paintMarks,
+        state,
+        p: typeof view === "number" ? view : 0,
+      });
+      break;
+    case "voiceSettings":
+      await voiceSettings({ api, dialog });
       break;
     case "task": {
       // "Open" on a toast may still name the offline id of a task that synced since.

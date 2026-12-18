@@ -8,6 +8,7 @@ It is deliberately small: a Node server with a single SQLite file, a web app wit
 
 - **Shared projects with any number of members.** Everyone can add, edit and complete tasks; assign them to one person or leave them for everyone.
 - **Quick input in German and English.** Type `tomorrow 8am Buy milk #Home p1` or `jeden letzten Freitag im Monat Abrechnung` and the date, project, priority and repetition are set.
+- **Voice input.** Speak several tasks in one go, check them and add them all. You choose the speech service: OpenRouter, OpenAI or any other with an OpenAI-compatible API, including one on your own hardware.
 - **Recurring tasks, subtasks, sections, labels and subprojects**, plus comments and file attachments on shared tasks.
 - **Today, Upcoming, a calendar, filters and an activity report.**
 - **Reminders** by web push and on Android by alarm, including reminders when you arrive at or leave a place.

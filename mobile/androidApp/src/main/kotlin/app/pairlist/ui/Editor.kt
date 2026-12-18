@@ -50,7 +50,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.core.content.ContextCompat
 import app.pairlist.PairModel
+import app.pairlist.voiceTask
 import app.pairlist.deletion
 import app.pairlist.members
 import app.pairlist.Repo
@@ -221,7 +228,14 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		var started by rememberSaveable { mutableStateOf(false) }
 		// Restored after the process died mid-save: that save is gone, so it must not claim someone else's result.
 		LaunchedEffect(Unit) { if (!model.saving && !model.saveDone && model.saveError.isEmpty()) started = false }
-		LaunchedEffect(model.saveError) { if (started && model.saveError.isNotEmpty()) { started = false; notify(model.saveError); model.saveError = "" } }
+		// While the voice review is open, a failed save shows in its dialog instead.
+		LaunchedEffect(model.saveError) {
+			if (started && model.saveError.isNotEmpty()) {
+				started = false
+				if (model.voice == "review") model.voiceError = model.saveError else notify(model.saveError)
+				model.saveError = ""
+			}
+		}
 		// Closing the sheet asks first when something is typed.
 		val typed = draft.title.isNotBlank() || draft.notes.isNotBlank() || (task == null && model.images.isNotEmpty())
 		val dismiss = { if (typed) confirm = "discard" else onClose() }
@@ -359,6 +373,25 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			}
 		}
 		val future = tr("Erinnerung in der Zukunft wählen", "Choose a future reminder")
+		// Speaking tasks: the recording lives in the model, the lines of the review are saved together.
+		val lang = if (LocalConfiguration.current.locales[0].language == "de") "de" else "en"
+		val denied = tr("Mikrofon in den Einstellungen erlauben", "Allow the microphone in settings")
+		val microphone = rememberLauncherForActivityResult(RequestPermission()) { if (it) model.startVoice(lang, original.p) else notify(denied) }
+		fun record() {
+			if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) model.startVoice(lang, original.p)
+			else microphone.launch(Manifest.permission.RECORD_AUDIO)
+		}
+		fun addVoice(lines: List<String>) {
+			if (busy) return
+			val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+			val payloads = lines.map { voiceTask(it, state, original, inbox, now) }
+			started = true
+			model.saveVoice(payloads)
+		}
+		val failure = voiceMessage(model.voiceError)
+		LaunchedEffect(model.voiceError) {
+			if (task == null && model.voiceError.isNotEmpty() && model.voice != "review") { notify(failure); model.voiceError = "" }
+		}
 		fun submit(delete: Boolean = false) {
 			if (busy || reading > 0) return
 			val moving = confirm == "move"
@@ -448,6 +481,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 								val section = tr("Abschnitt", "Section")
 								if (draft.parent == 0L && state.sections.any { it.p == draft.p && draft.p != 0L }) QuickIcon(R.drawable.ic_gallery_vertical, draft.section,
 									if (draft.section.isEmpty()) section else "$section: ${draft.section}", choosing == "/") { choose("/") }
+								if (state.voice && model.voice.isEmpty()) QuickIcon(R.drawable.ic_mic, "", tr("Aufgaben sprechen", "Speak tasks"), false) { record() }
 							}) {
 								val ready = !busy && reading == 0 && draft.title.isNotBlank()
 								Box(Modifier.size(Tokens.s44).alpha(if (ready) 1f else .4f).clip(CircleShape).background(Tokens.brand)
@@ -496,6 +530,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			}
 		}
 		LaunchedEffect(Unit) { if (task == null) focus.requestFocus() }
+		if (task == null && !subtask) VoiceFlow(model, state, original, busy, ::addVoice)
 		if (confirm == "discard") ConfirmEdit(tr("Entwurf verwerfen?", "Discard draft?"), tr("Verwerfen", "Discard"), { confirm = "" }, onClose)
 		if (confirm == "delete") ConfirmEdit(deleteQuestion(state, original), delete, { confirm = "" }) { submit(true) }
 		if (confirm == "move") ConfirmEdit(tr("Aufgabe inklusive Kommentaren und Dateien verschieben und Sichtbarkeit ändern?",

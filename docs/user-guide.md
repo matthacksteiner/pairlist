@@ -7,6 +7,7 @@ How to use Pairlist in the browser and on Android. For running the server, see t
 **Tasks and projects**
 
 - Recurring tasks anchored to the original day across daylight saving changes, with German and English quick input.
+- Voice input: speak several tasks at once, review them and add them all, once the first account has set up a speech service.
 - Subtasks to any depth, completed, repeated and deleted together with their parent.
 - Subprojects over four levels: fold them, search and manage them on the **Projects** page, and drag them into another place or another project.
 - Comments and file attachments on shared tasks (up to 5 MiB each, stored in SQLite).
@@ -71,6 +72,17 @@ Type a date, a project or a priority into the task title and Pairlist sets them 
 Recognized parts are highlighted while you type. After `#`, `/` and `@` a list of projects, sections or labels appears. Tap an entry or choose it with the arrow keys and Enter. `#Inbox` (or `#Eingang`, depending on the interface language) puts the task into the inbox.
 
 Recognition is rule-based. Dates such as 31.12.2027 and 2027-12-31 work as well. It understands common German and English date phrases, apart from durations such as `for 45 min` and relative reminders such as `!30 min before`. A bare number like `3.` or `24.12` counts as a date only at the end of the title or after a word such as `am` or `on`. A recognized time sets a reminder. Choose an existing project with `#` and an existing section of that project with `/`. Add new sections through the **Section** field. Unknown parts such as `#123` or `/milk` stay in the title. Search finds `@labels`. P1 is the highest priority, P4 the lowest.
+
+## Voice input
+
+Speak freely, for example "call the dentist tomorrow at 9, pay the rent on Friday, it's urgent, and buy milk for home", and Pairlist turns it into separate tasks with date, priority and project.
+
+- In the browser, select **Speak tasks** in the sidebar, or the microphone above the plus button on a phone. In the Android app, tap the microphone in the new-task sheet. Allow the microphone when asked.
+- Speak, then select **Done** (in the app **Stop**). A recording stops by itself after 5 minutes.
+- **Review tasks** shows one line per task, written as [quick input](#quick-input) with the recognized parts highlighted. Change a line by typing, remove one with the cross, and see what was understood under **Transcript**. **Add 3 tasks** adds them all. Nothing is saved before that.
+- Tasks go into the open project unless you name another one. Names of projects, sections, people and labels count only if they already exist. People can be assigned in shared projects.
+
+The button appears only once the first account has set up a speech service under **Voice input** in the account menu (see [configuration.md](configuration.md#voice-input)). The recording is sent through your Pairlist server to that service, so it needs a connection.
 
 ## Recurring tasks and subtasks
 

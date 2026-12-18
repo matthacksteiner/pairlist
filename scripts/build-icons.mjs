@@ -15,6 +15,7 @@ const names = `
   ellipsis arrow-left arrow-up tag gallery-vertical
   keyboard chevron-down arrow-down-up arrow-down pencil star-off link
   sun sofa ban arrow-right arrow-up-right copy-plus copy chevron-right map-pin
+  mic square
 `.trim().split(/\s+/);
 const exportsList = names.map(name =>
   name.split("-").map(part => part[0].toUpperCase() + part.slice(1)).join("")
