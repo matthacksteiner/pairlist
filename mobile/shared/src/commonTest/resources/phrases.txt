@@ -579,6 +579,12 @@ morgen | 2026-12-17
 lundi | | | | | lundi
 
 # lang: fr
+Acheter à 9 € | | | | | Acheter à 9 €
+Du lundi au mardi et du jeudi au vendredi | 2026-12-17 | | weekly:1,2,4,5
+# "30 mai" is the day, not the minutes.
+Conférence à 9 h 30 mai | 2027-05-30 | 09:00 | | | Conférence
+# English "at" is a time whatever follows.
+Meeting at 9 with Tom | 2026-12-17 | 09:00 | | | Meeting with Tom
 Dîner à 20 avec Paul | 2026-12-16 | 20:00 | | | Dîner avec Paul
 Réunion à 9 tous les lundis | 2026-12-21 | 09:00 | weekly | | Réunion
 Réunion à 8 h 30 | 2026-12-17 | 08:30 | | | Réunion
@@ -653,6 +659,7 @@ Préparer le 2e chapitre | | | | | Préparer le 2e chapitre
 morgen | | | | | morgen
 
 # lang: es
+Cita a las 9 este viernes | 2026-12-18 | 09:00 | | | Cita
 Cena a las 9 con Ana | 2026-12-17 | 09:00 | | | Cena con Ana
 mañana 9 h 30 | 2026-12-17 | 09:30
 Llamar en 3 h | 2026-12-16 | 19:00 | | | Llamar
@@ -774,6 +781,7 @@ Sei bravo | | | | | Sei bravo
 Comprare due mele | | | | | Comprare due mele
 
 # lang: nl
+Bel om 9 volgende week | 2026-12-21 | 09:00 | | | Bel
 Eten om 6 met Tim | 2026-12-17 | 06:00 | | | Eten met Tim
 # "Tot en met" holds "en", the word for "and".
 van maandag tot en met vrijdag | 2026-12-16 | | weekdays
