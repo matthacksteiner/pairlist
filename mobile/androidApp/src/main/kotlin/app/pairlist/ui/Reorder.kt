@@ -114,7 +114,7 @@ internal class Drag {
 	var haptic: HapticFeedback? = null
 	var density = Density(1f)
 
-	private val unit get() = with(density) { Tokens.s20.toPx() }
+	private val unit get() = with(density) { Tokens.indent.toPx() }
 
 	// The task's own row waits for the copy to arrive, its subtasks fade in meanwhile. Read in the layer phase.
 	fun alpha(id: Long): Float = when {
@@ -264,7 +264,7 @@ internal fun DropLine(drag: Drag, modifier: Modifier) {
 	// Bright accents disappear on white; there the theme's dark counterpart takes over.
 	val accent = Tokens.accent
 	val color = if (!LocalDark.current && accent.luminance() > .5f) Tokens.brand else accent
-	val start by animateDpAsState(Tokens.s20 * (drag.depth + 1), tween(Tokens.fast, easing = Tokens.ease))
+	val start by animateDpAsState(Tokens.s20 + Tokens.indent * drag.depth, tween(Tokens.fast, easing = Tokens.ease))
 	Box(modifier.fillMaxWidth().height(Tokens.s12).graphicsLayer { alpha = drag.lift }.drawBehind {
 		val left = start.toPx()
 		val middle = size.height / 2

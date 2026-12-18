@@ -29,7 +29,7 @@
   --raised-line: var(--field);
   --raised-field: var(--check);
   font:
-    0.9375rem var(--font),
+    1rem var(--font),
     system-ui,
     sans-serif;
   color: var(--ink);
@@ -84,11 +84,11 @@ em,
 footer {
   display: flex;
   align-items: center;
-  gap: 0.6667rem;
+  gap: 0.625rem;
 }
 button {
   cursor: pointer;
-  padding: 0.7rem 0.9rem;
+  padding: 0.625rem 0.875rem;
   text-align: left;
   overflow-wrap: anywhere;
   transition:
@@ -140,14 +140,14 @@ svg {
 
 /* Brand: dark square with two bright checks in the colors of the theme */
 .brand {
-  font-size: 1.35rem;
+  font-size: 1.125rem;
   font-weight: 800;
   letter-spacing: -0.03em;
-  gap: 0.6rem;
+  gap: 0.625rem;
 }
 .brand svg {
-  width: 2rem;
-  height: 2rem;
+  width: 1.75rem;
+  height: 1.75rem;
 }
 .brand rect {
   fill: var(--brand);
@@ -164,8 +164,8 @@ svg {
 aside {
   position: fixed;
   inset: 0 auto 0 0;
-  width: 17rem;
-  padding: 1.5rem 1rem 0;
+  width: 15.875rem;
+  padding: 1.375rem 1rem 0;
   display: flex;
   flex-direction: column;
   gap: 0.125rem;
@@ -180,7 +180,7 @@ aside nav {
   gap: 0.125rem;
 }
 aside nav + nav {
-  margin-top: 1.25rem;
+  margin-top: 1.125rem;
 }
 /* Scrolled to the end, the last project keeps its distance from the account */
 aside nav:last-of-type {
@@ -191,11 +191,11 @@ aside .top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 0 0 1.5rem 0.75rem;
+  margin: 0 0 1.375rem 0.75rem;
 }
 aside button {
   flex-shrink: 0;
-  padding-block: 0.6rem;
+  padding-block: 0.625rem;
   font-weight: 500;
 }
 aside small,
@@ -233,10 +233,10 @@ aside .active ~ :is(.dots, .fold) {
   white-space: nowrap;
 }
 .project.parent > :first-child {
-  padding-right: 2.75rem;
+  padding-right: 2.625rem;
 }
 .project.parent .dots {
-  right: 2.25rem;
+  right: 2.125rem;
 }
 /* With a mouse the menu button takes the place of the number, on a phone both
    are there. */
@@ -249,19 +249,19 @@ aside .active ~ :is(.dots, .fold) {
   }
   .project:is(:hover, :focus-within, :has(.dots[aria-expanded="true"]))
     > :first-child {
-    padding-right: 2.75rem;
+    padding-right: 2.625rem;
   }
   .project.parent:is(:hover, :focus-within, :has(.dots[aria-expanded="true"]))
     > :first-child {
-    padding-right: 4.75rem;
+    padding-right: 4.5rem;
   }
 }
 @media (hover: none) {
   .project > :first-child {
-    padding-right: 2.75rem;
+    padding-right: 2.625rem;
   }
   .project.parent > :first-child {
-    padding-right: 4.75rem;
+    padding-right: 4.5rem;
   }
 }
 .project :is(.dots, .fold) {
@@ -269,7 +269,7 @@ aside .active ~ :is(.dots, .fold) {
   align-self: stretch;
   inset: 0 0.25rem 0 auto;
   justify-content: center;
-  width: 2.25rem;
+  width: 2.125rem;
   padding: 0;
   color: var(--muted);
 }
@@ -282,13 +282,13 @@ aside .active ~ :is(.dots, .fold) {
   color: var(--ink);
 }
 .project :is(.dots, .fold) svg {
-  width: 1.125rem;
-  height: 1.125rem;
+  width: 1rem;
+  height: 1rem;
 }
 aside header,
 .browse header {
-  margin: 1.25rem 0 0.25rem;
-  padding-left: 0.9rem;
+  margin: 1.125rem 0 0.25rem;
+  padding-left: 0.875rem;
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -302,8 +302,8 @@ aside header button,
 /* The heading of the projects leads to all of them */
 :is(aside, .browse) header .heading {
   flex: 1;
-  margin-left: -0.9rem;
-  padding: 0.4rem 0.9rem;
+  margin-left: -0.875rem;
+  padding: 0.375rem 0.875rem;
   font: inherit;
   letter-spacing: inherit;
   text-transform: inherit;
@@ -321,7 +321,7 @@ aside header button,
 .add svg {
   width: 1.75rem;
   height: 1.75rem;
-  padding: 0.3rem;
+  padding: 0.25rem;
   border-radius: 50%;
   background: var(--ink);
   color: var(--bg);
@@ -331,7 +331,7 @@ aside header button,
   position: sticky;
   bottom: 0;
   margin: auto -1rem 0;
-  padding: 1.1rem 1.9rem;
+  padding: 1rem 2rem;
   border-top: 1px solid var(--line);
   border-radius: 0;
   background: var(--bg);
@@ -339,7 +339,7 @@ aside header button,
 }
 /* The row fills the sidebar, so a ring around it would be cut off on three sides */
 .account:focus-visible {
-  outline-offset: -0.3rem;
+  outline-offset: -0.25rem;
 }
 .bell {
   position: relative;
@@ -348,8 +348,8 @@ aside header button,
 .bell.unread::after {
   content: "";
   position: absolute;
-  top: 0.45rem;
-  right: 0.45rem;
+  top: 0.375rem;
+  right: 0.375rem;
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
@@ -358,8 +358,9 @@ aside header button,
 
 /* Main column and view header */
 main {
-  margin-left: 17rem;
-  padding: clamp(2.5rem, 7vh, 4.5rem) max(5vw, (100vw - 17rem - 46rem) / 2) 4rem;
+  margin-left: 15.875rem;
+  padding: clamp(2.5rem, 7vh, 4.25rem)
+    max(5vw, (100vw - 15.875rem - 43.125rem) / 2) 3.75rem;
 }
 .view-head {
   display: block;
@@ -372,27 +373,28 @@ main {
   gap: 0.5rem 0.75rem;
 }
 h1 {
-  flex: 1 1 10rem;
-  font-size: 2.6rem;
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
+  flex: 1 1 9.375rem;
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 2.75rem;
+  letter-spacing: -0.02em;
   overflow-wrap: break-word;
 }
 h2 {
-  font-size: 1.35rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  letter-spacing: -0.01em;
 }
 .view-meta {
-  margin: 0.4rem 0 0;
+  margin: 0.375rem 0 0;
   color: var(--muted);
 }
 .view-meta:empty {
   display: none;
 }
 .progress {
-  height: 0.35rem;
+  height: 0.375rem;
   margin-top: 1rem;
   border-radius: 99rem;
   background: var(--line);
@@ -451,16 +453,16 @@ h2 {
 }
 .browse-account {
   padding: 0.5rem 0.75rem 0.5rem 0.25rem;
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 600;
 }
 article > .browse > .projects {
   margin-block: 0.75rem;
 }
 .manage {
-  min-height: 3rem;
+  min-height: 2.75rem;
   font-size: 1rem;
-  padding-inline: 0.9rem;
+  padding-inline: 0.875rem;
 }
 .browse nav {
   display: flex;
@@ -468,11 +470,11 @@ article > .browse > .projects {
   gap: 0.125rem;
 }
 .browse nav button {
-  min-height: 3rem;
+  min-height: 2.75rem;
   font-weight: 500;
 }
 .browse header {
-  margin-top: 1.5rem;
+  margin-top: 1.375rem;
 }
 
 /* Avatars: me in the accent color, the partner in the second one */
@@ -483,11 +485,11 @@ article > .browse > .projects {
   display: grid;
   place-items: center;
   flex: none;
-  width: 2rem;
-  height: 2rem;
+  width: 1.75rem;
+  height: 1.75rem;
   border-radius: 50%;
-  border: 0.15rem solid var(--bg);
-  font-size: 0.8rem;
+  border: 0.125rem solid var(--bg);
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   background: var(--accent);
@@ -501,45 +503,47 @@ article > .browse > .projects {
   color: var(--on-partner);
 }
 .avatar.small {
-  width: 1.4rem;
-  height: 1.4rem;
+  width: 1.25rem;
+  height: 1.25rem;
   border: 0;
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
   order: 2;
   align-self: center;
 }
 
 /* Task rows are flat: a divider below each, starting at the
-   circle, and subtasks moved in by one step per level. */
+   circle, and subtasks moved in by one step per level. A one-line task is
+   2.5rem high. The circle sits on the first line of the title, so a long
+   title grows downwards and leaves the circle where it is. */
 .row {
   display: flex;
-  align-items: center;
-  gap: 0.25rem;
+  align-items: flex-start;
+  gap: 0;
   margin-left: var(--indent, 0);
-  padding: 0.2rem 0;
+  padding: 0.125rem 0;
   border-bottom: 1px solid var(--line);
 }
 [data-depth="1"] {
-  --indent: 1.75rem;
+  --indent: 1.625rem;
 }
 [data-depth="2"] {
-  --indent: 3.5rem;
+  --indent: 3.25rem;
 }
 [data-depth="3"] {
-  --indent: 5.25rem;
+  --indent: 4.875rem;
 }
 [data-depth="4"] {
-  --indent: 7rem;
+  --indent: 6.5rem;
 }
 .row .body {
   flex: 1;
   display: block;
   min-width: 0;
-  padding: 0.35rem 0.5rem;
+  padding: 0.375rem 0.5rem 0.375rem 0;
   border-radius: var(--radius-s);
-  line-height: 1.45;
+  line-height: 1.5rem;
   font-size: 1rem;
-  font-weight: 500;
+  font-weight: 450;
 }
 .row .body:hover {
   background: transparent;
@@ -548,17 +552,17 @@ article > .browse > .projects {
   transition: color 0.3s;
 }
 .row small {
-  margin-top: 0.15rem;
+  margin-top: 0.125rem;
   column-gap: 0.625rem;
-  font-size: 0.8125rem;
-  line-height: 1.5;
+  font-size: 0.75rem;
+  line-height: 1rem;
   font-weight: 400;
 }
 /* An icon and its text stay together, with the same gap everywhere */
 .row small > span {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.25rem;
   min-width: 0;
 }
 .row small em {
@@ -575,8 +579,8 @@ article > .browse > .projects {
 }
 /* The day above its tasks in Upcoming, on the rows' left edge */
 h2.day {
-  margin: 1.75rem 0 0.25rem;
-  font-size: 1.05rem;
+  margin: 1.5rem 0 0.25rem;
+  font-size: 1.125rem;
   font-weight: 600;
   letter-spacing: 0;
   color: var(--ink);
@@ -595,20 +599,23 @@ h2.day:first-child {
   display: grid;
   place-items: center;
   flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
-  /* The circle lines up with the divider, the rest is touch area. */
-  margin-left: -0.5rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  /* The circle lines up with the divider and the middle of the first
+     line, and keeps 0.5rem to the title. The rest is touch area. */
+  margin: -0.125rem -0.125rem -0.125rem -0.625rem;
   padding: 0;
   border-radius: 50%;
 }
 .check::before {
   content: "";
   grid-area: 1 / 1;
-  width: 1.75rem;
-  height: 1.75rem;
+  /* The ring counts into the 1.25rem, like the circle on Android. */
+  box-sizing: border-box;
+  width: 1.25rem;
+  height: 1.25rem;
   border-radius: 50%;
-  border: 0.13rem solid var(--check);
+  border: 0.09375rem solid var(--check);
   transition:
     background 0.2s,
     border-color 0.2s;
@@ -621,8 +628,8 @@ h2.day:first-child {
 }
 .check svg {
   grid-area: 1 / 1;
-  width: 1rem;
-  height: 1rem;
+  width: 0.75rem;
+  height: 0.75rem;
   z-index: 0;
 }
 .check path {
@@ -664,7 +671,7 @@ em {
   color: var(--muted);
   flex-wrap: wrap;
   font-style: normal;
-  gap: 0.3rem;
+  gap: 0.25rem;
 }
 small svg {
   width: 0.875rem;
@@ -689,7 +696,7 @@ em.late {
 .flag {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.25rem;
   font-weight: 600;
   color: var(--muted);
 }
@@ -712,7 +719,7 @@ main > .add {
   margin-top: 1rem;
   /* Plus and label line up with the check circles and titles above */
   padding-left: 0;
-  gap: 1.125rem;
+  gap: 0.5rem;
   background: none;
   color: var(--muted);
   font-weight: 500;
@@ -723,6 +730,9 @@ main > .add:hover {
   color: var(--ink);
 }
 main > .add svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0.125rem;
   background: none;
   color: inherit;
   transition:
@@ -743,8 +753,9 @@ main > .add:hover svg {
 }
 .section strong {
   margin-right: auto;
-  font-size: 1.05rem;
-  font-weight: 700;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.5rem;
   overflow-wrap: anywhere;
 }
 /* The name leads. Adding and deleting stay quiet, and with a mouse deleting
@@ -780,18 +791,18 @@ main > .add:hover svg {
   display: grid;
   justify-items: center;
   gap: 1rem;
-  padding: 4rem 0 2rem;
+  padding: 3.75rem 0 2rem;
   color: var(--muted);
   text-align: center;
 }
 .empty h2 {
-  font-size: 1.15rem;
+  font-size: 1.125rem;
   font-weight: 600;
   letter-spacing: 0;
 }
 .seal {
-  width: 5.5rem;
-  height: 5.5rem;
+  width: 5.125rem;
+  height: 5.125rem;
 }
 .seal circle {
   fill: var(--accent);
@@ -812,7 +823,7 @@ main > .add:hover svg {
 }
 .welcome header {
   justify-content: space-between;
-  padding: clamp(1.25rem, 3vw, 2.5rem) clamp(1.25rem, 4vw, 4rem);
+  padding: clamp(1.125rem, 3vw, 2.5rem) clamp(1.125rem, 4vw, 3.75rem);
 }
 .welcome header label {
   margin: 0;
@@ -820,24 +831,24 @@ main > .add:hover svg {
 .welcome form {
   align-self: center;
   justify-self: center;
-  width: min(24rem, 88vw);
-  margin: 1rem auto 4rem;
+  width: min(22.5rem, 88vw);
+  margin: 1rem auto 3.75rem;
   animation: rise 450ms var(--ease) both;
 }
 .welcome .seal {
-  width: 4.5rem;
-  height: 4.5rem;
-  margin-bottom: 1.5rem;
+  width: 4.25rem;
+  height: 4.25rem;
+  margin-bottom: 1.375rem;
 }
 .welcome h1 {
-  margin-bottom: 1.5rem;
-  font-size: clamp(2.2rem, 5vw, 2.8rem);
+  margin-bottom: 1.375rem;
+  font-size: clamp(2.25rem, 5vw, 2.75rem);
 }
 .welcome label {
-  margin-top: 1.25rem;
+  margin-top: 1.125rem;
 }
 .welcome input {
-  padding: 0.9rem 1rem;
+  padding: 0.875rem 1rem;
 }
 .welcome button {
   width: 100%;
@@ -853,9 +864,9 @@ main > .add:hover svg {
   color: var(--muted);
 }
 .welcome .primary {
-  margin-top: 1.25rem;
-  min-height: 3.25rem;
-  font-size: 1.05rem;
+  margin-top: 1.125rem;
+  min-height: 3rem;
+  font-size: 1rem;
   font-weight: 600;
 }
 /* Always there, so screen readers notice the text that comes in */
@@ -871,22 +882,22 @@ main > .add:hover svg {
 .welcome label:has(#language) {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.625rem;
   color: var(--muted);
 }
 .welcome #language {
   --arrow: 0.75rem;
   width: auto;
   margin: 0;
-  padding: 0.4rem calc(var(--arrow) + 1.2rem) 0.4rem 0.75rem;
-  font-size: 0.9rem;
+  padding: 0.375rem calc(var(--arrow) + 1.125rem) 0.375rem 0.75rem;
+  font-size: 0.875rem;
 }
 
 /* Forms and dialogs */
 label {
   display: block;
   min-width: 0;
-  margin: 1rem 0 0.4rem;
+  margin: 1rem 0 0.375rem;
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -895,8 +906,8 @@ textarea,
 select {
   display: block;
   width: 100%;
-  margin-top: 0.4rem;
-  padding: 0.75rem 0.9rem;
+  margin-top: 0.375rem;
+  padding: 0.75rem 0.875rem;
   border: 1px solid var(--edge);
   border-radius: var(--radius-m);
   background: var(--bg);
@@ -912,16 +923,16 @@ select {
    takes var(--chevron) along. */
 select {
   appearance: none;
-  --arrow: 0.95rem;
+  --arrow: 0.875rem;
   --stroke:
-    transparent calc(50% - 0.06rem), var(--muted) 0 calc(50% + 0.06rem),
+    transparent calc(50% - 0.0625rem), var(--muted) 0 calc(50% + 0.0625rem),
     transparent 0;
   --chevron:
     linear-gradient(to top right, var(--stroke)) right
-      calc(var(--arrow) + 0.35rem) center / 0.4rem 0.4rem no-repeat,
+      calc(var(--arrow) + 0.375rem) center / 0.375rem 0.375rem no-repeat,
     linear-gradient(to top left, var(--stroke)) right var(--arrow) center /
-      0.4rem 0.4rem no-repeat;
-  padding-right: calc(var(--arrow) + 1.35rem);
+      0.375rem 0.375rem no-repeat;
+  padding-right: calc(var(--arrow) + 1.25rem);
   background: var(--chevron), var(--bg);
   text-overflow: ellipsis;
 }
@@ -940,10 +951,10 @@ select:disabled {
 }
 textarea {
   resize: vertical;
-  min-height: 5.25rem;
+  min-height: 4.875rem;
 }
 dialog {
-  width: min(29rem, 100%);
+  width: min(27.125rem, 100%);
   max-width: 94vw;
   padding: 0;
   overflow: auto;
@@ -951,7 +962,7 @@ dialog {
   border-radius: var(--radius-xl);
   background: var(--bg);
   color: inherit;
-  box-shadow: 0 1.5rem 4rem -1rem #12172640;
+  box-shadow: 0 1.375rem 3.75rem -0.875rem #12172640;
   opacity: 1;
   scale: 1;
   transition:
@@ -986,7 +997,7 @@ dialog[open]::backdrop {
   }
 }
 dialog form {
-  padding: clamp(1.25rem, 5vw, 2rem);
+  padding: clamp(1.125rem, 5vw, 2rem);
 }
 dialog form > header {
   justify-content: space-between;
@@ -997,7 +1008,7 @@ dialog form > button:not(.primary) {
 label.literal {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.625rem;
   font-weight: 500;
 }
 .literal input {
@@ -1006,7 +1017,7 @@ label.literal {
   accent-color: var(--ink);
 }
 footer {
-  margin-top: 1.5rem;
+  margin-top: 1.375rem;
 }
 footer .primary {
   margin-left: auto;
@@ -1019,16 +1030,16 @@ footer:empty {
 /* Toast */
 [role="alert"] {
   position: fixed;
-  bottom: 1.5rem;
+  bottom: 1.375rem;
   left: 50%;
   z-index: 5;
   width: max-content;
   max-width: 90vw;
-  padding: 0.85rem 1.25rem;
+  padding: 0.75rem 1.125rem;
   border-radius: var(--radius-m);
   background: var(--ink);
   color: var(--bg);
-  box-shadow: 0 0.75rem 2rem -0.75rem #12172666;
+  box-shadow: 0 0.75rem 1.875rem -0.75rem #12172666;
   translate: -50% 0;
   opacity: 1;
   transition:
@@ -1070,7 +1081,7 @@ footer:empty {
 @keyframes rise {
   from {
     opacity: 0;
-    translate: 0 0.6rem;
+    translate: 0 0.5rem;
   }
 }
 
@@ -1104,7 +1115,7 @@ main > article {
 @keyframes slide-out {
   to {
     opacity: 0;
-    translate: 1.5rem 0;
+    translate: 1.375rem 0;
   }
 }
 @keyframes fade-out {
@@ -1116,7 +1127,7 @@ main > article {
 /* Phones: bottom bar instead of the sidebar, one big add button */
 @media (max-width: 46.25rem) {
   :root {
-    --bar: 4.25rem;
+    --bar: 4rem;
     --inset: env(safe-area-inset-bottom);
   }
   aside,
@@ -1127,7 +1138,7 @@ main > article {
     margin: 0;
     padding: max(1rem, env(safe-area-inset-top))
       max(1rem, env(safe-area-inset-right))
-      calc(var(--bar) + var(--inset) + 6rem)
+      calc(var(--bar) + var(--inset) + 5.625rem)
       max(1rem, env(safe-area-inset-left));
     min-height: 100dvh;
   }
@@ -1163,8 +1174,8 @@ main > article {
   .tabbar .pill {
     display: grid;
     place-items: center;
-    width: min(3.5rem, 100%);
-    height: 2rem;
+    width: min(3.25rem, 100%);
+    height: 1.75rem;
     border-radius: var(--radius-m);
     transition: background 0.2s;
   }
@@ -1178,19 +1189,19 @@ main > article {
   }
   .fab {
     position: fixed;
-    right: max(1rem, env(safe-area-inset-right));
-    bottom: calc(var(--bar) + var(--inset) + 1rem);
+    right: max(0.875rem, env(safe-area-inset-right));
+    bottom: calc(var(--bar) + var(--inset) + 0.875rem);
     z-index: 2;
     display: flex;
     justify-content: center;
-    width: 3.75rem;
-    height: 3.75rem;
+    width: 3.5rem;
+    height: 3.5rem;
     padding: 0;
     border-radius: var(--radius-l);
     background: var(--accent);
     color: var(--on-accent);
     box-shadow:
-      0 0.5rem 1.25rem -0.25rem #12172666,
+      0 0.5rem 1.125rem -0.25rem #12172666,
       0 0.125rem 0.375rem #12172640;
   }
   .fab:hover {
@@ -1205,11 +1216,10 @@ main > article {
     stroke-width: 2.4;
   }
   [role="alert"] {
-    bottom: calc(var(--bar) + var(--inset) + 5.5rem);
+    bottom: calc(var(--bar) + var(--inset) + 5.125rem);
   }
   h1 {
-    flex-basis: 6rem;
-    font-size: 2.1rem;
+    flex-basis: 5.625rem;
   }
   .view-actions {
     gap: 0;
@@ -1223,16 +1233,16 @@ main > article {
     gap: 0;
   }
 }
-/* Fingers: 1rem is 15px here, so 3rem make a target of 45px */
+/* Fingers: targets are 2.75rem, 44px */
 @media (pointer: coarse) {
   :root {
     /* With large text the targets must not take the width from the text */
-    --tap: min(3rem, 14vw);
+    --tap: min(2.75rem, 14vw);
   }
   button,
   select,
   input:not([type="checkbox"], [type="radio"], .title) {
-    min-height: 3rem;
+    min-height: 2.75rem;
   }
   .only {
     justify-content: center;
@@ -1240,23 +1250,29 @@ main > article {
   }
   .check {
     width: var(--tap);
-    height: 3rem;
-    margin-left: calc((1.75rem - var(--tap)) / 2);
+    height: 2.75rem;
+    margin: 0 calc((1.25rem - var(--tap)) / 2 + 0.5rem) 0
+      calc((1.25rem - var(--tap)) / 2);
+  }
+  /* The title is a 2.75rem target here, so the row needs no padding. */
+  .row {
+    padding-block: 0;
   }
   .row .body {
     align-self: stretch;
+    padding-block: 0.625rem;
   }
   .project :is(.dots, .fold) {
     right: 0;
   }
   .project.parent .dots {
-    right: 3rem;
+    right: 2.75rem;
   }
   .project > :first-child {
-    padding-right: 3.25rem;
+    padding-right: 3rem;
   }
   .project.parent > :first-child {
-    padding-right: 6.25rem;
+    padding-right: 5.875rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {
