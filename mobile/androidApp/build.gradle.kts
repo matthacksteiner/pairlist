@@ -60,7 +60,6 @@ dependencies {
 	implementation(libs.kotlinx.coroutines.core)
 	testImplementation(libs.junit)
 	testImplementation(libs.kotlin.test)
-	testImplementation(libs.kotlinx.coroutines.test)
 	implementation(platform(libs.compose.bom))
 	implementation(libs.compose.ui)
 	implementation(libs.compose.foundation)

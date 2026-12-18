@@ -49,7 +49,8 @@ class WidgetConfig : AppCompatActivity() {
 					if (!ready) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
 					else Choices(widgetChoices(state), state?.projects.orEmpty()) { view ->
 						lifecycleScope.launch {
-							val glanceId = GlanceAppWidgetManager(applicationContext).getGlanceIdBy(id)
+							// Exported for the launcher, so any app can start this with an id that is not one of ours.
+							val glanceId = runCatching { GlanceAppWidgetManager(applicationContext).getGlanceIdBy(id) }.getOrNull() ?: return@launch finish()
 							val stored = storedKey(Repo.settings.value.server, Repo.state.value?.me?.id ?: 0, view)
 							updateAppWidgetState(applicationContext, glanceId) { it[listKey] = stored }
 							PairWidget().update(applicationContext, glanceId)
