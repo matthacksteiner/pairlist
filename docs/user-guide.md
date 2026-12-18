@@ -32,11 +32,11 @@ How to use Pairlist in the browser and on Android. For running the server, see t
 
 ## Accounts and invitations
 
-Signup needs a one-time invitation code, valid for 24 hours. Create one on the server with `node server/index.js invite` (in Docker: `docker compose exec -T app node server/index.js invite`). The first account can also create codes in the app under **Invite partner** in the account menu; other accounts cannot. Passwords have 10 to 200 characters.
+Signup needs a one-time invitation code, valid for 24 hours. Create one on the server with `node server/index.js invite` (in Docker: `docker compose exec -T app node server/index.js invite`). The first account can also create codes in the app under **Invite partner** in the account menu; other accounts cannot. The app shows the whole code with **Copy code**, and **Share** sends it to another app where the device offers that. Passwords have 10 to 200 characters.
 
 There is no email-based password reset. If someone forgets their password, they select **Forgot password?** on the sign-in screen and enter a recovery code with a new password. Two ways to get such a code:
 
-- A signed-in user creates one in the account menu. It asks for the password, is valid for one year, and a new code replaces the old one. Keep it in a password manager.
+- A signed-in user creates one under **Recovery code** in the account menu. It asks for the password, is valid for one year, and a new code replaces the old one. **Copy code** puts it on the clipboard; keep it in a password manager.
 - The operator issues one on the server with `node server/index.js recover USERNAME`. It is valid for 15 minutes.
 
 A reset signs the account out everywhere.

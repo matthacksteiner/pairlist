@@ -366,6 +366,8 @@
 	<string name="ui_show_activity">Activiteit tonen</string>
 	<string name="ui_its_subprojects_move_up_one_level">De subprojecten schuiven een niveau omhoog.</string>
 	<string name="ui_copied">Gekopieerd</string>
+	<string name="ui_copy_code">Code kopiëren</string>
+	<string name="ui_clear_search">Zoekopdracht wissen</string>
 	<string name="ui_copy_link_to_project">Link naar project kopiëren</string>
 	<string name="ui_show_subprojects">Subprojecten tonen</string>
 	<string name="ui_hide_subprojects">Subprojecten verbergen</string>

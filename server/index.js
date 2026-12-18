@@ -1259,6 +1259,7 @@ const files = {
   "/icons.1.6.0.js": ["public/icons.min.js", "text/javascript"],
   "/icons.1.7.0.js": ["public/icons.min.js", "text/javascript"],
   "/icons.1.8.0.js": ["public/icons.min.js", "text/javascript"],
+  "/icons.1.9.0.js": ["public/icons.min.js", "text/javascript"],
   "/icons-license.txt": ["public/icons-license.txt", "text/plain"],
 };
 let warned = false;

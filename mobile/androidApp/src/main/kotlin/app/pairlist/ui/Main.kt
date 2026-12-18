@@ -316,7 +316,7 @@ private fun SectionHeader(name: String, divider: Boolean, modifier: Modifier, ad
 	val line = Tokens.line
 	Row(modifier.fillMaxWidth().drawBehind {
 		if (divider) drawRect(line, Offset(0f, size.height - Tokens.s1.toPx()), Size(size.width, Tokens.s1.toPx()))
-	}.padding(start = Tokens.s20, top = Tokens.s16), verticalAlignment = Alignment.CenterVertically) {
+	}.padding(start = Tokens.s20, end = Tokens.s6, top = Tokens.s16), verticalAlignment = Alignment.CenterVertically) {
 		Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
 		Glyph(R.drawable.ic_plus, stringResource(R.string.add_task), add)
 		Glyph(R.drawable.ic_trash2, stringResource(R.string.text_delete), delete)

@@ -366,6 +366,8 @@
 	<string name="ui_show_activity">Mostra la cronologia</string>
 	<string name="ui_its_subprojects_move_up_one_level">I suoi sottoprogetti salgono di un livello.</string>
 	<string name="ui_copied">Copiato</string>
+	<string name="ui_copy_code">Copia codice</string>
+	<string name="ui_clear_search">Cancella ricerca</string>
 	<string name="ui_copy_link_to_project">Copia il link al progetto</string>
 	<string name="ui_show_subprojects">Mostra i sottoprogetti</string>
 	<string name="ui_hide_subprojects">Nascondi i sottoprogetti</string>

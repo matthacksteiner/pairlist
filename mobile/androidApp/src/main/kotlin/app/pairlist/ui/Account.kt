@@ -2,17 +2,23 @@ package app.pairlist.ui
 
 import android.Manifest
 import android.app.AlarmManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PersistableBundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -32,6 +38,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import app.pairlist.R
@@ -94,12 +101,22 @@ internal fun EnableReminders(row: Boolean = false) {
 	val permission = rememberLauncherForActivityResult(RequestPermission()) {
 		if (it) exact() else Toast.makeText(context, denied, Toast.LENGTH_SHORT).show()
 	}
+	// Only while something is missing; it is checked again when the user comes back from the system settings.
+	fun missing() = context.needsNotifications() ||
+		(Build.VERSION.SDK_INT >= 31 && context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == false)
+	var shown by remember { mutableStateOf(missing()) }
+	LifecycleResumeEffect(Unit) {
+		shown = missing()
+		onPauseOrDispose {}
+	}
+	if (!shown) return
 	val name = stringResource(R.string.enable_reminders)
 	val click = {
 		if (Build.VERSION.SDK_INT >= 33 && context.needsNotifications()) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
 		else exact()
 	}
-	if (row) Act(R.drawable.ic_bell, name, click = click) else TextButton(click) { Text(name) }
+	// The button text lines up with the text around it.
+	if (row) Act(R.drawable.ic_bell, name, click = click) else TextButton(click, Modifier.offset(x = -Tokens.s12)) { Text(name) }
 }
 
 @Composable
@@ -150,7 +167,7 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 	val recovery = stringResource(R.string.recovery_code)
 	val invite = stringResource(R.string.invite_partner)
 	val sync = stringResource(R.string.sync_pending_changes_before_signing_out)
-	Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(Tokens.s16),
+	Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Tokens.s20, vertical = Tokens.s16),
 		verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
 		BackTitle(state.me.name, !busy, onClose)
 		Text(settings.server, color = Tokens.muted)
@@ -233,8 +250,42 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 				if (error.isNotEmpty()) Text(error, color = Tokens.danger)
 			} else {
 				Text(if (dialog == "invite") stringResource(R.string.share_this_one_use_code_privately_it_expires_in_24_hour) else stringResource(R.string.store_this_one_use_code_in_your_password_manager_resett), color = Tokens.muted)
-				SelectionContainer { Text(code, style = MaterialTheme.typography.titleLarge) }
+				OneUseCode(code, dialog == "invite")
 			}
+		}
+	}
+}
+
+// A one-use code in a tinted field, in even-width characters so it can be read out, with Copy and, for an invite, Share.
+// The recovery code belongs in a password manager, so it is not offered to other apps.
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OneUseCode(code: String, share: Boolean) {
+	val context = LocalContext.current
+	val copied = stringResource(R.string.ui_copied)
+	SelectionContainer(Modifier.fillMaxWidth().background(Tokens.ink.copy(alpha = .06f), RoundedCornerShape(Tokens.fieldRadius))
+		.padding(horizontal = Tokens.fieldPadding, vertical = Tokens.s12)) {
+		Text(code, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyLarge)
+	}
+	FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s8), verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
+		OutlinedButton({
+			val clip = ClipData.newPlainText(null, code)
+			// Keeps it out of the clipboard preview.
+			clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+			context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+			// Newer systems confirm it themselves.
+			if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+		}, shape = RoundedCornerShape(Tokens.controlRadius)) {
+			Icon(painterResource(R.drawable.ic_copy), null, Modifier.size(Tokens.s16))
+			Spacer(Modifier.width(Tokens.s8))
+			Text(stringResource(R.string.ui_copy_code))
+		}
+		if (share) OutlinedButton({
+			context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, code), null))
+		}, shape = RoundedCornerShape(Tokens.controlRadius)) {
+			Icon(painterResource(R.drawable.ic_share), null, Modifier.size(Tokens.s16))
+			Spacer(Modifier.width(Tokens.s8))
+			Text(stringResource(R.string.share))
 		}
 	}
 }

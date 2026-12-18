@@ -329,28 +329,33 @@ internal fun sameService(before: String, after: String): Boolean {
 
 // A saved key in one line instead of an empty field: it says so and offers to replace or remove it.
 // [moved]: the address now points to another service, which drops the key on save.
+// When large text leaves no room, the buttons move below the status instead of breaking its words.
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SavedKey(mode: KeyMode, moved: Boolean, enabled: Boolean, change: (KeyMode) -> Unit) {
 	val gone = mode == KeyMode.Remove || moved
 	val color = if (gone) Tokens.danger else Tokens.ink
 	val shape = RoundedCornerShape(Tokens.fieldRadius)
-	Row(Modifier.fillMaxWidth().heightIn(min = Tokens.fieldHeight).background(Tokens.ink.copy(alpha = .06f), shape)
-		.padding(start = Tokens.fieldPadding, end = Tokens.s4), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
-		Icon(painterResource(if (gone) R.drawable.ic_trash2 else R.drawable.ic_key_round), null, Modifier.size(Tokens.s16), tint = color)
-		Text(when {
-			moved -> stringResource(R.string.ui_removed_with_the_new_address)
-			gone -> stringResource(R.string.ui_removed_when_you_save)
-			else -> stringResource(R.string.ui_saved)
-		}, Modifier.weight(1f).padding(vertical = Tokens.s10).semantics { liveRegion = LiveRegionMode.Polite }, color = color,
-			fontWeight = FontWeight.Medium)
-		TextButton({ change(if (mode == KeyMode.Remove) KeyMode.Keep else KeyMode.Replace) }, enabled = enabled) {
+	FlowRow(Modifier.fillMaxWidth().heightIn(min = Tokens.fieldHeight).background(Tokens.ink.copy(alpha = .06f), shape)
+		.padding(start = Tokens.fieldPadding, end = Tokens.s4), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+		Row(Modifier.padding(vertical = Tokens.s10), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
+			Icon(painterResource(if (gone) R.drawable.ic_trash2 else R.drawable.ic_key_round), null, Modifier.size(Tokens.s16), tint = color)
 			Text(when {
-				mode == KeyMode.Remove -> stringResource(R.string.undo)
-				moved -> stringResource(R.string.ui_new_key)
-				else -> stringResource(R.string.ui_replace)
-			}, color = Tokens.ink)
+				moved -> stringResource(R.string.ui_removed_with_the_new_address)
+				gone -> stringResource(R.string.ui_removed_when_you_save)
+				else -> stringResource(R.string.ui_saved)
+			}, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = color, fontWeight = FontWeight.Medium)
 		}
-		if (!gone) TextButton({ change(KeyMode.Remove) }, enabled = enabled) { Text(stringResource(R.string.remove), color = Tokens.ink) }
+		Row {
+			TextButton({ change(if (mode == KeyMode.Remove) KeyMode.Keep else KeyMode.Replace) }, enabled = enabled) {
+				Text(when {
+					mode == KeyMode.Remove -> stringResource(R.string.undo)
+					moved -> stringResource(R.string.ui_new_key)
+					else -> stringResource(R.string.ui_replace)
+				}, color = Tokens.ink, maxLines = 1)
+			}
+			if (!gone) TextButton({ change(KeyMode.Remove) }, enabled = enabled) { Text(stringResource(R.string.remove), color = Tokens.ink, maxLines = 1) }
+		}
 	}
 }
 

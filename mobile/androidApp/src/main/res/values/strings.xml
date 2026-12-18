@@ -366,6 +366,8 @@
 	<string name="ui_show_activity">Show activity</string>
 	<string name="ui_its_subprojects_move_up_one_level">Its subprojects move up one level.</string>
 	<string name="ui_copied">Copied</string>
+	<string name="ui_copy_code">Copy code</string>
+	<string name="ui_clear_search">Clear search</string>
 	<string name="ui_copy_link_to_project">Copy link to project</string>
 	<string name="ui_show_subprojects">Show subprojects</string>
 	<string name="ui_hide_subprojects">Hide subprojects</string>

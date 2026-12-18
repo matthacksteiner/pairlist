@@ -62,6 +62,9 @@ function options(key, items, values = prefs, name = "filter") {
     "</select>"
   );
 }
+// Whether any filter narrows the list.
+export const filtering = () =>
+  ["scope", "priority", "person", "tag", "due"].some((k) => prefs[k]);
 export function filters(state) {
   const labels = [
     ...new Set(state.tasks.flatMap((t) => t.labels.split(" ")).filter(Boolean)),
@@ -89,9 +92,8 @@ export function filters(state) {
       ["late", L("Overdue")],
       ["none", L("due filter|No date")],
     ]) +
-    '<button data-a="clearFilters">' +
-    L("Reset") +
-    "</button></div>"
+    // Reset only shows while a filter is set.
+    `<button type="button" data-a="clearFilters" ${filtering() ? "" : "hidden"}>${L("Reset")}</button></div>`
   );
 }
 export function calendar(tasks, today) {

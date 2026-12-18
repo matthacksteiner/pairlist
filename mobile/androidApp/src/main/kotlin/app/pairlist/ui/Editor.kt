@@ -30,6 +30,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
@@ -275,7 +276,13 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		// The title with its cursor. The text itself lives in the draft.
 		var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(original.title, TextRange(original.title.length))) }
 		fun type(next: TextFieldValue) {
-			field = if (next.text.length > 300) next.copy(text = next.text.take(300)) else next
+			// The name wraps on screen but stays one line: a line break, typed or pasted, becomes a space.
+			val flat = if ('\n' !in next.text) next else {
+				val text = next.text.replace(Regex(" *\n+ *"), " ")
+				val shift = next.text.length - text.length
+				next.copy(text = text, selection = TextRange((next.selection.end - shift).coerceIn(0, text.length)))
+			}
+			field = if (flat.text.length > 300) flat.copy(text = flat.text.take(300)) else flat
 			if (field.text == draft.title) return
 			ranking = false
 			preview(field.text)
@@ -529,7 +536,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 					}
 				}
 			}
-		} else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = Tokens.s16)) {
+		} else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = Tokens.s20)) {
 			Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
 				TextButton(onClose, enabled = !busy) { Text(stringResource(R.string.cancel)) }
 				PairButton({ submit() }, enabled = !busy) { Text(save) }
@@ -538,7 +545,8 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 				verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
 				Text(stringResource(R.string.edit_task), style = MaterialTheme.typography.titleLarge)
 				PairField(field, ::type, Modifier.fillMaxWidth().focusRequester(focus),
-					label = { Text(stringResource(R.string.task_name)) }, singleLine = true, visualTransformation = marks,
+					label = { Text(stringResource(R.string.task_name)) }, visualTransformation = marks,
+					keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
 					placeholder = { Text(stringResource(R.string.tomorrow_8am_make_tea)) })
 				if (!ranking) choices(Modifier.heightIn(max = Tokens.suggestions).fillMaxWidth())
 				PairField(draft.notes, { draft = draft.copy(notes = it.take(4000)) }, Modifier.fillMaxWidth(),
@@ -553,7 +561,11 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 						label = { Text(stringResource(R.string.section)) }, singleLine = true, readOnly = draft.parent != 0L)
 					if (draft.parent == 0L) FlowRow {
 						for (section in state.sections.filter { it.p == draft.p && it.name.startsWith(draft.section, true) }.take(5)) {
-							TextButton({ draft = draft.copy(section = section.name) }) { Text(section.name) }
+							TextButton({ draft = draft.copy(section = section.name) }) {
+								Icon(painterResource(R.drawable.ic_gallery_vertical), null, Modifier.size(Tokens.s16))
+								Spacer(Modifier.width(Tokens.s8))
+								Text(section.name)
+							}
 						}
 					}
 				}

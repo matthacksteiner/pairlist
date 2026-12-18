@@ -366,6 +366,8 @@
 	<string name="ui_show_activity">Afficher l’activité</string>
 	<string name="ui_its_subprojects_move_up_one_level">Ses sous-projets remontent d’un niveau.</string>
 	<string name="ui_copied">Copié</string>
+	<string name="ui_copy_code">Copier le code</string>
+	<string name="ui_clear_search">Effacer la recherche</string>
 	<string name="ui_copy_link_to_project">Copier le lien du projet</string>
 	<string name="ui_show_subprojects">Afficher les sous-projets</string>
 	<string name="ui_hide_subprojects">Masquer les sous-projets</string>

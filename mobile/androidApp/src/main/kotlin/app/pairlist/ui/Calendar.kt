@@ -60,8 +60,10 @@ internal fun Calendar(model: PairModel, state: State) {
 					val today = d.toString() == model.today.toString()
 					val color = if (selected) Tokens.onAccent else if (d.month != month.month) Tokens.muted else Tokens.ink
 					val count = counts[d.toString()] ?: 0
+					// Read out as "Friday, 18 December, 4 tasks" rather than a bare number.
+					val tasks = pluralStringResource(R.plurals.ui_count_tasks, count, count)
 					Column(Modifier.weight(1f).heightIn(min = Tokens.s44).semantics(mergeDescendants = true) {
-						contentDescription = viewDate(d, locale) + " · $count"
+						contentDescription = viewDate(d, locale) + ", " + tasks
 						this.selected = selected
 					}
 						.background(if (selected) Tokens.accent else Tokens.bg, CircleShape)

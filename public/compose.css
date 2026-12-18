@@ -876,6 +876,10 @@ dialog:has(.opened) {
   }
 }
 @media (pointer: coarse) {
+  /* Phones zoom into a field with smaller text when it gets the focus */
+  .where :is(select, input) {
+    font-size: 1rem;
+  }
   .prop .chip {
     min-height: 2.75rem;
   }

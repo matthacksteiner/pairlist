@@ -21,6 +21,11 @@ import kotlinx.serialization.json.*
 internal fun Search(model: PairModel) {
 	val focus = remember { FocusRequester() }
 	LaunchedEffect(Unit) { focus.requestFocus() }
-	PairField(model.query, { model.query = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
-		placeholder = { Text(stringResource(R.string.search_tasks_notes_and_projects)) })
+	PairField(model.query, { model.query = it }, Modifier.fillMaxWidth().padding(top = Tokens.s12).focusRequester(focus), singleLine = true,
+		placeholder = { Text(stringResource(R.string.search_tasks_notes_and_projects)) },
+		trailingIcon = if (model.query.isEmpty()) null else ({
+			IconButton({ model.query = ""; focus.requestFocus() }) {
+				Icon(painterResource(R.drawable.ic_x), stringResource(R.string.ui_clear_search), Modifier.size(Tokens.s20))
+			}
+		}))
 }
