@@ -257,6 +257,16 @@ test("concurrent saves share one ordered queue and reject stale edits", async ()
   assert.equal(app.offlineStatus().pending, 4);
 });
 
+test("saving a task that left the list says it is unavailable, not changed", async () => {
+  const app = await start();
+  await app.offlineApi("state", {}, async () => ({ ...state(), tasks: [] }));
+  await assert.rejects(
+    app.offlineApi("save", { id: 10, v: 1, title: "Edited" }, down),
+    { status: 403, message: "Task unavailable" },
+  );
+  assert.equal(app.offlineStatus().pending, 0);
+});
+
 test("reset detaches the old account before the request and never queues credentials", async () => {
   const app = await start();
   await app.offlineApi("save", { title: "Private" }, down);

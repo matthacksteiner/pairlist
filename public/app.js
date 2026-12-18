@@ -2818,7 +2818,13 @@ function subtasks(t, form, people) {
     exact = literal.querySelector("input");
   let drawn;
   function draw() {
-    if (!form.isConnected) return;
+    // A closed editor keeps its form until the next dialog replaces it.
+    if (!form.isConnected || !modal.open) return;
+    // Deleted elsewhere, or the project is no longer shared with this account.
+    if (t.id > 0 && !byId(t.id)) {
+      modal.close();
+      return message(L("Task unavailable"));
+    }
     const children = (id) => state.tasks.filter((x) => x.parent === id),
       all = children(t.id).sort(
         (a, b) =>

@@ -46,7 +46,7 @@ A reset signs the account out everywhere.
 Every project has one owner and any number of members. Create a project with **New** beside Projects. Open it, choose **Share** and enter the exact usernames of the people to share it with, separated by commas. Everyone you name needs an account on your server (see above).
 
 - Every member can add, edit, complete, move and delete tasks, comment, attach files and add sections.
-- Only the owner renames the project, deletes it and changes the members. **Manage** revokes access when you remove a name. A removed member loses access at once, and tasks assigned to them become unassigned.
+- Only the owner renames the project, deletes it and changes the members. **Manage** revokes access when you remove a name. A removed member loses access at once. A task they have open closes on their next sync, and tasks assigned to them become unassigned.
 - Assign a task to the owner or any member. **Both** (with two people) or **Everyone** (with more) means nobody in particular.
 - The inbox is private. Moving a task into your inbox removes it from the shared list.
 
