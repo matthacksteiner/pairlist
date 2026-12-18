@@ -138,6 +138,15 @@ private fun mutate(env: LocalEnv, action: String, b: JsonObject, now: Long): Jso
 	if (action == "toggle" && t != null) {
 		val id = t.getValue("id") as Long
 		val done = t["done"] != 0L
+		val next = if (!done && t["repeat"] != "") nextOccurrence(t, now) else null
+		// After its last day a repeating task is completed like any other.
+		if (next != null) {
+			val due = next.getValue("due") as String
+			val until = t.getValue("until") as String
+			if (until.isEmpty() || due <= until) {
+				return repeatTask(env, t, due, next.getValue("alarm") as Long, named, now)
+			}
+		}
 		// Completing takes the open subtasks along, reopening only named ones.
 		val along = descendants(db, id).filter { x -> x["done"] == t["done"] && (named?.contains(x["id"]) ?: !done) }
 		for (x in listOf(t) + along) {
@@ -152,6 +161,44 @@ private fun mutate(env: LocalEnv, action: String, b: JsonObject, now: Long): Jso
 	}
 	checkRequest(action == "save")
 	return save(env, b, t)
+}
+
+private fun repeatTask(env: LocalEnv, t: Row, due: String, alarm: Long, named: Set<Long>?, now: Long): JsonObject {
+	val db = env.db
+	val id = t.getValue("id") as Long
+	db.run(
+		"INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,done,sent,doneAt,past) SELECT title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,1,1,?,1 FROM tasks WHERE id=?",
+		now, id,
+	)
+	db.run("UPDATE tasks SET due=?,alarm=?,sent=0,v=v+1 WHERE id=?", due, alarm, id)
+	record(env, t, "repeat")
+	// The subtasks reopen and move to the next date. Repeating subtasks keep their own rhythm.
+	val again = descendants(db, id).filter { x ->
+		x["past"] == 0L && x["repeat"] == "" && (named == null || named.contains(x["id"]))
+	}
+	val moved = mutableListOf<JsonObject>()
+	for (x in again) {
+		val open = x["done"] == 0L
+		// Those still open count as done for the date that is over.
+		if (open) record(env, x, "complete")
+		val childDue = x.getValue("due") as String
+		val childAlarm = x.getValue("alarm") as Long
+		if (open && childDue.isEmpty() && childAlarm == 0L) continue
+		val change = shifted(childDue, childAlarm, x.getValue("zone") as String, t.getValue("due") as String, due)
+		moved.add((change + ("id" to x["id"])).toJsonObject())
+		db.run(
+			"UPDATE tasks SET done=0,doneAt=0,due=?,alarm=?,sent=CASE WHEN alarm=? THEN sent ELSE 0 END,v=v+1 WHERE id=?",
+			change["due"], change["alarm"], change["alarm"], x["id"],
+		)
+	}
+	return buildJsonObject {
+		put("next", due)
+		put("nextAlarm", alarm)
+		put("id", id)
+		put("v", (t.getValue("v") as Long) + 1)
+		put("below", JsonArray(moved.map { it.getValue("id") }))
+		put("moved", JsonArray(moved))
+	}
 }
 
 private fun save(env: LocalEnv, b: JsonObject, t: Row?): JsonObject {
@@ -243,7 +290,6 @@ private fun taskReply(id: Long, v: Long): JsonObject = buildJsonObject {
 }
 
 private val isoDate = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")
-private val offsetZone = Regex("[+-](?:[01][0-9]|2[0-3])(?::?[0-5][0-9])?")
 
 private fun date(day: String?): String {
 	if (day == "") return day

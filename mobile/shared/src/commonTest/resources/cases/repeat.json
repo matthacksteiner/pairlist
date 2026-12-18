@@ -1,0 +1,226 @@
+[
+  {
+    "name": "completing a repeating task moves it to the next date and leaves a finished copy",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Water plants",
+          "notes": "Check the soil first",
+          "p": 0,
+          "due": "$today+1",
+          "alarm": 0,
+          "priority": 2,
+          "assigned": 0,
+          "repeat": "daily",
+          "zone": "Europe/Vienna"
+        },
+        "as": "saved"
+      },
+      {
+        "action": "toggle",
+        "data": { "id": "$saved.id", "v": 1, "op": "repeat-case-0001" },
+        "as": "toggled",
+        "reply": {
+          "id": "$saved.id",
+          "v": 2,
+          "next": "$today+2",
+          "nextAlarm": 0,
+          "below": [],
+          "moved": []
+        }
+      },
+      {
+        "action": "toggle",
+        "data": { "id": "$saved.id", "v": 1, "op": "repeat-case-0001" },
+        "reply": {
+          "id": "$toggled.id",
+          "v": "$toggled.v",
+          "next": "$toggled.next",
+          "nextAlarm": 0,
+          "below": [],
+          "moved": []
+        }
+      }
+    ],
+    "state": {
+      "tasks": [
+        {
+          "title": "Water plants",
+          "notes": "Check the soil first",
+          "priority": 2,
+          "due": "$today+1",
+          "done": 1,
+          "past": 1,
+          "repeat": ""
+        },
+        {
+          "id": "$saved.id",
+          "due": "$today+2",
+          "done": 0,
+          "past": 0,
+          "repeat": "daily",
+          "v": 2
+        }
+      ],
+      "history": [
+        { "action": "repeat", "task": "$saved.id" },
+        { "action": "create", "task": "$saved.id" }
+      ]
+    }
+  },
+  {
+    "name": "its open subtasks move with it",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Weekly cleanup",
+          "notes": "",
+          "p": 0,
+          "due": "$today+1",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "repeat": "weekly",
+          "zone": "Europe/Vienna"
+        },
+        "as": "parent"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Wipe the shelves",
+          "notes": "",
+          "p": 0,
+          "due": "$today",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "parent": "$parent.id"
+        },
+        "as": "child"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Empty the bin",
+          "notes": "",
+          "p": 0,
+          "due": "$today",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "parent": "$parent.id",
+          "repeat": "daily"
+        },
+        "as": "repeatingChild"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Rinse the cloth",
+          "notes": "",
+          "p": 0,
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "parent": "$child.id"
+        },
+        "as": "undatedChild"
+      },
+      {
+        "action": "toggle",
+        "data": {
+          "id": "$parent.id",
+          "v": 1,
+          "below": ["$child.id", "$repeatingChild.id", "$undatedChild.id"]
+        },
+        "reply": {
+          "id": "$parent.id",
+          "v": 2,
+          "next": "$today+8",
+          "nextAlarm": 0,
+          "below": ["$child.id"],
+          "moved": [{ "id": "$child.id", "due": "$today+7", "alarm": 0 }]
+        }
+      }
+    ],
+    "state": {
+      "tasks": [
+        { "title": "Weekly cleanup", "due": "$today+1", "done": 1, "past": 1 },
+        {
+          "id": "$undatedChild.id",
+          "due": "",
+          "done": 0,
+          "v": 1,
+          "parent": "$child.id"
+        },
+        {
+          "id": "$repeatingChild.id",
+          "due": "$today",
+          "done": 0,
+          "v": 1,
+          "parent": "$parent.id"
+        },
+        {
+          "id": "$child.id",
+          "due": "$today+7",
+          "done": 0,
+          "v": 2,
+          "parent": "$parent.id"
+        },
+        { "id": "$parent.id", "due": "$today+8", "done": 0, "past": 0 }
+      ],
+      "history": {
+        "$includes": [
+          { "action": "complete", "task": "$child.id" },
+          { "action": "complete", "task": "$undatedChild.id" }
+        ]
+      }
+    }
+  },
+  {
+    "name": "the last occurrence completes it",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Send the report",
+          "notes": "",
+          "p": 0,
+          "due": "$today+1",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "repeat": "daily",
+          "until": "$today+2",
+          "zone": "Europe/Vienna"
+        },
+        "as": "saved"
+      },
+      {
+        "action": "toggle",
+        "data": { "id": "$saved.id", "v": 1 },
+        "reply": { "next": "$today+2", "v": 2 }
+      },
+      {
+        "action": "toggle",
+        "data": { "id": "$saved.id", "v": 2 },
+        "reply": { "id": "$saved.id", "v": 3, "below": [] }
+      }
+    ],
+    "state": {
+      "tasks": [
+        { "title": "Send the report", "due": "$today+1", "done": 1, "past": 1 },
+        { "id": "$saved.id", "due": "$today+2", "done": 1, "past": 0, "v": 3 }
+      ],
+      "history": [
+        { "action": "complete", "task": "$saved.id" },
+        { "action": "repeat", "task": "$saved.id" },
+        { "action": "create", "task": "$saved.id" }
+      ]
+    }
+  }
+]

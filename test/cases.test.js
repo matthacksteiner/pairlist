@@ -7,12 +7,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { Temporal } from "@js-temporal/polyfill";
+import { nextOccurrence, shifted } from "../server/recurrence.js";
 
 const casesDir = new URL(
   "../mobile/shared/src/commonTest/resources/cases/",
   import.meta.url,
 );
-const functions = new Map();
+const functions = new Map([
+  ["nextOccurrence", nextOccurrence],
+  ["shifted", shifted],
+]);
 const anyValue = Symbol("$any");
 
 async function start(t) {

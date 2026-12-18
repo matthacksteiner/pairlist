@@ -12,12 +12,14 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
@@ -46,7 +48,10 @@ class CasesTest(private val name: String, private val file: String, private val 
 	}
 
 	@Test fun runCase() = runTest {
-		if (file.startsWith("fn-")) fail("$name: Unknown function ${entry["function"]} in $file")
+		if (file.startsWith("fn-")) {
+			runFunctionCase()
+			return@runTest
+		}
 		val env = LocalEnv(jdbcDb(), System::currentTimeMillis)
 		val zone = TimeZone.of(entry["zone"]?.jsonPrimitive?.content ?: "Europe/Vienna")
 		val today = Instant.fromEpochMilliseconds(env.now()).toLocalDateTime(zone).date
@@ -75,6 +80,32 @@ class CasesTest(private val name: String, private val file: String, private val 
 			val actual = localCall(env, "state", JsonObject(mapOf("action" to JsonPrimitive("state"))))
 			assertMatches(actual, context.resolve(it, path, expected = true), path)
 		}
+	}
+
+	private fun runFunctionCase() {
+		val function = entry.getValue("function").jsonPrimitive.content
+		val args = entry.getValue("args").jsonArray
+		val result = when (function) {
+			"nextOccurrence" -> {
+				val task = args[0].jsonObject.mapValues { (_, value) ->
+					val field = value.jsonPrimitive
+					if (field.isString) field.content else field.long
+				}
+				nextOccurrence(task, args[1].jsonPrimitive.long)
+			}
+			"shifted" -> {
+				val task = args[0].jsonObject
+				shifted(
+					task.getValue("due").jsonPrimitive.content,
+					task.getValue("alarm").jsonPrimitive.long,
+					task.getValue("zone").jsonPrimitive.content,
+					args[1].jsonPrimitive.content,
+					args[2].jsonPrimitive.content,
+				)
+			}
+			else -> fail("$name: Unknown function $function in $file")
+		}
+		assertMatches(result?.toJsonObject() ?: JsonNull, entry.getValue("result"), "$name, $function result")
 	}
 }
 
