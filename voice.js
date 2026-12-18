@@ -29,6 +29,23 @@ const WEEKDAYS = [
   "Saturday",
 ];
 
+// Suggestions for OpenRouter, tried with German speech in December 2026. Each
+// model there has endpoints that keep no data. The first one is the default.
+export const PRESETS = [
+  {
+    id: "best",
+    transcribe: "mistralai/voxtral-mini-transcribe-3-0",
+    model: "anthropic/claude-haiku-5.5",
+  },
+  {
+    id: "cheap",
+    transcribe: "nvidia/nemotron-3.5-transcribe",
+    model: "xiaomi/mimo-v2.6-flash",
+  },
+  { id: "direct", transcribe: "", model: "xiaomi/mimo-v2.6-flash" },
+];
+const DEFAULT_URL = "https://openrouter.ai/api/v1";
+
 const clean = (s, max) =>
   typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, max) : "";
 const same = (list, name) => {
@@ -47,7 +64,8 @@ Rules:
 - One task for each thing to do, in the order spoken. If there is nothing to do, "tasks" is [].${c.spoken ? '\n- "transcript": what was said, word for word, in the language spoken.' : ""}
 - "title": short, in the language spoken, without the date, time, repetition, project or person.
 - "when": only the date, time and repetition that was said, in the language spoken, written like one of these: "tomorrow 9am", "morgen um 9 Uhr", "Friday", "next Monday at 14:30", "24.12.", "in 3 days", "in zwei Wochen", "every Monday", "jeden 15. im Monat", "every weekday at 7:30", "alle 2 Wochen". Empty if none was said.
-- When the speaker corrects themselves, keep only the correction.
+- When the speaker corrects themselves, keep only the correction. Leave out filler words such as "ähm" or "um".
+- Write numbers in "when" as digits: "um 9 Uhr", not "um neun".
 - "project", "section" and "person": only a name from the lists below, written exactly as listed, otherwise "". A section belongs to its project.
 - "priority": 1 for urgent, 2 for important, 3 for a little important, otherwise 4.
 - "labels": only names from the list below, otherwise [].
@@ -126,11 +144,17 @@ export function voiceSetup({ db, run, all, check }) {
     value
       ? run("INSERT OR REPLACE INTO settings VALUES(?,?)", key, value)
       : run("DELETE FROM settings WHERE key=?", key);
+  // Until the first save, the form starts with OpenRouter and the first suggestion.
   const shown = ({ url, key, transcribe, model }) => ({
-    url,
-    transcribe,
-    model,
+    ...(url || model
+      ? { url, transcribe, model }
+      : {
+          url: DEFAULT_URL,
+          transcribe: PRESETS[0].transcribe,
+          model: PRESETS[0].model,
+        }),
     keySet: !!key,
+    presets: PRESETS,
   });
   const fail = (message) => check(false, message, 424);
 

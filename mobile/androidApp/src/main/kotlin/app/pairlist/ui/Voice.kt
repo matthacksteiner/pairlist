@@ -123,6 +123,8 @@ internal fun VoiceSettings(dismiss: () -> Unit) {
 	var clear by remember { mutableStateOf(false) }
 	var transcribe by remember { mutableStateOf("") }
 	var model by remember { mutableStateOf("") }
+	// Suggested model pairs from the server: id, transcription model, task model.
+	var presets by remember { mutableStateOf(listOf<Triple<String, String, String>>()) }
 	var error by remember { mutableStateOf("") }
 	fun read(reply: JsonElement) {
 		val settings = reply.jsonObject
@@ -131,6 +133,11 @@ internal fun VoiceSettings(dismiss: () -> Unit) {
 		transcribe = text("transcribe")
 		model = text("model")
 		keySet = (settings["keySet"] as? JsonPrimitive)?.booleanOrNull == true
+		presets = (settings["presets"] as? JsonArray).orEmpty().mapNotNull { item ->
+			val x = item as? JsonObject ?: return@mapNotNull null
+			fun field(name: String) = (x[name] as? JsonPrimitive)?.contentOrNull.orEmpty()
+			Triple(field("id"), field("transcribe"), field("model"))
+		}
 		key = ""
 		clear = false
 	}
@@ -162,6 +169,16 @@ internal fun VoiceSettings(dismiss: () -> Unit) {
 					else if (keySet) Text(tr("Ein Schlüssel ist gespeichert. Leer lassen, um ihn zu behalten.", "A key is saved. Leave empty to keep it."))
 				})
 			if (keySet && !clear) TextButton({ clear = true; key = "" }, enabled = loaded && !busy) { Text(tr("Schlüssel entfernen", "Remove key")) }
+			if (presets.isNotEmpty()) Text(tr("Vorschlag für OpenRouter", "Suggestion for OpenRouter"), style = MaterialTheme.typography.labelLarge)
+			for ((id, t, m) in presets) FilterChip(transcribe == t && model == m, { transcribe = t; model = m }, enabled = loaded && !busy,
+				label = {
+					Text(when (id) {
+						"best" -> tr("Empfohlen: Voxtral + Claude Haiku", "Recommended: Voxtral + Claude Haiku")
+						"cheap" -> tr("Günstig: Nemotron + MiMo", "Cheapest: Nemotron + MiMo")
+						"direct" -> tr("Ein Schritt: MiMo hört selbst zu", "One step: MiMo listens itself")
+						else -> id
+					})
+				})
 			OutlinedTextField(transcribe, { transcribe = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = loaded && !busy,
 				label = { Text(tr("Transkriptionsmodell (optional)", "Transcription model (optional)")) })
 			OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = loaded && !busy,

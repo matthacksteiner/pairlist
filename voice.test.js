@@ -167,6 +167,11 @@ test("voice input calls the configured service and keeps its key", async (t) => 
     p: 0,
   };
   assert.equal((await first("state")).voice, false);
+  // Before the first save the form starts with OpenRouter and a suggestion.
+  const fresh = await first("voiceSettings");
+  assert.equal(fresh.url, "https://openrouter.ai/api/v1");
+  assert.equal(fresh.model, fresh.presets[0].model);
+  assert.equal(fresh.presets.length, 3);
   await first("voice", recording, 409);
   await second("voiceSettings", {}, 403);
   const settings = {
@@ -178,12 +183,16 @@ test("voice input calls the configured service and keeps its key", async (t) => 
   };
   await first("voiceSettings", { ...settings, url: "ftp://x" }, 400);
   const saved = await first("voiceSettings", settings);
-  assert.deepEqual(saved, {
-    url: providerUrl,
-    transcribe: "whisper",
-    model: "tasks",
-    keySet: true,
-  });
+  assert.deepEqual(
+    { ...saved, presets: undefined },
+    {
+      url: providerUrl,
+      transcribe: "whisper",
+      model: "tasks",
+      keySet: true,
+      presets: undefined,
+    },
+  );
   // An empty key keeps the stored one.
   await first("voiceSettings", { ...settings, key: "" });
   assert.equal((await second("state")).voice, true);

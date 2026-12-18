@@ -128,6 +128,8 @@ interface VoiceSettings {
   transcribe: string;
   model: string;
   keySet: boolean;
+  /** Suggested model pairs: "best", "cheap" and "direct" (no transcription). */
+  presets: { id: string; transcribe: string; model: string }[];
 }
 
 /** The server's answer to `save`, `toggle` and `delete`. */

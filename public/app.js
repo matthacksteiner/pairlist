@@ -1540,7 +1540,7 @@ async function act(action, button) {
       });
       break;
     case "voiceSettings":
-      await voiceSettings({ api, dialog });
+      await voiceSettings({ api, dialog, modal });
       break;
     case "task": {
       // "Open" on a toast may still name the offline id of a task that synced since.

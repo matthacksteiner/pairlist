@@ -237,21 +237,44 @@ function review({ api, dialog, modal, paintMarks, state, p }, heard) {
   update();
 }
 
-/** @param {{ api: ApiRequest, dialog: Function }} app */
-export async function voiceSettings({ api, dialog }) {
+// Names for the suggested model pairs the server sends along.
+const PRESET_NAMES = {
+  best: () =>
+    tr(
+      "Empfohlen: Voxtral + Claude Haiku",
+      "Recommended: Voxtral + Claude Haiku",
+    ),
+  cheap: () => tr("Günstig: Nemotron + MiMo", "Cheapest: Nemotron + MiMo"),
+  direct: () =>
+    tr("Ein Schritt: MiMo hört selbst zu", "One step: MiMo listens itself"),
+};
+
+/** @param {{ api: ApiRequest, dialog: Function, modal: HTMLDialogElement }} app */
+export async function voiceSettings({ api, dialog, modal }) {
   /** @type {VoiceSettings} */
   const s = await api("voiceSettings");
   const field = (name, label, value, extra = "") =>
     `<label>${label}<input name="${name}" value="${esc(value)}" autocomplete="off" spellcheck="false" ${extra}></label>`;
+  const chosen = s.presets.find(
+    (x) => x.transcribe === s.transcribe && x.model === s.model,
+  );
+  const options = [
+    `<option value="">${tr("Eigene Modelle", "Own models")}</option>`,
+    ...s.presets.map(
+      (x) =>
+        `<option value="${x.id}" ${x === chosen ? "selected" : ""}>${esc(PRESET_NAMES[x.id]?.() ?? x.id)}</option>`,
+    ),
+  ].join("");
   dialog(
     tr("Spracheingabe", "Voice input"),
-    `<p>${tr("Pairlist schickt Aufnahmen an einen Sprachdienst mit OpenAI-kompatibler Schnittstelle, etwa OpenRouter, OpenAI, Groq oder ein lokales Ollama. Die Einstellung gilt für alle Konten auf diesem Server.", "Pairlist sends recordings to a speech service with an OpenAI-compatible API, such as OpenRouter, OpenAI, Groq or a local Ollama. The setting applies to every account on this server.")}</p>
+    `<p>${tr("Pairlist schickt Aufnahmen an einen Sprachdienst mit OpenAI-kompatibler Schnittstelle. Voreingestellt ist OpenRouter, es gehen aber auch OpenAI, Groq oder ein lokales Ollama. Die Einstellung gilt für alle Konten auf diesem Server.", "Pairlist sends recordings to a speech service with an OpenAI-compatible API. OpenRouter is set by default, but OpenAI, Groq or a local Ollama work too. The setting applies to every account on this server.")}</p>
  ${field("url", tr("Basis-URL", "Base URL"), s.url, 'type="url" maxlength="200" placeholder="https://openrouter.ai/api/v1"')}
  ${field("key", tr("API-Schlüssel", "API key"), "", `type="password" maxlength="500" placeholder="${s.keySet ? tr("Gespeichert. Leer lassen, um ihn zu behalten.", "Saved. Leave empty to keep it.") : ""}"`)}
  ${s.keySet ? `<label class="literal"><input type="checkbox" name="clearKey">${tr("Gespeicherten Schlüssel entfernen", "Remove the saved key")}</label>` : ""}
- ${field("transcribe", tr("Transkriptionsmodell (optional)", "Transcription model (optional)"), s.transcribe, 'maxlength="200" placeholder="openai/whisper-1"')}
+ <label>${tr("Vorschlag für OpenRouter", "Suggestion for OpenRouter")}<select name="preset">${options}</select></label>
+ ${field("transcribe", tr("Transkriptionsmodell (optional)", "Transcription model (optional)"), s.transcribe, 'maxlength="200" placeholder="mistralai/voxtral-mini-transcribe-3-0"')}
  <small>${tr("Leer lassen, wenn das Aufgabenmodell Audio selbst versteht.", "Leave empty if the task model understands audio itself.")}</small>
- ${field("model", tr("Aufgabenmodell", "Task model"), s.model, 'maxlength="200" placeholder="google/gemini-3.5-flash-lite"')}`,
+ ${field("model", tr("Aufgabenmodell", "Task model"), s.model, 'maxlength="200" placeholder="anthropic/claude-haiku-5.5"')}`,
     (d) =>
       api("voiceSettings", {
         save: true,
@@ -262,4 +285,21 @@ export async function voiceSettings({ api, dialog }) {
         model: d.model,
       }),
   );
+  const form = modal.querySelector("form");
+  const input = (name) =>
+    /** @type {HTMLInputElement} */ (form.elements.namedItem(name));
+  const preset = /** @type {HTMLSelectElement} */ (
+    form.elements.namedItem("preset")
+  );
+  // A suggestion fills both model fields; typing into one makes them your own.
+  preset.onchange = () => {
+    const x = s.presets.find((x) => x.id === preset.value);
+    if (!x) return;
+    input("transcribe").value = x.transcribe;
+    input("model").value = x.model;
+  };
+  for (const name of ["transcribe", "model"])
+    input(name).oninput = () => {
+      preset.value = "";
+    };
 }

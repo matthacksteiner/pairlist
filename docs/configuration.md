@@ -81,7 +81,7 @@ Run these on the server. In Docker, prefix them with `docker compose exec -T app
 
 ## Voice input
 
-Voice input sends a recording to a speech service and gets the tasks back. Pairlist works with any service that offers an OpenAI-compatible API. Nothing is preset: until someone sets it up, the feature stays hidden.
+Voice input sends a recording to a speech service and gets the tasks back. Pairlist works with any service that offers an OpenAI-compatible API. The form starts with OpenRouter and the recommended models filled in; the feature stays hidden until the form is saved once.
 
 Sign in with the first account and open **Voice input** in the account menu (in the Android app under your username). The settings apply to every account on the server.
 
@@ -89,14 +89,23 @@ Sign in with the first account and open **Voice input** in the account menu (in 
 | --- | --- |
 | **Base URL** | The API address up to and including the version, for example `https://openrouter.ai/api/v1` or `https://api.openai.com/v1`. Pairlist appends `/audio/transcriptions` and `/chat/completions`. `http:` is allowed for a service in your own network. |
 | **API key** | Sent as `Authorization: Bearer`. Leave it empty to keep the saved key; tick **Remove the saved key** to delete it. A new address on another host deletes the saved key unless you enter one again. A local service without a key works too. |
-| **Transcription model** (optional) | A speech-to-text model such as `openai/whisper-1` on OpenRouter or `whisper-1` on OpenAI. Pairlist first gets the transcript and then sends the text to the task model. |
-| **Task model** | A chat model that turns the transcript into tasks. Without a transcription model it receives the recording itself as WebM, Ogg, MP4 or M4A audio, so it must understand audio in these formats, such as `google/gemini-3.5-flash-lite` on OpenRouter. OpenAI's own chat models take WAV and MP3 only: with OpenAI, set a transcription model. |
+| **Suggestion for OpenRouter** | Fills both model fields with one of the pairs below. |
+| **Transcription model** (optional) | A speech-to-text model such as `mistralai/voxtral-mini-transcribe-3-0` on OpenRouter or `whisper-1` on OpenAI. Pairlist first gets the transcript and then sends the text to the task model. |
+| **Task model** | A chat model that turns the transcript into tasks. Without a transcription model it receives the recording itself as WebM, Ogg, MP4 or M4A audio, so it must understand audio in these formats, such as `xiaomi/mimo-v2.6-flash` on OpenRouter. OpenAI's own chat models take WAV and MP3 only: with OpenAI, set a transcription model. |
+
+The suggestions for OpenRouter, tested in December 2026 with a German recording:
+
+| Suggestion | Transcription model | Task model | Notes |
+| --- | --- | --- | --- |
+| Recommended | `mistralai/voxtral-mini-transcribe-3-0` | `anthropic/claude-haiku-5.5` | Most accurate; drops filler words. About 5 seconds and a tenth of a cent per recording. |
+| Cheapest | `nvidia/nemotron-3.5-transcribe` | `xiaomi/mimo-v2.6-flash` | About a third of the cost; now and then guesses a project that was not mentioned. |
+| One step | (empty) | `xiaomi/mimo-v2.6-flash` | The task model listens itself. Slower, and filler words may end up in titles. |
 
 Model names change often. Take them from your provider's model list; on OpenRouter you can filter it by input modality (audio) and output (transcription).
 
 How it works: the browser or app records (WebM, Ogg or MP4 in the browser, MP4/AAC on Android) and sends the recording to your server, which forwards it to the service. Both calls together may take up to 55 seconds, which stays below the 60 second timeouts of the nginx example. A recording may be up to 5 MiB, which is far more than the 5 minutes a client records. Each account can start 6 recognitions per minute. Costs depend on your provider.
 
-What leaves your server: the recording or its transcript, the current date and time, and the names of the account's projects, sections, people and labels, so the service can assign them. Pick a provider whose data policy you accept. On OpenRouter you can restrict your key to providers without data retention.
+What leaves your server: the recording or its transcript, the current date and time, and the names of the account's projects, sections, people and labels, so the service can assign them. Pick a provider whose data policy you accept. On OpenRouter you can restrict your account to providers without data retention (Zero Data Retention). Some models then fail with an error 424, because none of their providers qualifies; that was the case for Google's Gemini models in December 2026. The three suggestions work with it.
 
 ## Resource needs
 
