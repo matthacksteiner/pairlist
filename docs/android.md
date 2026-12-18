@@ -2,7 +2,7 @@
 
 The native app targets Android 16 (API 36) and supports Android 8 (API 26) and later. It talks to a Pairlist server you choose (HTTPS only, plus `http://127.0.0.1:3847` for local development). See the [README](../README.md) for running the server and [the user guide](user-guide.md#android-app) for using the app.
 
-There are no prebuilt downloads. Build the APK yourself as described below: the dev variant for a quick try, a signed release for everyday use. Its build number and name come from Git (see [Signing](#signing)).
+Signed release APKs are on the [releases page](https://github.com/matthacksteiner/pairlist/releases), named `Pairlist-<build>.apk`. Each one updates the previous in place. An app that installs from GitHub releases, such as Obtainium, can keep it up to date. To build the APK yourself, follow the steps below: the dev variant for a quick try, a signed release for everyday use. Its build number and name come from Git (see [Signing](#signing)). A release you sign yourself has a different certificate than the downloads, so it cannot update them in place.
 
 ## Upgrading from the WebView app
 
@@ -62,6 +62,10 @@ Release builds are unsigned unless you sign them. No keystore or password is sto
 Run `./android-release.sh` from the repository root. It needs macOS (Keychain), `openssl`, `keytool`, JDK 21 and Build Tools 36.0.0, and stops with a message when one is missing or when run on another system. It builds debug and unsigned release variants in a new `mobile/build/dist.*/work` directory and runs lint for both. It signs the release separately and checks both APKs with apksigner and zipalign before printing the paths to `Pairlist-debug.apk` and `Pairlist-release.apk`. Archive distributed APKs outside build directories before running clean. The build number (versionCode) is the commit count of `HEAD` and the version name the commit date and short hash, both read from Git at build time, so build releases from `main` with its full history. Without Git the build is 1 and named `dev`.
 
 The first run creates a 4096-bit RSA key with a 15,000-day certificate in an encrypted PKCS#12 store under the user's Library/Application Support/Pairlist Signing directory. The random password is held by macOS Keychain under Pairlist-APK. Later runs reuse both and fail if either is missing. Do not enable shell tracing or log environment variables. Protect encrypted backups of both the keystore and login keychain. Restore both before rebuilding on another machine. Losing the key prevents in-place release updates.
+
+### Publishing a release
+
+`./android-release.sh --publish` builds and signs as above, then publishes the release APK on GitHub. It needs the GitHub CLI signed in (`gh auth login`) and stops before building unless `main` is checked out, `mobile/` has no uncommitted changes and `HEAD` matches `origin/main`. The release is tagged `android-<build>` at that commit and named after the version name. Its notes list the commits since the previous `android-*` tag. Only the release APK is uploaded, not the debug one. A build number can be published once, so commit something new before publishing again.
 
 ### Other systems
 

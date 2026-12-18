@@ -103,7 +103,7 @@ On each device open your account and select **Enable reminders**, then allow not
 
 ## Android app
 
-The native app needs Android 8 or later and talks to your server over HTTPS. Enter the full HTTPS origin without a path, for example `https://tasks.example.org`. Use **Change server** on the sign-in screen or under your username to switch servers. Accounts on different servers are separate. How to build and install the app is in [android.md](android.md).
+The native app needs Android 8 or later and talks to your server over HTTPS. Enter the full HTTPS origin without a path, for example `https://tasks.example.org`. Use **Change server** on the sign-in screen or under your username to switch servers. Accounts on different servers are separate. Download the app from the [releases page](https://github.com/matthacksteiner/pairlist/releases), or build it yourself as described in [android.md](android.md).
 
 **Before upgrading from the old WebView app, open it online and let all pending changes sync.** The new app can reuse your server and session on an in-place update. It cannot import unsent edits from browser storage.
 
