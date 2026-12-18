@@ -45,6 +45,11 @@ object Tokens {
 	const val shift = 200
 	const val normal = 300
 	const val slow = 450
+	// A screen growing out of the button that opened it, and shrinking back into it.
+	val emphasized = CubicBezierEasing(.2f, 0f, 0f, 1f)
+	val accelerate = CubicBezierEasing(.3f, 0f, .8f, .15f)
+	const val grow = 450
+	const val shrink = 240
 	// Longest an own change keeps lists animating if its refresh never lands.
 	const val ownTimeout = slow * 20L
 	val gapNone = 0.dp

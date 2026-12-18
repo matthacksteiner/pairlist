@@ -38,6 +38,16 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.ripple
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.datetime.TimeZone
@@ -134,7 +144,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 		else if (model.animate) tween<IntOffset>(Tokens.normal, easing = Tokens.ease) else null
 	Scaffold(contentWindowInsets = WindowInsets.safeDrawing, snackbarHost = { SnackbarHost(host) }, floatingActionButton = {
 		if (view != View.Search && view != View.Activity && view != View.Projects)
-			AddButton(state.voice, { open(model.newTask()) }) { model.voiceNext = true; open(model.newTask()) }
+			AddButton(state.voice, model.voice.isNotEmpty(), { open(model.newTask()) }) { model.voiceOrigin = it; model.voiceNext = true; open(model.newTask()) }
 	}, bottomBar = {
 		// The keyboard takes the bar's place, like it takes the screen's.
 		if (!ime) NavigationBar {
@@ -308,17 +318,31 @@ private fun FinishedHeader(count: Int, modifier: Modifier, hide: () -> Unit) =
 private fun flat(node: Node, depth: Int, folded: Set<Long>): List<Pair<Task, Int>> =
 	listOf(node.task to depth) + if (node.task.id in folded) emptyList() else node.children.flatMap { flat(it, depth + 1, folded) }
 
-// The plus button. Holding it starts voice input, once the server has a speech service.
+// The plus button. Holding it starts voice input, once the server has a speech service: it gives way under the finger,
+// turns into a microphone when the hold counts, and the recording screen grows out of it.
 @Composable
-private fun AddButton(voice: Boolean, add: () -> Unit, speak: () -> Unit) {
+private fun AddButton(voice: Boolean, listening: Boolean, add: () -> Unit, speak: (Offset) -> Unit) {
 	val haptics = LocalHapticFeedback.current
 	val shape = RoundedCornerShape(Tokens.surfaceRadius)
-	Surface(Modifier.size(Tokens.s60).clip(shape).combinedClickable(role = Role.Button, onClick = add,
-		onLongClickLabel = if (voice) tr("Aufgaben sprechen", "Speak tasks") else null,
-		onLongClick = if (voice) ({ haptics.performHapticFeedback(HapticFeedbackType.LongPress); speak() }) else null),
+	val press = remember { MutableInteractionSource() }
+	val pressed by press.collectIsPressedAsState()
+	var held by remember { mutableStateOf(false) }
+	LaunchedEffect(pressed) { if (!pressed) held = false }
+	val scale by animateFloatAsState(if (pressed && voice) .9f else 1f, spring(stiffness = Spring.StiffnessMediumLow), label = "press")
+	var middle by remember { mutableStateOf(Offset.Zero) }
+	val view = LocalView.current
+	Surface(Modifier.size(Tokens.s60).graphicsLayer { scaleX = scale; scaleY = scale }
+		// On the screen, as the recording screen is a window of its own. The window's place plus the middle in it.
+		.onGloballyPositioned { at -> middle = IntArray(2).also(view::getLocationOnScreen).let { Offset(it[0].toFloat(), it[1].toFloat()) } + at.boundsInWindow().center }
+		.clip(shape).combinedClickable(press, ripple(), role = Role.Button, onClick = add,
+			onLongClickLabel = if (voice) tr("Aufgaben sprechen", "Speak tasks") else null,
+			onLongClick = if (voice) ({ held = true; haptics.performHapticFeedback(HapticFeedbackType.LongPress); speak(middle) }) else null),
 		shape = shape, color = Tokens.accent, contentColor = Tokens.onAccent, shadowElevation = 6.dp) {
-		Box(contentAlignment = Alignment.Center) {
-			Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.add_task), Modifier.size(Tokens.s28))
+		Crossfade(held || listening, Modifier.fillMaxSize(), tween(Tokens.fast), label = "icon") { mic ->
+			Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+				if (mic) Icon(painterResource(R.drawable.ic_mic), null, Modifier.size(Tokens.s28))
+				else Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.add_task), Modifier.size(Tokens.s28))
+			}
 		}
 	}
 }
