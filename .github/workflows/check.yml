@@ -38,13 +38,26 @@ jobs:
         if: ${{ !cancelled() }}
       - run: bash ops/smoke.sh
         if: ${{ !cancelled() }}
-      - run: pnpm exec prettier --check server test public package.json compose.yaml ops .github types "tsconfig*.json"
+      - run: pnpm exec prettier --check server cloudflare test public package.json wrangler.jsonc compose.yaml ops .github types "tsconfig*.json"
         if: ${{ !cancelled() }}
+  cloudflare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run test:cloudflare
+      - run: pnpm exec wrangler deploy --dry-run --outdir dist-cf
   # Ships main to the VPS once the checks pass. The key may only run ops/ship.sh
   # (installed as /usr/local/bin/pairlist-deploy), which reads the archive from stdin.
   # Forks and clones without the deploy secrets skip every step here and pass.
   deploy:
-    needs: check
+    needs: [check, cloudflare]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:

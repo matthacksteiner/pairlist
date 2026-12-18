@@ -9,6 +9,16 @@ Pairlist is not a clone of Todoist or any other task manager. Do not name, descr
 - Do not copy another product's feature names, wording or look as a reference point ("Todoist-style", "same as in Todoist", "like Things"). If a behaviour was inspired by another app, the inspiration stays out of the repo.
 - When you touch existing text that breaks this rule outside the import, reword it.
 
+## Two platforms
+
+Pairlist runs on self-hosted Node and on Cloudflare Workers. Both use the same
+HTTP API and server logic.
+
+- Put shared behaviour in `server/app.js` and its platform-free modules. The core uses Web `Request` and `Response` and the synchronous `Db` interface.
+- Keep platform code in the adapters, `server/index.js` and `cloudflare/`. On Node, `server/index.js` opens SQLite through `server/db.js`. Adapters handle HTTP transport, static file delivery, timers and operator commands.
+- Cover new HTTP behaviour in `test/contract.test.js` so both platforms run the same cases.
+- A change is done when `pnpm run check` and `pnpm run test:cloudflare` pass.
+
 ## Types: JSDoc, checked by TypeScript
 
 The code stays plain JavaScript with no build step. TypeScript only checks it: `pnpm run types`, which `pnpm run check` and CI run as well. It must pass with no errors.
