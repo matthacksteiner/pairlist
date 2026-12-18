@@ -19,6 +19,22 @@ The code stays plain JavaScript with no build step. TypeScript only checks it: `
 - Fix an error with a correct type or a cast at that spot, `/** @type {HTMLInputElement} */ (x)`. Do not add `@ts-ignore`, `@ts-nocheck` or `any` just to silence a check; if the type is really unknown, say why in a comment.
 - Tests (`*.test.js`) are not type checked. Their stand-ins for the DOM do not match its types on purpose.
 
+## Sizes: one grid for web and Android
+
+Web and Android share one set of sizes. `scale.test.js` checks the CSS side.
+
+- `1rem` is 16px. Lengths are whole steps of 2px, `0.125rem` on the web and even `Tokens.sN` in `Tokens.kt`. Only hairlines (`0.0625rem`, `Tokens.s1`) and the ring of the check circle (`0.09375rem`, `Tokens.ring`) are thinner.
+- Padding, margins and gaps take 2 to 24px in steps of 2, then 32 and 40.
+- Text comes in these steps, each with its line height: 12/16, 14/20, 16/24, 18/24, 26/30 and 36/44. 11px is for badges only. Form fields should be 16px, so phones do not zoom into them.
+- A task title is 16/24 at weight 450. Its circle is 20px with a 1.5px ring, sits on the first line and keeps 8px to the title. A one-line row is 40px high, 44px on touch screens and 48dp on Android, and subtasks move in by 26px per level.
+- Headings: the page title is 36/44 at weight 700, day and section headings are 18/24 at weight 600.
+- Radii come from `--radius-s/m/l/xl` (8, 10, 14, 16px) and `Tokens.controlRadius`, `surfaceRadius` and `sheetRadius` (10, 14, 16dp). Controls take 10, surfaces 14, sheets and dialogs 16. Use the variable or token, not a new number.
+- Icons are 12, 14, 16, 20, 24 or 28px.
+- Touch targets are at least 44px: `--tap` and `2.75rem` on coarse pointers, `Tokens.fieldHeight` and `navItemHeight` on Android. Grow the hit area with padding or negative margins, not by making the icon bigger.
+- The subtask indent is 26px in three places that must agree: `--indent` on `[data-depth]` in `style.css`, the `1.625` factor in `public/extras.js` and `Tokens.indent`.
+- A size that exists on both sides has the same value on both. When you change one, change its twin in the same commit.
+- When you add a size, pick it from these steps rather than tuning a value by eye. Keep `scale.test.js` passing; if a new step is really needed, add it to the test and to this list together.
+
 ## Keep the README and docs current
 
 The README is the front door for people who want to run Pairlist on their own server. Keep it short and inviting: what Pairlist is, what it can do, a quick start that works, updating, backups and a table of the documents in `docs/`. Details go into `docs/`, not into the README.

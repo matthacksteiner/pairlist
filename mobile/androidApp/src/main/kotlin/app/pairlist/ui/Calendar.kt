@@ -69,7 +69,7 @@ internal fun Calendar(model: PairModel, state: State) {
 						horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
 						Text(d.dayOfMonth.toString(), color = color, style = MaterialTheme.typography.labelLarge)
 						// A dot for a day with tasks. Its room stays free on the others, so all numbers line up.
-						Box(Modifier.padding(top = Tokens.s2).size(Tokens.s5).background(if (count > 0) color else Color.Transparent, CircleShape))
+						Box(Modifier.padding(top = Tokens.s2).size(Tokens.s6).background(if (count > 0) color else Color.Transparent, CircleShape))
 					}
 				}
 			}

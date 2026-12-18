@@ -184,7 +184,7 @@ private fun Event(h: History, state: State, open: (Task) -> Unit) {
 			Avatar(h.actor, own)
 			Box(Modifier.align(Alignment.BottomEnd).size(Tokens.s20).background(Tokens.bg, CircleShape).padding(Tokens.s2)
 				.background(if (done) Tokens.finished else if (h.action == "delete") Tokens.danger else Tokens.ink, CircleShape), contentAlignment = Alignment.Center) {
-				Icon(painterResource(icon), null, Modifier.size(Tokens.s11), tint = Tokens.bg)
+				Icon(painterResource(icon), null, Modifier.size(Tokens.s12), tint = Tokens.bg)
 			}
 		}
 		Column(Modifier.weight(1f), Arrangement.spacedBy(Tokens.s2)) {

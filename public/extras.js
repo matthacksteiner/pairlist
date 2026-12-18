@@ -551,7 +551,7 @@ export function installDrag(
     while (spot > 0 && y < middle(shown[spot - 1].el)) spot--;
     while (spot < shown.length && y > middle(shown[spot].el)) spot++;
     const indent =
-      1.75 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+      1.625 * parseFloat(getComputedStyle(document.documentElement).fontSize);
     const wanted = source.depth + Math.round((x - startX) / indent);
     const [least, most] = depths(shown, spot, drag.deepest);
     // No place here for a project with that many levels below it.

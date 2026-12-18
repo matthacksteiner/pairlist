@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.res.*
 import app.pairlist.*
 import app.pairlist.R
@@ -63,28 +65,32 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 	val animated by animateColorAsState(target, tween(Tokens.fast, easing = Tokens.ease))
 	val circle = if (pending) animated else target
 	// Flat rows, the divider starts below the circle and follows the indentation.
-	val indent = Tokens.s20 * depth.coerceAtMost(5)
+	// The circle sits on the first line of the title, 8 dp before it.
+	val indent = Tokens.indent * depth.coerceAtMost(5)
 	val line = Tokens.line
 	Row(modifier.fillMaxWidth().drawBehind {
 		if (divider) drawRect(line, Offset((Tokens.s20 + indent).toPx(), size.height - Tokens.s1.toPx()), Size(size.width, Tokens.s1.toPx()))
-	}.clickable { open(t) }.padding(start = Tokens.s8 + indent, end = Tokens.s20),
-		verticalAlignment = Alignment.CenterVertically) {
+	}.clickable { open(t) }.padding(start = Tokens.s6 + indent, end = Tokens.s20),
+		verticalAlignment = Alignment.Top) {
+		// Larger system text moves the first line down, and the circle follows it.
+		val firstLine = with(LocalDensity.current) { LocalTextStyle.current.lineHeight.toDp() / 2 }
 		IconButton({
 			model.toggle(t, context, message)
-		}, enabled = !pending) {
-			Box(Modifier.size(Tokens.s23).background(circle, CircleShape)
-				.border(Tokens.s2, if (checked) Tokens.accent else color, CircleShape), contentAlignment = Alignment.Center) {
+		}, Modifier.padding(top = (Tokens.s12 + firstLine - Tokens.s24).coerceAtLeast(Tokens.gapNone)), enabled = !pending) {
+			Box(Modifier.size(Tokens.s20).background(circle, CircleShape)
+				.border(Tokens.ring, if (checked) Tokens.accent else color, CircleShape), contentAlignment = Alignment.Center) {
 				Icon(painterResource(if (checked) R.drawable.ic_check else R.drawable.ic_circle),
 					stringResource(if (checked) R.string.reopen else R.string.complete),
-					Modifier.size(Tokens.s17), tint = if (checked) Tokens.onAccent else circle)
+					Modifier.size(Tokens.s12), tint = if (checked) Tokens.onAccent else circle)
 			}
 		}
-		Column(Modifier.weight(1f).padding(vertical = Tokens.s14)) {
+		// The touch area of the check reaches 6 dp under the title, so the text keeps 8 dp to the circle.
+		Column(Modifier.weight(1f).offset(x = -Tokens.s6).padding(vertical = Tokens.s12)) {
 			Text(t.title, color = if (t.done != 0) Tokens.muted else Tokens.ink, textDecoration = if (checked) TextDecoration.LineThrough else null)
 			FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6), verticalArrangement = Arrangement.spacedBy(Tokens.s2)) {
 				@Composable fun meta(icon: Int, text: String = "", tint: androidx.compose.ui.graphics.Color = Tokens.muted) {
-					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s3)) {
-						Icon(painterResource(icon), null, Modifier.size(Tokens.s13), tint = tint)
+					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s4)) {
+						Icon(painterResource(icon), null, Modifier.size(Tokens.s14), tint = tint)
 						if (text.isNotBlank()) Text(text, color = tint, style = MaterialTheme.typography.bodySmall)
 					}
 				}

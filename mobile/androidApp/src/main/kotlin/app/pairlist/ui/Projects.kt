@@ -87,7 +87,7 @@ internal fun Projects(model: PairModel, state: State, offline: Boolean, modifier
 	@Composable fun row(entry: Task, depth: Int, modifier: Modifier) {
 		val p = projects.find { it.id == entry.id } ?: return
 		Row(modifier.fillMaxWidth().clickable { project("${p.id}") }.heightIn(min = Tokens.s52)
-			.padding(start = Tokens.s20 * (depth + 1)), verticalAlignment = Alignment.CenterVertically) {
+			.padding(start = Tokens.s20 + Tokens.indent * depth), verticalAlignment = Alignment.CenterVertically) {
 			Icon(painterResource(R.drawable.ic_hash), null, Modifier.size(Tokens.s22))
 			Row(Modifier.weight(1f).padding(horizontal = Tokens.s16), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
 				Text(p.name, Modifier.weight(1f, false), maxLines = 1, overflow = TextOverflow.Ellipsis)

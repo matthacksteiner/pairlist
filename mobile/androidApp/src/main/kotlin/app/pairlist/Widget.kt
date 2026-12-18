@@ -141,7 +141,7 @@ private fun ListContent(context: Context, colors: WidgetColors, state: State?, s
 
 @Composable
 private fun Message(colors: WidgetColors, text: String, open: androidx.glance.action.Action) {
-	Text(text, GlanceModifier.fillMaxWidth().padding(vertical = Tokens.s8).clickable(open), style = TextStyle(color = colors.muted, fontSize = 15.sp))
+	Text(text, GlanceModifier.fillMaxWidth().padding(vertical = Tokens.s8).clickable(open), style = TextStyle(color = colors.muted, fontSize = 16.sp))
 }
 
 @Composable
@@ -158,7 +158,7 @@ private fun TaskLine(context: Context, colors: WidgetColors, task: Task, server:
 			Image(ImageProvider(R.drawable.ic_circle), context.getString(R.string.complete), GlanceModifier.size(20.dp), colorFilter = ColorFilter.tint(tint))
 		}
 		Column(GlanceModifier.defaultWeight().padding(vertical = Tokens.s6).clickable(openApp(context, Launch.OpenTask(task.id)))) {
-			Text(task.title, style = TextStyle(color = colors.ink, fontSize = 15.sp), maxLines = 1)
+			Text(task.title, style = TextStyle(color = colors.ink, fontSize = 16.sp), maxLines = 1)
 			if (task.due.isNotEmpty()) {
 				val date = runCatching { formatDate(task.due, context.resources.configuration.locales[0]) }.getOrDefault(task.due)
 				Text(date, style = TextStyle(color = if (task.due < today.toString()) colors.danger else colors.muted, fontSize = 12.sp), maxLines = 1)
