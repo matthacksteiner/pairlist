@@ -3,6 +3,16 @@ plugins {
 	alias(libs.plugins.kotlin.compose)
 }
 
+// The build number and name come from Git: the commit count only grows on main, so every build installs as an update.
+// Without Git (a source archive) the build is 1 and named "dev".
+fun git(vararg args: String) = providers.exec {
+	commandLine("git", *args)
+	isIgnoreExitValue = true
+}.standardOutput.asText.get().trim()
+val build = git("rev-list", "--count", "HEAD").toIntOrNull() ?: 1
+val named = listOf(git("log", "-1", "--format=%cd", "--date=format:%Y.%m.%d"), git("rev-parse", "--short", "HEAD"))
+	.filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { "dev" }
+
 providers.gradleProperty("distributionDir").orNull?.let { layout.buildDirectory.set(file(it)) }
 
 android {
@@ -13,8 +23,8 @@ android {
 		applicationId = "app.pairlist"
 		minSdk = 26
 		targetSdk = 36
-		versionCode = 8
-		versionName = "2.0.0"
+		versionCode = build
+		versionName = named
 	}
 
 	buildTypes {

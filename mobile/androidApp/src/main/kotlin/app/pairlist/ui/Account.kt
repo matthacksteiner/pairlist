@@ -205,9 +205,9 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 		if (busy) LinearProgressIndicator()
 		val build = remember {
 			val info = context.packageManager.getPackageInfo(context.packageName, 0)
-			"${info.versionName} (${if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()})"
+			"Build ${if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()} · ${info.versionName}"
 		}
-		Text("Version $build", Modifier.padding(top = Tokens.s16), color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
+		Text(build, Modifier.padding(top = Tokens.s16), color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
 	}
 	if (dialog == "server") ChangeServerDialog(settings.server, status.pending, ::dismiss)
 	else if (dialog.isNotBlank()) AlertDialog(onDismissRequest = { if (!busy) dismiss() }, title = {
