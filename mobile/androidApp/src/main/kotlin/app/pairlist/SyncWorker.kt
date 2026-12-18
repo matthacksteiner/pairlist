@@ -48,6 +48,10 @@ class PairApplication : Application() {
 		background.launch {
 			Repo.settings.map { it.theme }.distinctUntilChanged().drop(1).collect { updateWidgetTheme(this@PairApplication) }
 		}
+		// A theme that arrives while the app is out of sight, from another device or saved just after leaving.
+		background.launch {
+			Repo.settings.map { it.theme }.distinctUntilChanged().drop(1).collect { setAppIcon(this@PairApplication) }
+		}
 		WorkManager.getInstance(this).enqueueUniquePeriodicWork(
 			"pairlist-periodic", ExistingPeriodicWorkPolicy.KEEP,
 			PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES).setConstraints(connected).build(),

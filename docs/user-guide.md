@@ -21,7 +21,7 @@ How to use Pairlist in the browser and on Android. For running the server, see t
 - A menu on every task with date, priority, reminder, move, duplicate, copy and delete: right-click it, use its three dots or press `.`. On selected tasks it changes all of them. On Android a tap opens the task as a sheet from below, with the menu behind its three dots. Moving a task to another project asks nothing first; the message that follows offers **Undo**.
 - Keyboard shortcuts in the browser: press `?` for the overview, or open it from the account menu. They act on the focused task, otherwise on the one under the mouse. `Z` undoes the last steps, except deleting.
 - Interface in English, German, French, Spanish, Italian and Dutch, switchable in the account menu.
-- Seven themes with their own colours and font (Lemon, Lime, Neon, Amethyst, Brass, Lagoon, Coral), each in light and dark. Pick one in the account menu; it syncs to the other devices of your account. Light or dark stays a choice per device.
+- Seven themes with their own colours and font (Lemon, Lime, Neon, Amethyst, Brass, Lagoon, Coral), each in light and dark. Pick one in the account menu; it syncs to the other devices of your account. Light or dark stays a choice per device. In the Android app the app icon takes the colours of the theme as well. It changes once you leave the app, and the app then drops out of the recent apps list; on some home screens the icon also moves off the home screen and has to be placed again.
 
 **Reminders and sync**
 

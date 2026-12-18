@@ -4,7 +4,7 @@ import app.pairlist.shared.Task
 import app.pairlist.shared.View
 import kotlinx.datetime.LocalDate
 
-// Where a widget tap lands in the app. MainActivity is exported, so anything else is ignored.
+// Where a widget tap lands in the app. PairActivity is exported, so anything else is ignored.
 sealed interface Launch {
 	data class OpenTask(val id: Long) : Launch
 	data class NewTask(val key: String) : Launch

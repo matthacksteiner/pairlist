@@ -110,7 +110,7 @@ private fun post(context: Context, channel: NotificationChannel, id: Long, title
 }
 
 private fun openTask(context: Context, id: Long): PendingIntent = PendingIntent.getActivity(
-	context, id.toInt(), Intent(Intent.ACTION_VIEW, Uri.parse(launchUri(Launch.OpenTask(id))), context, MainActivity::class.java)
+	context, id.toInt(), Intent(Intent.ACTION_VIEW, Uri.parse(launchUri(Launch.OpenTask(id))), context, PairActivity::class.java)
 		.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE,
 )
 

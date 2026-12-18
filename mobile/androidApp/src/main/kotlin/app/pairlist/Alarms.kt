@@ -29,7 +29,7 @@ internal fun markShown(server: String, items: List<Item>, seen: Set<String>, sho
 }
 
 internal fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
-	context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
+	context, 0, Intent(context, PairActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
 	PendingIntent.FLAG_IMMUTABLE,
 )
 

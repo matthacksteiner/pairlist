@@ -39,7 +39,7 @@ fun nightMode(appearance: String) = when (appearance) {
 	else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
 }
 
-class MainActivity : AppCompatActivity() {
+class PairActivity : AppCompatActivity() {
 	// Same ViewModelStore as viewModel() in PairApp, so both see one PairModel.
 	private val model: PairModel by viewModels()
 
@@ -58,6 +58,28 @@ class MainActivity : AppCompatActivity() {
 		super.onNewIntent(intent)
 		parseLaunch(intent.dataString)?.let { model.launch = it }
 	}
+
+	override fun onStart() {
+		super.onStart()
+		appVisible = true
+	}
+
+	// The launcher shows the icon of the chosen theme. It changes only once the app is out of sight; see setAppIcon.
+	override fun onStop() {
+		super.onStop()
+		if (isChangingConfigurations) return
+		appVisible = false
+		val context = applicationContext
+		background.launch { setAppIcon(context) }
+	}
+}
+
+internal fun speakShortcut(context: android.content.Context, voice: Boolean, name: String) = runCatching {
+	if (!voice) return@runCatching ShortcutManagerCompat.removeDynamicShortcuts(context, listOf("speak"))
+	ShortcutManagerCompat.pushDynamicShortcut(context, ShortcutInfoCompat.Builder(context, "speak")
+		.setShortLabel(name).setLongLabel(name).setIcon(IconCompat.createWithResource(context, R.drawable.ic_shortcut_mic))
+		.setIntent(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(launchUri(Launch.Speak)), context, PairActivity::class.java))
+		.build())
 }
 
 @Composable
@@ -144,15 +166,7 @@ private fun Routes(model: PairModel, state: State) {
 	// Long-pressing the app icon offers "Speak tasks" while the server has a speech service.
 	val context = LocalContext.current
 	val name = stringResource(R.string.speak_tasks)
-	LaunchedEffect(state.voice, name) {
-		runCatching {
-			if (!state.voice) return@runCatching ShortcutManagerCompat.removeDynamicShortcuts(context, listOf("speak"))
-			ShortcutManagerCompat.pushDynamicShortcut(context, ShortcutInfoCompat.Builder(context, "speak")
-				.setShortLabel(name).setLongLabel(name).setIcon(IconCompat.createWithResource(context, R.drawable.ic_shortcut_mic))
-				.setIntent(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(launchUri(Launch.Speak)), context, MainActivity::class.java))
-				.build())
-		}
-	}
+	LaunchedEffect(state.voice, name) { speakShortcut(context, state.voice, name) }
 	LaunchedEffect(model.launch) {
 		val launch = model.launch ?: return@LaunchedEffect
 		model.launch = null
