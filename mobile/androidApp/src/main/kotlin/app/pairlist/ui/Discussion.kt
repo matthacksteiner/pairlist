@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,7 +76,7 @@ private fun Post(author: String, own: Boolean, created: Long, enabled: Boolean, 
 			content()
 		}
 		if (own) IconButton(remove, enabled = enabled) {
-			Icon(painterResource(R.drawable.ic_x), tr("Entfernen", "Remove"), Modifier.size(Tokens.s18), tint = Tokens.muted)
+			Icon(painterResource(R.drawable.ic_x), stringResource(R.string.remove), Modifier.size(Tokens.s18), tint = Tokens.muted)
 		}
 	}
 
@@ -91,8 +92,8 @@ internal fun Discussion(modifier: Modifier, task: Task, me: Me, message: (String
 	val draft = rememberTextFieldState()
 	var removal by remember { mutableStateOf<Pair<String, Long>?>(null) }
 	var pending by remember { mutableStateOf<String?>(null) }
-	val unavailable = tr("Datei nicht verfügbar oder größer als 5 MiB", "File unavailable or over 5 MiB")
-	val invalid = tr("Datei leer oder größer als 5 MiB", "Empty file or larger than 5 MiB")
+	val unavailable = stringResource(R.string.ui_file_unavailable_or_over_5_mib)
+	val invalid = stringResource(R.string.empty_file_or_larger_than_5_mib)
 
 	suspend fun request(action: String, data: JsonObjectBuilder.() -> Unit = {}) =
 		Repo.online(action, buildJsonObject { put("id", id); data() })
@@ -157,20 +158,20 @@ internal fun Discussion(modifier: Modifier, task: Task, me: Me, message: (String
 		}
 	}
 	val entries = details
-	val remove = tr("Entfernen", "Remove")
+	val remove = stringResource(R.string.remove)
 	Column(modifier, Arrangement.SpaceBetween) {
 		Column(Modifier.weight(1f, false).verticalScroll(rememberScrollState())) {
 			above()
 			Column(Modifier.padding(horizontal = Tokens.s20)) {
 				if (entries == null) {
-					if (offline) Text(tr("Kommentare und Dateien benötigen eine Verbindung.", "Connect to view comments and attachments."),
+					if (offline) Text(stringResource(R.string.connect_to_view_comments_and_attachments),
 						color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
 					else if (task.commentCount + task.fileCount > 0) LinearProgressIndicator()
 				} else {
 					// Comments and files in one thread, oldest first.
 					val thread = (entries.comments.map { it.created to it } + entries.files.map { it.created to it }).sortedBy { it.first }.map { it.second }
 					if (thread.isNotEmpty()) Row(Modifier.padding(vertical = Tokens.s8), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
-						Text(tr("Kommentare und Dateien", "Comments and files"), style = MaterialTheme.typography.titleMedium)
+						Text(stringResource(R.string.comments_and_files), style = MaterialTheme.typography.titleMedium)
 						Text("${thread.size}", color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
 					}
 					for (item in thread) when (item) {
@@ -206,12 +207,12 @@ internal fun Discussion(modifier: Modifier, task: Task, me: Me, message: (String
 				lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
 				textStyle = MaterialTheme.typography.bodyLarge.copy(color = Tokens.ink), cursorBrush = SolidColor(Tokens.ink), decorator = { field ->
 					Box {
-						if (draft.text.isEmpty()) Text(tr("Kommentar schreiben", "Write a comment"), color = Tokens.muted)
+						if (draft.text.isEmpty()) Text(stringResource(R.string.write_a_comment), color = Tokens.muted)
 						field()
 					}
 				})
 			IconButton({ runAction { open.launch(arrayOf("*/*")) } }, enabled = !busy) {
-				Icon(painterResource(R.drawable.ic_paperclip), tr("Datei anhängen", "Attach file") + " · 5 MiB", Modifier.size(Tokens.s22))
+				Icon(painterResource(R.drawable.ic_paperclip), stringResource(R.string.attach_file) + " · 5 MiB", Modifier.size(Tokens.s22))
 			}
 			if (draft.text.isNotBlank()) IconButton({
 				val body = draft.text.toString()
@@ -221,12 +222,12 @@ internal fun Discussion(modifier: Modifier, task: Task, me: Me, message: (String
 					reload()
 				}
 			}, enabled = !busy) {
-				Icon(painterResource(R.drawable.ic_arrow_up), tr("Kommentieren", "Comment"), Modifier.size(Tokens.s22))
+				Icon(painterResource(R.drawable.ic_arrow_up), stringResource(R.string.comment), Modifier.size(Tokens.s22))
 			}
 		}
 	}
 	removal?.let { (action, item) ->
-		ConfirmEdit(tr("Wirklich entfernen?", "Remove this item?"), remove, { removal = null }) {
+		ConfirmEdit(stringResource(R.string.remove_this_item), remove, { removal = null }) {
 			removal = null
 			runAction { request(action) { put("item", item) }; reload() }
 		}

@@ -74,12 +74,12 @@ internal fun DateChoices(task: Task, set: (String) -> Unit, change: (Task.() -> 
 		Entry(icon, name, tint = tint, value = on.format(datePattern(locale, "EEEdMMM")), chosen = task.due == on.toString()) { set(on.toString()) }
 	day(R.drawable.ic_calendar, Tokens.today, stringResource(R.string.today), today)
 	day(R.drawable.ic_sun, Tokens.p2, stringResource(R.string.tomorrow), today.plusDays(1))
-	day(R.drawable.ic_sofa, Tokens.p3, if (today.dayOfWeek >= DayOfWeek.SATURDAY) tr("Nächstes Wochenende", "Next weekend") else tr("Dieses Wochenende", "This weekend"),
+	day(R.drawable.ic_sofa, Tokens.p3, if (today.dayOfWeek >= DayOfWeek.SATURDAY) stringResource(R.string.ui_next_weekend) else stringResource(R.string.ui_this_weekend),
 		today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY)))
 	day(R.drawable.ic_calendar_days, Tokens.week, stringResource(R.string.next_week), today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)))
 	if (task.due.isNotEmpty()) Entry(R.drawable.ic_ban, stringResource(R.string.no_date)) { set("") }
 	HorizontalDivider(Modifier.padding(vertical = Tokens.s8), color = if (LocalDark.current) Tokens.field else Tokens.line)
-	Entry(R.drawable.ic_alarm_clock, if (task.done == 0) tr("Datum, Uhrzeit, Wiederholung …", "Date, time, repeat…") else tr("Datum und Uhrzeit …", "Date and time…")) { picking = true }
+	Entry(R.drawable.ic_alarm_clock, if (task.done == 0) stringResource(R.string.ui_date_time_repeat) else stringResource(R.string.ui_date_and_time)) { picking = true }
 	if (picking) DuePicker(task, { picking = false }, change)
 }
 
@@ -198,7 +198,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 					state.tasks.find { it.id == task.parent }?.let { parent ->
 						Row(Modifier.padding(bottom = Tokens.s4).clip(RoundedCornerShape(Tokens.s8)).clickable(role = Role.Button) { open(parent) }
 							.heightIn(min = Tokens.s32).padding(end = Tokens.s8), Arrangement.spacedBy(Tokens.s4), Alignment.CenterVertically) {
-							Icon(painterResource(R.drawable.ic_arrow_up), tr("Übergeordnete Aufgabe", "Parent task"), Modifier.size(Tokens.s16), tint = Tokens.muted)
+							Icon(painterResource(R.drawable.ic_arrow_up), stringResource(R.string.parent_task), Modifier.size(Tokens.s16), tint = Tokens.muted)
 							Text(parent.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
 						}
 					}
@@ -225,7 +225,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 		val subtasks = remember(state.tasks, task.id) { sorted(state.tasks.filter { it.parent == task.id }, true) }
 		if (subtasks.isNotEmpty()) {
 			Row(Modifier.padding(start = Tokens.s20, end = Tokens.s20, top = Tokens.s20, bottom = Tokens.s8), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
-				Text(tr("Unteraufgaben", "Subtasks"), style = MaterialTheme.typography.titleMedium)
+				Text(stringResource(R.string.ui_subtasks), style = MaterialTheme.typography.titleMedium)
 				Text(progress(subtasks), color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
 			}
 			Column(Modifier.padding(horizontal = Tokens.s8).clip(RoundedCornerShape(Tokens.surfaceRadius)).background(card)) {
@@ -245,31 +245,31 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 	@Composable fun line() = HorizontalDivider(Modifier.padding(vertical = Tokens.s8), color = if (dark) Tokens.field else Tokens.line)
 	@Composable fun menu() {
 		Entry(R.drawable.ic_pencil, stringResource(R.string.edit_task)) { leave { edit(task) } }
-		val duplicated = tr("Aufgabe dupliziert", "Task duplicated")
-		Entry(R.drawable.ic_copy_plus, tr("Aufgabe duplizieren", "Duplicate task")) {
+		val duplicated = stringResource(R.string.ui_task_duplicated)
+		Entry(R.drawable.ic_copy_plus, stringResource(R.string.ui_duplicate_task)) {
 			leave { model.change(message) { duplicate(id); message(duplicated) } }
 		}
-		Entry(R.drawable.ic_folder_input, tr("In anderes Projekt …", "Move to another project…")) { show("move") }
+		Entry(R.drawable.ic_folder_input, stringResource(R.string.ui_move_to_another_project)) { show("move") }
 		if (task.repeat.isNotEmpty() && task.done == 0) {
 			line()
-			Text(tr("Optionen für wiederkehrende Aufgaben", "Recurring task options"), Modifier.padding(horizontal = Tokens.s18, vertical = Tokens.s12),
+			Text(stringResource(R.string.ui_recurring_task_options), Modifier.padding(horizontal = Tokens.s18, vertical = Tokens.s12),
 				style = MaterialTheme.typography.titleMedium)
-			Entry(R.drawable.ic_circle_check, tr("Aufgabe erledigen", "Complete task")) {
+			Entry(R.drawable.ic_circle_check, stringResource(R.string.ui_complete_task)) {
 				haptics.performHapticFeedback(HapticFeedbackType.Confirm)
 				leave { model.toggle(task, context, message) }
 			}
-			Entry(R.drawable.ic_check_check, tr("Dauerhaft erledigen", "Complete forever")) {
+			Entry(R.drawable.ic_check_check, stringResource(R.string.ui_complete_forever)) {
 				haptics.performHapticFeedback(HapticFeedbackType.Confirm)
 				leave { model.change(message) { completeForGood(id) } }
 			}
 		}
 		line()
-		val copied = tr("Kopiert", "Copied")
+		val copied = stringResource(R.string.ui_copied)
 		// A task made offline has no address yet.
-		if (task.id > 0) Entry(R.drawable.ic_link, tr("Link zur Aufgabe kopieren", "Copy link to task")) { copy("${Repo.settings.value.server}/#task-${task.id}", copied) }
-		Entry(R.drawable.ic_copy, tr("Namen kopieren", "Copy name")) { copy(task.title, copied) }
+		if (task.id > 0) Entry(R.drawable.ic_link, stringResource(R.string.ui_copy_link_to_task)) { copy("${Repo.settings.value.server}/#task-${task.id}", copied) }
+		Entry(R.drawable.ic_copy, stringResource(R.string.ui_copy_name)) { copy(task.title, copied) }
 		line()
-		Entry(R.drawable.ic_trash2, tr("Aufgabe löschen", "Delete task"), tint = Tokens.danger, color = Tokens.danger) { confirm = "delete" }
+		Entry(R.drawable.ic_trash2, stringResource(R.string.ui_delete_task), tint = Tokens.danger, color = Tokens.danger) { confirm = "delete" }
 	}
 	@Composable fun dates() = DateChoices(task, { day ->
 		change { copy(due = day, repeat = if (day.isEmpty()) "" else repeat, until = if (day.isEmpty()) "" else until) }
@@ -280,19 +280,19 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 			if (at <= System.currentTimeMillis()) notify(future)
 			else change { copy(alarm = at, due = due.ifEmpty { day }, zone = ZoneId.systemDefault().id) }
 		}
-		val names = listOf(tr("In einer Stunde", "In one hour"), stringResource(R.string.today), stringResource(R.string.tomorrow))
+		val names = listOf(stringResource(R.string.ui_in_one_hour), stringResource(R.string.today), stringResource(R.string.tomorrow))
 		reminderTimes(ZonedDateTime.now()).forEachIndexed { i, at ->
 			if (at != null) Entry(R.drawable.ic_bell, names[i], value = time(at)) { set(at.toInstant().toEpochMilli(), at.toLocalDate().toString()) }
 		}
 		var picking by remember { mutableStateOf(false) }
-		Entry(R.drawable.ic_alarm_clock, tr("Andere Zeit …", "Another time…")) { picking = true }
+		Entry(R.drawable.ic_alarm_clock, stringResource(R.string.ui_another_time)) { picking = true }
 		if (picking) WhenPicker(stringResource(R.string.reminder), (alarm?.toLocalDate() ?: dayOr(task.due, today)).coerceAtLeast(today),
 			alarm?.toLocalTime()?.truncatedTo(ChronoUnit.MINUTES), AskTime.Required, { picking = false }) { day, at, _ ->
 			set(task.dated(day, at, ZoneId.systemDefault()).alarm, day.toString())
 		}
-		if (alarm != null) Entry(R.drawable.ic_x, tr("Keine Erinnerung", "No reminder")) { change { copy(alarm = 0) } }
+		if (alarm != null) Entry(R.drawable.ic_x, stringResource(R.string.ui_no_reminder)) { change { copy(alarm = 0) } }
 		line()
-		Entry(R.drawable.ic_map_pin, place?.let { placeText(it) } ?: tr("An einem Ort …", "At a place…")) { confirm = "place" }
+		Entry(R.drawable.ic_map_pin, place?.let { placeText(it) } ?: stringResource(R.string.ui_at_a_place_2)) { confirm = "place" }
 		if (place != null) Box(Modifier.padding(horizontal = Tokens.s18)) { EnablePlaces() }
 		Box(Modifier.padding(horizontal = Tokens.s8)) { EnableReminders() }
 	}
@@ -341,7 +341,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 							"priority" -> stringResource(R.string.priority)
 							"alarm" -> stringResource(R.string.reminder)
 							"assign" -> stringResource(R.string.assign)
-							"move" -> tr("Verschieben", "Move")
+							"move" -> stringResource(R.string.ui_move)
 							else -> task.title
 						}, Modifier.padding(start = Tokens.s8), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
 					}
@@ -353,7 +353,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 								Entry(R.drawable.ic_flag, name, tint = priorityColor(i + 1), chosen = task.priority == i + 1) { change { copy(priority = i + 1) } }
 							}
 							"alarm" -> alarms()
-							"assign" -> (listOf(0L to if (people.size > 2) tr("Alle", "Everyone") else stringResource(R.string.both)) + people).forEach { (who, name) ->
+							"assign" -> (listOf(0L to if (people.size > 2) stringResource(R.string.ui_everyone_short) else stringResource(R.string.both)) + people).forEach { (who, name) ->
 								Entry(if (who == 0L) R.drawable.ic_users else R.drawable.ic_user, name, chosen = task.assigned == who) { change { copy(assigned = who) } }
 							}
 							"move" -> projects()
@@ -374,7 +374,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 		change { copy(place = it?.encoded().orEmpty()) }
 	}
 	target?.let { (to, section) ->
-		ConfirmEdit(stringResource(R.string.move_the_task_comments_and_files_and_change_who_can_see), tr("Verschieben", "Move"), { target = null }) {
+		ConfirmEdit(stringResource(R.string.move_the_task_comments_and_files_and_change_who_can_see), stringResource(R.string.ui_move), { target = null }) {
 			target = null
 			change { movedTo(this, to, section) }
 		}

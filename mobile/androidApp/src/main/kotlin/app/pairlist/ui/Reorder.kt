@@ -409,8 +409,8 @@ internal fun DragScroll(drag: Drag, list: LazyListState) {
 // Screen readers cannot hold and drag, so they get the two steps as actions.
 @Composable
 internal fun Modifier.movable(task: Task, siblings: List<Long>, message: (String) -> Unit, move: (Drop, Long) -> Boolean): Modifier {
-	val up = tr("Nach oben", "Move up")
-	val down = tr("Nach unten", "Move down")
+	val up = stringResource(R.string.ui_move_up)
+	val down = stringResource(R.string.ui_move_down)
 	if (siblings.isEmpty() || task.id <= 0) return this
 	val from = siblings.indexOf(task.id)
 	// Without the line to look at, the new position is said out loud.

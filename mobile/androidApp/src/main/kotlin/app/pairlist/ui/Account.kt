@@ -79,8 +79,8 @@ private fun <T> Setting(label: String, selected: T, options: List<Pair<T, String
 @Composable
 internal fun EnableReminders(row: Boolean = false) {
 	val context = LocalContext.current
-	val enabled = tr("Benachrichtigungen aktiviert", "Reminders enabled")
-	val denied = tr("Benachrichtigungen in den Einstellungen erlauben", "Allow notifications in settings")
+	val enabled = stringResource(R.string.reminders_enabled)
+	val denied = stringResource(R.string.ui_allow_notifications_in_settings)
 	fun exact() {
 		if (Build.VERSION.SDK_INT >= 31 && context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == false) {
 			val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName))
@@ -94,7 +94,7 @@ internal fun EnableReminders(row: Boolean = false) {
 	val permission = rememberLauncherForActivityResult(RequestPermission()) {
 		if (it) exact() else Toast.makeText(context, denied, Toast.LENGTH_SHORT).show()
 	}
-	val name = tr("Erinnerungen aktivieren", "Enable reminders")
+	val name = stringResource(R.string.enable_reminders)
 	val click = {
 		if (Build.VERSION.SDK_INT >= 33 && context.needsNotifications()) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
 		else exact()
@@ -145,19 +145,19 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 			throw e
 		}
 	}
-	val denied = tr("Benachrichtigungen in den Einstellungen erlauben", "Allow notifications in settings")
+	val denied = stringResource(R.string.ui_allow_notifications_in_settings)
 	val permission = rememberLauncherForActivityResult(RequestPermission()) { if (it) live(true) else message(denied) }
-	val recovery = tr("Wiederherstellungscode", "Recovery code")
-	val invite = tr("Partner einladen", "Invite partner")
-	val sync = tr("Bitte synchronisiere zuerst die offenen Änderungen.", "Sync pending changes before signing out.")
+	val recovery = stringResource(R.string.recovery_code)
+	val invite = stringResource(R.string.invite_partner)
+	val sync = stringResource(R.string.sync_pending_changes_before_signing_out)
 	Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(Tokens.s16),
 		verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
 		BackTitle(state.me.name, !busy, onClose)
 		Text(settings.server, color = Tokens.muted)
 		HorizontalDivider()
-		val system = tr("System", "System")
+		val system = stringResource(R.string.system)
 		// Android's own settings can change it too.
-		Setting(tr("Sprache", "Language"), AppCompatDelegate.getApplicationLocales().toLanguageTags().take(2), listOf("" to system, "de" to "Deutsch", "en" to "English")) {
+		Setting(stringResource(R.string.language), AppCompatDelegate.getApplicationLocales().toLanguageTags().take(2), listOf("" to system) + languages) {
 			perform { changeLanguage(it) }
 		}
 		ThemePicker(settings.theme) {
@@ -167,17 +167,14 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 				Repo.refresh()
 			}
 		}
-		Setting(tr("Darstellung", "Appearance"), settings.appearance,
-			listOf("system" to system, "light" to tr("Hell", "Light"), "dark" to tr("Dunkel", "Dark"))) {
+		Setting(stringResource(R.string.appearance), settings.appearance,
+			listOf("system" to system, "light" to stringResource(R.string.light), "dark" to stringResource(R.string.dark))) {
 			perform { Repo.setAppearance(it) }
 		}
 		Row(verticalAlignment = Alignment.CenterVertically) {
 			Column(Modifier.weight(1f).padding(end = Tokens.s12)) {
-				Text(tr("Live-Benachrichtigungen im Hintergrund", "Live background notifications"))
-				Text(tr("Meldet sofort, wenn dir jemand eine Aufgabe zuweist. Sonst kann das 15 Minuten oder länger dauern. " +
-					"Erinnerungen mit Uhrzeit brauchen das nicht. Dafür bleibt eine Benachrichtigung sichtbar, und der Akku hält kürzer.",
-					"Tells you at once when someone assigns you a task. Otherwise that can take 15 minutes or longer. " +
-						"Timed reminders do not need this. In return, one notification stays visible and the battery drains faster."),
+				Text(stringResource(R.string.live_background_notifications))
+				Text(stringResource(R.string.ui_live_notifications_hint),
 					color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
 			}
 			Switch(settings.live, { on ->
@@ -190,15 +187,15 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 			}, enabled = !busy)
 		}
 		EnableReminders(true)
-		Setting(tr("Schlummer-Pause", "When snoozed"), settings.snooze, listOf(
-			5 to tr("5 Minuten", "5 minutes"), 15 to tr("15 Minuten", "15 minutes"), 30 to tr("30 Minuten", "30 minutes"), 60 to tr("1 Stunde", "1 hour"),
-			360 to tr("6 Stunden", "6 hours"), 720 to tr("12 Stunden", "12 hours"), 1440 to tr("1 Tag", "1 day"),
+		Setting(stringResource(R.string.ui_when_snoozed), settings.snooze, listOf(
+			5 to stringResource(R.string.ui_5_minutes), 15 to stringResource(R.string.ui_15_minutes), 30 to stringResource(R.string.ui_30_minutes), 60 to stringResource(R.string.ui_1_hour),
+			360 to stringResource(R.string.ui_6_hours), 720 to stringResource(R.string.ui_12_hours), 1440 to stringResource(R.string.ui_1_day),
 		)) { perform { Repo.setSnooze(it) } }
 		// The other person may have set a place this device cannot notice yet.
 		if (watched(state).isNotEmpty()) EnablePlaces()
 		HorizontalDivider()
 		Act(R.drawable.ic_key_round, recovery, !busy) { dialog = "recovery" }
-		Act(R.drawable.ic_list_plus, tr("Aus Todoist importieren", "Import from Todoist"), !busy, click = onTodoist)
+		Act(R.drawable.ic_list_plus, stringResource(R.string.import_from_todoist), !busy, click = onTodoist)
 		if (state.me.id == 1L) Act(R.drawable.ic_user_plus, invite, !busy) {
 			perform {
 				error = ""
@@ -206,10 +203,10 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 				dialog = "invite"
 			}
 		}
-		if (state.me.id == 1L) Act(R.drawable.ic_mic, tr("Spracheingabe", "Voice input"), !busy) { dialog = "voice" }
+		if (state.me.id == 1L) Act(R.drawable.ic_mic, stringResource(R.string.ui_voice_input), !busy) { dialog = "voice" }
 		HorizontalDivider()
-		Act(R.drawable.ic_server, tr("Server wechseln", "Change server"), !busy) { dialog = "server" }
-		Act(R.drawable.ic_log_out, tr("Abmelden", "Sign out"), !busy, Tokens.danger) { if (status.pending > 0) message(sync) else perform { Repo.signOut() } }
+		Act(R.drawable.ic_server, stringResource(R.string.change_server), !busy) { dialog = "server" }
+		Act(R.drawable.ic_log_out, stringResource(R.string.sign_out), !busy, Tokens.danger) { if (status.pending > 0) message(sync) else perform { Repo.signOut() } }
 		if (busy) LinearProgressIndicator()
 		val build = remember {
 			val info = context.packageManager.getPackageInfo(context.packageName, 0)
@@ -227,22 +224,15 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 			code = Repo.online("recovery", data).jsonObject.getValue("code").jsonPrimitive.content
 		}
 		FullScreenForm(if (dialog == "invite") invite else recovery, ::dismiss,
-			if (code.isNotBlank()) tr("Fertig", "Done") else tr("Code erstellen", "Create code"),
+			if (code.isNotBlank()) stringResource(R.string.done_alt) else stringResource(R.string.create_code),
 			code.isNotBlank() || (!busy && password.isNotEmpty()), { if (code.isNotBlank()) dismiss() else create() }, !busy) {
 			if (code.isBlank()) {
-				if (dialog == "recovery") Text(tr("Erstellt einen Einmalcode für ein Jahr. Der bisherige Code wird ungültig.",
-					"Creates a one-use code valid for one year. This invalidates any previous code."), color = Tokens.muted)
+				if (dialog == "recovery") Text(stringResource(R.string.creates_a_one_use_code_valid_for_one_year_this_invalida), color = Tokens.muted)
 				PairField(password, { password = it }, Modifier.fillMaxWidth(), singleLine = true,
-					visualTransformation = PasswordVisualTransformation(), title = tr("Passwort", "Password"))
+					visualTransformation = PasswordVisualTransformation(), title = stringResource(R.string.password))
 				if (error.isNotEmpty()) Text(error, color = Tokens.danger)
 			} else {
-				Text(if (dialog == "invite") tr(
-					"Gib diesen Einmalcode privat weiter. Er läuft in 24 Stunden ab. Teile nach der Registrierung ein Projekt mit dem Benutzernamen.",
-					"Share this one-use code privately. It expires in 24 hours. Once they register, share a project with their username."
-				) else tr(
-					"Speichere diesen Einmalcode in deinem Passwortmanager. Beim Zurücksetzen werden alle Geräte abgemeldet.",
-					"Store this one-use code in your password manager. Resetting signs out every device."
-				), color = Tokens.muted)
+				Text(if (dialog == "invite") stringResource(R.string.share_this_one_use_code_privately_it_expires_in_24_hour) else stringResource(R.string.store_this_one_use_code_in_your_password_manager_resett), color = Tokens.muted)
 				SelectionContainer { Text(code, style = MaterialTheme.typography.titleLarge) }
 			}
 		}
@@ -257,7 +247,7 @@ internal fun ChangeServerDialog(current: String, pending: Int, dismiss: () -> Un
 	var invalid by rememberSaveable { mutableStateOf(false) }
 	var busy by remember { mutableStateOf(false) }
 	var error by remember { mutableStateOf("") }
-	val sync = tr("Bitte synchronisiere zuerst die offenen Änderungen.", "Sync pending changes before changing server.")
+	val sync = stringResource(R.string.ui_sync_pending_changes_before_server)
 	fun connect() {
 		val next = normalizeServer(server)
 		if (next == null) invalid = true
@@ -276,8 +266,8 @@ internal fun ChangeServerDialog(current: String, pending: Int, dismiss: () -> Un
 			}
 		}
 	}
-	FullScreenForm(tr("Dein Pairlist-Server", "Your Pairlist server"), dismiss, tr("Verbinden", "Connect"), !busy && server.isNotBlank(), ::connect, !busy) {
-		Text(tr("Verbinde dich nur mit deinem eigenen Server.", "Only connect to your own trusted server."), color = Tokens.muted)
+	FullScreenForm(stringResource(R.string.ui_your_pairlist_server), dismiss, stringResource(R.string.ui_connect), !busy && server.isNotBlank(), ::connect, !busy) {
+		Text(stringResource(R.string.ui_only_connect_to_your_own_trusted_server), color = Tokens.muted)
 		PairField(server, { server = it; invalid = false; error = "" }, Modifier.fillMaxWidth(), singleLine = true,
 			title = stringResource(R.string.server_address), placeholder = { Text("https://") },
 			isError = invalid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))

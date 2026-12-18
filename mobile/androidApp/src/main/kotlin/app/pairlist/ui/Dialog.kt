@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -173,7 +174,7 @@ internal fun FormScreen(title: String, close: () -> Unit, action: String? = null
 			Column(if (wide) Modifier else Modifier.systemBarsPadding().imePadding()) {
 				Row(Modifier.fillMaxWidth().heightIn(min = Tokens.s56).padding(start = Tokens.s4, end = Tokens.s12), verticalAlignment = Alignment.CenterVertically) {
 					IconButton(close, enabled = closeEnabled) {
-						Icon(painterResource(R.drawable.ic_x), tr("Schließen", "Close"), Modifier.size(Tokens.s22))
+						Icon(painterResource(R.drawable.ic_x), stringResource(R.string.close), Modifier.size(Tokens.s22))
 					}
 					Text(title, Modifier.weight(1f).padding(start = Tokens.s4).semantics { heading() }, maxLines = 1,
 						style = MaterialTheme.typography.titleLarge)

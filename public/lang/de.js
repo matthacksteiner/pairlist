@@ -559,6 +559,7 @@ export default {
   "on the|last {day}": "letzten {day}",
   "{nth} {day}": "{nth} {day}",
   "{n}th": { other: "{n}." },
+  "date|{n}th": { other: "{n}." },
   "date|{day} of {month}": "{day} {month}",
   "{day} of {month}": "{day} im {month}",
   "on the {days}": "am {days}",

@@ -109,7 +109,7 @@ export function ruleText(rule, after = false) {
       return L(after ? "on the|last {day}" : "last {day}", { day: noun });
     return kind
       ? L("{nth} {day}", { nth: ordinal(+n), day: noun })
-      : ordinal(+n);
+      : ordinal(+n, "date");
   };
   return on
     .split(",")

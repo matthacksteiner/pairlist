@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -99,7 +100,7 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 						if (text.isNotBlank()) Text(text, color = tint, style = MaterialTheme.typography.bodySmall)
 					}
 				}
-				if (t.done != 0 && t.doneAt > 0) meta(R.drawable.ic_check, tr("Erledigt", "Completed") + " " +
+				if (t.done != 0 && t.doneAt > 0) meta(R.drawable.ic_check, stringResource(R.string.completed) + " " +
 					mediumDate(Instant.ofEpochMilli(t.doneAt).atZone(ZoneId.systemDefault()).toLocalDate().toString()))
 				if (t.priority < 4) meta(R.drawable.ic_flag, "P${t.priority}", color)
 				val locale = LocalConfiguration.current.locales[0]
@@ -130,7 +131,7 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 			}
 		}
 		if (fold != null) {
-			val label = (if (folded) tr("Unteraufgaben anzeigen", "Show subtasks") else tr("Unteraufgaben ausblenden", "Hide subtasks")) + " ($count): " + t.title
+			val label = (if (folded) stringResource(R.string.ui_show_subtasks) else stringResource(R.string.ui_hide_subtasks)) + " ($count): " + t.title
 			Row(Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = fold).semantics { contentDescription = label }
 				.heightIn(min = Tokens.s48).padding(horizontal = Tokens.s10), Arrangement.spacedBy(Tokens.s4), Alignment.CenterVertically) {
 				Text(count, color = Tokens.muted, style = MaterialTheme.typography.bodySmall)

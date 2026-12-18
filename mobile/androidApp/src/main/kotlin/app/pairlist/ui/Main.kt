@@ -12,6 +12,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.*
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import app.pairlist.*
 import app.pairlist.R
 import app.pairlist.shared.*
@@ -135,7 +137,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	SideEffect { if (!drag.active) drag.rows = if (view == View.Activity) emptyList() else live }
 	// Why holding a task does not lift it here.
 	val events = if (view == View.Activity) rememberEvents(model, state, status.offline, message) else null
-	val unordered = tr("Erledigte Aufgaben haben keine eigene Reihenfolge", "Completed tasks have no order of their own")
+	val unordered = stringResource(R.string.ui_completed_tasks_have_no_order_of)
 	val blocked = if (!manual) stringResource(R.string.cannot_reorder_here) else if (status.offline) stringResource(R.string.cannot_reorder_offline) else null
 	LaunchedEffect(p, view) { if (p == null && view is View.ProjectView) model.view = View.Inbox }
 	var notices by rememberSaveable { mutableStateOf(false) }
@@ -186,7 +188,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 				val locale = LocalConfiguration.current.locales[0]
 				var text = viewDate(model.today.toJavaLocalDate(), locale)
 				if (progress != null) text += " · ${progress.done} " + stringResource(R.string.done) + ", ${progress.open} " + stringResource(R.string.open)
-				else if (view == View.Projects) text = "${state.projects.size} " + if (state.projects.size == 1) tr("Projekt", "project") else tr("Projekte", "projects")
+				else if (view == View.Projects) text = pluralStringResource(R.plurals.ui_count_projects, state.projects.size, state.projects.size)
 				else if (view != View.Activity)
 					text += " · ${tasks.count { it.done == 0 }} " + stringResource(R.string.open)
 				Text(text, style = MaterialTheme.typography.bodyMedium, color = Tokens.muted)
@@ -259,7 +261,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 							}
 						}
 						if (!allDone && finished.size > finishedShown) item(key = "allDone") {
-							TextButton({ allDone = true }, Modifier.padding(horizontal = Tokens.s8)) { Text(tr("Alle anzeigen", "Show all")) }
+							TextButton({ allDone = true }, Modifier.padding(horizontal = Tokens.s8)) { Text(stringResource(R.string.ui_show_all)) }
 						}
 					}
 					if (tasks.isEmpty()) item { Empty(view) }
@@ -277,7 +279,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Pull(model: PairModel, message: (String) -> Unit, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
-	val offline = tr("Offline – Änderungen werden später synchronisiert", "Offline – changes will sync later")
+	val offline = stringResource(R.string.ui_offline_changes_will_sync_later)
 	val pull = rememberPullToRefreshState()
 	val haptics = LocalHapticFeedback.current
 	LaunchedEffect(pull) {
@@ -300,8 +302,8 @@ private fun DayHeader(value: String, today: LocalDate, modifier: Modifier) {
 	val day = runCatching { LocalDate.parse(value) }.getOrNull()
 	val date = day?.format(datePattern(locale, if (day.year == today.year) "EEEEdMMMM" else "EEEEdMMMMyyyy")) ?: value
 	val text = when (day) {
-		today -> tr("Heute", "Today") + " · " + date
-		today.plusDays(1) -> tr("Morgen", "Tomorrow") + " · " + date
+		today -> stringResource(R.string.today) + " · " + date
+		today.plusDays(1) -> stringResource(R.string.tomorrow) + " · " + date
 		else -> date
 	}
 	Text(text, modifier.fillMaxWidth().padding(start = Tokens.s20, top = Tokens.s16, end = Tokens.s20).semantics { heading() },
@@ -324,9 +326,9 @@ private fun SectionHeader(name: String, divider: Boolean, modifier: Modifier, ad
 @Composable
 private fun FinishedHeader(count: Int, modifier: Modifier, hide: () -> Unit) =
 	Row(modifier.fillMaxWidth().padding(start = Tokens.s20, end = Tokens.s8, top = Tokens.s24), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
-		Text(tr("Erledigt", "Completed"), style = MaterialTheme.typography.titleMedium)
+		Text(stringResource(R.string.completed), style = MaterialTheme.typography.titleMedium)
 		Text("$count", Modifier.weight(1f), color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
-		TextButton(hide) { Text(tr("Ausblenden", "Hide"), color = Tokens.muted) }
+		TextButton(hide) { Text(stringResource(R.string.ui_hide), color = Tokens.muted) }
 	}
 
 private fun flat(node: Node, depth: Int, folded: Set<Long>): List<Pair<Task, Int>> =
@@ -368,7 +370,7 @@ private fun AddButton(voice: Boolean, listening: Boolean, add: () -> Unit, speak
 		// On the screen, as the recording screen is a window of its own. The window's place plus the middle in it.
 		.onGloballyPositioned { at -> middle = IntArray(2).also(view::getLocationOnScreen).let { Offset(it[0].toFloat(), it[1].toFloat()) } + at.boundsInWindow().center }
 		.clip(shape).combinedClickable(press, ripple(), role = Role.Button, onClick = { haptics.performHapticFeedback(HapticFeedbackType.VirtualKey); add() },
-			onLongClickLabel = if (voice) tr("Aufgaben sprechen", "Speak tasks") else null,
+			onLongClickLabel = if (voice) stringResource(R.string.speak_tasks) else null,
 			onLongClick = if (voice) ({ held = true; stopRamp(context); haptics.performHapticFeedback(HapticFeedbackType.LongPress); speak(middle) }) else null,
 			// The click above comes after the ramp has stopped; the built-in one could come while it still plays.
 			hapticFeedbackEnabled = false),

@@ -11,18 +11,19 @@ import org.junit.Test
 class StringsTest {
 	@Test fun languageKeysMatch() {
 		fun keys(locale: String): Set<String> {
-			val strings = DocumentBuilderFactory.newInstance().newDocumentBuilder()
-				.parse(File("src/main/res/values$locale/strings.xml")).getElementsByTagName("string")
-			return (0 until strings.length).map {
-				strings.item(it).attributes.getNamedItem("name").nodeValue
-			}.toSet().also { assertEquals(strings.length, it.size) }
+			val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/values$locale/strings.xml"))
+			val names = listOf("string", "plurals").flatMap { tag ->
+				val nodes = document.getElementsByTagName(tag)
+				(0 until nodes.length).map { nodes.item(it).attributes.getNamedItem("name").nodeValue }
+			}
+			return names.toSet().also { assertEquals(names.size, it.size) }
 		}
 		assertEquals(keys(""), keys("-de"))
 	}
 
 	// The same wording as ruleText in public/input.js.
 	@Test fun rulesInWords() {
-		fun words(rule: String) = ruleText(rule, Locale.GERMAN) to ruleText(rule, Locale.ENGLISH)
+		fun words(rule: String) = ruleText(rule, Locale.GERMAN, say(Locale.GERMAN)) to ruleText(rule, Locale.ENGLISH, say(Locale.ENGLISH))
 		assertEquals("Mo, Mi" to "Mon, Wed", words("weekly:1,3"))
 		assertEquals("3. Montag, letzter Werktag" to "3rd Monday, last weekday", words("monthly:3#1,-1#w"))
 		assertEquals("1., 12., 22., letzter Tag" to "1st, 12th, 22nd, last day", words("monthly:1,12,22,-1"))

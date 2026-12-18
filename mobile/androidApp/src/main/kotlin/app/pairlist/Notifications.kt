@@ -13,6 +13,8 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import app.pairlist.shared.Notice
 import app.pairlist.shared.State
 import app.pairlist.shared.Task
+import app.pairlist.ui.Say
+import app.pairlist.ui.say
 import java.time.*
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -24,44 +26,41 @@ private const val completeAction = "app.pairlist.COMPLETE"
 private const val snoozeAction = "app.pairlist.SNOOZE"
 internal const val snoozedAction = "app.pairlist.SNOOZED"
 
-private class Span(val millis: Long, val one: String, val many: String, val en: String)
+private class Span(val millis: Long, val plural: Int)
 private val spans = listOf(
-	Span(365 * 86_400_000L, "Jahr", "Jahren", "year"), Span(30 * 86_400_000L, "Monat", "Monaten", "month"),
-	Span(7 * 86_400_000L, "Woche", "Wochen", "week"), Span(86_400_000L, "Tag", "Tagen", "day"),
-	Span(3_600_000L, "Stunde", "Stunden", "hour"), Span(60_000L, "Minute", "Minuten", "minute"), Span(1000L, "Sekunde", "Sekunden", "second"),
+	Span(365 * 86_400_000L, R.plurals.ui_span_years), Span(30 * 86_400_000L, R.plurals.ui_span_months),
+	Span(7 * 86_400_000L, R.plurals.ui_span_weeks), Span(86_400_000L, R.plurals.ui_span_days),
+	Span(3_600_000L, R.plurals.ui_span_hours), Span(60_000L, R.plurals.ui_span_minutes), Span(1000L, R.plurals.ui_span_seconds),
 )
 
 // The largest unit that fits, where 58 minutes and a bit already count as an hour.
-private fun spanText(millis: Long, de: Boolean): String {
+private fun spanText(millis: Long, say: Say): String {
 	val span = spans.find { millis + it.millis * 3 / 100 >= it.millis } ?: spans.last()
 	val n = (millis + span.millis * 3 / 100) / span.millis
-	return "$n " + if (de) (if (n == 1L) span.one else span.many) else span.en + if (n == 1L) "" else "s"
+	return say.count(span.plural, n.toInt())
 }
 
 // A reminder on the due day is the time the task is due.
 internal fun dueAt(task: Task, zone: ZoneId): ZonedDateTime? =
 	if (task.alarm == 0L) null else Instant.ofEpochMilli(task.alarm).atZone(zone).takeIf { it.toLocalDate().toString() == task.due }
 
-internal fun dueText(task: Task, now: ZonedDateTime, locale: Locale): String {
-	val de = locale.language == "de"
-	val day = runCatching { LocalDate.parse(task.due) }.getOrNull() ?: return if (de) "Tippe, um diese Aufgabe zu öffnen" else "Tap to open this task"
+internal fun dueText(task: Task, now: ZonedDateTime, locale: Locale, say: Say): String {
+	val day = runCatching { LocalDate.parse(task.due) }.getOrNull() ?: return say(R.string.tap_to_open)
 	val left = dueAt(task, now.zone)?.let { it.toInstant().toEpochMilli() - now.toInstant().toEpochMilli() }
 	if (left != null && left !in 86_400_000L until 7 * 86_400_000L) {
-		if (abs(left) <= 20_000) return if (de) "Deine Aufgabe ist jetzt fällig" else "Your task is due now"
-		val span = spanText(abs(left), de)
-		return if (left > 0) (if (de) "Deine Aufgabe wird in $span fällig" else "Your task is due in $span")
-			else if (de) "Deine Aufgabe war vor $span fällig" else "Your task was due $span ago"
+		if (abs(left) <= 20_000) return say(R.string.ui_notice_due_now)
+		val span = spanText(abs(left), say)
+		return say(if (left > 0) R.string.ui_notice_due_in else R.string.ui_notice_due_ago, span)
 	}
-	val days = ChronoUnit.DAYS.between(now.toLocalDate(), day)
-	if (days == 0L) return if (de) "Deine Aufgabe ist heute fällig" else "Your task is due today"
-	if (days == 1L) return if (de) "Deine Aufgabe ist morgen fällig" else "Your task is due tomorrow"
-	val name = when {
-		days == -1L -> if (de) "gestern" else "yesterday"
-		days < 0 -> if (de) "vor ${-days} Tagen" else "${-days} days ago"
-		days < 7 -> day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, locale)
-		else -> if (de) "in $days Tagen" else "in $days days"
+	val days = ChronoUnit.DAYS.between(now.toLocalDate(), day).toInt()
+	return when {
+		days == 0 -> say(R.string.ui_notice_due_today)
+		days == 1 -> say(R.string.ui_notice_due_tomorrow)
+		days == -1 -> say(R.string.ui_notice_due_yesterday)
+		days < 0 -> say.count(R.plurals.ui_notice_due_days_ago, -days)
+		days < 7 -> say(R.string.ui_notice_due_on, day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, locale))
+		else -> say.count(R.plurals.ui_notice_due_in_days, days)
 	}
-	return if (de) "Fälligkeit deiner Aufgabe: $name" else if (days < 0) "Your task was due $name" else "Your task is due $name"
 }
 
 // A new date takes the time along, so the task reminds again. Without a date there is neither time nor repetition.
@@ -135,7 +134,7 @@ internal fun remind(context: Context, state: State, task: Task, place: String? =
 	val schedule = PendingIntent.getActivity(context, task.id.toInt(), Intent(context, ScheduleTask::class.java).putExtras(extras)
 		.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 	fun button(icon: Int, name: Int, intent: PendingIntent) = Notification.Action.Builder(Icon.createWithResource(context, icon), words.getString(name), intent).build()
-	return post(context, reminders(words), task.id, task.title, place ?: dueText(task, ZonedDateTime.now(), words.resources.configuration.locales[0]),
+	return post(context, reminders(words), task.id, task.title, place ?: dueText(task, ZonedDateTime.now(), words.resources.configuration.locales[0], words.resources.say()),
 		Notification.BigTextStyle()
 			.setBigContentTitle(if (missed) words.getString(R.string.missed) + "  " + task.title else task.title)
 			.setSummaryText(state.projects.find { it.id == task.p }?.name ?: words.getString(R.string.inbox)),

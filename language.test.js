@@ -125,3 +125,22 @@ test("The language chosen last wins and is remembered", async () => {
   assert.equal(L("repeat|Never"), "Never");
   assert.deepEqual(saved, ["en"]);
 });
+
+test("The server names the inbox for voice input as each app does", async () => {
+  const { INBOX, LANGUAGES } = await import("./voice.js");
+  assert.deepEqual(Object.keys(INBOX).sort(), Object.keys(languages).sort());
+  assert.deepEqual(
+    Object.keys(LANGUAGES).sort(),
+    Object.keys(languages).sort(),
+  );
+  for (const name of files) assert.equal(INBOX[name], words[name].Inbox, name);
+  for (const name of Object.keys(languages)) {
+    const folder = name === "en" ? "values" : "values-" + name;
+    const xml = readFileSync(
+      `mobile/androidApp/src/main/res/${folder}/strings.xml`,
+      "utf8",
+    );
+    const inbox = /<string name="inbox">([^<]*)<\/string>/.exec(xml)?.[1];
+    assert.equal(inbox?.replace(/\\'/g, "'"), INBOX[name], folder);
+  }
+});

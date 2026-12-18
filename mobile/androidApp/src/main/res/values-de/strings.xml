@@ -188,8 +188,6 @@
 	<string name="error_task">Aufgabe</string>
 	<string name="error_tasks">Aufgaben</string>
 	<string name="error_section">Abschnitt</string>
-	<string name="sections">Abschnitte</string>
-	<string name="project_comments">Projektkommentare</string>
 	<string name="error_already_imported">Bereits importiert</string>
 	<string name="project_sharing">Projekt &amp; Freigabe</string>
 	<string name="text_private">Privat</string>
@@ -199,8 +197,6 @@
 	<string name="notes_only">Nur in Notizen</string>
 	<string name="assign_to_me">Mir zuweisen</string>
 	<string name="assign_to_partner">Partner zuweisen</string>
-	<string name="date_to_review">Termin prüfen</string>
-	<string name="dates_to_review">Termine prüfen</string>
 	<string name="view_tasks">Aufgaben ansehen</string>
 	<string name="next_occurrence">Nächste Wiederholung</string>
 	<string name="choose_a_todoist_backup_zip_or_export_individual_projec">Wähle ein Todoist-Backup (ZIP) oder exportiere einzelne Projekte über „Import und Export“ als CSV.</string>
@@ -218,7 +214,6 @@
 	<string name="share_these_projects">Diese Projekte teilen?</string>
 	<string name="import_complete">Import abgeschlossen</string>
 	<string name="error_project">Projekt</string>
-	<string name="projects_alt">Projekte</string>
 	<string name="you_can_undo_this_import_here_for_15_minutes_if_the_pro">Du kannst den Import hier 15 Minuten lang rückgängig machen, solange niemand die Projekte ändert.</string>
 	<string name="undo">Rückgängig</string>
 	<string name="done_alt">Fertig</string>
@@ -279,11 +274,7 @@
 	<string name="ui_only_connect_to_your_own_trusted_server">Verbinde dich nur mit deinem eigenen Server.</string>
 	<string name="ui_repeat_from">Berechnungsgrundlage</string>
 	<string name="ui_your_pairlist_server">Dein Pairlist-Server</string>
-	<string name="ui_days">Tage</string>
-	<string name="ui_months">Monate</string>
 	<string name="ui_weekdays">Werktage</string>
-	<string name="ui_weeks">Wochen</string>
-	<string name="ui_years">Jahre</string>
 	<string name="widget_list">Aufgabenliste</string>
 	<string name="widget_list_description">Aufgaben aus einer Liste, abhaken direkt am Homescreen</string>
 	<string name="widget_choose_list">Liste wählen</string>
@@ -308,4 +299,313 @@
 	<string name="assigned_in">%1$s hat in %2$s eine Aufgabe zugewiesen</string>
 	<!-- Overrides the library string the bottom sheet's scrim reads out. -->
 	<string name="close_sheet">Schließen</string>
+	<string name="ui_live_notifications_hint">Meldet sofort, wenn dir jemand eine Aufgabe zuweist. Sonst kann das 15 Minuten oder länger dauern. Erinnerungen mit Uhrzeit brauchen das nicht. Dafür bleibt eine Benachrichtigung sichtbar, und der Akku hält kürzer.</string>
+	<string name="ui_when_snoozed">Schlummer-Pause</string>
+	<string name="ui_5_minutes">5 Minuten</string>
+	<string name="ui_15_minutes">15 Minuten</string>
+	<string name="ui_30_minutes">30 Minuten</string>
+	<string name="ui_1_hour">1 Stunde</string>
+	<string name="ui_6_hours">6 Stunden</string>
+	<string name="ui_12_hours">12 Stunden</string>
+	<string name="ui_1_day">1 Tag</string>
+	<string name="ui_voice_input">Spracheingabe</string>
+	<string name="ui_sync_pending_changes_before_server">Bitte synchronisiere zuerst die offenen Änderungen.</string>
+	<string name="ui_connect">Verbinden</string>
+	<string name="ui_all_activity">Alle Aktivitäten</string>
+	<string name="ui_completed_tasks">Erledigte Aufgaben</string>
+	<string name="ui_created_tasks">Erstellte Aufgaben</string>
+	<string name="ui_edited_tasks">Bearbeitete Aufgaben</string>
+	<string name="ui_reopened_tasks">Wieder geöffnete Aufgaben</string>
+	<string name="ui_deleted_tasks">Gelöschte Aufgaben</string>
+	<string name="ui_everyone">Alle Personen</string>
+	<string name="ui_any_time">Beliebiges Datum</string>
+	<string name="ui_last_7_days">Letzte 7 Tage</string>
+	<string name="ui_last_30_days">Letzte 30 Tage</string>
+	<string name="ui_load_more">Mehr laden</string>
+	<string name="ui_yesterday">Gestern</string>
+	<string name="ui_shared">Geteilt</string>
+	<string name="ui_manage_projects">Projekte verwalten</string>
+	<string name="ui_previous_month">Voriger Monat</string>
+	<string name="ui_next_month">Nächster Monat</string>
+	<string name="ui_everyone_short">Alle</string>
+	<string name="ui_at_a_place">An einem Ort</string>
+	<string name="ui_attach_copied_image">Kopiertes Bild anhängen</string>
+	<string name="ui_my_projects">Meine Projekte</string>
+	<string name="ui_sections">Abschnitte</string>
+	<string name="ui_choose_project">Projekt wählen</string>
+	<string name="ui_images_need_connection">Bilder brauchen eine Verbindung. Entferne sie oder versuche es später.</string>
+	<string name="ui_allow_the_microphone_in_settings">Mikrofon in den Einstellungen erlauben</string>
+	<string name="ui_subtask">Unteraufgabe</string>
+	<string name="ui_discard_draft">Entwurf verwerfen?</string>
+	<string name="ui_discard">Verwerfen</string>
+	<string name="ui_no_activity">Keine Aktivitäten</string>
+	<string name="ui_completed_tasks_have_no_order_of">Erledigte Aufgaben haben keine eigene Reihenfolge</string>
+	<string name="ui_show_all">Alle anzeigen</string>
+	<string name="ui_offline_changes_will_sync_later">Offline – Änderungen werden später synchronisiert</string>
+	<string name="ui_hide">Ausblenden</string>
+	<string name="ui_place_location_accuracy_off">Erinnerungen an Orten kommen erst, wenn Standort und „Standortgenauigkeit“ in den Android-Einstellungen eingeschaltet sind.</string>
+	<string name="ui_open_settings">Einstellungen öffnen</string>
+	<string name="ui_place_location_consent">Für Erinnerungen an Orten braucht Pairlist deinen genauen Standort, und zwar immer. Er wird nur auf diesem Gerät geprüft. Gespeichert wird allein der gewählte Ort.</string>
+	<string name="ui_allow_location">Standort erlauben</string>
+	<string name="ui_no_place_found">Kein Ort gefunden</string>
+	<string name="ui_search_unavailable_right_now_check">Suche gerade nicht möglich. Prüfe die Verbindung.</string>
+	<string name="ui_location_unavailable_is_it">Standort nicht verfügbar. Ist er eingeschaltet?</string>
+	<string name="ui_current_location">Aktueller Standort</string>
+	<string name="ui_arriving">Bei Ankunft</string>
+	<string name="ui_leaving">Beim Verlassen</string>
+	<string name="ui_address_or_place">Adresse oder Ort</string>
+	<string name="ui_name">Name</string>
+	<string name="ui_radius">Umkreis</string>
+	<string name="ui_another_place">Anderer Ort</string>
+	<string name="ui_remove_place">Ort entfernen</string>
+	<string name="ui_no_parent">Kein Hauptprojekt</string>
+	<string name="ui_parent_project">Hauptprojekt</string>
+	<string name="ui_nothing_completed_here_yet">Hier ist noch nichts erledigt</string>
+	<string name="ui_hide_completed_tasks">Erledigte Aufgaben ausblenden</string>
+	<string name="ui_show_completed_tasks">Erledigte Aufgaben anzeigen</string>
+	<string name="ui_show_activity">Verlauf anzeigen</string>
+	<string name="ui_its_subprojects_move_up_one_level">Seine Unterprojekte rücken eine Ebene nach oben.</string>
+	<string name="ui_copied">Kopiert</string>
+	<string name="ui_copy_link_to_project">Link zum Projekt kopieren</string>
+	<string name="ui_show_subprojects">Unterprojekte anzeigen</string>
+	<string name="ui_hide_subprojects">Unterprojekte ausblenden</string>
+	<string name="ui_offline_projects_not_movable">Offline lassen sich Projekte nicht verschieben</string>
+	<string name="ui_no_projects_yet">Noch keine Projekte</string>
+	<string name="ui_never_repeat">Keine</string>
+	<string name="ui_custom">Benutzerdefiniert …</string>
+	<string name="ui_a_number_from_1_to_365">Zahl von 1 bis 365</string>
+	<string name="ui_choose_a_weekday">Wochentag wählen</string>
+	<string name="ui_ends_before_the_first_date">Endet vor dem ersten Termin</string>
+	<string name="ui_less">Weniger</string>
+	<string name="ui_on">Am</string>
+	<string name="ui_based_on">Basiert auf</string>
+	<string name="ui_due">Fälligkeit</string>
+	<string name="ui_completion">Erledigung</string>
+	<string name="ui_ends">Endet</string>
+	<string name="ui_never">Nie</string>
+	<string name="ui_on_date">Am Datum …</string>
+	<string name="ui_end_date">Enddatum</string>
+	<string name="ui_show_subtasks">Unteraufgaben anzeigen</string>
+	<string name="ui_hide_subtasks">Unteraufgaben ausblenden</string>
+	<string name="ui_next_weekend">Nächstes Wochenende</string>
+	<string name="ui_this_weekend">Dieses Wochenende</string>
+	<string name="ui_date_time_repeat">Datum, Uhrzeit, Wiederholung …</string>
+	<string name="ui_date_and_time">Datum und Uhrzeit …</string>
+	<string name="ui_subtasks">Unteraufgaben</string>
+	<string name="ui_task_duplicated">Aufgabe dupliziert</string>
+	<string name="ui_duplicate_task">Aufgabe duplizieren</string>
+	<string name="ui_move_to_another_project">In anderes Projekt …</string>
+	<string name="ui_recurring_task_options">Optionen für wiederkehrende Aufgaben</string>
+	<string name="ui_complete_task">Aufgabe erledigen</string>
+	<string name="ui_complete_forever">Dauerhaft erledigen</string>
+	<string name="ui_copy_link_to_task">Link zur Aufgabe kopieren</string>
+	<string name="ui_copy_name">Namen kopieren</string>
+	<string name="ui_delete_task">Aufgabe löschen</string>
+	<string name="ui_in_one_hour">In einer Stunde</string>
+	<string name="ui_another_time">Andere Zeit …</string>
+	<string name="ui_no_reminder">Keine Erinnerung</string>
+	<string name="ui_at_a_place_2">An einem Ort …</string>
+	<string name="ui_move">Verschieben</string>
+	<string name="ui_task_added_but_not_all_images">Aufgabe hinzugefügt, aber nicht alle Bilder.</string>
+	<string name="ui_open">Öffnen</string>
+	<string name="ui_voice_input_is_not_set_up">Spracheingabe ist nicht eingerichtet</string>
+	<string name="ui_recording_failed">Aufnahme fehlgeschlagen</string>
+	<string name="ui_no_tasks_recognized">Keine Aufgaben erkannt</string>
+	<string name="ui_voice_example_1">„Morgen um 9 den Zahnarzt anrufen, Milch und Brot kaufen und bis Donnerstag die Steuer abgeben, das ist dringend.“</string>
+	<string name="ui_voice_example_2">„Nächsten Montag das Angebot an Lisa schicken und jeden Sonntag die Pflanzen gießen.“</string>
+	<string name="ui_voice_example_3">„Heute Abend Geschenkpapier besorgen, am Wochenende das Fahrrad putzen und in zwei Wochen die Reifen wechseln.“</string>
+	<string name="ui_for_example">Zum Beispiel</string>
+	<string name="ui_finding_the_tasks">Aufgaben werden erkannt …</string>
+	<string name="ui_one_moment">Einen Moment</string>
+	<string name="ui_voice_hint">Sprich ruhig mehrere Aufgaben hintereinander. Du prüfst sie, bevor sie gespeichert werden.</string>
+	<string name="ui_recording_is_being_read">Die Aufnahme wird ausgewertet.</string>
+	<string name="ui_review_tasks">Aufgaben prüfen</string>
+	<string name="ui_tap_a_line_to_change_it">Tippe auf eine Zeile, um sie zu ändern.</string>
+	<string name="ui_transcript">Transkript</string>
+	<string name="ui_recommended">Empfohlen</string>
+	<string name="ui_cheapest">Günstig</string>
+	<string name="ui_one_step">Ein Schritt</string>
+	<string name="ui_mimo_listens_itself">MiMo hört selbst zu</string>
+	<string name="ui_removed_with_the_new_address">Wird mit der neuen Adresse entfernt</string>
+	<string name="ui_removed_when_you_save">Wird beim Speichern entfernt</string>
+	<string name="ui_saved">Gespeichert</string>
+	<string name="ui_new_key">Neuer Schlüssel</string>
+	<string name="ui_replace">Ersetzen</string>
+	<string name="ui_a_service_with_an_openai">Ein Dienst mit OpenAI-kompatibler Schnittstelle erkennt die Sprache und macht daraus Aufgaben. Die Einstellung gilt für alle Konten auf diesem Server.</string>
+	<string name="ui_base_url">Basis-URL</string>
+	<string name="ui_api_key">API-Schlüssel</string>
+	<string name="ui_new_api_key">Neuer API-Schlüssel</string>
+	<string name="ui_keep_the_saved_key">Gespeicherten Schlüssel behalten</string>
+	<string name="ui_models">Modelle</string>
+	<string name="ui_own_models">Eigene Modelle</string>
+	<string name="ui_enter_model_ids">Modell-IDs selbst eintragen</string>
+	<string name="ui_transcription_model_optional">Transkriptionsmodell (optional)</string>
+	<string name="ui_voice_transcription_hint">Leer lassen, wenn das Aufgabenmodell Audio selbst versteht.</string>
+	<string name="ui_task_model">Aufgabenmodell</string>
+	<string name="ui_not_recognized">Nicht erkannt</string>
+	<string name="ui_is_in_the_past">Liegt in der Vergangenheit</string>
+	<string name="ui_choose_a_time">Uhrzeit wählen</string>
+	<string name="ui_next_friday">Nächsten Freitag</string>
+	<string name="ui_tomorrow_8am">Morgen 8 Uhr</string>
+	<string name="ui_weekend">Wochenende</string>
+	<string name="ui_time">Uhrzeit</string>
+	<string name="ui_remove_time">Uhrzeit entfernen</string>
+	<string name="ui_activity_you">Du hast</string>
+	<string name="ui_activity_actor">%1$s hat</string>
+	<string name="ui_activity_created">%1$s %2$s erstellt</string>
+	<string name="ui_activity_edited">%1$s %2$s bearbeitet</string>
+	<string name="ui_activity_completed">%1$s %2$s erledigt</string>
+	<string name="ui_activity_deleted">%1$s %2$s gelöscht</string>
+	<string name="ui_activity_reopened">%1$s %2$s wieder geöffnet</string>
+	<string name="ui_activity_commented">%1$s %2$s kommentiert</string>
+	<string name="ui_activity_attached">%1$s eine Datei an %2$s angehängt</string>
+	<string name="ui_activity_removed_file">%1$s eine Datei von %2$s entfernt</string>
+	<string name="ui_activity_removed_comment">%1$s einen Kommentar zu %2$s entfernt</string>
+	<string name="ui_delete_task_with">Aufgabe mit %1$s endgültig löschen?</string>
+	<string name="ui_completed_with">Mit %1$s erledigt</string>
+	<string name="ui_added_to_project">Zu „%1$s“ hinzugefügt</string>
+	<string name="ui_hourly">Stündlich</string>
+	<string name="ui_last_weekday">Letzter %1$s</string>
+	<string name="ui_repeat_until">bis %1$s</string>
+	<string name="ui_repeat_with_days">%1$s: %2$s</string>
+	<string name="ui_rule_day">Tag</string>
+	<string name="ui_rule_weekday">Werktag</string>
+	<string name="ui_rule_last">letzter %1$s</string>
+	<string name="ui_rule_last_dative">letzten %1$s</string>
+	<string name="ui_rule_nth_noun">%1$s %2$s</string>
+	<string name="ui_rule_date_in_month">%1$s %2$s</string>
+	<string name="ui_rule_weekday_in_month">%1$s im %2$s</string>
+	<string name="ui_rule_on">am %1$s</string>
+	<string name="ui_rule_on_weekday">am %1$s</string>
+	<string name="ui_ordinal_one">%1$d.</string>
+	<string name="ui_ordinal_two">%1$d.</string>
+	<string name="ui_ordinal_few">%1$d.</string>
+	<string name="ui_ordinal_many">%1$d.</string>
+	<string name="ui_ordinal_other">%1$d.</string>
+	<string name="ui_monthday_one">%1$d.</string>
+	<string name="ui_monthday_two">%1$d.</string>
+	<string name="ui_monthday_few">%1$d.</string>
+	<string name="ui_monthday_many">%1$d.</string>
+	<string name="ui_monthday_other">%1$d.</string>
+	<string name="ui_weekdays_preset">Werktags</string>
+	<string name="ui_weekdays_range">(Mo–Fr)</string>
+	<string name="ui_notice_due_now">Deine Aufgabe ist jetzt fällig</string>
+	<string name="ui_notice_due_in">Deine Aufgabe wird in %1$s fällig</string>
+	<string name="ui_notice_due_ago">Deine Aufgabe war vor %1$s fällig</string>
+	<string name="ui_notice_due_today">Deine Aufgabe ist heute fällig</string>
+	<string name="ui_notice_due_tomorrow">Deine Aufgabe ist morgen fällig</string>
+	<string name="ui_notice_due_yesterday">Fälligkeit deiner Aufgabe: gestern</string>
+	<string name="ui_notice_due_on">Fälligkeit deiner Aufgabe: %1$s</string>
+	<plurals name="ui_count_subtasks">
+		<item quantity="one">%d Unteraufgabe</item>
+		<item quantity="other">%d Unteraufgaben</item>
+	</plurals>
+	<plurals name="ui_count_tasks">
+		<item quantity="one">%d Aufgabe</item>
+		<item quantity="other">%d Aufgaben</item>
+	</plurals>
+	<plurals name="ui_count_sections">
+		<item quantity="one">%d Abschnitt</item>
+		<item quantity="other">%d Abschnitte</item>
+	</plurals>
+	<plurals name="ui_count_projects">
+		<item quantity="one">%d Projekt</item>
+		<item quantity="other">%d Projekte</item>
+	</plurals>
+	<plurals name="ui_count_project_comments">
+		<item quantity="one">%d Projektkommentar</item>
+		<item quantity="other">%d Projektkommentare</item>
+	</plurals>
+	<plurals name="ui_count_dates_to_review">
+		<item quantity="one">%d Termin prüfen</item>
+		<item quantity="other">%d Termine prüfen</item>
+	</plurals>
+	<plurals name="ui_add_tasks">
+		<item quantity="one">%d Aufgabe hinzufügen</item>
+		<item quantity="other">%d Aufgaben hinzufügen</item>
+	</plurals>
+	<plurals name="ui_unit_hour">
+		<item quantity="one">Stunde</item>
+		<item quantity="other">Stunden</item>
+	</plurals>
+	<plurals name="ui_unit_day">
+		<item quantity="one">Tag</item>
+		<item quantity="other">Tage</item>
+	</plurals>
+	<plurals name="ui_unit_weekday">
+		<item quantity="one">Werktag</item>
+		<item quantity="other">Werktage</item>
+	</plurals>
+	<plurals name="ui_unit_week">
+		<item quantity="one">Woche</item>
+		<item quantity="other">Wochen</item>
+	</plurals>
+	<plurals name="ui_unit_month">
+		<item quantity="one">Monat</item>
+		<item quantity="other">Monate</item>
+	</plurals>
+	<plurals name="ui_unit_year">
+		<item quantity="one">Jahr</item>
+		<item quantity="other">Jahre</item>
+	</plurals>
+	<plurals name="ui_repeat_every_hours">
+		<item quantity="one">Alle %d Stunde</item>
+		<item quantity="other">Alle %d Stunden</item>
+	</plurals>
+	<plurals name="ui_repeat_every_days">
+		<item quantity="one">Alle %d Tag</item>
+		<item quantity="other">Alle %d Tage</item>
+	</plurals>
+	<plurals name="ui_repeat_every_weeks">
+		<item quantity="one">Alle %d Woche</item>
+		<item quantity="other">Alle %d Wochen</item>
+	</plurals>
+	<plurals name="ui_repeat_every_weekdays">
+		<item quantity="one">Alle %d Werktag</item>
+		<item quantity="other">Alle %d Werktage</item>
+	</plurals>
+	<plurals name="ui_repeat_every_months">
+		<item quantity="one">Alle %d Monat</item>
+		<item quantity="other">Alle %d Monate</item>
+	</plurals>
+	<plurals name="ui_repeat_every_years">
+		<item quantity="one">Alle %d Jahr</item>
+		<item quantity="other">Alle %d Jahre</item>
+	</plurals>
+	<plurals name="ui_span_years">
+		<item quantity="one">%d Jahr</item>
+		<item quantity="other">%d Jahren</item>
+	</plurals>
+	<plurals name="ui_span_months">
+		<item quantity="one">%d Monat</item>
+		<item quantity="other">%d Monaten</item>
+	</plurals>
+	<plurals name="ui_span_weeks">
+		<item quantity="one">%d Woche</item>
+		<item quantity="other">%d Wochen</item>
+	</plurals>
+	<plurals name="ui_span_days">
+		<item quantity="one">%d Tag</item>
+		<item quantity="other">%d Tagen</item>
+	</plurals>
+	<plurals name="ui_span_hours">
+		<item quantity="one">%d Stunde</item>
+		<item quantity="other">%d Stunden</item>
+	</plurals>
+	<plurals name="ui_span_minutes">
+		<item quantity="one">%d Minute</item>
+		<item quantity="other">%d Minuten</item>
+	</plurals>
+	<plurals name="ui_span_seconds">
+		<item quantity="one">%d Sekunde</item>
+		<item quantity="other">%d Sekunden</item>
+	</plurals>
+	<plurals name="ui_notice_due_days_ago">
+		<item quantity="one">Fälligkeit deiner Aufgabe: vor %d Tag</item>
+		<item quantity="other">Fälligkeit deiner Aufgabe: vor %d Tagen</item>
+	</plurals>
+	<plurals name="ui_notice_due_in_days">
+		<item quantity="one">Fälligkeit deiner Aufgabe: in %d Tag</item>
+		<item quantity="other">Fälligkeit deiner Aufgabe: in %d Tagen</item>
+	</plurals>
 </resources>

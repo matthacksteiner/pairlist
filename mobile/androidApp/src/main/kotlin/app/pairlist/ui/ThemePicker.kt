@@ -11,15 +11,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import app.pairlist.R
 
 // Every card is drawn in the colors and font of its own theme.
 @Composable
 internal fun ThemePicker(selected: String, change: (String) -> Unit) {
 	val current = theme(selected)
-	Text(tr("Design", "Theme"), style = MaterialTheme.typography.titleSmall)
+	Text(stringResource(R.string.theme), style = MaterialTheme.typography.titleSmall)
 	FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Tokens.s8), verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
 		for (theme in themes) CompositionLocalProvider(LocalTheme provides theme) {
 			val shape = RoundedCornerShape(Tokens.s14)

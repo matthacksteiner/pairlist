@@ -4,7 +4,14 @@
 // loaded.
 
 /** The languages to choose from, each named in its own words. */
-export const languages = { en: "English", de: "Deutsch" };
+export const languages = {
+  en: "English",
+  de: "Deutsch",
+  fr: "Français",
+  es: "Español",
+  it: "Italiano",
+  nl: "Nederlands",
+};
 
 /** @param {string | null | undefined} code */
 const known = (code) => !!code && Object.hasOwn(languages, code);
@@ -96,11 +103,18 @@ export function plural(n, one, other, values) {
 
 /**
  * A number as an ordinal, "3rd". A language file gives its forms under "{n}th",
- * one per ordinal form of the language; most need only `other`.
- * @param {number} n
+ * one per ordinal form of the language; most need only `other`. A day of the
+ * month asks with `date` for "date|{n}th", because some languages write it as a
+ * plain number there: "le 15", but "le 3e jeudi".
+ * @param {number} n @param {"date"} [kind]
  */
-export function ordinal(n) {
-  const own = Object.hasOwn(words, "{n}th") ? words["{n}th"] : null;
+export function ordinal(n, kind) {
+  const key = kind ? kind + "|{n}th" : "{n}th";
+  const own = Object.hasOwn(words, key)
+    ? words[key]
+    : Object.hasOwn(words, "{n}th")
+      ? words["{n}th"]
+      : null;
   const forms =
     own && typeof own === "object"
       ? own

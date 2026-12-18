@@ -210,19 +210,19 @@ internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, 
 				Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
 				// The choice in words, or what still keeps it from being saved.
 				Text(when {
-					unclear -> tr("Nicht erkannt", "Not recognized")
-					past -> tr("Liegt in der Vergangenheit", "Is in the past")
-					missing -> shortDate(day.toString(), today) + " · " + tr("Uhrzeit wählen", "Choose a time")
+					unclear -> stringResource(R.string.ui_not_recognized)
+					past -> stringResource(R.string.ui_is_in_the_past)
+					missing -> shortDate(day.toString(), today) + " · " + stringResource(R.string.ui_choose_a_time)
 					else -> shortDate(day.toString(), today) + (if (time == null) "" else ", " + time.format(pattern)) +
 						if (repeats == null || repeats.repeat.isEmpty()) "" else " · " + againText(repeats, day.toString())
 				}, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = if (past) Tokens.danger else Tokens.muted, maxLines = 2,
 					overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
 			}
-			PairButton(::save, enabled = ready) { Text(tr("Speichern", "Save")) }
+			PairButton(::save, enabled = ready) { Text(stringResource(R.string.save)) }
 		}
 		Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Tokens.s18, end = Tokens.s18, bottom = Tokens.s12)) {
 			val body = MaterialTheme.typography.bodyLarge
-			val hint = if (ask == AskTime.No) tr("Nächsten Freitag", "Next Friday") else tr("Morgen 8 Uhr", "Tomorrow 8am")
+			val hint = if (ask == AskTime.No) stringResource(R.string.ui_next_friday) else stringResource(R.string.ui_tomorrow_8am)
 			BasicTextField(text, {
 				text = it.take(100)
 				now = LocalDateTime.now()
@@ -239,7 +239,7 @@ internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, 
 				@Composable fun day(name: String, on: LocalDate) = Pill(name, day == on) { choose(on = on) }
 				day(stringResource(R.string.today), today)
 				day(stringResource(R.string.tomorrow), today.plusDays(1))
-				day(tr("Wochenende", "Weekend"), today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY)))
+				day(stringResource(R.string.ui_weekend), today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY)))
 				// Not last, where it would be out of sight.
 				if (clear != null) Pill(stringResource(R.string.no_date), false) { leave(clear) }
 				day(DayOfWeek.MONDAY.getDisplayName(TextStyle.FULL, locale), today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)))
@@ -252,7 +252,7 @@ internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, 
 			Row(Modifier.padding(top = Tokens.s8), verticalAlignment = Alignment.CenterVertically) {
 				Text(first.plusMonths(pager.currentPage - months / 2L).format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)), Modifier.weight(1f),
 					style = MaterialTheme.typography.titleMedium)
-				for ((step, name) in listOf(-1 to tr("Voriger Monat", "Previous month"), 1 to tr("Nächster Monat", "Next month")))
+				for ((step, name) in listOf(-1 to stringResource(R.string.ui_previous_month), 1 to stringResource(R.string.ui_next_month)))
 					IconButton({ scope.launch { pager.animateScrollToPage((pager.targetPage + step).coerceIn(0, months - 1)) } }) {
 						Icon(painterResource(R.drawable.ic_chevron_right), name, Modifier.size(Tokens.s20).rotate(if (step < 0) 180f else 0f), tint = Tokens.muted)
 					}
@@ -267,7 +267,7 @@ internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, 
 
 			if (ask != AskTime.No) FlowRow(Modifier.padding(top = Tokens.s8).fillMaxWidth(), Arrangement.spacedBy(Tokens.s6), Arrangement.spacedBy(Tokens.s8),
 				itemVerticalAlignment = Alignment.CenterVertically) {
-				val label = tr("Uhrzeit", "Time")
+				val label = stringResource(R.string.ui_time)
 				Icon(painterResource(R.drawable.ic_alarm_clock), null, Modifier.size(Tokens.s20), tint = Tokens.muted)
 				for (hour in listOf(9, 12, 18)) {
 					val at = LocalTime.of(hour, 0)
@@ -294,7 +294,7 @@ internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, 
 							field()
 						}
 					}
-					if (ask == AskTime.Optional && time != null) Icon(painterResource(R.drawable.ic_x), tr("Uhrzeit entfernen", "Remove time"),
+					if (ask == AskTime.Optional && time != null) Icon(painterResource(R.drawable.ic_x), stringResource(R.string.ui_remove_time),
 						Modifier.clip(CircleShape).clickable(role = Role.Button) {
 							focus.clearFocus()
 							choose(at = null)

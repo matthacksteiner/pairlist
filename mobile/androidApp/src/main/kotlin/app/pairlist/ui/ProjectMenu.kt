@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.*
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pairlist.*
 import app.pairlist.R
@@ -28,15 +29,15 @@ private fun MenuEntry(name: String, icon: Int, close: () -> Unit, color: Color =
 private fun DoneAndHistory(view: View, model: PairModel, state: State, run: (suspend () -> Unit) -> Unit, message: (String) -> Unit, close: () -> Unit) {
 	val settings by Repo.settings.collectAsStateWithLifecycle()
 	val shown = settings.showsDone(view)
-	val none = tr("Hier ist noch nichts erledigt", "Nothing completed here yet")
-	MenuEntry(if (shown) tr("Erledigte Aufgaben ausblenden", "Hide completed tasks") else tr("Erledigte Aufgaben anzeigen", "Show completed tasks"),
+	val none = stringResource(R.string.ui_nothing_completed_here_yet)
+	MenuEntry(if (shown) stringResource(R.string.ui_hide_completed_tasks) else stringResource(R.string.ui_show_completed_tasks),
 		R.drawable.ic_circle_check, close) {
 		run {
 			Repo.setShowsDone(view, !shown)
 			if (!shown && visible(state, view, model.today, model.today, Filter(), "", withDone = true).none { it.done != 0 }) message(none)
 		}
 	}
-	MenuEntry(tr("Verlauf anzeigen", "Show activity"), R.drawable.ic_history, close) {
+	MenuEntry(stringResource(R.string.ui_show_activity), R.drawable.ic_history, close) {
 		model.showReport(Report(p = projectOf(view), kind = "", days = if (view == View.Today) 1 else 0))
 	}
 }
@@ -51,7 +52,7 @@ internal fun ViewMenu(view: View, name: String, model: PairModel, state: State, 
 @Composable
 internal fun deleteQuestion(p: Project?, state: State?): String = stringResource(R.string.delete_project_permanently) +
 	if (p == null || state?.projects.orEmpty().none { it.parent == p.id }) ""
-	else " " + tr("Seine Unterprojekte rücken eine Ebene nach oben.", "Its subprojects move up one level.")
+	else " " + stringResource(R.string.ui_its_subprojects_move_up_one_level)
 
 // The three dots of the open project, the only place to manage it. The lists only open projects.
 @Composable
@@ -73,8 +74,8 @@ internal fun ProjectMenu(p: Project, model: PairModel, state: State, project: (S
 		item(stringResource(R.string.add_section), R.drawable.ic_list_plus, action = addSection)
 		if (own) item(stringResource(R.string.share), R.drawable.ic_user_plus) { project("${p.id}?share=1") }
 		HorizontalDivider(color = Tokens.line)
-		val copied = tr("Kopiert", "Copied")
-		item(tr("Link zum Projekt kopieren", "Copy link to project"), R.drawable.ic_link) {
+		val copied = stringResource(R.string.ui_copied)
+		item(stringResource(R.string.ui_copy_link_to_project), R.drawable.ic_link) {
 			context.getSystemService(ClipboardManager::class.java)
 				.setPrimaryClip(ClipData.newPlainText(p.name, "${Repo.settings.value.server}/#project-${p.id}"))
 			// Newer systems confirm it themselves.
