@@ -38,7 +38,6 @@ import app.pairlist.R
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.window.DialogProperties
 
@@ -175,17 +174,21 @@ internal fun FormScreen(title: String, close: () -> Unit, action: String? = null
 		Surface(if (wide) Modifier.widthIn(max = Tokens.formWidth).fillMaxHeight(.85f).clickable(interactionSource = null, indication = null) {}
 			else Modifier.fillMaxSize(), shape = RoundedCornerShape(if (wide) Tokens.sheetRadius else Tokens.gapNone), color = Tokens.bg, contentColor = Tokens.ink) {
 			Column(if (wide) Modifier else Modifier.systemBarsPadding().imePadding()) {
+				// The bar holds only close and the main action; the title stands below it across the full width,
+				// so a long word or large text never has to share a line with the button.
 				Row(Modifier.fillMaxWidth().heightIn(min = Tokens.s56).padding(start = Tokens.s4, end = Tokens.s12), verticalAlignment = Alignment.CenterVertically) {
 					IconButton(close, enabled = closeEnabled) {
 						Icon(painterResource(R.drawable.ic_x), stringResource(R.string.close), Modifier.size(Tokens.s22))
 					}
-					// A long title next to a wide action takes a second line, split at syllables, instead of being cut off.
-					Text(title, Modifier.weight(1f).padding(start = Tokens.s4, end = Tokens.s8).semantics { heading() }, maxLines = 2,
-						overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Heading))
-					if (action != null) PairButton(onAction, enabled = actionEnabled) { Text(action) }
+					Spacer(Modifier.weight(1f))
+					if (action != null) PairButton(onAction, enabled = actionEnabled) { Text(action, maxLines = 1) }
 				}
-				Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = Tokens.s20, end = Tokens.s20, top = Tokens.s8, bottom = Tokens.s24),
-					verticalArrangement = Arrangement.spacedBy(Tokens.s12), content = content)
+				Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = Tokens.s20, end = Tokens.s20, top = Tokens.s4, bottom = Tokens.s24),
+					verticalArrangement = Arrangement.spacedBy(Tokens.s12)) {
+					Text(title, Modifier.padding(bottom = Tokens.s4).semantics { heading() },
+						style = MaterialTheme.typography.headlineSmall.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Heading))
+					content()
+				}
 			}
 		}
 	}
