@@ -1,5 +1,7 @@
 {
   "name": "pairlist",
+  "description": "Self-hosted tasks for two: Node, SQLite, a plain JavaScript web app and a native Android app",
+  "license": "MIT",
   "private": true,
   "engines": {
     "node": ">=24 <25"
@@ -10,16 +12,16 @@
     "start": "node server.js",
     "test": "node --test",
     "dev": "INSECURE=1 node server.js",
-    "check": "prettier --check \"*.js\" public package.json compose.yaml && node --test"
+    "check": "prettier --check \"*.js\" public package.json compose.yaml ops .github && node --test"
   },
   "dependencies": {
     "@js-temporal/polyfill": "^0.5.1",
     "csv-parse": "^7.0.3",
     "fflate": "^0.8.4",
-    "lucide": "^1.91.0",
     "web-push": "^4.0.0"
   },
   "devDependencies": {
+    "lucide": "^1.91.0",
     "prettier": "3.10.2"
   }
 }

@@ -1,8 +1,27 @@
+# Pairlist: app + backup + Caddy (automatic HTTPS). Quick start in OPERATIONS.md.
+# `docker compose up` reads DOMAIN and the optional settings from .env (see
+# .env.example). ops/deploy.sh does not read .env: it passes DOMAIN itself.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-hardening: &hardening
+  read_only: true
+  # The only writable paths are the volumes and this scratch directory in memory.
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
 services:
   app:
     build: .
     # Node as PID 1 ignores SIGTERM; tini forwards it so stops do not hang 10 s.
     init: true
+    <<: *hardening
+    logging: *logging
     healthcheck:
       test:
         [
@@ -19,12 +38,14 @@ services:
       - tasks:/data
     environment:
       TRUST_PROXY: "1"
-      CONTACT: https://${DOMAIN:?Set DOMAIN}
+      CONTACT: https://${DOMAIN:?Set DOMAIN to your hostname, for example in .env (copy .env.example)}
   backup:
     build:
       context: .
       target: backup
     init: true
+    <<: *hardening
+    logging: *logging
     depends_on:
       app:
         condition: service_healthy
@@ -44,7 +65,19 @@ services:
   proxy:
     image: caddy:2-alpine
     restart: unless-stopped
-    command: caddy reverse-proxy --from ${DOMAIN} --to app:3847
+    logging: *logging
+    depends_on:
+      app:
+        condition: service_healthy
+    # Caddy keeps its certificates in /data and /config, which are volumes.
+    # It needs a writable /tmp for scratch files.
+    read_only: true
+    tmpfs: [/tmp]
+    # Root inside the container, but only allowed to bind ports 80 and 443.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    command: caddy reverse-proxy --from ${DOMAIN:?Set DOMAIN} --to app:3847
     ports:
       - "80:80"
       - "443:443"

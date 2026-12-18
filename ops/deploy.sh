@@ -2,17 +2,22 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 fail() { echo "$1" >&2; exit 1; }
+command -v docker >/dev/null || fail 'Docker is not installed or not in PATH.'
+docker compose version >/dev/null 2>&1 || fail 'Docker Compose v2 (docker compose) is required.'
 mode=${1:-}
 project=${2:-}
 export DOMAIN=${3:-}
 [[ $# == 3 && $project =~ ^[a-z0-9][a-z0-9_-]*$ ]] || fail 'Usage: bash ops/deploy.sh init|upgrade PROJECT DOMAIN'
 [[ $DOMAIN =~ ^([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$ ]] || fail 'Expected a DNS hostname'
+# Optional settings come from the environment, never from .env (see --env-file below).
+[[ ${APP_PORT:-3847} =~ ^[0-9]{2,5}$ ]] || fail 'APP_PORT must be a port number.'
 files=(-f compose.yaml)
 services=(app backup proxy)
 if [[ ${PROXY:-caddy} == host ]]; then
   files+=(-f ops/host-proxy.yaml)
   services=(app backup)
 fi
+[[ ${PROXY:-caddy} == host || ${PROXY:-caddy} == caddy ]] || fail 'PROXY must be unset, caddy or host.'
 if [[ $mode == smoke-upgrade ]]; then
   [[ $project =~ ^pairlistcheck[0-9]+$ && $DOMAIN == isolated.invalid ]] || fail 'Invalid isolated test target'
   files+=(-f ops/smoke.yaml)

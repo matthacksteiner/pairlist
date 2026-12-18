@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24.24.0
@@ -20,12 +22,25 @@ jobs:
       - run: grep -Fx "FROM node:$(node -p process.versions.node)-alpine AS backup" Dockerfile
       # Docker Hub rejects the login that comes with the runner. The images are public.
       - run: docker logout
+      - run: bash -n ops/deploy.sh && bash -n ops/ship.sh && bash -n ops/smoke.sh
+        if: ${{ !cancelled() }}
+      # Validates the example nginx vhost with a throwaway self-signed certificate.
+      - run: |
+          certs=$(mktemp -d)
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=tasks.example.org \
+            -keyout "$certs/privkey.pem" -out "$certs/fullchain.pem"
+          docker run --rm \
+            -v "$PWD/ops/nginx.conf.example:/etc/nginx/conf.d/pairlist.conf:ro" \
+            -v "$certs:/etc/letsencrypt/live/tasks.example.org:ro" \
+            nginx:stable-alpine nginx -t
+        if: ${{ !cancelled() }}
       - run: bash ops/smoke.sh
         if: ${{ !cancelled() }}
-      - run: pnpm exec prettier --check "*.js" public package.json compose.yaml ops .github/workflows/check.yml
+      - run: pnpm exec prettier --check "*.js" public package.json compose.yaml ops .github
         if: ${{ !cancelled() }}
   # Ships main to the VPS once the checks pass. The key may only run ops/ship.sh
   # (installed as /usr/local/bin/pairlist-deploy), which reads the archive from stdin.
+  # Forks and clones without the deploy secrets skip every step here and pass.
   deploy:
     needs: check
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -33,12 +48,20 @@ jobs:
     concurrency:
       group: deploy
       cancel-in-progress: false
+    env:
+      # Secrets cannot be used in a job-level "if", so the steps test this value.
+      HOST: ${{ secrets.DEPLOY_HOST }}
     steps:
-      - uses: actions/checkout@v4
-      - env:
+      - if: ${{ env.HOST == '' }}
+        run: echo "::notice::DEPLOY_HOST is not configured, skipping the deploy."
+      - if: ${{ env.HOST != '' }}
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: ${{ env.HOST != '' }}
+        env:
           KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-          HOST: ${{ secrets.DEPLOY_HOST }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$KEY" > ~/.ssh/deploy
@@ -49,6 +72,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "24.x"

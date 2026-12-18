@@ -1,11 +1,11 @@
+# Allow-list: ignore everything, then let through only what the images need.
 *
 !package.json
 !pnpm-lock.yaml
 !server.js
-!public
-!public/**
 !recurrence.js
-
 !service.js
 !todoist.js
+!public
+!public/**
 !ops/backup.mjs

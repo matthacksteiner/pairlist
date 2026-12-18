@@ -1,9 +1,27 @@
 node_modules/
+# Runtime data: the SQLite database, sessions and attachments. Never commit.
 data/
-*.apk
+# Local settings and secrets. .env.example is the committed template.
 .env
+.env.*
+!.env.example
+# Third-party or large binaries and local inputs.
+input/
+*.apk
+*.apkm
+*.aab
 *.tar.gz
 *.zip
+# Signing material and keys.
+*.p12
+*.jks
+*.keystore
+*.pem
+*.key
+keystore.properties
+# Editor, OS and tool leftovers.
+.DS_Store
+*.log
 .superpowers/
 
 mobile/.gradle/

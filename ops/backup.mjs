@@ -111,8 +111,11 @@ async function main(mode, name) {
     try {
       const elapsed = age();
       if (elapsed >= interval || elapsed < 0) await snapshot();
-    } catch {
-      console.error("Snapshot failed. Retrying in one minute.");
+    } catch (error) {
+      console.error(
+        "Snapshot failed. Retrying in one minute.",
+        error?.message ?? "",
+      );
     }
     await sleep(60000);
   }

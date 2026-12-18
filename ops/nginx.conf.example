@@ -1,0 +1,104 @@
+# Example nginx vhost for Pairlist on a host that already runs nginx on 80/443.
+# Use it with:  PROXY=host bash ops/deploy.sh init|upgrade PROJECT tasks.example.org
+# (the app then listens on 127.0.0.1:3847, or on APP_PORT if you set one).
+#
+# Install (see OPERATIONS.md, "nginx on the host"):
+#   sudo cp ops/nginx.conf.example /etc/nginx/sites-available/pairlist
+#   sudo sed -i 's/tasks\.example\.org/YOUR.DOMAIN/g' /etc/nginx/sites-available/pairlist
+#   sudo ln -s /etc/nginx/sites-available/pairlist /etc/nginx/sites-enabled/pairlist
+#   sudo certbot certonly --webroot -w /var/www/html -d YOUR.DOMAIN   # or --nginx / --standalone
+#   sudo nginx -t && sudo systemctl reload nginx
+#
+# What the app already does, so nothing is set for it here:
+#   - It sends HSTS, CSP, nosniff and Referrer-Policy itself. Do NOT add them
+#     again with add_header: duplicated HSTS/CSP headers are a bug.
+#   - It gzips its static files and sets its own Cache-Control and ETag headers.
+#   - It uses plain HTTP long polling on POST /api (held for at most 25 s). There
+#     are no WebSockets and no Server-Sent Events, so no Upgrade headers and no
+#     special handling for them are configured.
+
+# Optional: request rate limit for /api, per client address. It is off by
+# default because the app already throttles sign-in attempts itself, and two
+# people behind one home router share an address. To enable it, uncomment this
+# line and the two limit_req lines below. The zone must live in the http
+# context, which is where sites-enabled files are included. Keep the limits
+# generous: a client sends one long poll about every 25 s plus short bursts of
+# actions, for example when it replays changes made offline.
+#limit_req_zone $binary_remote_addr zone=pairlist_api:1m rate=20r/s;
+
+server {
+	listen 80;
+	listen [::]:80;
+	server_name tasks.example.org;
+
+	# Let's Encrypt HTTP-01 challenge (certbot --webroot -w /var/www/html).
+	location /.well-known/acme-challenge/ {
+		root /var/www/html;
+	}
+
+	location / {
+		return 301 https://$host$request_uri;
+	}
+}
+
+server {
+	listen 443 ssl http2;
+	listen [::]:443 ssl http2;
+	# nginx 1.25.1 and newer prefer a separate "http2 on;" line and warn about
+	# the "http2" parameter above. Both work. Keep the parameter for older nginx.
+	server_name tasks.example.org;
+
+	# Certificates created by certbot. Replace the domain in the paths.
+	ssl_certificate /etc/letsencrypt/live/tasks.example.org/fullchain.pem;
+	ssl_certificate_key /etc/letsencrypt/live/tasks.example.org/privkey.pem;
+	ssl_protocols TLSv1.2 TLSv1.3;
+	ssl_session_cache shared:pairlist_tls:10m;
+	ssl_session_timeout 1d;
+	ssl_session_tickets off;
+	# Alternatively: include /etc/letsencrypt/options-ssl-nginx.conf; (written by certbot --nginx)
+
+	# Attachments are uploaded as base64 inside the JSON body: a 5 MiB file is
+	# about 7 MB. The app refuses anything larger, nginx's default of 1m would
+	# break uploads with a 413.
+	client_max_body_size 8m;
+
+	# Proxy settings live at server level so both locations below inherit them.
+	proxy_http_version 1.1;
+	proxy_set_header Host $host;
+	proxy_set_header X-Real-IP $remote_addr;
+	proxy_set_header X-Forwarded-Proto $scheme;
+	# Overwrite X-Forwarded-For with the address nginx actually saw. Do not
+	# use $proxy_add_x_forwarded_for: it appends to whatever the client sent.
+	# The app runs with TRUST_PROXY=1 and takes the LAST entry as the client
+	# address for rate limiting, which is only correct with exactly one
+	# trusted proxy. Overwriting also stops clients from spoofing an address
+	# to dodge the login rate limit. If something else (a CDN, another
+	# proxy) sits in front of nginx, this must change: see OPERATIONS.md.
+	proxy_set_header X-Forwarded-For $remote_addr;
+
+	# The longest hold of a long poll is 25 s. Keep the read timeout well
+	# above it, otherwise live updates and reminders stall and clients get
+	# 504s. The connect timeout stays short so a stopped app fails fast (502).
+	proxy_connect_timeout 5s;
+	proxy_read_timeout 60s;
+	proxy_send_timeout 60s;
+
+	# Responses are small JSON documents and static files, and a long poll
+	# only answers once, at the end of the hold. Buffering therefore does
+	# not delay anything and frees the app connection quickly, so it stays
+	# on (the default). Request buffering also stays on, so a slow upload
+	# never ties up the app.
+	proxy_buffering on;
+
+	# The API. The optional rate limit belongs here (see the zone at the top).
+	location = /api {
+		#limit_req zone=pairlist_api burst=60 nodelay;
+		#limit_req_status 429;
+		proxy_pass http://127.0.0.1:3847;
+	}
+
+	# Everything else: the static app files.
+	location / {
+		proxy_pass http://127.0.0.1:3847;
+	}
+}
