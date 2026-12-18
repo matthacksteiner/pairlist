@@ -166,7 +166,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 		}
 	}
 	@Composable fun chip(icon: Int, name: String, click: () -> Unit) =
-		Row(Modifier.clip(RoundedCornerShape(Tokens.s10)).background(raised).clickable(role = Role.Button, onClick = click)
+		Row(Modifier.clip(RoundedCornerShape(Tokens.controlRadius)).background(raised).clickable(role = Role.Button, onClick = click)
 			.heightIn(min = Tokens.chipHeight).padding(horizontal = Tokens.s10), Arrangement.spacedBy(Tokens.s6), Alignment.CenterVertically) {
 			Icon(painterResource(icon), null, Modifier.size(Tokens.s16), tint = Tokens.muted)
 			Text(name, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
@@ -174,7 +174,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 	@Composable fun details() {
 		Row(Modifier.fillMaxWidth().padding(start = Tokens.s8, end = Tokens.s8, bottom = Tokens.s4), verticalAlignment = Alignment.CenterVertically) {
 			Box(Modifier.weight(1f)) {
-				Row(Modifier.clip(RoundedCornerShape(Tokens.s12)).clickable(role = Role.Button) {
+				Row(Modifier.clip(RoundedCornerShape(Tokens.controlRadius)).clickable(role = Role.Button) {
 					leave { go(if (project == null) View.Inbox else View.ProjectView(project.id)) }
 				}.heightIn(min = Tokens.s48).padding(horizontal = Tokens.s12), verticalAlignment = Alignment.CenterVertically) {
 					Icon(painterResource(if (project == null) R.drawable.ic_inbox else R.drawable.ic_hash), null, Modifier.size(Tokens.s20), tint = Tokens.partner)
@@ -185,7 +185,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 			}
 			Glyph(R.drawable.ic_ellipsis, stringResource(R.string.more)) { show("menu") }
 		}
-		Column(Modifier.padding(horizontal = Tokens.s8).clip(RoundedCornerShape(Tokens.s20)), Arrangement.spacedBy(Tokens.s2)) {
+		Column(Modifier.padding(horizontal = Tokens.s8).clip(RoundedCornerShape(Tokens.surfaceRadius)), Arrangement.spacedBy(Tokens.s2)) {
 			val part = Modifier.clip(RoundedCornerShape(Tokens.s4)).background(card)
 			Row(part.fillMaxWidth().padding(start = Tokens.s8)) {
 				Box(Modifier.padding(top = Tokens.s4)) { check() }
@@ -224,13 +224,13 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 				Text(tr("Unteraufgaben", "Subtasks"), style = MaterialTheme.typography.titleMedium)
 				Text(progress(subtasks), color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
 			}
-			Column(Modifier.padding(horizontal = Tokens.s8).clip(RoundedCornerShape(Tokens.s20)).background(card)) {
+			Column(Modifier.padding(horizontal = Tokens.s8).clip(RoundedCornerShape(Tokens.surfaceRadius)).background(card)) {
 				subtasks.forEachIndexed { i, t -> key(t.id) { TaskRow(Modifier, t, 0, state, model, open, notify, i < subtasks.lastIndex, nested = true,
 					count = progress(state.tasks.filter { it.parent == t.id })) } }
 			}
 		}
 		// A quiet line like the one under the list: the plus below the check circles, the label below the titles.
-		Row(Modifier.padding(horizontal = Tokens.s8, vertical = Tokens.s4).fillMaxWidth().clip(RoundedCornerShape(Tokens.s12))
+		Row(Modifier.padding(horizontal = Tokens.s8, vertical = Tokens.s4).fillMaxWidth().clip(RoundedCornerShape(Tokens.controlRadius))
 			.clickable(role = Role.Button) { addSubtask(Task(0, p = task.p, parent = task.id, section = task.section)) }.heightIn(min = Tokens.s48)
 			.padding(start = Tokens.s22), Arrangement.spacedBy(Tokens.s22), Alignment.CenterVertically) {
 			Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(Tokens.s20), tint = Tokens.muted)
@@ -303,7 +303,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 		}
 	}
 
-	ModalBottomSheet(onClose, sheetState = sheet, shape = RoundedCornerShape(topStart = Tokens.s28, topEnd = Tokens.s28), containerColor = ground,
+	ModalBottomSheet(onClose, sheetState = sheet, shape = RoundedCornerShape(topStart = Tokens.sheetRadius, topEnd = Tokens.sheetRadius), containerColor = ground,
 		contentColor = Tokens.ink, dragHandle = {
 			Box(Modifier.padding(vertical = Tokens.s10).size(Tokens.s24, Tokens.s4).background(Tokens.field, CircleShape))
 		}) {

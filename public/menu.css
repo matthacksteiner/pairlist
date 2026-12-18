@@ -37,7 +37,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 0.0625rem solid var(--line);
-  border-radius: 1rem;
+  border-radius: var(--radius-l);
   background: var(--bg);
   color: var(--ink);
   box-shadow: 0 1rem 2.5rem -0.75rem #12172666;
@@ -52,7 +52,7 @@
   background: var(--line);
 }
 .menu button {
-  border-radius: 0.6875rem;
+  border-radius: var(--radius-s);
 }
 .menu button:hover {
   background: transparent;

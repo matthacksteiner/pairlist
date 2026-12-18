@@ -176,7 +176,7 @@ internal fun Discussion(modifier: Modifier, task: Task, me: Me, message: (String
 					for (item in thread) when (item) {
 						is Comment -> Post(item.author, item.u == me.id, item.created, !busy, { removal = "removeComment" to item.id }) { Text(item.body) }
 						is FileInfo -> Post(item.author, item.u == me.id, item.created, !busy, { removal = "removeFile" to item.id }) {
-							Row(Modifier.padding(top = Tokens.s4).clip(RoundedCornerShape(Tokens.s12)).background(Tokens.ink.copy(alpha = .06f))
+							Row(Modifier.padding(top = Tokens.s4).clip(RoundedCornerShape(Tokens.controlRadius)).background(Tokens.ink.copy(alpha = .06f))
 								.clickable(!busy && pending == null, role = Role.Button) {
 									runAction {
 										val result = request("download") { put("item", item.id) }.jsonObject
@@ -199,7 +199,7 @@ internal fun Discussion(modifier: Modifier, task: Task, me: Me, message: (String
 				if (busy) LinearProgressIndicator()
 			}
 		}
-		if (entries != null) Row(Modifier.padding(Tokens.s8).fillMaxWidth().clip(RoundedCornerShape(Tokens.s24))
+		if (entries != null) Row(Modifier.padding(Tokens.s8).fillMaxWidth().clip(RoundedCornerShape(Tokens.controlRadius))
 			.background(Tokens.ink.copy(alpha = .08f)).heightIn(min = Tokens.s48).padding(start = Tokens.s16, end = Tokens.s4),
 			verticalAlignment = Alignment.CenterVertically) {
 			BasicTextField(draft, Modifier.weight(1f).pastesImages(::paste).padding(vertical = Tokens.s10), inputTransformation = InputTransformation.maxLength(4000),

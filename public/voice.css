@@ -54,7 +54,7 @@
   gap: 0.25rem;
   padding: 0.25rem 0.25rem 0.25rem 0.875rem;
   border: 0.0625rem solid var(--edge);
-  border-radius: 99rem;
+  border-radius: var(--radius-m);
 }
 .voice-lines li:focus-within {
   border-color: var(--ink);

@@ -46,8 +46,9 @@ fun PairTheme(appearance: String, id: String, content: @Composable () -> Unit) {
 				error = danger, outline = field, outlineVariant = line,
 			)
 		}
-		// Text fields and menus are as round as in the browser.
-		MaterialTheme(colorScheme = colors, shapes = Shapes(extraSmall = RoundedCornerShape(Tokens.s14)),
+		// Fields, menus and pickers have the corners of the browser: small on controls, a little more on surfaces.
+		MaterialTheme(colorScheme = colors, shapes = Shapes(extraSmall = RoundedCornerShape(Tokens.controlRadius), small = RoundedCornerShape(Tokens.controlRadius),
+			medium = RoundedCornerShape(Tokens.surfaceRadius), large = RoundedCornerShape(Tokens.sheetRadius), extraLarge = RoundedCornerShape(Tokens.sheetRadius)),
 			typography = remember(theme) { pairType(theme.font) }, content = content)
 	}
 }

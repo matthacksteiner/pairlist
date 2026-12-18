@@ -40,16 +40,7 @@ fun Auth() {
 			TextButton({ scope.launch { Repo.changeServer("") } }) { Text(stringResource(R.string.change_server)) }
 		}
 	}
-	if (reset) PairDialog(
-		onDismissRequest = { reset = false },
-		title = { Text(stringResource(R.string.reset_password)) },
-		text = {
-			Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Tokens.s12)) {
-				Credentials("reset")
-			}
-		},
-		confirmButton = { TextButton({ reset = false }) { Text(stringResource(R.string.cancel)) } },
-	)
+	if (reset) FullScreenForm(stringResource(R.string.reset_password), { reset = false }) { Credentials("reset") }
 }
 
 @Composable

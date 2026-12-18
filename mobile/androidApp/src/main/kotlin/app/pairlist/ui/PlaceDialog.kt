@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -133,43 +134,42 @@ internal fun PlaceDialog(state: State, current: Place?, onClose: () -> Unit, pic
 		if (spot == null) error = unknown else place = spot.copy(name = spot.name.ifEmpty { here })
 	}
 	val permission = rememberLauncherForActivityResult(RequestMultiplePermissions()) { if (canLocate(context)) locate() else error = unknown }
-	PairDialog(onClose, title = { Text(tr("An einem Ort", "At a place")) }, text = {
-		Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(Tokens.s8)) {
-			SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-				listOf(tr("Bei Ankunft", "Arriving"), tr("Beim Verlassen", "Leaving")).forEachIndexed { i, name ->
-					SegmentedButton(leave == (i == 1), { leave = i == 1 }, SegmentedButtonDefaults.itemShape(i, 2), icon = {}) { Text(name, maxLines = 1) }
-				}
+	val ready = place?.name?.isNotBlank() == true
+	FullScreenForm(tr("An einem Ort", "At a place"), onClose, tr("Speichern", "Save"), ready, { place?.let { pick(it.copy(name = it.name.trim(), leave = leave)) } }) {
+		SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+			listOf(tr("Bei Ankunft", "Arriving"), tr("Beim Verlassen", "Leaving")).forEachIndexed { i, name ->
+				SegmentedButton(leave == (i == 1), { leave = i == 1 }, SegmentedButtonDefaults.itemShape(i, 2, RoundedCornerShape(Tokens.controlRadius)), icon = {}) { Text(name, maxLines = 1) }
 			}
-			val chosen = place
-			if (chosen == null) {
-				PairField(query, { query = it.take(200) }, Modifier.fillMaxWidth(), singleLine = true,
-					label = { Text(tr("Adresse oder Ort", "Address or place")) },
-					keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }),
-					trailingIcon = { IconButton(::search, enabled = !busy && query.isNotBlank()) { Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search), Modifier.size(Tokens.s20)) } })
-				if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-				if (error.isNotEmpty()) Text(error, color = Tokens.danger, style = MaterialTheme.typography.bodySmall)
-				Column {
-					for (spot in found) Choice(R.drawable.ic_map_pin, spot.name) { place = spot }
-					if (found.isEmpty()) {
-						Choice(R.drawable.ic_locate, here) {
-							if (canLocate(context)) locate() else permission.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION))
-						}
-						for (spot in knownPlaces(state)) Choice(R.drawable.ic_map_pin, spot.name) { place = spot }
-					}
-				}
-			} else {
-				PairField(chosen.name, { place = chosen.copy(name = it.take(120)) }, Modifier.fillMaxWidth(), label = { Text(tr("Name", "Name")) }, maxLines = 3)
-				Text(tr("Umkreis", "Radius"), color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
-				FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) {
-					for (meters in listOf(100, 250, 500, 1000)) FilterChip(chosen.radius == meters, { place = chosen.copy(radius = meters) },
-						{ Text(if (meters < 1000) "$meters m" else "${meters / 1000} km") })
-				}
-				TextButton({ place = null; found = emptyList() }) { Text(tr("Anderer Ort", "Another place")) }
-				EnablePlaces()
-			}
-			if (current != null) TextButton({ pick(null) }) { Text(tr("Ort entfernen", "Remove place"), color = Tokens.danger) }
 		}
-	}, confirmButton = {
-		TextButton({ place?.let { pick(it.copy(name = it.name.trim(), leave = leave)) } }, enabled = place?.name?.isNotBlank() == true) { Text(tr("Speichern", "Save")) }
-	}, dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } })
+		val chosen = place
+		if (chosen == null) {
+			PairField(query, { query = it.take(200) }, Modifier.fillMaxWidth(), singleLine = true,
+				title = tr("Adresse oder Ort", "Address or place"),
+				keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }),
+				trailingIcon = { IconButton(::search, enabled = !busy && query.isNotBlank()) { Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search), Modifier.size(Tokens.s20)) } })
+			if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+			if (error.isNotEmpty()) Text(error, color = Tokens.danger, style = MaterialTheme.typography.bodySmall)
+			Column {
+				for (spot in found) Choice(R.drawable.ic_map_pin, spot.name) { place = spot }
+				if (found.isEmpty()) {
+					Choice(R.drawable.ic_locate, here) {
+						if (canLocate(context)) locate() else permission.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION))
+					}
+					for (spot in knownPlaces(state)) Choice(R.drawable.ic_map_pin, spot.name) { place = spot }
+				}
+			}
+		} else {
+			PairField(chosen.name, { place = chosen.copy(name = it.take(120)) }, Modifier.fillMaxWidth(), title = tr("Name", "Name"), maxLines = 3)
+			FormHeading(tr("Umkreis", "Radius"))
+			FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) {
+				for (meters in listOf(100, 250, 500, 1000)) FilterChip(chosen.radius == meters, { place = chosen.copy(radius = meters) },
+					{ Text(if (meters < 1000) "$meters m" else "${meters / 1000} km") })
+			}
+			TextButton({ place = null; found = emptyList() }, Modifier.offset(x = -Tokens.s12)) { Text(tr("Anderer Ort", "Another place")) }
+			EnablePlaces()
+		}
+		if (current != null) TextButton({ pick(null) }, Modifier.padding(top = Tokens.s12).offset(x = -Tokens.s12)) {
+			Text(tr("Ort entfernen", "Remove place"), color = Tokens.danger)
+		}
+	}
 }

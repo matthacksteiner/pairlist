@@ -186,7 +186,7 @@ internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, 
 	val missing = ask == AskTime.Required && time == null
 	val ready = !unclear && !past && !missing
 
-	ModalBottomSheet({ if (!closing) close() }, sheetState = sheet, shape = RoundedCornerShape(topStart = Tokens.s28, topEnd = Tokens.s28),
+	ModalBottomSheet({ if (!closing) close() }, sheetState = sheet, shape = RoundedCornerShape(topStart = Tokens.sheetRadius, topEnd = Tokens.sheetRadius),
 		containerColor = if (LocalDark.current) Tokens.surface else Tokens.bg, contentColor = Tokens.ink, dragHandle = {
 			Box(Modifier.padding(top = Tokens.s10, bottom = Tokens.s4).size(Tokens.s24, Tokens.s4).background(Tokens.field, CircleShape))
 		}) {
@@ -218,7 +218,7 @@ internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, 
 				}, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = if (past) Tokens.danger else Tokens.muted, maxLines = 2,
 					overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
 			}
-			Button(::save, enabled = ready) { Text(tr("Speichern", "Save")) }
+			PairButton(::save, enabled = ready) { Text(tr("Speichern", "Save")) }
 		}
 		Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Tokens.s18, end = Tokens.s18, bottom = Tokens.s12)) {
 			val body = MaterialTheme.typography.bodyLarge
@@ -229,7 +229,7 @@ internal fun WhenPicker(title: String, start: LocalDate, startTime: LocalTime?, 
 			}, Modifier.fillMaxWidth().semantics { contentDescription = hint }, singleLine = true,
 				textStyle = body.copy(color = Tokens.ink), cursorBrush = SolidColor(Tokens.ink), visualTransformation = highlight(typed?.marks.orEmpty()),
 				keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { save() })) { field ->
-				Box(Modifier.clip(RoundedCornerShape(Tokens.s12)).background(fill()).heightIn(min = Tokens.s48).padding(horizontal = Tokens.s14),
+				Box(Modifier.clip(RoundedCornerShape(Tokens.controlRadius)).background(fill()).heightIn(min = Tokens.s48).padding(horizontal = Tokens.s14),
 					contentAlignment = Alignment.CenterStart) {
 					if (text.isEmpty()) Text(hint, color = Tokens.muted, style = body)
 					field()

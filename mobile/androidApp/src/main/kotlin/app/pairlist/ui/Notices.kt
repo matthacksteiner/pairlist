@@ -19,28 +19,25 @@ import androidx.compose.foundation.lazy.*
 @Composable
 internal fun Notices(state: State, close: () -> Unit, open: (Task) -> Unit, message: (String) -> Unit) {
 	val run = actionRunner(message)
-	PairDialog(onDismissRequest = close, title = { Text(stringResource(R.string.notifications)) },
-		text = {
-			if (state.notices.isEmpty()) Text(stringResource(R.string.no_new_assignments))
-			else LazyColumn {
-				items(state.notices) { n ->
-					val task = state.tasks.find { it.id == n.task }
-					Column(Modifier.fillMaxWidth().clickable(enabled = task != null) { close(); task?.let(open) }.padding(vertical = Tokens.s10)) {
-						Text(n.title)
-						Text(stringResource(R.string.assigned_by) + " " + n.actor, color = Tokens.muted)
-					}
+	val newest = state.notices.firstOrNull()
+	FullScreenForm(stringResource(R.string.notifications), close, newest?.let { stringResource(R.string.mark_as_read) }, onAction = {
+		newest?.let {
+			run {
+				Repo.online("read", buildJsonObject { put("id", it.id) })
+				Repo.refresh()
+				close()
+			}
+		}
+	}) {
+		if (state.notices.isEmpty()) Text(stringResource(R.string.no_new_assignments), color = Tokens.muted)
+		else Column {
+			for (n in state.notices) {
+				val task = state.tasks.find { it.id == n.task }
+				Column(Modifier.fillMaxWidth().clickable(enabled = task != null) { close(); task?.let(open) }.padding(vertical = Tokens.s10)) {
+					Text(n.title)
+					Text(stringResource(R.string.assigned_by) + " " + n.actor, color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
 				}
 			}
-		},
-		confirmButton = {
-			state.notices.firstOrNull()?.let { newest ->
-				TextButton({
-					run {
-						Repo.online("read", buildJsonObject { put("id", newest.id) })
-						Repo.refresh()
-						close()
-					}
-				}) { Text(stringResource(R.string.mark_as_read)) }
-			}
-		}, dismissButton = { TextButton(close) { Text(stringResource(R.string.close)) } })
+		}
+	}
 }

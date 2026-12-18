@@ -34,7 +34,7 @@ internal fun Welcome(title: String, content: @Composable ColumnScope.() -> Unit)
 
 @Composable
 internal fun AccentButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
-	Button(onClick, Modifier.fillMaxWidth().heightIn(min = Tokens.s50), enabled,
+	PairButton(onClick, Modifier.fillMaxWidth().heightIn(min = Tokens.s50), enabled,
 		colors = ButtonDefaults.buttonColors(containerColor = Tokens.accent, contentColor = Tokens.onAccent)) {
 		Text(label, style = MaterialTheme.typography.titleMedium)
 	}

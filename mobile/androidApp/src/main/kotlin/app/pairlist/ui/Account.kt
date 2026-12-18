@@ -212,39 +212,34 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 	}
 	if (dialog == "server") ChangeServerDialog(settings.server, status.pending, ::dismiss)
 	else if (dialog == "voice") VoiceSettings(::dismiss)
-	else if (dialog.isNotBlank()) PairDialog(onDismissRequest = { if (!busy) dismiss() }, title = {
-		Text(if (dialog == "invite") invite else recovery)
-	}, text = {
-		if (code.isBlank()) Column(verticalArrangement = Arrangement.spacedBy(Tokens.s12)) {
-			if (dialog == "recovery") Text(tr("Erstellt einen Einmalcode für ein Jahr. Der bisherige Code wird ungültig.",
-				"Creates a one-use code valid for one year. This invalidates any previous code."))
-			PairField(password, { password = it }, singleLine = true,
-				visualTransformation = PasswordVisualTransformation(), label = { Text(tr("Passwort", "Password")) })
-			if (error.isNotEmpty()) Text(error, color = Tokens.danger)
+	else if (dialog.isNotBlank()) {
+		fun create() = perform {
+			error = ""
+			val data = buildJsonObject { put("password", password) }
+			password = ""
+			code = Repo.online("recovery", data).jsonObject.getValue("code").jsonPrimitive.content
 		}
-		else Column(verticalArrangement = Arrangement.spacedBy(Tokens.s12)) {
-			Text(if (dialog == "invite") tr(
-				"Gib diesen Einmalcode privat weiter. Er läuft in 24 Stunden ab. Teile nach der Registrierung ein Projekt mit dem Benutzernamen.",
-				"Share this one-use code privately. It expires in 24 hours. Once they register, share a project with their username."
-			) else tr(
-				"Speichere diesen Einmalcode in deinem Passwortmanager. Beim Zurücksetzen werden alle Geräte abgemeldet.",
-				"Store this one-use code in your password manager. Resetting signs out every device."
-			))
-			SelectionContainer { Text(code, style = MaterialTheme.typography.titleLarge) }
-		}
-	}, confirmButton = {
-		if (code.isNotBlank()) Button(::dismiss) { Text(tr("Fertig", "Done")) }
-		else Button({
-			perform {
-				error = ""
-				val data = buildJsonObject { put("password", password) }
-				password = ""
-				code = Repo.online("recovery", data).jsonObject.getValue("code").jsonPrimitive.content
+		FullScreenForm(if (dialog == "invite") invite else recovery, ::dismiss,
+			if (code.isNotBlank()) tr("Fertig", "Done") else tr("Code erstellen", "Create code"),
+			code.isNotBlank() || (!busy && password.isNotEmpty()), { if (code.isNotBlank()) dismiss() else create() }, !busy) {
+			if (code.isBlank()) {
+				if (dialog == "recovery") Text(tr("Erstellt einen Einmalcode für ein Jahr. Der bisherige Code wird ungültig.",
+					"Creates a one-use code valid for one year. This invalidates any previous code."), color = Tokens.muted)
+				PairField(password, { password = it }, Modifier.fillMaxWidth(), singleLine = true,
+					visualTransformation = PasswordVisualTransformation(), title = tr("Passwort", "Password"))
+				if (error.isNotEmpty()) Text(error, color = Tokens.danger)
+			} else {
+				Text(if (dialog == "invite") tr(
+					"Gib diesen Einmalcode privat weiter. Er läuft in 24 Stunden ab. Teile nach der Registrierung ein Projekt mit dem Benutzernamen.",
+					"Share this one-use code privately. It expires in 24 hours. Once they register, share a project with their username."
+				) else tr(
+					"Speichere diesen Einmalcode in deinem Passwortmanager. Beim Zurücksetzen werden alle Geräte abgemeldet.",
+					"Store this one-use code in your password manager. Resetting signs out every device."
+				), color = Tokens.muted)
+				SelectionContainer { Text(code, style = MaterialTheme.typography.titleLarge) }
 			}
-		}, enabled = !busy && password.isNotEmpty()) { Text(tr("Code erstellen", "Create code")) }
-	}, dismissButton = {
-		if (code.isBlank()) TextButton(::dismiss, enabled = !busy) { Text(tr("Abbrechen", "Cancel")) }
-	})
+		}
+	}
 }
 
 // The session stays until Connect, so Cancel leaves everything as it was. Pending changes block it like sign-out.
@@ -256,34 +251,30 @@ internal fun ChangeServerDialog(current: String, pending: Int, dismiss: () -> Un
 	var busy by remember { mutableStateOf(false) }
 	var error by remember { mutableStateOf("") }
 	val sync = tr("Bitte synchronisiere zuerst die offenen Änderungen.", "Sync pending changes before changing server.")
-	PairDialog(onDismissRequest = { if (!busy) dismiss() },
-		title = { Text(tr("Dein Pairlist-Server", "Your Pairlist server")) }, text = {
-			Column(verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
-				Text(tr("Verbinde dich nur mit deinem eigenen Server.", "Only connect to your own trusted server."))
-				PairField(server, { server = it; invalid = false; error = "" }, Modifier.fillMaxWidth(), singleLine = true,
-					label = { Text(stringResource(R.string.server_address)) }, placeholder = { Text("https://") },
-					isError = invalid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-				if (invalid) Text(stringResource(R.string.error_invalid_server), color = Tokens.danger)
-				if (error.isNotEmpty()) Text(error, color = Tokens.danger)
+	fun connect() {
+		val next = normalizeServer(server)
+		if (next == null) invalid = true
+		else if (next == current) dismiss()
+		else if (pending > 0) error = sync
+		else {
+			busy = true
+			scope.launch {
+				try {
+					Repo.changeServer(next)
+				} catch (e: CancellationException) {
+					throw e
+				} catch (_: Exception) {
+					invalid = true
+				} finally { busy = false }
 			}
-		}, confirmButton = {
-			Button({
-				val next = normalizeServer(server)
-				if (next == null) invalid = true
-				else if (next == current) dismiss()
-				else if (pending > 0) error = sync
-				else {
-					busy = true
-					scope.launch {
-						try {
-							Repo.changeServer(next)
-						} catch (e: CancellationException) {
-							throw e
-						} catch (_: Exception) {
-							invalid = true
-						} finally { busy = false }
-					}
-				}
-			}, enabled = !busy && server.isNotBlank()) { Text(tr("Verbinden", "Connect")) }
-		}, dismissButton = { TextButton(dismiss, enabled = !busy) { Text(tr("Abbrechen", "Cancel")) } })
+		}
+	}
+	FullScreenForm(tr("Dein Pairlist-Server", "Your Pairlist server"), dismiss, tr("Verbinden", "Connect"), !busy && server.isNotBlank(), ::connect, !busy) {
+		Text(tr("Verbinde dich nur mit deinem eigenen Server.", "Only connect to your own trusted server."), color = Tokens.muted)
+		PairField(server, { server = it; invalid = false; error = "" }, Modifier.fillMaxWidth(), singleLine = true,
+			title = stringResource(R.string.server_address), placeholder = { Text("https://") },
+			isError = invalid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+		if (invalid) Text(stringResource(R.string.error_invalid_server), color = Tokens.danger)
+		if (error.isNotEmpty()) Text(error, color = Tokens.danger)
+	}
 }

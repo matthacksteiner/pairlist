@@ -6,7 +6,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -16,6 +18,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import app.pairlist.R
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.window.DialogProperties
@@ -54,12 +70,18 @@ internal fun PairField(value: String, onValueChange: (String) -> Unit, modifier:
 	trailingIcon: (@Composable () -> Unit)? = null, supportingText: (@Composable () -> Unit)? = null, isError: Boolean = false,
 	visualTransformation: VisualTransformation = VisualTransformation.None, keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 	keyboardActions: KeyboardActions = KeyboardActions.Default, singleLine: Boolean = false,
-	maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE, minLines: Int = 1) {
+	maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE, minLines: Int = 1, title: String? = null) {
 	val interaction = remember { MutableInteractionSource() }
-	BasicTextField(value, onValueChange, modifier.defaultMinSize(TextFieldDefaults.MinWidth, Tokens.fieldHeight), enabled, readOnly, fieldStyle(enabled),
-		keyboardOptions, keyboardActions, singleLine, maxLines, minLines, visualTransformation, interactionSource = interaction,
-		cursorBrush = SolidColor(Tokens.ink)) {
+	@Composable fun field(at: Modifier) = BasicTextField(value, onValueChange, at.defaultMinSize(TextFieldDefaults.MinWidth, Tokens.fieldHeight),
+		enabled, readOnly, fieldStyle(enabled), keyboardOptions, keyboardActions, singleLine, maxLines, minLines, visualTransformation,
+		interactionSource = interaction, cursorBrush = SolidColor(Tokens.ink)) {
 		FieldLook(value, it, enabled, singleLine, visualTransformation, interaction, isError, label, placeholder, trailingIcon, supportingText)
+	}
+	// [title] stands above the field, as in a form on its own screen; [label] sits inside it.
+	if (title == null) field(modifier)
+	else Column(modifier) {
+		Text(title, Modifier.padding(bottom = Tokens.s6).clearAndSetSemantics {}, color = Tokens.muted, style = MaterialTheme.typography.labelLarge)
+		field(Modifier.fillMaxWidth().semantics { contentDescription = title })
 	}
 }
 
@@ -111,3 +133,96 @@ internal fun ChoiceRow(selected: Boolean, name: String, detail: String = "", ena
 		}
 	}
 }
+
+// A window over the whole screen, edge to edge: its bars follow the app's appearance, [dim] darkens what is behind.
+@Composable
+internal fun WindowLook(dim: Float) {
+	val view = LocalView.current
+	val dark = LocalDark.current
+	val window = (view.parent as? DialogWindowProvider)?.window
+	SideEffect {
+		window?.let {
+			it.setDimAmount(dim)
+			WindowCompat.getInsetsController(it, view).apply {
+				isAppearanceLightStatusBars = !dark
+				isAppearanceLightNavigationBars = !dark
+			}
+		}
+	}
+}
+
+internal val wholeScreen = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+
+// Wide windows keep forms in a centered panel; phones give them the whole screen.
+@Composable
+private fun wide() = LocalConfiguration.current.screenWidthDp >= 600
+
+// A form on its own screen: a bar with close, title and the main action; the content below scrolls.
+// Inside a window that already covers the screen; FullScreenForm opens one.
+@Composable
+internal fun FormScreen(title: String, close: () -> Unit, action: String? = null, actionEnabled: Boolean = true, onAction: () -> Unit = {},
+	closeEnabled: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+	val wide = wide()
+	WindowLook(if (wide) .4f else 0f)
+	Box(Modifier.fillMaxSize().then(if (wide) Modifier.clickable(interactionSource = null, indication = null) { if (closeEnabled) close() } else Modifier),
+		contentAlignment = Alignment.Center) {
+		Surface(if (wide) Modifier.widthIn(max = Tokens.formWidth).fillMaxHeight(.85f).clickable(interactionSource = null, indication = null) {}
+			else Modifier.fillMaxSize(), shape = RoundedCornerShape(if (wide) Tokens.sheetRadius else Tokens.gapNone), color = Tokens.bg, contentColor = Tokens.ink) {
+			Column(if (wide) Modifier else Modifier.systemBarsPadding().imePadding()) {
+				Row(Modifier.fillMaxWidth().heightIn(min = Tokens.s56).padding(start = Tokens.s4, end = Tokens.s12), verticalAlignment = Alignment.CenterVertically) {
+					IconButton(close, enabled = closeEnabled) {
+						Icon(painterResource(R.drawable.ic_x), tr("Schließen", "Close"), Modifier.size(Tokens.s22))
+					}
+					Text(title, Modifier.weight(1f).padding(start = Tokens.s4).semantics { heading() }, maxLines = 1,
+						style = MaterialTheme.typography.titleLarge)
+					if (action != null) PairButton(onAction, enabled = actionEnabled) { Text(action) }
+				}
+				Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = Tokens.s20, end = Tokens.s20, top = Tokens.s8, bottom = Tokens.s24),
+					verticalArrangement = Arrangement.spacedBy(Tokens.s12), content = content)
+			}
+		}
+	}
+}
+
+@Composable
+internal fun FullScreenForm(title: String, close: () -> Unit, action: String? = null, actionEnabled: Boolean = true, onAction: () -> Unit = {},
+	closeEnabled: Boolean = true, content: @Composable ColumnScope.() -> Unit) =
+	Dialog({ if (closeEnabled) close() }, wholeScreen) { FormScreen(title, close, action, actionEnabled, onAction, closeEnabled, content) }
+
+// A short input at the bottom, above the keyboard, like the sheet for a new task. The list stays visible behind it.
+// Inside a window that already covers the screen; InputSheet opens one.
+@Composable
+internal fun SheetScreen(close: () -> Unit, closeEnabled: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+	WindowLook(.4f)
+	Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.BottomCenter) {
+		Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { if (closeEnabled) close() })
+		Surface(Modifier.widthIn(max = Tokens.formWidth).fillMaxWidth(), RoundedCornerShape(topStart = Tokens.sheetRadius, topEnd = Tokens.sheetRadius),
+			if (LocalDark.current) Tokens.surface else Tokens.bg, Tokens.ink, shadowElevation = Tokens.s8) {
+			Column(Modifier.navigationBarsPadding().padding(start = Tokens.s16, end = Tokens.s16, top = Tokens.s12, bottom = Tokens.s12),
+				verticalArrangement = Arrangement.spacedBy(Tokens.s8), content = content)
+		}
+	}
+}
+
+@Composable
+internal fun InputSheet(close: () -> Unit, closeEnabled: Boolean = true, content: @Composable ColumnScope.() -> Unit) =
+	Dialog({ if (closeEnabled) close() }, wholeScreen) { SheetScreen(close, closeEnabled, content) }
+
+// The round send button of the sheets: dark with a bright arrow, faded while it cannot send.
+@Composable
+internal fun SendButton(label: String, enabled: Boolean, send: () -> Unit) =
+	Box(Modifier.size(Tokens.s44).clip(CircleShape).background(Tokens.brand.copy(alpha = if (enabled) 1f else .4f))
+		.clickable(enabled, role = Role.Button, onClickLabel = label, onClick = send), contentAlignment = Alignment.Center) {
+		Icon(painterResource(R.drawable.ic_arrow_up), label, Modifier.size(Tokens.s22), tint = Tokens.onBrand)
+	}
+
+// A heading inside a form: muted and small, with room above.
+@Composable
+internal fun FormHeading(text: String) =
+	Text(text, Modifier.padding(top = Tokens.s12).semantics { heading() }, color = Tokens.muted, style = MaterialTheme.typography.labelLarge)
+
+// A filled button with the corners of the other controls instead of a pill.
+@Composable
+internal fun PairButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+	colors: ButtonColors = ButtonDefaults.buttonColors(), content: @Composable RowScope.() -> Unit) =
+	Button(onClick, modifier, enabled, RoundedCornerShape(Tokens.controlRadius), colors, content = content)

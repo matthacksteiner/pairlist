@@ -91,7 +91,7 @@ private fun PairApp(stored: Settings, model: PairModel = viewModel()) {
 			val inApp = model.ready && !model.startupError && prefs.server.isNotEmpty() && status.signedIn && data != null
 			Box(if (inApp) Modifier else Modifier.safeDrawingPadding(), contentAlignment = Alignment.Center) {
 				when {
-					model.startupError -> Button({ model.start() }) { Text(stringResource(R.string.sync)) }
+					model.startupError -> PairButton({ model.start() }) { Text(stringResource(R.string.sync)) }
 					!model.ready -> CircularProgressIndicator()
 					prefs.server.isEmpty() -> ServerPicker()
 					!status.signedIn -> Auth()
@@ -186,7 +186,7 @@ private fun Routes(model: PairModel, state: State) {
 				decorFitsSystemWindows = false)) {
 				Editor(model, live, null, remember { model.draft }, close, addSubtask, message)
 			}
-			dialog("project/{id}?share={share}", listOf(navArgument("share") { nullable = true; defaultValue = null })) { entry ->
+			dialog("project/{id}?share={share}", listOf(navArgument("share") { nullable = true; defaultValue = null }), dialogProperties = wholeScreen) { entry ->
 				val id = entry.arguments?.getString("id")?.toLongOrNull()
 				val project = remember(id) { state.projects.find { it.id == id } }
 				if (project == null && id != 0L) LaunchedEffect(Unit) { close() }
