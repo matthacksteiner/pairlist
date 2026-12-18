@@ -410,7 +410,7 @@
 	<string name="ui_open">Apri</string>
 	<string name="ui_voice_input_is_not_set_up">L’input vocale non è configurato</string>
 	<string name="ui_recording_failed">Registrazione non riuscita</string>
-	<string name="ui_no_tasks_recognized">Nessuna attività riconosciuta</string>
+	<string name="ui_no_task_heard">Nessuna attività riconosciuta. Riprova.</string>
 	<string name="ui_voice_example_1">«Domani alle 9 chiamare il dentista, comprare latte e pane e presentare la dichiarazione dei redditi entro giovedì, è urgente.»</string>
 	<string name="ui_voice_example_2">«Lunedì prossimo mandare il preventivo a Lisa e innaffiare le piante ogni domenica.»</string>
 	<string name="ui_voice_example_3">«Stasera comprare la carta da regalo, questo fine settimana pulire la bici e tra due settimane cambiare le gomme.»</string>

@@ -406,6 +406,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			if (task == null && !subtask && state.voice) { spoken = true; record() }
 		}
 		// A save closes the sheet on its own (see saveDone), so only a cancelled recording or review closes it here.
+		// A failed recording or request keeps it open, so its message shows below (see voiceError).
 		var heard by rememberSaveable { mutableStateOf(false) }
 		var sending by rememberSaveable { mutableStateOf(false) }
 		LaunchedEffect(model.voice, model.saving) {
@@ -413,7 +414,12 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			when {
 				model.saving -> sending = true
 				model.voice.isNotEmpty() -> { heard = true; sending = false }
-				heard && !sending -> { if (animationsOn(context)) delay(Tokens.shrink + 80L); onClose() }
+				heard && !sending -> {
+					heard = false
+					if (model.voiceError.isNotEmpty()) return@LaunchedEffect
+					if (animationsOn(context)) delay(Tokens.shrink + 80L)
+					onClose()
+				}
 			}
 		}
 		val failure = voiceMessage(model.voiceError)

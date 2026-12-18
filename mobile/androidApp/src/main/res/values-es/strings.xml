@@ -410,7 +410,7 @@
 	<string name="ui_open">Abrir</string>
 	<string name="ui_voice_input_is_not_set_up">La entrada por voz no está configurada</string>
 	<string name="ui_recording_failed">La grabación ha fallado</string>
-	<string name="ui_no_tasks_recognized">No se ha reconocido ninguna tarea</string>
+	<string name="ui_no_task_heard">No se ha detectado ninguna tarea. Inténtalo de nuevo.</string>
 	<string name="ui_voice_example_1">«Llamar al dentista mañana a las 9, comprar leche y pan y presentar la declaración de la renta antes del jueves, que es urgente.»</string>
 	<string name="ui_voice_example_2">«Enviar el presupuesto a Lisa el lunes que viene y regar las plantas cada domingo.»</string>
 	<string name="ui_voice_example_3">«Comprar papel de regalo esta noche, limpiar la bici este fin de semana y cambiar los neumáticos dentro de dos semanas.»</string>

@@ -410,7 +410,7 @@
 	<string name="ui_open">Öffnen</string>
 	<string name="ui_voice_input_is_not_set_up">Spracheingabe ist nicht eingerichtet</string>
 	<string name="ui_recording_failed">Aufnahme fehlgeschlagen</string>
-	<string name="ui_no_tasks_recognized">Keine Aufgaben erkannt</string>
+	<string name="ui_no_task_heard">Keine Aufgabe erkannt. Versuch es noch einmal.</string>
 	<string name="ui_voice_example_1">„Morgen um 9 den Zahnarzt anrufen, Milch und Brot kaufen und bis Donnerstag die Steuer abgeben, das ist dringend.“</string>
 	<string name="ui_voice_example_2">„Nächsten Montag das Angebot an Lisa schicken und jeden Sonntag die Pflanzen gießen.“</string>
 	<string name="ui_voice_example_3">„Heute Abend Geschenkpapier besorgen, am Wochenende das Fahrrad putzen und in zwei Wochen die Reifen wechseln.“</string>
