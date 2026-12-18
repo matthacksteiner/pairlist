@@ -464,6 +464,7 @@
 	<string name="ui_delete_task_with">Taak met %1$s definitief verwijderen?</string>
 	<string name="ui_completed_with">Voltooid met %1$s</string>
 	<string name="ui_added_to_project">Toegevoegd aan “%1$s”</string>
+	<string name="ui_task_moved_to">Taak verplaatst naar %1$s</string>
 	<string name="ui_hourly">Elk uur</string>
 	<string name="ui_last_weekday">Laatste %1$s</string>
 	<string name="ui_repeat_until">tot %1$s</string>

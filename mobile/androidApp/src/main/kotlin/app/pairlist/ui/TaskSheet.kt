@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -106,7 +107,6 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 	// "" is the task itself. The others slide over it.
 	var page by rememberSaveable { mutableStateOf("") }
 	var confirm by remember { mutableStateOf("") }
-	var target by remember { mutableStateOf<Pair<Project?, String>?>(null) }
 	var closing by remember { mutableStateOf(false) }
 	// The sheet is its own window, so its messages show on it, and behind it once it has closed.
 	val host = remember { SnackbarHostState() }
@@ -297,10 +297,21 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 		Box(Modifier.padding(horizontal = Tokens.s8)) { EnableReminders() }
 	}
 	@Composable fun projects() {
+		val undo = stringResource(R.string.undo)
+		val resources = LocalResources.current
 		fun move(to: Project?, section: String) {
-			if ((to?.id ?: 0) != task.p) target = to to section
-			else if (section == task.section) page = ""
-			else change { movedTo(this, to, section) }
+			val before = task
+			if ((to?.id ?: 0) == before.p && section == before.section) { page = ""; return }
+			change { movedTo(this, to, section) }
+			if ((to?.id ?: 0) == before.p) return
+			// No question beforehand, the toast offers to undo exactly this move.
+			val where = listOf(to?.name ?: inbox, section).filter(String::isNotBlank).joinToString(" / ")
+			val text = resources.getString(R.string.ui_task_moved_to, where)
+			host.currentSnackbarData?.dismiss()
+			scope.launch {
+				if (host.showSnackbar(text, undo, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed)
+					change { copy(p = before.p, section = before.section, parent = before.parent, assigned = before.assigned) }
+			}
 		}
 		for ((p, depth) in listOf(null to 0) + projectTree(state.projects).map { it.project to it.depth }) {
 			val indent = Tokens.s20 * depth
@@ -372,11 +383,5 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 	if (confirm == "place") PlaceDialog(state, place, { confirm = "" }) {
 		confirm = ""
 		change { copy(place = it?.encoded().orEmpty()) }
-	}
-	target?.let { (to, section) ->
-		ConfirmEdit(stringResource(R.string.move_the_task_comments_and_files_and_change_who_can_see), stringResource(R.string.ui_move), { target = null }) {
-			target = null
-			change { movedTo(this, to, section) }
-		}
 	}
 }
