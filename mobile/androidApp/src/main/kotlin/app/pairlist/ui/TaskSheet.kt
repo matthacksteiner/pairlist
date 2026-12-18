@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -99,6 +101,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 	val locale = LocalConfiguration.current.locales[0]
 	val scope = rememberCoroutineScope()
 	val focus = LocalFocusManager.current
+	val haptics = LocalHapticFeedback.current
 	val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 	// "" is the task itself. The others slide over it.
 	var page by rememberSaveable { mutableStateOf("") }
@@ -156,6 +159,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 	@Composable fun check() {
 		val checked = task.done != 0
 		IconButton({
+			haptics.performHapticFeedback(if (checked) HapticFeedbackType.ToggleOff else HapticFeedbackType.Confirm)
 			if (checked) model.toggle(task, context, notify) else leave { model.toggle(task, context, message) }
 		}, enabled = task.id !in model.toggling) {
 			Box(Modifier.size(Tokens.s26).background(if (checked) Tokens.accent else Color.Transparent, CircleShape)
@@ -250,8 +254,14 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 			line()
 			Text(tr("Optionen für wiederkehrende Aufgaben", "Recurring task options"), Modifier.padding(horizontal = Tokens.s18, vertical = Tokens.s12),
 				style = MaterialTheme.typography.titleMedium)
-			Entry(R.drawable.ic_circle_check, tr("Aufgabe erledigen", "Complete task")) { leave { model.toggle(task, context, message) } }
-			Entry(R.drawable.ic_check_check, tr("Dauerhaft erledigen", "Complete forever")) { leave { model.change(message) { completeForGood(id) } } }
+			Entry(R.drawable.ic_circle_check, tr("Aufgabe erledigen", "Complete task")) {
+				haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+				leave { model.toggle(task, context, message) }
+			}
+			Entry(R.drawable.ic_check_check, tr("Dauerhaft erledigen", "Complete forever")) {
+				haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+				leave { model.change(message) { completeForGood(id) } }
+			}
 		}
 		line()
 		val copied = tr("Kopiert", "Copied")

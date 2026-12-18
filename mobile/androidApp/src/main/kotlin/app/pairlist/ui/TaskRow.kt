@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.*
 import app.pairlist.*
 import app.pairlist.R
@@ -55,6 +57,7 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 	count: String = "", folded: Boolean = false, fold: (() -> Unit)? = null) {
 	val project = state.projects.find { it.id == t.p }
 	val context = LocalContext.current
+	val haptics = LocalHapticFeedback.current
 	val pending = t.id in model.toggling
 	val checked = t.done != 0 || pending
 	val color = priorityColor(t.priority)
@@ -70,6 +73,8 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 	}.clickable { open(t) }.padding(start = Tokens.s8 + indent, end = Tokens.s20),
 		verticalAlignment = Alignment.CenterVertically) {
 		IconButton({
+			// Completing is the main moment of the app and answers clearly; reopening only lightly.
+			haptics.performHapticFeedback(if (t.done == 0) HapticFeedbackType.Confirm else HapticFeedbackType.ToggleOff)
 			model.toggle(t, context, message)
 		}, enabled = !pending) {
 			Box(Modifier.size(Tokens.s23).background(circle, CircleShape)

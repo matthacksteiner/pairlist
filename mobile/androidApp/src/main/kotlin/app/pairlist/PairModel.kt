@@ -338,23 +338,28 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 	var pulls by mutableIntStateOf(0)
 		private set
 
-	fun pull(offline: String, message: (String) -> Unit) {
+	// [done] learns as the spinner stops whether everything went through: not offline, no conflict, no error.
+	fun pull(offline: String, message: (String) -> Unit, done: (Boolean) -> Unit) {
 		if (pulling) return
 		pulling = true
 		viewModelScope.launch {
 			val started = System.currentTimeMillis()
+			var synced = false
 			try {
 				Repo.refresh()
 				val status = Repo.status.value
+				val conflict = status.conflict
 				if (status.offline) message(offline)
 				// Browse has no banner, so a conflict that still holds the queued edits is said here.
-				else status.conflict?.let { message(errorText(getApplication(), it)) }
+				else if (conflict != null) message(errorText(getApplication(), conflict))
+				else synced = true
 			} catch (e: CancellationException) { throw e }
 			catch (e: Exception) { message(errorText(getApplication(), e.message ?: "Request failed")) }
 			finally {
 				delay((600 - (System.currentTimeMillis() - started)).coerceAtLeast(0))
 				pulling = false
 				pulls++
+				done(synced)
 			}
 		}
 	}

@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -105,6 +107,7 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 	val settings by Repo.settings.collectAsState()
 	val status by Repo.status.collectAsState()
 	val context = LocalContext.current
+	val haptics = LocalHapticFeedback.current
 	val scope = rememberCoroutineScope()
 	var busy by remember { mutableStateOf(false) }
 	// The recovery password is deliberately not saved across recreation.
@@ -178,8 +181,12 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 					color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
 			}
 			Switch(settings.live, { on ->
+				// When Android asks first, its dialog answers the tap; Live may stay off.
 				if (on && Build.VERSION.SDK_INT >= 33 && context.needsNotifications()) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-				else live(on)
+				else {
+					haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+					live(on)
+				}
 			}, enabled = !busy)
 		}
 		EnableReminders(true)
