@@ -439,7 +439,16 @@ let dragActive = null;
 export const isDragging = () => dragActive !== null;
 
 // `projects` says that the container lists projects instead of tasks.
-export function installDrag(container, entries, save, projects = false) {
+// `aim(x, y, task)` looks outside the list: undefined lets the list follow
+// the pointer, { el, drop } is a place to drop the task on, and {} is no place
+// at all, where letting go puts the task back.
+export function installDrag(
+  container,
+  entries,
+  save,
+  projects = false,
+  aim = () => {},
+) {
   dragCleanup.get(container)?.();
   dragCleanup.set(container, () => clear());
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -502,20 +511,40 @@ export function installDrag(container, entries, save, projects = false) {
     document.documentElement.classList.add("moving");
     container.setPointerCapture?.(pointerId);
     buzz(12);
-    follow();
     retarget();
+    follow();
     frame = requestAnimationFrame(autoscroll);
   }
 
+  // Over a place outside the list a narrow copy hangs beside the pointer,
+  // so the place stays in sight.
   function follow() {
-    drag.card.style.translate =
-      drag.x - drag.startX + "px " + (drag.y - drag.startY) + "px";
+    const { card, box, x, y, startX, startY } = drag;
+    card.style.translate = drag.aim?.el
+      ? x - box.left + 16 + "px " + (y - box.top + 8) + "px"
+      : x - startX + "px " + (y - startY) + "px";
   }
 
   // The slot passes a neighbour once the pointer crosses its middle.
   // Sideways, every indent of travel is one level.
   function retarget() {
     const { source, shown, slot, x, y, startX } = drag;
+    const target = aim(x, y, source.task);
+    if (target?.el !== drag.aim?.el) {
+      drag.aim?.el?.classList.remove("drop-target");
+      target?.el?.classList.add("drop-target");
+      drag.card.classList.toggle("aiming", !!target?.el);
+      if (target?.el) buzz(8);
+    }
+    drag.aim = target;
+    // Outside the list the task keeps its old place there.
+    if (target) {
+      if (drag.spot === drag.from && drag.depth === source.depth) return;
+      drag.tree[0].el.before(slot);
+      slot.dataset.depth = source.depth;
+      Object.assign(drag, { spot: drag.from, depth: source.depth });
+      return;
+    }
     let spot = drag.spot;
     while (spot > 0 && y < middle(shown[spot - 1].el)) spot--;
     while (spot < shown.length && y > middle(shown[spot].el)) spot++;
@@ -541,8 +570,10 @@ export function installDrag(container, entries, save, projects = false) {
   function autoscroll() {
     if (!drag.slot.isConnected) return clear();
     const bar = document.querySelector(".tabbar");
+    // A task held over the sidebar scrolls the sidebar.
+    const side = sidebar || (drag.aim && document.querySelector("aside"));
     // The account covers the end of the sidebar.
-    const end = sidebar?.querySelector(".account") || bar;
+    const end = side?.querySelector(".account") || bar;
     const bottom = end?.offsetHeight
       ? end.getBoundingClientRect().top
       : document.documentElement.clientHeight;
@@ -550,20 +581,23 @@ export function installDrag(container, entries, save, projects = false) {
     const distance = Math.min(drag.y, bottom - drag.y);
     if (distance < edge) {
       const speed = Math.min(20, Math.ceil((edge - distance) / 3));
-      const scroller = sidebar || document.scrollingElement;
+      const scroller = side || document.scrollingElement;
       const before = scroller.scrollTop;
       scroller.scrollBy({
         top: drag.y < bottom / 2 ? -speed : speed,
         behavior: "instant",
       });
-      if (scroller.scrollTop !== before) retarget();
+      if (scroller.scrollTop !== before) {
+        retarget();
+        follow();
+      }
     }
     frame = requestAnimationFrame(autoscroll);
   }
 
   function clear() {
     if (!drag) return;
-    const { card, slot, tree, timer, listeners } = drag;
+    const { card, slot, tree, timer, listeners, aim: target } = drag;
     // A late cleanup must not end a drag that started in another list since.
     if (dragActive === drag) dragActive = null;
     drag = null;
@@ -574,6 +608,7 @@ export function installDrag(container, entries, save, projects = false) {
     card.remove();
     slot.remove();
     for (const { el } of tree) el?.classList.remove("drag-away");
+    target?.el?.classList.remove("drop-target");
     document.documentElement.classList.remove("moving");
   }
 
@@ -598,7 +633,12 @@ export function installDrag(container, entries, save, projects = false) {
   }
 
   function drop() {
-    const { source, rest, shown, spot, depth, from } = drag;
+    const { source, rest, shown, spot, depth, from, aim: target } = drag;
+    if (target?.drop) {
+      buzz(20);
+      clear();
+      return target.drop();
+    }
     if (spot === from && depth === source.depth) return back();
     const index = shown[spot] ? rest.indexOf(shown[spot]) : rest.length;
     const plan = planDrop(rest, source.task, index, depth);
@@ -614,8 +654,8 @@ export function installDrag(container, entries, save, projects = false) {
     drag.x = e.clientX;
     drag.y = e.clientY;
     if (drag.card) {
-      follow();
-      return retarget();
+      retarget();
+      return follow();
     }
     const far = Math.hypot(drag.x - drag.startX, drag.y - drag.startY);
     // A finger that moves before the time is up scrolls the page.

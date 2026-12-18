@@ -857,12 +857,34 @@ function list() {
   const entries = renderRows(items);
   nameRows($("article"));
   viewMeta(items);
-  installDrag($("article"), movable() ? entries : [], (target) =>
-    place(target, { dragged: true }),
+  installDrag(
+    $("article"),
+    movable() ? entries : [],
+    (target) => place(target, { dragged: true }),
+    false,
+    sidebarTarget,
   );
   paintSelection();
   lucide.createIcons();
   restoreFocus();
+}
+// A task held over the sidebar goes into the inbox or the project below the
+// pointer, or gets today's date. Anywhere else in the sidebar it goes back.
+function sidebarTarget(x, y, { id }) {
+  const hit = document.elementFromPoint(x, y);
+  if (!hit?.closest("aside")) return;
+  // A project row also counts over its menu and fold buttons.
+  const el =
+      hit.closest(".project")?.querySelector('[data-a^="go:"]') ||
+      hit.closest('[data-a^="go:"]'),
+    to = el?.dataset.a.slice(3),
+    p = to === "Inbox" ? 0 : +to,
+    t = byId(id);
+  if (to === "Today" && t.due !== today())
+    return { el, drop: () => edit([t], () => ({ due: today() })) };
+  if ((to === "Inbox" || state.projects.some((x) => x.id === p)) && t.p !== p)
+    return { el, drop: () => move([t], p, "") };
+  return {};
 }
 // Everything the server expects when a task is saved.
 function fields(t) {
@@ -2949,19 +2971,22 @@ function extend(by) {
   paintSelection();
 }
 
-// Saves the same change on several tasks, as one step for undo.
+// Saves the same change on several tasks, as one step for undo. Returns
+// that step, so a toast can undo exactly this one.
 async function edit(tasks, change) {
   const before = tasks.map(fields),
-    saved = [];
+    saved = [],
+    back = () => restore(saved);
   try {
     for (const old of before) {
       await api("save", { ...old, ...change(old) });
       saved.push(old);
     }
   } finally {
-    if (saved.length) undos.push(() => restore(saved));
+    if (saved.length) undos.push(back);
     if (state) await refresh(false, true);
   }
+  return back;
 }
 async function restore(before) {
   for (const old of before) {
@@ -3307,24 +3332,29 @@ function topmost(tasks) {
 async function move(tasks, p, section) {
   // Subtasks come along with their parent.
   const roots = topmost(tasks);
-  if (
-    roots.some((t) => t.p !== p) &&
-    !confirm(
-      tr(
-        "Aufgabe inklusive Kommentaren und Dateien verschieben und Sichtbarkeit ändern?",
-        "Move the task, comments and files and change who can see them?",
-      ),
-    )
-  )
-    return;
   const project = state.projects.find((x) => x.id === p),
     people = [project?.owner, project?.partner];
-  await edit(roots, (old) => ({
+  const back = await edit(roots, (old) => ({
     p,
     section,
     parent: 0,
     assigned: people.includes(old.assigned) ? old.assigned : 0,
   }));
+  // No question beforehand, the toast offers to undo it.
+  const where =
+      (project ? project.name : L("Inbox")) + (section && " / " + section),
+    many = roots.length > 1;
+  message(
+    (many ? roots.length + " " : "") +
+      tr(
+        (many ? "Aufgaben wurden in " : "Aufgabe wurde in ") +
+          where +
+          " verschoben",
+        (many ? "tasks moved to " : "Task moved to ") + where,
+      ),
+    0,
+    back,
+  );
 }
 // Copies tasks with their open subtasks. Comments and files stay with
 // the original.

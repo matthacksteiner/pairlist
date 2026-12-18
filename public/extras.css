@@ -68,7 +68,18 @@
 .drag-card.settling {
   transition: translate 200ms var(--ease);
 }
+.drag-card.aiming {
+  max-width: 15rem;
+}
+/* The project or view in the sidebar that a held task would land in */
+.drop-target {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 0.125rem var(--marker);
+}
 @media (forced-colors: active) {
+  .drop-target {
+    outline: 0.125rem solid Highlight;
+  }
   .drag-slot::after {
     background: Highlight;
   }
