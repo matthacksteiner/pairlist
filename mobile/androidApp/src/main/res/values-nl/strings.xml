@@ -31,6 +31,12 @@
 	<string name="ui_connect_to_a_server">Verbinden met een server</string>
 	<string name="ui_export_data">Gegevens exporteren</string>
 	<string name="ui_import_data">Gegevens importeren</string>
+	<string name="ui_confirm_import_data">Dit bestand importeren en alle lokale Pairlist-gegevens op dit apparaat vervangen?</string>
+	<string name="ui_data_exported">Gegevens geëxporteerd</string>
+	<string name="ui_data_imported">Gegevens geïmporteerd</string>
+	<string name="ui_backup_limit">Je gegevens zijn te groot voor de automatische back-up. Exporteer ze af en toe.</string>
+	<string name="error_invalid_pairlist_export">Dit bestand is geen Pairlist-export</string>
+	<string name="error_newer_pairlist_export">Deze gegevens komen uit een nieuwere versie van Pairlist</string>
 	<string name="ui_settings">Instellingen</string>
 	<string name="upcoming">Binnenkort</string>
 	<string name="today">Vandaag</string>

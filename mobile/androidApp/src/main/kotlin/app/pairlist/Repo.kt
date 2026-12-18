@@ -8,6 +8,8 @@ import app.pairlist.shared.Record
 import app.pairlist.shared.local.AndroidDb
 import app.pairlist.shared.local.LocalEnv
 import app.pairlist.shared.local.localCall
+import app.pairlist.shared.local.localDatabase
+import app.pairlist.shared.local.localUser
 import app.pairlist.shared.local.openAndroidDb
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
@@ -17,6 +19,10 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.*
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.nio.file.Files
 import java.util.UUID
 
 data class Status(
@@ -75,12 +81,49 @@ object Repo {
 			migrateFromWebView(app)
 			restore(Store(app.filesDir, app.preferences)) { server, jar, action, body ->
 				if (server == localOrigin) {
-					val db = localDb ?: openAndroidDb(app).also { localDb = it }
+					val db = deviceDb(app)
 					localCall(LocalEnv(db, System::currentTimeMillis), action, body)
 				} else Api(server, jar, client).call(action, body)
 			}
 			if (prefs.value.local && token != null) refreshLocked()
 			initialized = true
+		}
+	}
+
+	private fun deviceDb(context: Context) = localDb ?: openAndroidDb(context).also { localDb = it }
+
+	suspend fun localExportHint(context: Context): Boolean = locked {
+		if (!prefs.value.local) return@locked false
+		checkpointLocal(deviceDb(context))
+		needsExportHint(context.getDatabasePath(localDatabase))
+	}
+
+	suspend fun exportData(context: Context, output: () -> OutputStream) = locked {
+		if (!prefs.value.local) throw ApiError(400, "Request failed")
+		val db = deviceDb(context)
+		output().use { exportLocal(db, context.getDatabasePath(localDatabase), it) }
+	}
+
+	suspend fun importData(context: Context, input: () -> InputStream) = locked {
+		if (!prefs.value.local) throw ApiError(400, "Request failed")
+		val file = context.getDatabasePath(localDatabase)
+		withContext(NonCancellable) {
+			input().use { stream ->
+				importLocal(stream, checkNotNull(file.parentFile), ::openAndroidDb) {
+					val db = deviceDb(context)
+					checkpointLocal(db)
+					db.close()
+					localDb = null
+					for (suffix in listOf("-wal", "-shm", "-journal")) {
+						Files.deleteIfExists(File(file.path + suffix).toPath())
+					}
+					store.forget(localOrigin, localUser)
+				}
+				// A request started before the replacement must not edit the imported data.
+				generation++
+				record = null
+				refreshLocked()
+			}
 		}
 	}
 

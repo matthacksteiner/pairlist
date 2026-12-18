@@ -26,6 +26,8 @@ internal fun appLanguage(): String =
 private val errors = mapOf(
 	"Invalid recovery code" to R.string.error_invalid_recovery_code,
 	"File unavailable" to R.string.error_file_unavailable,
+	"This is not a Pairlist export" to R.string.error_invalid_pairlist_export,
+	"This data comes from a newer version of Pairlist" to R.string.error_newer_pairlist_export,
 	"Incorrect password" to R.string.error_incorrect_password,
 	"Sync first" to R.string.error_sync_first,
 	"Server unreachable" to R.string.error_server_unreachable,

@@ -111,6 +111,14 @@ The native app needs Android 8 or later. On first start, choose **Use on this de
 
 Sharing, task assignment, invitations, sync between devices and Live notifications require a server. To switch, open **Browse → Settings → Connect to a server**. Your local tasks stay on your phone when you connect. To return to them, choose **Use on this device** from **Change server**.
 
+### Backing up and restoring local data
+
+When Android backup is enabled on your phone, Android can back up the local Pairlist database to your Google account and include it in a device transfer. After restoring to a new phone, choose **Use on this device** to open the restored tasks. The automatic cloud backup has a 25 MiB limit. Pairlist shows a reminder in Settings when your database exceeds that limit.
+
+To save a copy yourself, open **Browse → Settings → Export data** and choose where Android should save the `pairlist-YYYY-MM-DD.pairlist` file. It contains your local data, including attachments. Keep the file somewhere private.
+
+To restore a file, choose **Use on this device**, then open **Browse → Settings → Import data**. Pick the file and confirm that you want to replace the current local data. If the file needs a newer version of Pairlist, update the app before trying again.
+
 ### Using the app with a server
 
 Enter the full HTTPS origin without a path, for example `https://tasks.example.org`. Use **Change server** on the sign-in screen or under your username to switch servers. Accounts on different servers are separate.

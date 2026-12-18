@@ -15,6 +15,8 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,6 +53,8 @@ import app.pairlist.shared.watched
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
+import java.io.IOException
+import java.time.LocalDate
 
 private fun Context.needsNotifications() = Build.VERSION.SDK_INT >= 33 &&
 	checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -165,6 +169,43 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 	}
 	val denied = stringResource(R.string.ui_allow_notifications_in_settings)
 	val permission = rememberLauncherForActivityResult(RequestPermission()) { if (it) live(true) else message(denied) }
+	val exported = stringResource(R.string.ui_data_exported)
+	val imported = stringResource(R.string.ui_data_imported)
+	val importLabel = stringResource(R.string.ui_import_data)
+	var selectedImport by rememberSaveable { mutableStateOf<Uri?>(null) }
+	suspend fun useFile(action: suspend () -> Unit) {
+		try {
+			action()
+		} catch (_: IOException) {
+			throw IOException("File unavailable")
+		} catch (_: SecurityException) {
+			throw IOException("File unavailable")
+		}
+	}
+	val create = rememberLauncherForActivityResult(CreateDocument("application/octet-stream")) { uri ->
+		if (uri != null && settings.local) perform {
+			useFile {
+				Repo.exportData(context) {
+					context.contentResolver.openOutputStream(uri) ?: throw IOException("File unavailable")
+				}
+			}
+			message(exported)
+		}
+	}
+	val open = rememberLauncherForActivityResult(OpenDocument()) { uri ->
+		if (settings.local) selectedImport = uri
+	}
+	var exportHint by remember { mutableStateOf(false) }
+	LaunchedEffect(settings.local, state) {
+		exportHint = settings.local && try {
+			Repo.localExportHint(context)
+		} catch (e: CancellationException) {
+			throw e
+		} catch (_: Exception) {
+			false
+		}
+	}
+
 	val recovery = stringResource(R.string.recovery_code)
 	val invite = stringResource(R.string.invite_partner)
 	val sync = stringResource(R.string.sync_pending_changes_before_signing_out)
@@ -227,9 +268,12 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 		HorizontalDivider()
 		if (settings.local) {
 			Act(R.drawable.ic_server, stringResource(R.string.ui_connect_to_a_server), !busy) { dialog = "server" }
-			// The file actions are wired up with local backup and export.
-			Act(R.drawable.ic_copy, stringResource(R.string.ui_export_data), enabled = false) {}
-			Act(R.drawable.ic_folder_input, stringResource(R.string.ui_import_data), enabled = false) {}
+			Act(R.drawable.ic_copy, stringResource(R.string.ui_export_data), !busy) {
+				create.launch("pairlist-${LocalDate.now()}.pairlist")
+			}
+			if (exportHint) Text(stringResource(R.string.ui_backup_limit), color = Tokens.muted,
+				style = MaterialTheme.typography.bodySmall)
+			Act(R.drawable.ic_folder_input, importLabel, !busy) { open.launch(arrayOf("*/*")) }
 		} else {
 			Act(R.drawable.ic_server, stringResource(R.string.change_server), !busy) { dialog = "server" }
 			Act(R.drawable.ic_log_out, stringResource(R.string.sign_out), !busy, Tokens.danger) { if (status.pending > 0) message(sync) else perform { Repo.signOut() } }
@@ -240,6 +284,19 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 			"Build ${if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()} · ${info.versionName}"
 		}
 		Text(build, Modifier.padding(top = Tokens.s16), color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
+	}
+	if (settings.local) selectedImport?.let { uri ->
+		ConfirmEdit(stringResource(R.string.ui_confirm_import_data), importLabel, { selectedImport = null }) {
+			selectedImport = null
+			perform {
+				useFile {
+					Repo.importData(context) {
+						context.contentResolver.openInputStream(uri) ?: throw IOException("File unavailable")
+					}
+				}
+				message(imported)
+			}
+		}
 	}
 	if (dialog == "server") ChangeServerDialog(settings.server, status.pending, ::dismiss)
 	else if (!settings.local && dialog == "voice") VoiceSettings(::dismiss)

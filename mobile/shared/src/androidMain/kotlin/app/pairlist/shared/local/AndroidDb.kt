@@ -5,6 +5,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteCursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteProgram
+import java.io.File
 
 fun openAndroidDb(context: Context, name: String = localDatabase): AndroidDb {
 	val database = context.openOrCreateDatabase(name, Context.MODE_ENABLE_WRITE_AHEAD_LOGGING, null)
@@ -16,6 +17,11 @@ fun openAndroidDb(context: Context, name: String = localDatabase): AndroidDb {
 		throw failure
 	}
 }
+
+// Imports validate the staged file before running the local migration.
+fun openAndroidDb(file: File): AndroidDb = AndroidDb(SQLiteDatabase.openDatabase(
+	file.absolutePath, null, SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+))
 
 class AndroidDb internal constructor(private val database: SQLiteDatabase) : Db, AutoCloseable {
 	override fun close() = database.close()

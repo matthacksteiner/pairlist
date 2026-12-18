@@ -31,6 +31,12 @@
 	<string name="ui_connect_to_a_server">Conectar a un servidor</string>
 	<string name="ui_export_data">Exportar datos</string>
 	<string name="ui_import_data">Importar datos</string>
+	<string name="ui_confirm_import_data">¿Importar este archivo y sustituir todos los datos locales de Pairlist en este dispositivo?</string>
+	<string name="ui_data_exported">Datos exportados</string>
+	<string name="ui_data_imported">Datos importados</string>
+	<string name="ui_backup_limit">Tus datos son demasiado grandes para la copia de seguridad automática. Expórtalos de vez en cuando.</string>
+	<string name="error_invalid_pairlist_export">Este archivo no es una exportación de Pairlist</string>
+	<string name="error_newer_pairlist_export">Estos datos proceden de una versión más reciente de Pairlist</string>
 	<string name="ui_settings">Ajustes</string>
 	<string name="upcoming">Próximas</string>
 	<string name="today">Hoy</string>
