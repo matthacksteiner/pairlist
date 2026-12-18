@@ -19,6 +19,10 @@ suspend fun changeLanguage(language: String) {
 // The languages of the app, as their own speakers call them. Each needs a values folder and an entry in res/xml/locales_config.xml.
 internal val languages = listOf("de" to "Deutsch", "en" to "English", "fr" to "Français", "es" to "Español", "it" to "Italiano", "nl" to "Nederlands")
 
+// The language the app shows, which the quick input reads dates in. The choice in the app wins over the phone's.
+internal fun appLanguage(): String =
+	(AppCompatDelegate.getApplicationLocales()[0] ?: java.util.Locale.getDefault()).language
+
 private val errors = mapOf(
 	"Invalid recovery code" to R.string.error_invalid_recovery_code,
 	"File unavailable" to R.string.error_file_unavailable,

@@ -68,7 +68,7 @@ internal class Typed(val day: LocalDate, val time: LocalTime?, val marks: List<M
 
 // "Tomorrow 8am" as in a title. Null when there is no single day in it. [repeats] also reads "every Monday".
 internal fun typedWhen(text: String, now: LocalDateTime, repeats: Boolean = false): Typed? {
-	val found = parseTask(text, emptyList(), now.toKotlinLocalDateTime(), emptyList(), 0, lang = java.util.Locale.getDefault().language)
+	val found = parseTask(text, emptyList(), now.toKotlinLocalDateTime(), emptyList(), 0, lang = appLanguage())
 	if (found.invalid || found.due.isEmpty() || (found.repeat.isNotEmpty() && !repeats)) return null
 	val day = runCatching { LocalDate.parse(found.due) }.getOrNull() ?: return null
 	return Typed(day, found.alarm.substringAfter("T", "").ifEmpty { null }?.let(LocalTime::parse), found.marks.filter { it.kind == "when" },
