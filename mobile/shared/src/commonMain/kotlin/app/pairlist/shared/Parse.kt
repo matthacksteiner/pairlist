@@ -1106,7 +1106,7 @@ private class Grammar(codes: List<String>) {
 	}
 
 	private val weekend = rx("^${WEEKEND}s?$")
-	private val rangeFrom = rx("^$RANGE_FROM")
+	private val rangeFrom = rx("(?:^|(?<=\\s))$RANGE_FROM")
 	private val rangeSign = rx("\\s*[-–]\\s*|\\s+$RANGE_TO\\s+")
 
 	// The days as in the stored rule, or null if a word is not a weekday.
@@ -1249,15 +1249,24 @@ private class Grammar(codes: List<String>) {
 	// "Over 3 uur" is in three hours, "9 uur" nine o'clock.
 	private val afterIn = rx("(?:^|\\s)$IN\\s*$")
 	private val isUnit = rx(UNIT)
-	// In French, Spanish, Italian and Dutch "à 9 euros" is an amount. There an
-	// hour alone is a time only when a date, a capital or a word that starts a
-	// phrase follows. German and English read it as a time anyway.
-	private val guarded = "afterTime" in langs[0].meanings
+	// In French, Spanish, Italian and Dutch "à 9 euros" is an amount. After the
+	// interface language's own word for "at" an hour alone is a time only before
+	// the end, a capital, a word that starts a phrase or something the parser
+	// reads as a date, a repetition or a part of the day. German and English
+	// read it as a time anyway, as does "at" with any interface.
+	private val guarded = if ("afterTime" in langs[0].meanings) rx("^(?:${langs[0].meanings["clockAt"]})$") else null
 	private val wordAfter = Regex("^[$SPACE]+\\p{Ll}")
-	private val dateAfter = rx(
-		"^\\s+(?:(?:${v("partAt")}|${v("partOf")}|$OF|$ARTICLE)\\s+)?" +
-			"(?:$PART|$WEEKDAY|$MONTH|${v("today")}|${v("tomorrow")}|${v("afterTomorrow")}|${v("yesterday")}|$NEXT|$SOON_AFTER|$IN|$EVERY|${v("everyOther")}|$AND_WORD|${v("on")}|${v("dayThe")}|${v("untilWord")}|${v("fromWord")}|${v("forWord")}|${v("to")}|${v("afterTime")})(?=\\s|[,;.]|$)",
-	)
+	private val amountAfter = Regex("^[$SPACE]*[\\p{Sc}%‰]")
+	private val phraseAfter = rx("^${v("afterTime")}(?=\\s|$)")
+
+	// Whether a rule matches right at the start of [rest].
+	private fun startsWith(search: Regex, rest: String) = search.find(rest)?.range?.first == 0
+
+	private fun goesOn(rest: String) =
+		phraseAfter.containsMatchIn(rest) ||
+			dates.any { it.here?.containsMatchIn(rest) == true } ||
+			repeatRules.any { startsWith(it.search, rest) } ||
+			startsWith(partRe, rest)
 
 	// "Apr 11@12:30" has no space in front of the time.
 	private fun time(body: String, read: (List<String>, Spot) -> Time?) =
@@ -1269,13 +1278,14 @@ private class Grammar(codes: List<String>) {
 				"(?:\\s*(${v("oclock")}|p\\.?\\s?m\\.?|(?<=\\d)a\\.?m\\.?|a\\.?\\s?m\\.?$NOT_GERMAN_AM|o['’]?clock)|([ap]))?(?:\\s+sharp)?",
 		) { g, c ->
 			val named = g[6].isNotEmpty() || (g[7].isNotEmpty() && (g[1].isNotEmpty() || g[7].equals("p", ignoreCase = true)))
-			val bare = guarded && !named && g[3].isEmpty() && g[5].isEmpty()
+			val bare = guarded?.matches(g[1]) == true && !named && g[3].isEmpty() && g[5].isEmpty()
 			when {
 				g[7].isNotEmpty() && !named -> null
 				g[3] == "-" && g[6].isEmpty() -> null
 				!named && g[3] != ":" && !clock.matches(g[1]) -> null
 				g[6].isNotEmpty() && isUnit.matches(g[6]) && afterIn.containsMatchIn(c.before) -> null
-				bare && wordAfter.containsMatchIn(c.after) && !dateAfter.containsMatchIn(c.after) -> null
+				bare && amountAfter.containsMatchIn(c.after) -> null
+				bare && wordAfter.containsMatchIn(c.after) && !goesOn(c.after.trimStart { isSpace(it) }) -> null
 				else -> Time(
 					g[2].toInt(),
 					g[4].ifEmpty { "0" }.toInt(),
@@ -1290,7 +1300,7 @@ private class Grammar(codes: List<String>) {
 			val word = g[1].lowercase()
 			Time(g[0].toInt(), if (word.startsWith("fi")) 15 else if (word.startsWith("t")) 30 else 45)
 		},
-		time("(?:($CLOCK_AT|$CLOCK_NEAR)\\s*)?$HOUR\\s?${v("hMark")}(?:\\s?([0-5]\\d))?") { g, c ->
+		time("(?:($CLOCK_AT|$CLOCK_NEAR)\\s*)?$HOUR\\s?${v("hMark")}(?:\\s?([0-5]\\d)(?!\\s+$MONTH$END))?") { g, c ->
 			if (g[0].isEmpty() && afterIn.containsMatchIn(c.before)) null else Time(g[1].toInt(), g[2].ifEmpty { "0" }.toInt())
 		},
 		time("(?:$CLOCK_AT\\s+)?${v("halfBefore")}\\s+(1[0-2]|[1-9])") { g, _ -> Time((g[0].toInt() - 1).let { if (it == 0) 12 else it }, 30) },

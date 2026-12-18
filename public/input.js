@@ -1618,7 +1618,7 @@ function grammar(codes) {
     const found = new Set();
     // "Tot en met" holds "en", the Dutch "and", so ranges are joined first.
     const joined = text
-      .replace(rx(`^${RANGE_FROM}`), "")
+      .replace(all(`(?:^|(?<=\\s))${RANGE_FROM}`), "")
       .replace(all(`\\s*[-–]\\s*|\\s+${RANGE_TO}\\s+`), "-");
     for (const part of joined.split(rx(AND))) {
       const word = part.replace(rx(`^${EVERY}\\s+`), "");
@@ -1848,15 +1848,28 @@ function grammar(codes) {
   // "Over 3 uur" is in three hours, "9 uur" nine o'clock.
   const afterIn = rx(`(?:^|\\s)${IN}\\s*$`);
   const isUnit = rx(`^${UNIT}$`);
-  // In French, Spanish, Italian and Dutch "à 9 euros" is an amount. There an
-  // hour alone is a time only when a date, a capital or a word that starts a
-  // phrase follows. German and English read it as a time anyway.
-  const guarded = !!langs[0].afterTime;
+  // In French, Spanish, Italian and Dutch "à 9 euros" is an amount. After the
+  // interface language's own word for "at" an hour alone is a time only before
+  // the end, a capital, a word that starts a phrase or something the parser
+  // reads as a date, a repetition or a part of the day. German and English
+  // read it as a time anyway, as does "at" with any interface.
+  const guarded = langs[0].afterTime ? rx(`^(?:${langs[0].clockAt})$`) : null;
   const wordAfter = /^\s+\p{Ll}/u;
-  const dateAfter = rx(
-    `^\\s+(?:(?:${v("partAt")}|${v("partOf")}|${OF}|${ARTICLE})\\s+)?` +
-      `(?:${PART}|${WEEKDAY}|${MONTH}|${v("today")}|${v("tomorrow")}|${v("afterTomorrow")}|${v("yesterday")}|${NEXT}|${SOON_AFTER}|${IN}|${EVERY}|${v("everyOther")}|${AND_WORD}|${v("on")}|${v("dayThe")}|${v("untilWord")}|${v("fromWord")}|${v("forWord")}|${v("to")}|${v("afterTime")})(?=[\\s,;.]|$)`,
-  );
+  const amountAfter = /^\s*[\p{Sc}%‰]/u;
+  const phraseAfter = rx(`^${v("afterTime")}(?=\\s|$)`);
+  // Whether a rule matches right at the start of `rest`.
+  const startsWith = (search, rest) => {
+    search.lastIndex = 0;
+    return search.exec(rest)?.index === 0;
+  };
+  function goesOn(rest) {
+    return (
+      phraseAfter.test(rest) ||
+      dates.some((rule) => rule.here.test(rest)) ||
+      repeatRules.some((rule) => startsWith(rule.search, rest)) ||
+      startsWith(partRule, rest)
+    );
+  }
   const timeRules = [
     [
       `(?:(${EVERY})\\s+)?(?:(${CLOCK_AT}|${CLOCK_NEAR})\\s*)?${HOUR}(?:([:.h-])([0-5]\\d)m?|(h))?` +
@@ -1867,9 +1880,11 @@ function grammar(codes) {
         if (g[3] === "-" && !g[6]) return null;
         if (!named && g[3] !== ":" && !clear.test(g[1] || "")) return null;
         if (g[6] && isUnit.test(g[6]) && afterIn.test(c.before)) return null;
-        const bare = guarded && !named && !g[3] && !g[5];
-        if (bare && wordAfter.test(c.after) && !dateAfter.test(c.after))
-          return null;
+        if (guarded?.test(g[1] || "") && !named && !g[3] && !g[5]) {
+          if (amountAfter.test(c.after)) return null;
+          if (wordAfter.test(c.after) && !goesOn(c.after.trimStart()))
+            return null;
+        }
         const half = /^[ap]/i.exec(g[6] || g[7] || "")?.[0].toLowerCase();
         return { h: +g[2], min: +(g[4] || 0), half, every: !!g[0] };
       },
@@ -1890,7 +1905,7 @@ function grammar(codes) {
       }),
     ],
     [
-      `(?:(${CLOCK_AT}|${CLOCK_NEAR})\\s*)?${HOUR}\\s?${v("hMark")}(?:\\s?([0-5]\\d))?`,
+      `(?:(${CLOCK_AT}|${CLOCK_NEAR})\\s*)?${HOUR}\\s?${v("hMark")}(?:\\s?([0-5]\\d)(?!\\s+${MONTH}${END}))?`,
       (g, day, c) =>
         !g[0] && afterIn.test(c.before)
           ? null
