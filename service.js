@@ -54,6 +54,11 @@ export function setup({ db, run, one, all, check, str }) {
       res.once("close", finish);
     });
   }
+  // Answers every waiting request at once, so a shutdown need not wait 25 s.
+  function release() {
+    for (const group of listeners.values())
+      for (const finish of group) finish();
+  }
   const visible =
     "((t.p=0 AND t.u=?) OR t.p IN (SELECT id FROM projects WHERE owner=? OR partner=?))";
   function tasks(u) {
@@ -237,5 +242,15 @@ export function setup({ db, run, one, all, check, str }) {
     record(me, t, a);
     return {};
   }
-  return { wait, notify, tasks, widget, activity, report, record, handle };
+  return {
+    wait,
+    release,
+    notify,
+    tasks,
+    widget,
+    activity,
+    report,
+    record,
+    handle,
+  };
 }

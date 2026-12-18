@@ -82,6 +82,9 @@ function timing(raw) {
   )
     return { due };
   const result = { due: "", raw };
+  // Real dates are short. A long one stays in the notes unread, since the
+  // parser needs about half a second for 30,000 characters.
+  if (raw.length > 120) return result;
   // In Todoist "every 3rd day" is the third of the month.
   const { title, repeat, interval, fromDone, until, invalid } = parseTask(
     raw.replace(/(\d(?:\.|st|nd|rd|th))\s+(?:tag|day)$/i, "$1"),
@@ -368,7 +371,8 @@ export function todoist({ db, one, all, run, check, str, service }, me, b) {
         u,
         guest?.id ?? null,
         project.key,
-        project.comments.join("\n\n"),
+        // Every state carries these, so a huge export must not bloat it.
+        project.comments.join("\n\n").slice(0, 50000),
       ).lastInsertRowid;
       for (const section of project.sections)
         run("INSERT OR IGNORE INTO sections VALUES(?,?)", p, section);

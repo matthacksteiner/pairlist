@@ -11,20 +11,63 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import * as push from "web-push";
 const derive = promisify(scrypt);
-const secure =
-  process.env.INSECURE !== "1" ||
-  (process.env.HOST || "127.0.0.1") !== "127.0.0.1";
+const stretch = (password, salt, logN) =>
+  derive(password, salt, 64, {
+    N: 2 ** logN,
+    r: 8,
+    p: 1,
+    maxmem: 192 * 1024 * 1024,
+  });
+// A wrong setting stops the start with one line instead of a stack trace.
+function fail(message) {
+  console.error("pairlist: " + message);
+  process.exit(1);
+}
+const env = process.env;
+const port = Number(env.PORT || 3847),
+  host = env.HOST || "127.0.0.1";
+if (!/^\d{1,5}$/.test(env.PORT || "3847") || port > 65535)
+  fail("PORT must be a whole number from 0 to 65535, not " + env.PORT);
+for (const name of ["INSECURE", "TRUST_PROXY"])
+  if (![undefined, "", "0", "1"].includes(env[name]))
+    fail(name + " must be 0 or 1, not " + env[name]);
+const secure = env.INSECURE !== "1" || host !== "127.0.0.1";
+if (env.INSECURE === "1" && secure)
+  console.warn("pairlist: INSECURE=1 only applies when HOST is 127.0.0.1");
 const cost = 17;
-const dir = process.env.DATA || "data";
-mkdirSync(dir, { recursive: true, mode: 0o700 });
-const db = new DatabaseSync(dir + "/pair.db");
+const dir = env.DATA || "data";
+let db;
+try {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  db = new DatabaseSync(dir + "/pair.db");
+  // Sorts stay in memory: the container's file system is read-only, and
+  // SQLite would otherwise want a temporary file for a large one.
+  db.exec(
+    "PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA temp_store=MEMORY;",
+  );
+  // Switching a new database to WAL does not wait for a second process that
+  // starts at the same moment, such as `invite` right after the first start.
+  for (let tries = 50; ; tries--) {
+    try {
+      db.exec("PRAGMA journal_mode=WAL");
+      break;
+    } catch (e) {
+      if ((e.errcode & 0xff) !== 5 || !tries) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+  }
+} catch (e) {
+  fail("cannot open the database in DATA=" + dir + ": " + e.message);
+}
 const run = (q, ...a) => db.prepare(q).run(...a),
   one = (q, ...a) => db.prepare(q).get(...a),
   all = (q, ...a) => db.prepare(q).all(...a);
 const token = () => randomBytes(24).toString("hex"),
   hash = (s) => createHash("sha256").update(s).digest("hex");
+// All migrations in one transaction: an upgrade that stops halfway leaves the
+// database as it was, and a second process (such as `invite`) waits for it.
+db.exec("BEGIN IMMEDIATE");
 db.exec(`
-PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE COLLATE NOCASE,salt TEXT,pw BLOB);
 CREATE TABLE IF NOT EXISTS sessions(key TEXT PRIMARY KEY,u INTEGER,expires INTEGER);
 CREATE TABLE IF NOT EXISTS invites(key TEXT PRIMARY KEY,expires INTEGER);
@@ -99,28 +142,39 @@ if (unmarked)
  AND EXISTS (SELECT 1 FROM tasks o WHERE o.repeat<>'' AND o.id<tasks.id AND o.title=tasks.title AND o.p=tasks.p AND o.parent=tasks.parent)
  AND NOT EXISTS (SELECT 1 FROM history WHERE task=tasks.id AND action IN ('create','complete'))`,
   );
+if (!one("SELECT * FROM keys")) {
+  const k = push.generateVAPIDKeys();
+  run("INSERT INTO keys VALUES(?,?)", k.publicKey, k.privateKey);
+}
+db.exec("COMMIT");
 function sendPush(users, payload) {
   for (const d of all(
-    "SELECT * FROM devices JOIN sessions ON s=key WHERE expires>?",
+    "SELECT endpoint,sub FROM devices JOIN sessions ON s=key WHERE expires>? AND devices.u IN (SELECT value FROM json_each(?))",
     Date.now(),
+    JSON.stringify(users.filter(Boolean)),
   )) {
-    if (users.includes(d.u))
-      push
-        .sendNotification(JSON.parse(d.sub), JSON.stringify(payload), {
-          TTL: 3600,
-        })
-        .catch((e) => {
-          console.warn(
-            JSON.stringify({ event: "push_error", status: e.statusCode || 0 }),
-          );
-          try {
-            if ([404, 410].includes(e.statusCode))
-              run("DELETE FROM devices WHERE endpoint=?", d.endpoint);
-          } catch (error) {
-            // An unhandled rejection would terminate the process.
-            console.error(error);
-          }
-        });
+    let sent;
+    try {
+      // A push service that does not answer must not hold sockets forever.
+      sent = push.sendNotification(JSON.parse(d.sub), JSON.stringify(payload), {
+        TTL: 3600,
+        timeout: 10000,
+      });
+    } catch (e) {
+      sent = Promise.reject(e);
+    }
+    sent.catch((e) => {
+      console.warn(
+        JSON.stringify({ event: "push_error", status: e.statusCode || 0 }),
+      );
+      try {
+        if ([404, 410].includes(e.statusCode))
+          run("DELETE FROM devices WHERE endpoint=?", d.endpoint);
+      } catch (error) {
+        // An unhandled rejection would terminate the process.
+        console.error(error);
+      }
+    });
   }
 }
 function invite() {
@@ -150,16 +204,12 @@ if (process.argv[2] === "recover") {
   db.close();
   process.exit();
 }
-if (!one("SELECT * FROM keys")) {
-  const k = push.generateVAPIDKeys();
-  run("INSERT INTO keys VALUES(?,?)", k.publicKey, k.privateKey);
-}
 const { pub, priv } = one("SELECT * FROM keys");
-push.setVapidDetails(
-  process.env.CONTACT || "mailto:admin@example.org",
-  pub,
-  priv,
-);
+try {
+  push.setVapidDetails(env.CONTACT || "mailto:admin@example.org", pub, priv);
+} catch (e) {
+  fail("CONTACT must be an https: URL or a mailto: address. " + e.message);
+}
 function check(ok, message = "Invalid request", status = 400) {
   if (!ok) throw Object.assign(new Error(message), { status });
 }
@@ -190,10 +240,15 @@ function str(s, max = 100) {
   return s.trim();
 }
 const limits = new Map();
-function cleanup() {
+// Every minute, since each source and name tried adds an entry.
+setInterval(() => {
   const now = Date.now();
   for (const [key, value] of limits) if (value.until <= now) limits.delete(key);
+}, 60000).unref();
+function cleanup() {
+  const now = Date.now();
   run("DELETE FROM recoveries WHERE expires<=?", now);
+  run("DELETE FROM todoistUndo WHERE expires<=?", now);
   run("DELETE FROM history WHERE created<?", now - 180 * 86400000);
   run("DELETE FROM operations WHERE created<?", now - 90 * 86400000);
   run("DELETE FROM sessions WHERE expires<=?", now);
@@ -211,6 +266,27 @@ setInterval(() => {
     console.error(e);
   }
 }, 3600000).unref();
+// One IPv6 subscriber usually gets a whole /64, so that is what is counted.
+function network(ip) {
+  if (isIP(ip) !== 6) return ip;
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (mapped) return mapped[1];
+  const [head, tail] = ip.split("%")[0].split("::"),
+    left = head ? head.split(":") : [],
+    right = tail ? tail.split(":") : [],
+    // An IPv4 tail such as 1.2.3.4 takes the room of two groups.
+    used = left.length + right.length + (right.at(-1)?.includes(".") ? 1 : 0),
+    groups =
+      tail === undefined
+        ? left
+        : [...left, ...Array(8 - used).fill("0"), ...right];
+  return (
+    groups
+      .slice(0, 4)
+      .map((x) => parseInt(x, 16).toString(16))
+      .join(":") + "::/64"
+  );
+}
 function bucket(key) {
   let b = limits.get(key);
   if (!b || b.until <= Date.now()) {
@@ -263,13 +339,7 @@ async function api(b, key, res, ip) {
         "Invalid recovery code",
       );
     const salt = reset ? token() : (user?.salt ?? token());
-    const compute = (logN) =>
-      derive(b.password, salt, 64, {
-        N: 2 ** logN,
-        r: 8,
-        p: 1,
-        maxmem: 192 * 1024 * 1024,
-      });
+    const compute = (logN) => stretch(b.password, salt, logN);
     hashing++;
     account.count++;
     try {
@@ -331,7 +401,7 @@ async function api(b, key, res, ip) {
         }
       } else {
         check(
-          user && timingSafeEqual(user.pw, pw),
+          user?.pw?.length === pw.length && timingSafeEqual(user.pw, pw),
           "Incorrect username or password",
         );
         if (user.logN < cost)
@@ -396,13 +466,12 @@ async function api(b, key, res, ip) {
     hashing++;
     account.count++;
     try {
-      const pw = await derive(b.password, user.salt, 64, {
-        N: 2 ** user.logN,
-        r: 8,
-        p: 1,
-        maxmem: 192 * 1024 * 1024,
-      });
-      check(timingSafeEqual(user.pw, pw), "Incorrect password", 403);
+      const pw = await stretch(b.password, user.salt, user.logN);
+      check(
+        user.pw?.length === pw.length && timingSafeEqual(user.pw, pw),
+        "Incorrect password",
+        403,
+      );
     } finally {
       hashing--;
     }
@@ -510,8 +579,9 @@ async function api(b, key, res, ip) {
     return {};
   }
   if (a === "theme") {
-    check(/^[a-z]+$/.test(str(b.theme, 20)));
-    run("UPDATE users SET theme=? WHERE id=?", b.theme, u);
+    const theme = str(b.theme, 20);
+    check(/^[a-z]+$/.test(theme));
+    run("UPDATE users SET theme=? WHERE id=?", theme, u);
     service.notify(u);
     return {};
   }
@@ -574,11 +644,15 @@ async function api(b, key, res, ip) {
     }
     check(
       url.protocol === "https:" &&
-        [
+        !url.username &&
+        !url.password &&
+        ([
           "fcm.googleapis.com",
           "updates.push.services.mozilla.com",
           "web.push.apple.com",
-        ].includes(url.host),
+        ].includes(url.host) ||
+          // Edge on Windows: wns2-<region>.notify.windows.com
+          /^[a-z0-9-]+\.notify\.windows\.com$/.test(url.host)),
     );
     const data = JSON.stringify(b.sub);
     if (
@@ -719,9 +793,12 @@ async function api(b, key, res, ip) {
       );
       if (previous) return JSON.parse(previous.result);
     }
+    // Pushes wait for the commit, so none announces a change that was undone.
+    const later = [];
     db.exec("BEGIN IMMEDIATE");
+    let result;
     try {
-      const result = mutate();
+      result = mutate();
       if (b.op)
         run(
           "INSERT INTO operations VALUES(?,?,?,?)",
@@ -731,11 +808,12 @@ async function api(b, key, res, ip) {
           now,
         );
       db.exec("COMMIT");
-      return result;
     } catch (e) {
       db.exec("ROLLBACK");
       throw e;
     }
+    for (const send of later) send();
+    return result;
     // Every task below this one, on all levels.
     function descendants(id) {
       return all(
@@ -882,8 +960,11 @@ async function api(b, key, res, ip) {
         check(Number.isInteger(interval) && interval >= 1 && interval <= 365);
         const parent = b.parent ?? t?.parent ?? 0;
         check(Number.isSafeInteger(parent) && parent >= 0);
-        let section = (b.section ?? t?.section ?? "").trim();
-        const labels = (b.labels ?? t?.labels ?? "").trim();
+        let section = b.section ?? t?.section ?? "";
+        let labels = b.labels ?? t?.labels ?? "";
+        check(typeof section === "string" && typeof labels === "string");
+        section = section.trim();
+        labels = labels.trim();
         check(section.length <= 80 && labels.length <= 500);
         const place = checkPlace(b.place ?? t?.place);
         if (t && t.p !== b.p)
@@ -952,13 +1033,15 @@ async function api(b, key, res, ip) {
               b.assigned,
               me.name,
             );
-            sendPush([b.assigned], {
-              title: args[0],
-              id: "assigned-" + taskId,
-              task: taskId,
-              actor: me.name,
-              project: p.name,
-            });
+            later.push(() =>
+              sendPush([b.assigned], {
+                title: args[0],
+                id: "assigned-" + taskId,
+                task: taskId,
+                actor: me.name,
+                project: p.name,
+              }),
+            );
           }
         }
         if (t && section !== t.section)
@@ -1030,6 +1113,7 @@ const files = {
   "/icons.1.7.0.js": ["public/icons.min.js", "text/javascript"],
   "/icons-license.txt": ["public/icons-license.txt", "text/plain"],
 };
+let warned = false;
 // The compressed files, each with the version it was made from.
 const packed = new Map();
 function gzip(file, etag, body) {
@@ -1095,14 +1179,25 @@ const server = createServer(async (req, res) => {
       .split(",")
       .at(-1)
       .trim();
-    const ip =
-      process.env.TRUST_PROXY === "1" && isIP(forwarded)
+    // Otherwise every visitor shares the proxy's address and its sign-in limit.
+    if (env.TRUST_PROXY === "1" && !isIP(forwarded) && !warned) {
+      warned = true;
+      console.warn(JSON.stringify({ event: "proxy_without_x_forwarded_for" }));
+    }
+    const ip = network(
+      env.TRUST_PROXY === "1" && isIP(forwarded)
         ? forwarded
-        : req.socket.remoteAddress;
+        : req.socket.remoteAddress,
+    );
     const payload = JSON.parse(body);
     check(
-      body.length < 32000 ||
-        ["upload", "todoistPreview", "todoistImport"].includes(payload.action),
+      typeof payload === "object" &&
+        payload !== null &&
+        !Array.isArray(payload) &&
+        (body.length < 32000 ||
+          ["upload", "todoistPreview", "todoistImport"].includes(
+            payload.action,
+          )),
     );
     res.end(JSON.stringify(await api(payload, key, res, ip)));
   } catch (e) {
@@ -1113,12 +1208,44 @@ const server = createServer(async (req, res) => {
     res.end(JSON.stringify({ error: e.status ? e.message : "Request failed" }));
   }
 });
-server.listen(
-  Number(process.env.PORT || 3847),
-  process.env.HOST || "127.0.0.1",
-  () => process.send?.({ port: server.address().port }),
+server.on("error", (e) =>
+  fail(
+    (server.listening
+      ? "server error: "
+      : `cannot listen on ${host}:${port}: `) + e.message,
+  ),
 );
-setInterval(() => {
+server.listen(port, host, () =>
+  process.send?.({ port: server.address().port }),
+);
+// On SIGTERM (docker stop) and SIGINT: stop accepting, answer waiting long
+// polls, let running requests finish, then close the database cleanly.
+let stopping = false;
+function stop(signal) {
+  if (stopping) return;
+  stopping = true;
+  console.log(JSON.stringify({ event: "shutdown", signal }));
+  clearInterval(alarms);
+  server.close(() => {
+    try {
+      db.close();
+    } catch (e) {
+      console.error(e);
+    }
+    process.exit(0);
+  });
+  service.release();
+  server.closeIdleConnections();
+  // Answered keep-alive connections go once they are idle, the rest after 5 s.
+  const idle = setInterval(() => server.closeIdleConnections(), 100).unref();
+  setTimeout(() => {
+    clearInterval(idle);
+    server.closeAllConnections();
+  }, 5000).unref();
+}
+process.once("SIGTERM", stop);
+process.once("SIGINT", stop);
+const alarms = setInterval(() => {
   try {
     for (const t of all(
       "SELECT * FROM tasks WHERE done=0 AND sent=0 AND alarm>0 AND alarm<=?",
