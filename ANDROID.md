@@ -6,7 +6,17 @@
 
 Install an update with the same package name and signing certificate. Keep the existing app installed and preserve its data. On first launch the native app reads the saved server, language, Live preference, seen notification IDs and session cookie. If your session has expired, sign in again. Check your tasks and reminder permissions before relying on alerts.
 
-Version code 5 targets Android 16 (API 36) and supports Android 8 (API 26) and later.
+Version code 6 targets Android 16 (API 36) and supports Android 8 (API 26) and later.
+
+The app talks to a Pairlist server you choose (HTTPS only, plus `http://127.0.0.1:3847` for local development). See the main README for running the server.
+
+## Prerequisites
+
+- JDK 21. Set `JAVA_HOME` if it is not the default `java`.
+- Android SDK with platform 36 and Build Tools 36.0.0. Point Gradle at it with the `ANDROID_HOME` environment variable or a `sdk.dir` line in `mobile/local.properties` (Android Studio writes this file; it is git-ignored).
+- Network access on the first build. Gradle and all dependency versions are pinned (`mobile/gradle/wrapper`, `mobile/gradle/libs.versions.toml`), and the wrapper checks the Gradle download against a checksum.
+
+## Build variants
 
 | Variant | Package | Intended use |
 | --- | --- | --- |
@@ -14,35 +24,56 @@ Version code 5 targets Android 16 (API 36) and supports Android 8 (API 26) and l
 | debug | `app.pairlist` | In-place upgrade of a debug installation with the same signing key |
 | release | `app.pairlist.release` | Distribution with your release certificate |
 
-Each package has its own data, session and permissions. If you enable alerts in two packages on the same device, you may receive duplicates.
+Each package has its own data, session and permissions. If you enable alerts in two packages on the same device, you may receive duplicates. Release builds are not minified (R8 and resource shrinking off): nobody has smoke-tested serialization, Ktor, Glance and WorkManager under R8 on a device.
 
 ## Build and test
 
-Use JDK 21, Android SDK 36 and Build Tools 36.0.0. From `mobile/` run
+Run these from `mobile/`:
 
 ```sh
-./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest
-./gradlew :androidApp:assembleDev
+./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest   # unit tests
+./gradlew :androidApp:lintDebug                                       # lint
+./gradlew :androidApp:assembleDev                                     # test APK
 ```
 
-The test APK is `androidApp/build/outputs/apk/dev/androidApp-dev.apk`. Select the test device explicitly when more than one device is connected. For example, use
+The test APK is `androidApp/build/outputs/apk/dev/androidApp-dev.apk`. The same tests and lint run in GitHub Actions (`.github/workflows/android.yml`) when `mobile/` changes. The quick-input parser in `shared` must give the same results as the web parser; both are checked against `mobile/shared/src/commonTest/resources/phrases.txt`.
+
+## Use a local server
+
+Start the server as described in the main README (it listens on `127.0.0.1:3847`). Install the dev variant and forward the port from the phone to your computer:
 
 ```sh
-env ANDROID_SERIAL=<serial> ./gradlew :androidApp:installDev
-adb -s <serial> reverse tcp:3847 tcp:3847
+./gradlew :androidApp:installDev
+adb reverse tcp:3847 tcp:3847
 ```
 
-The second command maps the phone’s `http://127.0.0.1:3847` to the local server on host port 3847. Re-establish the mapping after reconnecting if needed. Use a trusted HTTPS origin in production.
+Then enter `http://127.0.0.1:3847` in the app. With more than one device connected, select it explicitly with `ANDROID_SERIAL=<serial>` and `adb -s <serial> reverse …`. The mapping ends when the device disconnects; repeat the command after reconnecting. Cleartext traffic is allowed only for `127.0.0.1`. Use a trusted HTTPS origin in production.
 
-The `shared` Kotlin Multiplatform module holds the API client, task models, offline queue, quick-input parser, list filters and reminder logic. The `androidApp` module contains Compose screens, account storage, synchronization, alarms, Live and the widget. Settings are stored in DataStore. Each server and account has a separate snapshot with pending edits. The app retries task writes when it reconnects. Resolve any sync conflicts and let pending changes finish before signing out.
+## Code layout
 
-## Signing on macOS
+The `shared` Kotlin Multiplatform module holds the API client, task models, offline queue, quick-input parser, list filters and reminder logic. The `androidApp` module contains Compose screens, account storage, synchronization, alarms, Live and the widgets. Settings and the session cookie are stored in DataStore in the app's private storage, which is excluded from cloud backup and device transfer. Each server and account has a separate snapshot with pending edits. The app retries task writes when it reconnects. Resolve any sync conflicts and let pending changes finish before signing out.
 
-Run `./android-release.sh` from the repository root. It builds debug and unsigned release variants in a new `mobile/build/dist.*/work` directory and runs lint for both. It signs the release separately and checks both APKs with apksigner and zipalign before printing the paths to `Pairlist-debug.apk` and `Pairlist-release.apk`. Archive distributed APKs outside build directories before running clean. Increment versionCode before publishing an update.
+## Signing
 
-The release build is deliberately not minified (R8 and resource shrinking off): it matches the old WebView build, and nobody has smoke-tested serialization, Ktor, Glance and WorkManager under R8 on a device.
+Release builds are unsigned unless you sign them. No keystore or password is stored in this repository; never commit one (`mobile/.gitignore` excludes `*.jks`, `*.keystore` and `*.p12`).
+
+### macOS: `android-release.sh`
+
+Run `./android-release.sh` from the repository root. It needs macOS (Keychain), `openssl`, `keytool`, JDK 21 and Build Tools 36.0.0, and stops with a message when one is missing or when run on another system. It builds debug and unsigned release variants in a new `mobile/build/dist.*/work` directory and runs lint for both. It signs the release separately and checks both APKs with apksigner and zipalign before printing the paths to `Pairlist-debug.apk` and `Pairlist-release.apk`. Archive distributed APKs outside build directories before running clean. Increment versionCode before publishing an update.
 
 The first run creates a 4096-bit RSA key with a 15,000-day certificate in an encrypted PKCS#12 store under the user's Library/Application Support/Pairlist Signing directory. The random password is held by macOS Keychain under Pairlist-APK. Later runs reuse both and fail if either is missing. Do not enable shell tracing or log environment variables. Protect encrypted backups of both the keystore and login keychain. Restore both before rebuilding on another machine. Losing the key prevents in-place release updates.
+
+### Other systems
+
+The script does not run elsewhere. Build the unsigned release with `./gradlew :androidApp:assembleRelease` (output `androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk`), then align and sign it with your own key using the Build Tools:
+
+```sh
+zipalign -p 4 androidApp-release-unsigned.apk aligned.apk
+apksigner sign --ks <your.p12> --ks-key-alias <alias> --out Pairlist-release.apk aligned.apk
+apksigner verify --verbose Pairlist-release.apk
+```
+
+A different key than the one used for an existing install cannot update it in place; Android requires the same certificate.
 
 ## Delivery and device checks
 

@@ -1,16 +1,35 @@
 # Pairlist operations
 
-Run commands from the project root on a trusted Linux Docker host with Bash and Docker Compose supporting `up --wait`. The examples use project `pairlist` and hostname `tasks.example.org`. Substitute the actual values. The scripts explicitly use `compose.yaml` and skip `.env` files. Set non-default backup options in the invoking environment on every deployment. Use a single deployment operator at a time.
+Run commands from the project root on a trusted Linux Docker host with Bash and Docker Compose supporting `up --wait`. The examples use project `pairlist` and hostname `tasks.example.org`. Substitute the actual values. Use a single deployment operator at a time.
 
-## Deployment
+## Quick start (Docker Compose with Caddy)
 
-Keep an encrypted off-host copy of the previous data and release. Ensure adequate free disk space, DNS pointing to the VPS, ports 80 and 443 available to Caddy and outbound access for certificates and notifications. Only Caddy publishes ports. Use the complete release including ops/, public/, service.js and the pnpm lockfile.
+You need a host with Docker, a DNS record for your hostname pointing at it, and ports 80 and 443 free (Caddy gets and renews the certificate itself).
 
-If the host already runs an HTTPS proxy on ports 80 and 443, prefix both deploy commands with `PROXY=host`. The script then skips Caddy and publishes the app on `127.0.0.1:3847` (`APP_PORT` changes the host port). Point your proxy there and let it overwrite `X-Forwarded-For` with the client address.
+```sh
+git clone <repository-url> pairlist && cd pairlist
+cp .env.example .env        # then set DOMAIN=tasks.example.org in .env
+docker compose up -d --build
+docker compose ps           # app and backup become healthy, proxy is running
+```
 
-For a first installation, run `bash ops/deploy.sh init pairlist tasks.example.org`.
+Without `DOMAIN`, Compose stops with `required variable DOMAIN is missing a value`. The stack has three services: `app`, `backup` (network-isolated snapshot loop) and `proxy` (Caddy). Only Caddy publishes ports. Data lives in the named volume `tasks`, snapshots in `backups`.
 
-Optional automatic deploys: after the checks pass on `main`, the `deploy` job in `.github/workflows/check.yml` pipes a `git archive` over SSH to the host. There, `ops/ship.sh` (installed as root-owned `/usr/local/bin/pairlist-deploy`) replaces the code and runs the upgrade. The deploy key in `authorized_keys` carries `restrict,command="sudo -n /usr/local/bin/pairlist-deploy"`, and a sudoers rule allows exactly that command without arguments. The job needs the secrets `DEPLOY_SSH_KEY`, `DEPLOY_HOST` and `DEPLOY_KNOWN_HOSTS`. After changing `ops/ship.sh`, copy it to the host again. Init refuses existing containers or the default tasks volume. For an existing running deployment, confirm the original project name with `docker compose ls` and run the following in a maintenance window.
+To try the app on your own machine without a domain or TLS, do not use Compose: run `pnpm install && pnpm dev` (plain HTTP on `127.0.0.1:3847`, data in `./data`).
+
+### Which commands read `.env`
+
+- Plain `docker compose up`, `ps` and `logs` in the project root read `.env` from the project directory.
+- `ops/deploy.sh` and `ops/smoke.sh` do not. They run Compose with `--env-file /dev/null` so a stray `.env` cannot change a production deploy. `DOMAIN` comes from the arguments. `BACKUP_KEEP`, `BACKUP_HOURS`, `APP_PORT` and `PROXY` come from the environment of the command, for example `BACKUP_KEEP=30 bash ops/deploy.sh upgrade pairlist tasks.example.org`. Set non-default options on every deployment.
+- `ops/ship.sh` (the automatic deploy hook) does not read `.env` either. It reads `/etc/pairlist-deploy.env` (see below).
+
+All variables are listed in `.env.example`. Pick one way of operating a host, plain Compose or `ops/deploy.sh`, and use the same project name (`docker compose ls`) afterwards.
+
+## Deployment with the scripts
+
+Keep an encrypted off-host copy of the previous data and release. Ensure adequate free disk space, DNS pointing to the VPS, ports 80 and 443 available to Caddy and outbound access for certificates and notifications. Use the complete release including ops/, public/, service.js and the pnpm lockfile.
+
+For a first installation, run `bash ops/deploy.sh init pairlist tasks.example.org`. Init refuses existing containers or the default tasks volume. For an existing running deployment, confirm the original project name with `docker compose ls` and run the following in a maintenance window.
 
 ```sh
 bash ops/deploy.sh upgrade pairlist tasks.example.org
@@ -24,6 +43,64 @@ Check service status and the public endpoint separately. Compose readiness does 
 env DOMAIN=tasks.example.org docker compose --env-file /dev/null -p pairlist -f compose.yaml ps
 curl --fail --silent --show-error --output /dev/null https://tasks.example.org/
 ```
+
+### Hardening and logs
+
+The containers run as the unprivileged `node` user with a read-only root file system, all Linux capabilities dropped and `no-new-privileges`. The `app` only writes to `/data` and `backup` only to `/backups`. Caddy keeps `NET_BIND_SERVICE` for ports 80 and 443. Logs use Docker's `json-file` driver, rotated at 3 files of 10 MB per container.
+
+## nginx on the host
+
+If the host already runs nginx on ports 80 and 443, use it instead of Caddy. Prefix both deploy commands with `PROXY=host`:
+
+```sh
+PROXY=host bash ops/deploy.sh init pairlist tasks.example.org
+```
+
+This skips Caddy and publishes the app only on `127.0.0.1:3847` (`APP_PORT` changes the host port; then change the port in the nginx file too). Always use the same `PROXY` value for every later upgrade, otherwise the script starts Caddy and it collides with nginx. `PROXY=host` is an environment variable of `ops/deploy.sh`, not a `.env` setting.
+
+`ops/nginx.conf.example` is a complete, commented vhost: HTTP to HTTPS redirect with ACME passthrough, TLS 1.2/1.3, an 8 MB request limit for attachment uploads, 60 s proxy timeouts (the long poll on `/api` is held for up to 25 s), `X-Forwarded-For` overwritten with the client address, and an optional rate limit on `/api` that is commented out by default. It does not add security headers: the app sends HSTS, CSP and the others itself, and duplicating them is a bug. The app uses plain HTTP long polling, no WebSockets, so nothing else is needed. Steps on a Debian or Ubuntu style layout:
+
+```sh
+sudo cp ops/nginx.conf.example /etc/nginx/sites-available/pairlist
+sudo sed -i 's/tasks\.example\.org/YOUR.DOMAIN/g' /etc/nginx/sites-available/pairlist
+sudo ln -s /etc/nginx/sites-available/pairlist /etc/nginx/sites-enabled/pairlist
+```
+
+nginx cannot load the TLS block before the certificate exists. Comment out the `server` block for port 443, run `sudo nginx -t && sudo systemctl reload nginx`, get the certificate, then restore the block and reload again:
+
+```sh
+sudo certbot certonly --webroot -w /var/www/html -d YOUR.DOMAIN
+# restore the 443 block, then:
+sudo nginx -t && sudo systemctl reload nginx
+curl --fail --silent --show-error --output /dev/null https://YOUR.DOMAIN/
+```
+
+The app container sets `TRUST_PROXY=1`: it takes the last `X-Forwarded-For` entry as the client address for its login rate limit. That is only right with exactly one proxy in front, and nginx must overwrite the header as the example does. With another proxy or CDN in front of nginx, the app sees that proxy's address instead; either terminate it differently or do not rely on per-client limits.
+
+Troubleshooting:
+
+- 502 Bad Gateway: the app is not running, not healthy or not published on the port nginx points at. Check `docker compose -p pairlist ps` and `curl http://127.0.0.1:3847/` on the host.
+- 413 Request Entity Too Large on uploads: `client_max_body_size` is missing or too small (needs about 8m).
+- Live updates or reminders stall, 504 after a minute: `proxy_read_timeout` is below the 25 s long poll, or another proxy in front has a shorter timeout.
+- Everyone is rate limited together (for example logins fail for both users at once): the app sees nginx's address for every request. `X-Forwarded-For` is not set by nginx, or `TRUST_PROXY=1` is missing in the container.
+- 429 on `/api` without the app's message: the optional nginx `limit_req` fired. Raise `rate` and `burst` or remove it.
+
+## Automatic deploys from GitHub
+
+After the checks pass on `main`, the `deploy` job in `.github/workflows/check.yml` pipes a `git archive` over SSH to the host. It only runs when the repository secret `DEPLOY_HOST` is set. In forks and clones without it, the job skips all steps and succeeds. The other secrets are `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS`, and the SSH user on the host is `agent`.
+
+On the host, `ops/ship.sh` is installed as root-owned `/usr/local/bin/pairlist-deploy` and replaces the code in `TARGET` before running the upgrade with `PROXY=host`. The deploy key in `authorized_keys` carries `restrict,command="sudo -n /usr/local/bin/pairlist-deploy"`, and a sudoers rule allows exactly that command without arguments. Because sudo starts the script with an empty environment, it reads its settings from the root-owned file `/etc/pairlist-deploy.env` (owner root, not writable by group or others, otherwise the script refuses it):
+
+```sh
+DOMAIN=tasks.example.org   # required, there is no default
+PROJECT=pairlist           # default pairlist
+TARGET=/opt/pairlist       # default /opt/pairlist
+#BACKUP_KEEP=14            # optional, passed to ops/deploy.sh
+#BACKUP_HOURS=24
+#APP_PORT=3847
+```
+
+Without `DOMAIN` the script stops with a clear message. After changing `ops/ship.sh`, copy it to the host again. A local `.env` in `TARGET` survives the code sync.
 
 ## Backup policy
 
@@ -63,6 +140,6 @@ Verify HTTPS, expected tasks and permissions, and the new snapshot. Use pairlist
 
 ## Local verification and runtime upgrades
 
-Run `bash ops/smoke.sh` on a Docker development machine. It uses unique project names, internal networking, synthetic data and separate volumes. It never starts the proxy. The test waits for an automatic backup, adds a probe, takes manual and upgrade backups, checks retention of two, drops the source probe, restores to another project, checks overwrite refusal, waits for app health and reads the recovered probe. Cleanup removes both temporary projects and their volumes.
+Run `bash ops/smoke.sh` on a Docker development machine. It uses unique project names, internal networking, synthetic data and separate volumes. It never starts the proxy. CI additionally checks the shell syntax of the ops scripts and runs `nginx -t` on `ops/nginx.conf.example`. The test waits for an automatic backup, adds a probe, takes manual and upgrade backups, checks retention of two, drops the source probe, restores to another project, checks overwrite refusal, waits for app health and reads the recovered probe. Cleanup removes both temporary projects and their volumes.
 
 Docker and the primary CI job pin Node 24.24.0. Because node:sqlite may change, CI also runs the application tests and isolated recovery exercise with the latest Node 24 patch in a disposable checkout. Before changing the pin, update Dockerfile and the workflow together, rerun both jobs and rehearse migrations against a sanitized prior-version fixture. The synthetic restore test alone cannot establish compatibility with every historical database.

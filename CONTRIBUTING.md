@@ -1,0 +1,67 @@
+# Contributing to Pairlist
+
+Thank you for helping. Pairlist is a small project for two-person households, so changes that keep it small are the easiest to accept. For anything larger than a bug fix, open an issue first and describe what you want to change.
+
+## Prerequisites
+
+- Node 24 (`engines` is `>=24 <25`) and pnpm, which `corepack enable` provides.
+- Docker with Compose, only for `ops/smoke.sh` and the Docker deployment.
+- JDK 21 and Android SDK 36, only for the Android app. See [ANDROID.md](ANDROID.md).
+
+## Setup
+
+```sh
+git clone https://github.com/matthacksteiner/pairlist.git && cd pairlist
+corepack enable
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+`pnpm dev` serves <http://127.0.0.1:3847> over plain HTTP and stores data in `./data`. Run `node server.js invite` in a second terminal to get a signup code.
+
+## Checks
+
+Run this before you open a pull request:
+
+```sh
+pnpm run check
+```
+
+It checks formatting with Prettier and then runs all tests.
+
+## Tests
+
+- Root `*.test.js` files run with `node --test` (`pnpm test`). Most of them start the real server with a temporary database. Some read Kotlin sources and test resources in `mobile/`, so run them from a complete checkout.
+- Android tests run from `mobile/`: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`. GitHub Actions runs them when `mobile/` changes.
+- `bash ops/smoke.sh` rehearses backup and restore with Docker, using synthetic data and isolated projects. It never starts the proxy. Run it when you change `compose.yaml`, `Dockerfile` or anything in `ops/`.
+
+Add a test with every behaviour change. Write it so that it fails without your change.
+
+## Code style
+
+- Prettier decides formatting. Run `pnpm exec prettier --write` on the files you touched. The configuration is the project's default plus `.prettierignore`.
+- Use plain functions. Avoid classes, factories and design patterns. Duplication is fine until a pattern is clearly shared.
+- The web app has no build step and no framework. Files in `public/` are plain ES modules served as they are.
+- Do not add dependencies without discussing them in an issue first. The server has four runtime dependencies on purpose.
+- The quick-input parser exists twice: `public/input.js` for the web and `mobile/shared/src/commonMain/kotlin/app/pairlist/shared/Parse.kt` for Android. Both must give the same results. A new phrase goes into `mobile/shared/src/commonTest/resources/phrases.txt` first, and the tests of both parsers check it. `public/repeat.js` has a Kotlin port in the same way.
+- Keep the user interface in German and English. Strings in `public/` use `tr("Deutsch", "English")`.
+
+## Icons
+
+The web app uses a small set of Lucide icons bundled into `public/icons.min.js`. After you add or remove an icon in the list at the top of `scripts/build-icons.mjs`, regenerate the bundle:
+
+```sh
+pnpm exec node scripts/build-icons.mjs
+```
+
+The script needs network access, because it runs `esbuild` through `pnpm dlx`. It also rewrites `public/icons-license.txt`.
+
+## Pull requests
+
+- Keep each pull request focused on one change, with a short description of what and why.
+- `pnpm run check` must pass. CI runs the same checks plus the Docker rehearsal.
+- Update the documentation (`README.md`, `OPERATIONS.md`, `ANDROID.md`, `OFFLINE.md`) when behaviour, configuration or commands change.
+- Do not commit secrets, `.env`, data directories or signing keys.
+- Report security problems privately, not in a pull request. See [SECURITY.md](SECURITY.md).
+
+By contributing, you agree that your work is released under the [MIT licence](LICENSE).

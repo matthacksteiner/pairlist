@@ -1,4 +1,8 @@
-# Pairlist offline
+# Offline mode
+
+How the web app queues changes while offline and synchronizes them later, for contributors who touch `public/offline.js`, `public/sw.js` or the code that calls them.
+
+## Integration
 
 Wrap each API call in `offlineApi(action, data, request)` from `/offline.js`.
 The raw request must reject with a numeric `error.status` for HTTP failures
@@ -21,8 +25,7 @@ Read `offlineStatus()` after each refresh, even if the task list is unchanged.
   version while replay is blocked. After confirmation, await `resolveOffline()`
   and refresh. This discards the failed operation, dependent versions of
   that task and of the subtasks it took along, and writes requiring a discarded
-  local parent. Independent
-  operations resume on refresh. Immediate online validation errors are
+  local parent. Independent operations resume on refresh. Immediate online validation errors are
   returned directly to the form.
 
 Each save, toggle or delete is written to localStorage before transmission.

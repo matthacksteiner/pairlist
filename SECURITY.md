@@ -1,0 +1,35 @@
+# Security policy
+
+## Supported versions
+
+Only the latest commit on `main` is supported. Pairlist has no release branches. Update to the current `main` before you report a problem.
+
+## Reporting a vulnerability
+
+Report vulnerabilities privately through GitHub: open the **Security** tab of the repository and choose **Report a vulnerability**. Please do not open a public issue or pull request for a security problem.
+
+Include:
+
+- What is affected and what an attacker can do.
+- Steps to reproduce, or a proof of concept.
+- The commit or version, and how you run Pairlist (Docker with Caddy, behind nginx, development).
+- Whether you want to be credited.
+
+## Security model
+
+Pairlist is built for two people who trust each other and for a server that its operator controls. It is not a multi-tenant service. The points below describe what the code does today.
+
+- **Accounts.** Signup is by one-time invitation code only. A code is valid for 24 hours and is stored as a SHA-256 hash. Only the first account can create codes in the app; the operator can create more on the server. Both people can read and change the tasks of a project they share. The inbox is private.
+- **Passwords.** Passwords have 10 to 200 characters and are hashed with scrypt (N = 2^17, r = 8, p = 1) with a per-user salt. Older hashes are upgraded on a successful sign-in. A password reset signs the account out everywhere. Recovery codes are stored as hashes.
+- **Sessions.** The session cookie `pair` is `HttpOnly`, `SameSite=Strict` and `Secure` (the `Secure` flag is dropped only with `INSECURE=1` on `127.0.0.1`), and lasts 90 days. The server stores only a hash of the session token.
+- **CSRF.** The API accepts only `POST /api` with the header `X-Pairlist: 1`. Together with `SameSite=Strict`, other sites cannot make a browser send such requests.
+- **Response headers.** The app sends a Content Security Policy (`default-src 'self'`, no framing, no objects), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and, when cookies are secure, `Strict-Transport-Security`. Do not add them again in the proxy.
+- **Rate limits.** Per minute: 30 sign-in, signup and reset attempts per client address (IPv6 addresses count per /64), 3 failed attempts per account and address, 20 Todoist imports per account, and at most two password calculations at once. Over the limit the server answers 429.
+- **One trusted proxy.** With `TRUST_PROXY=1` the server takes the client address from the last `X-Forwarded-For` entry. This is correct only with exactly one proxy in front of the app that overwrites the header, and only if the app cannot be reached any other way. Otherwise a client can choose its own address and avoid the rate limits.
+- **Attachments.** Files (up to 5 MiB) are stored inside the SQLite database and can be read only through the access check of their task. Large request bodies are accepted only from signed-in sessions; other requests are limited to 32 kB.
+- **Web push.** Subscriptions are accepted only for the push services of Chrome, Firefox, Safari and Edge.
+- **Backups.** Snapshots in the `backups` volume are plain, unencrypted copies of the database, including sessions and attachments. Protect Docker access to the host and copy snapshots to encrypted storage.
+- **Browser storage.** The offline queue keeps unencrypted task snapshots in the browser's local storage until sign-out. Use trusted devices only. See [OFFLINE.md](OFFLINE.md).
+- **Containers.** The Compose services run with a read-only root file system, no Linux capabilities (Caddy keeps only the one that binds ports 80 and 443) and `no-new-privileges`. The backup service has no network.
+
+Out of scope: attacks that need access to the host, the Docker daemon or the database file; denial of service by someone who is already signed in; and findings that depend on running the app without a TLS proxy outside development.
