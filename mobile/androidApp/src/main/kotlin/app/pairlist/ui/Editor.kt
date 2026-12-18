@@ -253,7 +253,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		// A new subtask belongs to the project and section of the task above it, so neither counts in its title.
 		val subtask = task == null && original.parent != 0L
 		fun parse(raw: String) = parseTask(raw, if (subtask) emptyList() else (state.projects + Project(0, inbox)).sortedBy { it.id != picked },
-			Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()), if (subtask) emptyList() else state.sections, defaults.p)
+			Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()), if (subtask) emptyList() else state.sections, defaults.p, lang = java.util.Locale.getDefault().language)
 		var candidate by remember { mutableStateOf(parse(draft.title)) }
 		val parsed = candidate.takeUnless { literal }
 		fun update(next: Task) {

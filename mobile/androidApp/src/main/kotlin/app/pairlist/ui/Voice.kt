@@ -254,7 +254,7 @@ private fun VoiceReview(model: PairModel, state: State, initial: Task, busy: Boo
 		Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
 			model.voiceLines.forEachIndexed { i, text ->
 				val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-				val parsed = parseTask(text, state.projects + Project(0, inbox), now, state.sections, initial.p)
+				val parsed = parseTask(text, state.projects + Project(0, inbox), now, state.sections, initial.p, lang = java.util.Locale.getDefault().language)
 				// A row like in the list: the circle in the color of the priority, the divider below the title.
 				Row(Modifier.fillMaxWidth().drawBehind {
 					drawRect(line, Offset(Tokens.s20.toPx(), size.height - Tokens.s1.toPx()), Size(size.width, Tokens.s1.toPx()))

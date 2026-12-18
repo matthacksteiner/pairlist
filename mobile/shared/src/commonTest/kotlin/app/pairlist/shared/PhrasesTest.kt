@@ -8,10 +8,11 @@ import kotlin.test.assertTrue
 
 private val wednesday = LocalDateTime(2026, 12, 16, 16, 0)
 
-private fun read(text: String, now: LocalDateTime = wednesday) = parseTask(text, emptyList(), now, emptyList(), 0)
+private fun read(text: String, now: LocalDateTime = wednesday, lang: String = "") =
+	parseTask(text, emptyList(), now, emptyList(), 0, lang)
 
-private fun summary(text: String): String {
-	val t = read(text)
+private fun summary(text: String, lang: String): String {
+	val t = read(text, lang = lang)
 	val rule = t.repeat + (if (t.interval > 1) "*${t.interval}" else "") + (if (t.fromDone) "!" else "")
 	return listOf(t.due, t.alarm.drop(11), rule, t.until, t.title, t.invalid).joinToString(" | ")
 }
@@ -21,14 +22,17 @@ class PhrasesTest {
 	@Test
 	fun understandsEveryPhrase() {
 		val wrong = mutableListOf<String>()
+		// A "# lang: fr" line sets the interface language for the lines below it.
+		var lang = ""
 		for (line in readResource("phrases.txt").lines()) {
+			Regex("^# lang: (\\w+)").find(line)?.let { lang = it.groupValues[1] }
 			if (line.isBlank() || line.startsWith("#")) continue
 			val cells = line.split("|").map { it.trim() }
 			val title = cells.getOrElse(5) { "" }
 			fun check(text: String, name: String) {
 				val expected = ((1..4).map { cells.getOrElse(it) { "" } } + name + false).joinToString(" | ")
-				val found = summary(text)
-				if (found != expected) wrong.add("$text\n  expected $expected\n  found    $found")
+				val found = summary(text, lang)
+				if (found != expected) wrong.add("($lang) $text\n  expected $expected\n  found    $found")
 			}
 			check(cells[0], title)
 			if (title.isEmpty()) check("Tee " + cells[0], "Tee")

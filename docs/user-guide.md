@@ -6,7 +6,7 @@ How to use Pairlist in the browser and on Android. For running the server, see t
 
 **Tasks and projects**
 
-- Recurring tasks anchored to the original day across daylight saving changes, with German and English quick input.
+- Recurring tasks anchored to the original day across daylight saving changes, with quick input in English plus the interface language (German, French, Spanish, Italian or Dutch).
 - Voice input: speak several tasks at once, review them and add them all, once the first account has set up a speech service.
 - Subtasks to any depth, completed, repeated and deleted together with their parent.
 - Subprojects over four levels: fold them, search and manage them on the **Projects** page, and drag them into another place or another project.
@@ -56,7 +56,7 @@ To create a subproject, pick a **Parent project** in the project dialog. In the 
 
 ## Quick input
 
-Type a date, a project or a priority into the task title and Pairlist sets them for you. The input understands German and English regardless of the interface language. **Use exact title** keeps the wording unchanged.
+Type a date, a project or a priority into the task title and Pairlist sets them for you. The input always understands English, plus the interface language: German with a German or English interface, otherwise French, Spanish, Italian or Dutch. **Use exact title** keeps the wording unchanged.
 
 - `tomorrow 8am Make tea p1 #Home /Kitchen @early`
 - `every Monday at 9am Review notes p3 @work`
@@ -68,10 +68,11 @@ Type a date, a project or a priority into the task title and Pairlist sets them 
 - `every 3rd Monday and last workday until 31 Dec Report` repeats on the named days. The end date itself still counts.
 - `every 2 hours Drink water`, `every Mon, Wed at 5pm Gym` and `jeden 15. und letzten Tag im Monat Miete` work as well.
 - `no date` or `kein Datum` removes the date.
+- With a French interface `demain 9h Appeler Marie` or `tous les lundis Réunion`, with Spanish `pasado mañana por la tarde Dentista` or `cada 2 semanas Riego`, with Italian `domani alle 15 Chiamare Luca` or `ogni venerdì Spesa`, with Dutch `morgenochtend Bakker` or `om de week Planten`.
 
-Recognized parts are highlighted while you type. After `#`, `/` and `@` a list of projects, sections or labels appears. Tap an entry or choose it with the arrow keys and Enter. `#Inbox` (or `#Eingang`, depending on the interface language) puts the task into the inbox.
+Recognized parts are highlighted while you type. After `#`, `/` and `@` a list of projects, sections or labels appears. Tap an entry or choose it with the arrow keys and Enter. `#Inbox` (or the inbox name of the interface language) puts the task into the inbox.
 
-Recognition is rule-based. Dates such as 31.12.2027 and 2027-12-31 work as well. It understands common German and English date phrases, apart from durations such as `for 45 min` and relative reminders such as `!30 min before`. A bare number like `3.` or `24.12` counts as a date only at the end of the title or after a word such as `am` or `on`. A recognized time sets a reminder. Choose an existing project with `#` and an existing section of that project with `/`. Add new sections through the **Section** field. Unknown parts such as `#123` or `/milk` stay in the title. Search finds `@labels`. P1 is the highest priority, P4 the lowest.
+Recognition is rule-based. Dates such as 31.12.2027 and 2027-12-31 work as well. It understands common date phrases in these languages, apart from durations such as `for 45 min` and relative reminders such as `!30 min before`. A bare number like `3.` or `24.12` counts as a date only at the end of the title or after a word such as `am` or `on`. A recognized time sets a reminder. Choose an existing project with `#` and an existing section of that project with `/`. Add new sections through the **Section** field. Unknown parts such as `#123` or `/milk` stay in the title. Search finds `@labels`. P1 is the highest priority, P4 the lowest.
 
 ## Voice input
 
