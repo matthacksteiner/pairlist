@@ -174,7 +174,15 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
   }
   /** @type {{ pub: string, priv: string }} */
   const { pub: publicKey, priv: privateKey } = one("SELECT * FROM keys");
-  const vapid = { publicKey, privateKey, subject: contact };
+  /** @type {{ value: string } | undefined} */
+  const savedContact = contact
+    ? undefined
+    : one("SELECT value FROM settings WHERE key='contact'");
+  const vapid = {
+    publicKey,
+    privateKey,
+    subject: contact || savedContact?.value || "",
+  };
   function sendPush(users, payload) {
     /** @type {{ endpoint: string, sub: string }[]} */
     const devices = all(
@@ -1187,6 +1195,10 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
     let status = 200;
     let result;
     try {
+      if (!contact && url.origin !== vapid.subject) {
+        run("INSERT OR REPLACE INTO settings VALUES('contact',?)", url.origin);
+        vapid.subject = url.origin;
+      }
       check(
         request.method === "POST" && request.headers.get("x-pairlist") === "1",
       );

@@ -12,8 +12,10 @@
     "start": "node server/index.js",
     "test": "node --test",
     "dev": "INSECURE=1 node server/index.js",
-    "types": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json",
-    "check": "prettier --check server test public package.json compose.yaml ops .github types \"tsconfig*.json\" && pnpm run types && node --test"
+    "cf:dev": "wrangler dev",
+    "test:cloudflare": "PAIRLIST_TARGET=cloudflare node --test test/contract.test.js",
+    "types": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.cloudflare.json",
+    "check": "prettier --check server cloudflare test public package.json wrangler.jsonc compose.yaml ops .github types \"tsconfig*.json\" && pnpm run types && node --test"
   },
   "dependencies": {
     "@js-temporal/polyfill": "^0.5.1",
@@ -26,6 +28,7 @@
     "lucide": "^1.91.0",
     "prettier": "3.10.2",
     "typescript": "7.0.2",
-    "web-push": "4.0.0"
+    "web-push": "4.0.0",
+    "wrangler": "4.176.0"
   }
 }

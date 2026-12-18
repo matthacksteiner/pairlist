@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 const root = new URL("../", import.meta.url);
@@ -50,8 +50,12 @@ test("core modules stay platform-free", () => {
 });
 
 test("adapters stay thin", () => {
-  const path = "server/index.js";
-  const code = readFileSync(new URL(path, root), "utf8");
-  const sql = code.match(/\b(?:SELECT|INSERT|UPDATE|DELETE)\b/);
-  assert.ok(!sql, `${path}: SQL keyword ${sql?.[0]}`);
+  const cloudflare = readdirSync(new URL("cloudflare/", root))
+    .filter((name) => name.endsWith(".js") && name !== "db.js")
+    .map((name) => "cloudflare/" + name);
+  for (const path of ["server/index.js", ...cloudflare]) {
+    const code = readFileSync(new URL(path, root), "utf8");
+    const sql = code.match(/\b(?:SELECT|INSERT|UPDATE|DELETE)\b/);
+    assert.ok(!sql, `${path}: SQL keyword ${sql?.[0]}`);
+  }
 });

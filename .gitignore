@@ -23,6 +23,8 @@ keystore.properties
 .DS_Store
 *.log
 .superpowers/
+.wrangler/
+.dev.vars*
 
 mobile/.gradle/
 mobile/build/
