@@ -12,7 +12,9 @@ function applyTheme() {
   root.dataset.palette = localStorage.getItem("palette") || "lemon";
   // The bars of the browser and the installed app take the page color.
   const { backgroundColor } = getComputedStyle(root);
-  for (const meta of document.querySelectorAll('meta[name="theme-color"]'))
+  for (const meta of document.querySelectorAll(
+    /** @type {"meta"} */ ('meta[name="theme-color"]'),
+  ))
     meta.content = backgroundColor;
 }
 applyTheme();

@@ -21,7 +21,7 @@ const box = () => {
   el.oncontextmenu = (e) => e.preventDefault();
   // Chromium has no onfocusout property, only the event.
   el.addEventListener("focusout", (e) => {
-    const to = e.relatedTarget;
+    const to = /** @type {Node | null} */ (e.relatedTarget);
     if (to && !menu.contains(to) && !submenu.contains(to)) closeMenu(false);
   });
   document.body.append(el);
@@ -217,7 +217,7 @@ const all = (list) => list.flatMap((x) => [x, ...(x.items || [])]);
 // A press outside only closes the menu, whatever is under the pointer.
 document.addEventListener(
   "pointerdown",
-  (e) => {
+  (/** @type {Targeted<PointerEvent, Node>} */ e) => {
     swallow =
       menuOpen() && !menu.contains(e.target) && !submenu.contains(e.target);
     if (!swallow) return;
@@ -239,7 +239,8 @@ document.addEventListener(
 );
 document.addEventListener(
   "wheel",
-  (e) => !menu.contains(e.target) && closeMenu(),
+  (/** @type {Targeted<WheelEvent, Node>} */ e) =>
+    !menu.contains(e.target) && closeMenu(),
   { passive: true },
 );
 window.addEventListener("resize", () => closeMenu());

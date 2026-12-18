@@ -74,6 +74,7 @@ export function setup({ db, run, one, all, check, str }) {
     ];
   }
   const visible = "((t.p=0 AND t.u=?) OR t.p IN (" + mine + "))";
+  /** @returns {Task[]} */
   function tasks(u) {
     return all(
       `SELECT t.*,r.pos,
@@ -97,6 +98,7 @@ export function setup({ db, run, one, all, check, str }) {
       u,
     );
   }
+  /** @returns {HistoryEntry[]} */
   function activity(u) {
     return all(
       "SELECT * FROM history WHERE (p=0 AND u=?) OR p IN (" +

@@ -10,6 +10,8 @@ import { createServer } from "node:http";
 import { mkdirSync, readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import * as push from "web-push";
+// promisify picks the overload without options, so the type says which one.
+/** @type {(password: string, salt: string, keylen: number, options: import("node:crypto").ScryptOptions) => Promise<Buffer>} */
 const derive = promisify(scrypt);
 const stretch = (password, salt, logN) =>
   derive(password, salt, 64, {
@@ -36,6 +38,7 @@ if (env.INSECURE === "1" && secure)
   console.warn("pairlist: INSECURE=1 only applies when HOST is 127.0.0.1");
 const cost = 17;
 const dir = env.DATA || "data";
+/** @type {import("node:sqlite").DatabaseSync} */
 let db;
 try {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -59,8 +62,14 @@ try {
 } catch (e) {
   fail("cannot open the database in DATA=" + dir + ": " + e.message);
 }
-const run = (q, ...a) => db.prepare(q).run(...a),
+// Rows come back as `any`: the query decides their shape, so the code that
+// hands them on says which type they have (see types/data.d.ts).
+/** @typedef {import("node:sqlite").SQLInputValue} Input */
+const run = (/** @type {string} */ q, /** @type {Input[]} */ ...a) =>
+    db.prepare(q).run(...a),
+  /** @type {(q: string, ...a: Input[]) => any} */
   one = (q, ...a) => db.prepare(q).get(...a),
+  /** @type {(q: string, ...a: Input[]) => any[]} */
   all = (q, ...a) => db.prepare(q).all(...a);
 const token = () => randomBytes(24).toString("hex"),
   hash = (s) => createHash("sha256").update(s).digest("hex");
@@ -525,7 +534,9 @@ async function api(b, key, res, ip) {
     return service.handle(me, b);
   // In the order of the sidebar, every project right before its subprojects.
   // Both the order and the parent are personal.
+  /** @returns {Project[]} */
   const projects = () => {
+    /** @type {Project[]} */
     const rows = all(
       "SELECT p.*,a.name creator,EXISTS(SELECT 1 FROM projectFavorites f WHERE f.p=p.id AND f.u=?) favorite,COALESCE(h.parent,0) parent FROM projects p JOIN users a ON owner=a.id LEFT JOIN projectPositions o ON o.p=p.id AND o.u=? LEFT JOIN projectParents h ON h.p=p.id AND h.u=? WHERE p.id IN (" +
         service.mine +
@@ -568,6 +579,7 @@ async function api(b, key, res, ip) {
   };
   // Puts a project below `parent`, 0 is the top level: before the project
   // `above`, after the project `below`, or at the end.
+  /** @type {(id: number, parent: number, place?: { above?: number, below?: number }) => void} */
   const arrange = (id, parent, { above, below } = {}) => {
     const list = projects(),
       byId = new Map(list.map((x) => [x.id, x])),
@@ -711,7 +723,8 @@ async function api(b, key, res, ip) {
     }
     run("DELETE FROM devices WHERE s=? AND endpoint<>?", key, url.href);
   } else if (a === "state") {
-    return {
+    /** @type {State} */
+    const state = {
       me,
       pushEnabled: !!one("SELECT 1 FROM devices WHERE s=? AND u=?", key, u),
       notices: notices(),
@@ -725,6 +738,7 @@ async function api(b, key, res, ip) {
       tasks: service.tasks(u),
       history: service.activity(u),
     };
+    return state;
   } else if (a === "section") {
     project(b.p);
     const name = str(b.name, 80);
@@ -751,7 +765,12 @@ async function api(b, key, res, ip) {
         const next = b.above ?? b.below;
         // Without a place it comes last, also after projects added later.
         if (next !== undefined || b.parent)
-          arrange(lastInsertRowid, b.parent ?? project(next).parent, b);
+          arrange(
+            // A number: the database does not read big integers.
+            /** @type {number} */ (lastInsertRowid),
+            b.parent ?? project(next).parent,
+            b,
+          );
         service.notify(u);
       } else {
         const p = project(b.id);
@@ -1298,7 +1317,9 @@ server.on("error", (e) =>
   ),
 );
 server.listen(port, host, () =>
-  process.send?.({ port: server.address().port }),
+  process.send?.({
+    port: /** @type {import("node:net").AddressInfo} */ (server.address()).port,
+  }),
 );
 // On SIGTERM (docker stop) and SIGINT: stop accepting, answer waiting long
 // polls, let running requests finish, then close the database cleanly.

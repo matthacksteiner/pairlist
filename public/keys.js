@@ -7,6 +7,7 @@
 // browser or the task dialog and are only listed. The context says when a
 // shortcut applies: with a focused or selected "task", in a "project", in a
 // sortable "list" (inbox and projects) or in the "calendar".
+/** @type {[german: string, english: string, rows: string[][]][]} */
 export const groups = [
   [
     "Allgemein",

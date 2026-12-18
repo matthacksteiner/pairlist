@@ -12,7 +12,8 @@
     "start": "node server.js",
     "test": "node --test",
     "dev": "INSECURE=1 node server.js",
-    "check": "prettier --check \"*.js\" public package.json compose.yaml ops .github && node --test"
+    "types": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json",
+    "check": "prettier --check \"*.js\" public package.json compose.yaml ops .github types \"tsconfig*.json\" && pnpm run types && node --test"
   },
   "dependencies": {
     "@js-temporal/polyfill": "^0.5.1",
@@ -21,7 +22,9 @@
     "web-push": "^4.0.0"
   },
   "devDependencies": {
+    "@types/node": "24.9.2",
     "lucide": "^1.91.0",
-    "prettier": "3.10.2"
+    "prettier": "3.10.2",
+    "typescript": "7.0.2"
   }
 }

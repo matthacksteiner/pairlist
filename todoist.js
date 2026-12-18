@@ -85,6 +85,7 @@ export function parseExport(files) {
     for (const [filename, bytes] of readFiles(files)) {
       const csv = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
       let headed = false;
+      /** @type {Record<string, string>[]} */
       const rows = parse(csv, {
         columns: (header) => {
           headed = true;

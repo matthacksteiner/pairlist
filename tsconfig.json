@@ -1,0 +1,27 @@
+{
+  // Type checks the plain JavaScript with JSDoc. Nothing is compiled: the
+  // files run as they are. Shapes shared across files live in types/.
+  "compilerOptions": {
+    "target": "es2024",
+    "module": "nodenext",
+    "moduleDetection": "legacy",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": ["node"],
+    "allowJs": true,
+    "checkJs": true,
+    "strict": false,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "*.js",
+    "public/*.js",
+    "ops/*.mjs",
+    "scripts/*.mjs",
+    "types/data.d.ts",
+    "types/browser.d.ts"
+  ],
+  // Tests are checked by running them. Their stand-ins for the DOM are not
+  // meant to match its types. The service worker has its own config.
+  "exclude": ["*.test.js", "public/sw.js", "public/icons.min.js"]
+}

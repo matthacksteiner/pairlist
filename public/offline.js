@@ -3,7 +3,9 @@ const prefix = "pairlist:offline:1:";
 const active = prefix + "active";
 const key = (id) => prefix + id;
 const read = (name) => JSON.parse(localStorage.getItem(name));
+/** @type {() => Session | null} */
 const current = () => read(active);
+/** @type {Session | null | undefined} Undefined until the first state request. */
 let session;
 let generation = 0;
 let disconnected = false;
@@ -69,16 +71,22 @@ function serialize(fn) {
   return result;
 }
 
+/** @param {OfflineRecord} record */
 function persist(record) {
   checkSession(session?.token);
   if (record.base.me.id !== session?.id) throw outdated();
   writeRecord(record);
 }
 
+/** @param {OfflineRecord} record */
 function writeRecord(record) {
   localStorage.setItem(key(record.base.me.id), JSON.stringify(record));
 }
 
+/**
+ * @param {QueueEntry[]} queue
+ * @returns {QueueEntry[]}
+ */
 function independentQueue([head, ...remaining]) {
   const blocked = new Set([head.target, ...(head.below || [])]);
   // Subsequent versions of this task and of the subtasks it took along depend
@@ -92,6 +100,10 @@ function independentQueue([head, ...remaining]) {
   });
 }
 // Every task below this one, on all levels.
+/**
+ * @param {Task[]} tasks
+ * @param {number} id
+ */
 export function descendants(tasks, id) {
   const ids = new Set([id]);
   for (const above of ids)
@@ -100,6 +112,7 @@ export function descendants(tasks, id) {
   return tasks.filter((t) => ids.has(t.id));
 }
 
+/** @param {OfflineRecord} record */
 function discard(record) {
   record.queue = independentQueue(record.queue);
   record.conflict = null;
@@ -117,6 +130,12 @@ export function resolveOffline() {
   });
 }
 
+/**
+ * Applies a queued write to a state, with the server's answer once it has one.
+ * @param {State} state
+ * @param {QueueEntry} entry
+ * @param {WriteResult} [result]
+ */
 function apply(state, { action, target, data, created, below }, result = {}) {
   const t = state.tasks.find((x) => x.id === target);
   // What the server took along, or what it is expected to.
@@ -150,16 +169,19 @@ function apply(state, { action, target, data, created, below }, result = {}) {
     t.v = result.v ?? t.v + 1;
   } else {
     const { op, accountId, ...fields } = data;
-    const task = t || {
-      done: 0,
-      parent: 0,
-      section: "",
-      labels: "",
-      place: "",
-      repeat: "",
-      until: "",
-      notes: "",
-    };
+    // A new task gets the rest of its fields from the saved data below.
+    const task =
+      t ||
+      /** @type {Task} */ ({
+        done: 0,
+        parent: 0,
+        section: "",
+        labels: "",
+        place: "",
+        repeat: "",
+        until: "",
+        notes: "",
+      });
     const oldSection = task.section;
     Object.assign(task, fields, {
       id: result.id ?? target,
@@ -202,6 +224,10 @@ function apply(state, { action, target, data, created, below }, result = {}) {
   }
 }
 
+/**
+ * @param {OfflineRecord} record
+ * @returns {State}
+ */
 function preview(record) {
   const state = structuredClone(record.base);
   const queue = record.conflict ? independentQueue(record.queue) : record.queue;
@@ -209,6 +235,12 @@ function preview(record) {
   return state;
 }
 
+/**
+ * @param {OfflineRecord} record
+ * @param {QueueEntry["action"]} action
+ * @param {Record<string, any>} data
+ * @returns {WriteResult}
+ */
 function enqueue(record, action, data) {
   if (record.conflict) throw Error(record.conflict);
   const state = preview(record);
@@ -264,8 +296,14 @@ function enqueue(record, action, data) {
   };
 }
 
+/**
+ * @param {OfflineRecord} record
+ * @param {ApiRequest} request
+ * @returns {Promise<WriteResult | undefined>}
+ */
 async function flush(record, request, direct = false) {
   const token = session.token;
+  /** @type {WriteResult | undefined} */
   let result;
   while (record.queue.length && !record.conflict) {
     const entry = record.queue[0];
@@ -321,6 +359,11 @@ async function flush(record, request, direct = false) {
   return result;
 }
 
+/**
+ * @param {Record<string, any>} data
+ * @param {ApiRequest} request
+ * @returns {Promise<State>}
+ */
 async function refresh(data, request) {
   const version = generation;
   const before = current();
@@ -328,6 +371,7 @@ async function refresh(data, request) {
   let record = before && read(key(before.id));
   if (session && session.token !== before?.token) throw outdated();
   try {
+    /** @type {State} */
     let state = await request("state", data);
     if (version !== generation) throw outdated();
     checkSession(before?.token);
@@ -366,6 +410,13 @@ async function refresh(data, request) {
   }
 }
 
+/**
+ * Sends a request through the offline queue: writes to tasks wait there while
+ * the server is out of reach, `state` comes with them applied.
+ * @param {string} action
+ * @param {Record<string, any>} [data]
+ * @param {ApiRequest} [request]
+ */
 export async function offlineApi(action, data = {}, request) {
   const caller = session;
   const version = generation;
@@ -390,9 +441,14 @@ export async function offlineApi(action, data = {}, request) {
       if (action === "state") return await refresh(data, request);
       if (["save", "delete", "toggle"].includes(action)) {
         if (!session) throw outdated();
+        /** @type {OfflineRecord} */
         const record = read(key(session.id));
         const pending = record.queue.length;
-        const local = enqueue(record, action, data);
+        const local = enqueue(
+          record,
+          /** @type {QueueEntry["action"]} */ (action),
+          data,
+        );
         if (pending) return local;
         try {
           return (await flush(record, request, true)) ?? local;

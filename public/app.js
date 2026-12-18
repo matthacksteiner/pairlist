@@ -57,44 +57,47 @@ const language = () =>
   '>Deutsch</option><option value="en" ' +
   (lang === "en" ? "selected" : "") +
   ">English</option></select></label>";
-document.addEventListener("change", (e) => {
-  if (e.target.id === "appearance" || e.target.name === "palette") {
-    localStorage.setItem(e.target.id || e.target.name, e.target.value);
-    applyTheme();
-  }
-  if (e.target.name === "palette") {
-    // Only the account that chose it may send it.
-    localStorage.setItem("paletteUnsentFor", state?.me.id);
-    // Offline the next refresh sends it. This one also drops an answer that is
-    // still on its way with the theme before.
-    void refresh().catch(() => {});
-  }
-  if (e.target.dataset.report) {
-    const { report: key } = e.target.dataset;
-    reportPrefs[key] = e.target.value;
-    render();
-    $(`[data-report="${key}"]`).focus();
-  }
-  if (e.target.dataset.filter) {
-    prefs[e.target.dataset.filter] = e.target.value;
-    list();
-  }
-  if (e.target.id === "live") native.live(e.target.checked);
-  if (e.target.id === "language") {
-    setLanguage(e.target.value);
-    native?.language?.(lang);
-    if (state) {
-      render();
-      account();
-    } else {
-      const inputs = [...root.querySelectorAll("input")];
-      auth(inputs.some((input) => input.name === "code"));
-      for (const input of inputs)
-        root.querySelector("input[name=" + input.name + "]").value =
-          input.value;
+document.addEventListener(
+  "change",
+  (/** @type {Targeted<Event, HTMLInputElement>} */ e) => {
+    if (e.target.id === "appearance" || e.target.name === "palette") {
+      localStorage.setItem(e.target.id || e.target.name, e.target.value);
+      applyTheme();
     }
-  }
-});
+    if (e.target.name === "palette") {
+      // Only the account that chose it may send it.
+      localStorage.setItem("paletteUnsentFor", String(state?.me.id));
+      // Offline the next refresh sends it. This one also drops an answer that is
+      // still on its way with the theme before.
+      void refresh().catch(() => {});
+    }
+    if (e.target.dataset.report) {
+      const { report: key } = e.target.dataset;
+      reportPrefs[key] = e.target.value;
+      render();
+      $(`[data-report="${key}"]`).focus();
+    }
+    if (e.target.dataset.filter) {
+      prefs[e.target.dataset.filter] = e.target.value;
+      list();
+    }
+    if (e.target.id === "live") native.live(e.target.checked);
+    if (e.target.id === "language") {
+      setLanguage(e.target.value);
+      native?.language?.(lang);
+      if (state) {
+        render();
+        account();
+      } else {
+        const inputs = [...root.querySelectorAll("input")];
+        auth(inputs.some((input) => input.name === "code"));
+        for (const input of inputs)
+          root.querySelector("input[name=" + input.name + "]").value =
+            input.value;
+      }
+    }
+  },
+);
 const $ = (s) => document.querySelector(s),
   root = $("#root"),
   modal = $("dialog"),
@@ -113,10 +116,12 @@ const brand =
 const seal = `<svg class="seal" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24"/><path d="M14 24.5l7 7 13-15"/></svg>`;
 const tick =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+/** @type {State | null} What the server sent last, null while signed out. */
+let state = null;
+/** @type {string | number} A view such as "Inbox", or the id of a project. */
+let view = "Inbox";
 let renderedOffline,
   lastDay,
-  state,
-  view = "Inbox",
   query = "",
   projectQuery = "",
   timer,
@@ -546,15 +551,18 @@ function projectMenu(p, button, point) {
     .filter((group) => group.length);
   openMenu(p.name, groups, button, point);
 }
-document.addEventListener("contextmenu", (e) => {
-  const row = e.target.closest(".project"),
-    dots = row?.querySelector(".dots"),
-    p = dots && projectOf(dots);
-  if (!p) return;
-  e.preventDefault();
-  // A finger that rests on a project moves it.
-  if (!isDragging()) projectMenu(p, dots, { x: e.clientX, y: e.clientY });
-});
+document.addEventListener(
+  "contextmenu",
+  (/** @type {Targeted<MouseEvent>} */ e) => {
+    const row = e.target.closest(".project"),
+      dots = row?.querySelector(".dots"),
+      p = dots && projectOf(dots);
+    if (!p) return;
+    e.preventDefault();
+    // A finger that rests on a project moves it.
+    if (!isDragging()) projectMenu(p, dots, { x: e.clientX, y: e.clientY });
+  },
+);
 const projectOf = (dots) =>
   state.projects.find((x) => "projectMenu:" + x.id === dots.dataset.a);
 async function toggleDone(id) {
@@ -590,6 +598,7 @@ const doneAndHistory = (id) => [
 ];
 // Phones show these four in the bottom bar. Every other view belongs to
 // "Browse": it keeps that item active and gets a back arrow.
+/** @type {Record<string, [icon: string, name: () => string]>} */
 const barViews = {
   Inbox: ["inbox", () => L("Inbox")],
   Today: ["calendar-check", () => tr("Heute", "Today")],
@@ -627,7 +636,7 @@ function browse() {
 function holdFocus() {
   // An open menu belongs to a row that is about to be replaced.
   closeMenu();
-  const el = document.activeElement,
+  const el = /** @type {HTMLElement} */ (document.activeElement),
     row = el.closest(".row");
   if (!root.contains(el) || !el.matches(":focus-visible")) return () => {};
   const at = rows().indexOf(row),
@@ -707,7 +716,7 @@ function render() {
  <button id="sync-status" data-a="sync" hidden></button>
  ${view === "Calendar" ? calendar(state.tasks, today()) : view === "Filters" ? filters(state) : view === "Activity" ? reportFilters(state) : ""}
  <button id="push-status" type="button" data-a="notify" hidden></button>
- <article></article>${!["Search", "Activity", "Projects"].includes(view) ? btn("add", L("Add task"), "plus", "add") + btn("add", L("Add task"), "plus", "fab only") : ""}</main>${tabBar()}${selectionBar()}`;
+ <article></article>${!["Search", "Activity", "Projects"].includes(String(view)) ? btn("add", L("Add task"), "plus", "add") + btn("add", L("Add task"), "plus", "fab only") : ""}</main>${tabBar()}${selectionBar()}`;
   showPushStatus();
   syncStatus();
   if ($("#query"))
@@ -1104,7 +1113,7 @@ async function refresh(force = false, animate = false) {
       () => {
         // A redrawn search field starts with its cursor in front of the text.
         const { id, selectionStart, selectionEnd, selectionDirection } =
-          document.activeElement;
+          /** @type {HTMLInputElement} */ (document.activeElement);
         growBar = animate;
         render();
         growBar = false;
@@ -1264,7 +1273,7 @@ function account() {
       btn("logout", L("Sign out"), "log-out"),
   );
 }
-document.onclick = (e) => {
+document.onclick = (/** @type {Targeted<PointerEvent>} */ e) => {
   const button = e.target.closest("[data-a]");
   if (toast.contains(button)) toast.hidden = true;
   if (button) return act(button.dataset.a, button);
@@ -1274,7 +1283,8 @@ async function go(next) {
   allDone = false;
   // The new list starts at its top. Focus in the sidebar stays there.
   cursor = 0;
-  if (document.activeElement.closest("article")) document.activeElement.blur();
+  if (document.activeElement.closest("article"))
+    /** @type {HTMLElement} */ (document.activeElement).blur();
   await transition(
     () => {
       view = next;
@@ -1484,7 +1494,11 @@ async function act(action, button) {
       }
       break;
     case "addSection":
-      task({ section: state.sections[id].name, p: view });
+      // Sections only show in a project, where the view is its id.
+      task({
+        section: state.sections[id].name,
+        p: /** @type {number} */ (view),
+      });
       break;
     case "add":
       task();
@@ -1708,7 +1722,7 @@ function formatDate(value) {
 // The day above its tasks, written like the title in the Calendar view.
 function dayTitle(value) {
   const date = new Date(value + "T12:00");
-  if (isNaN(date)) return value;
+  if (isNaN(date.getTime())) return value;
   const title = date.toLocaleDateString(lang, {
       weekday: "long",
       day: "numeric",
@@ -2076,6 +2090,10 @@ function suggestions(input, options) {
 // { first: true } or { last: true }.
 // With `chain`, Enter saves and opens the next one. `comment` starts there,
 // `panel` opens the field behind that chip.
+/**
+ * @param {Partial<Task>} [t]
+ * @param {{ spot?: { after?: number, before?: number, first?: boolean, last?: boolean }, chain?: boolean, comment?: boolean, panel?: string }} [options]
+ */
 function task(t = {}, { spot, chain, comment, panel } = {}) {
   let then = "",
     untouched;
@@ -2086,7 +2104,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     t.due ??
     (view === "Calendar"
       ? prefs.date
-      : ["Today", "Upcoming"].includes(view)
+      : ["Today", "Upcoming"].includes(String(view))
         ? today()
         : "");
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -2418,6 +2436,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       })),
     );
   // "Tomorrow, 08:00 · Weekly"
+  /** @param {{ due: string, time?: string, [rule: string]: any }} when */
   function whenText({ due, time, ...rule }) {
     const day = due && shortDate(due) + (time ? ", " + time : "");
     return [day, repeatText({ ...rule, due })].filter(Boolean).join(" · ");
@@ -2804,7 +2823,8 @@ function subtasks(t, form, people) {
       })
       .join("");
     if (html === drawn) return;
-    const { a, leave } = document.activeElement.dataset,
+    const { a, leave } = /** @type {HTMLElement} */ (document.activeElement)
+        .dataset,
       focused = list.contains(document.activeElement);
     drawn = html;
     list.innerHTML = html;
@@ -2924,14 +2944,17 @@ function focusOn(el) {
 }
 const focusTask = (id) =>
   focusOn($('article [data-task="' + Number(id) + '"] .body'));
-document.addEventListener("focusin", (e) => {
-  const row = e.target.closest("article .row");
-  if (row) cursor = +row.dataset.task;
-});
+document.addEventListener(
+  "focusin",
+  (/** @type {Targeted<FocusEvent>} */ e) => {
+    const row = e.target.closest("article .row");
+    if (row) cursor = +row.dataset.task;
+  },
+);
 // Moves within the sidebar, the selection bar or the list. Returns false at
 // the end, so the arrow key scrolls the page there.
 function step(by) {
-  const active = document.activeElement,
+  const active = /** @type {HTMLElement} */ (document.activeElement),
     bar = active.closest("aside, .bulk"),
     all = [
       ...(bar
@@ -2957,7 +2980,7 @@ function focusSidebar() {
   focusOn($("aside .active") || $("aside nav button"));
 }
 function focusList() {
-  document.activeElement.blur();
+  /** @type {HTMLElement} */ (document.activeElement).blur();
   return step(1);
 }
 
@@ -3041,6 +3064,7 @@ async function latest() {
     await refresh(true);
   } while (revision !== mine);
 }
+/** @param {Task[]} tasks The task and its subtasks, as they were before. */
 async function untoggle([before, ...subtasks], known) {
   // A task made offline got another id when it was synced.
   const current = ({ id }) => byId(serverIds.get(id) ?? id);
@@ -3110,6 +3134,10 @@ async function undo(last = undos.at(-1)) {
   focusTask(id);
   message(tr("Rückgängig gemacht", "Undone"));
 }
+/**
+ * @param {number} id
+ * @param {{ after?: number, before?: number, first?: boolean, last?: boolean }} place
+ */
 async function arrange(id, { after, before, first }) {
   const t = byId(id);
   if (!t || offlineStatus().offline) return;
@@ -3835,14 +3863,17 @@ function taskMenu(t, row, at) {
     at,
   );
 }
-document.addEventListener("contextmenu", (e) => {
-  const row = e.target.closest("article .row");
-  if (!row) return;
-  e.preventDefault();
-  // A finger that rests on a task moves it.
-  if (!isDragging() && !carry)
-    taskMenu(byId(row.dataset.task), row, { x: e.clientX, y: e.clientY });
-});
+document.addEventListener(
+  "contextmenu",
+  (/** @type {Targeted<MouseEvent>} */ e) => {
+    const row = e.target.closest("article .row");
+    if (!row) return;
+    e.preventDefault();
+    // A finger that rests on a task moves it.
+    if (!isDragging() && !carry)
+      taskMenu(byId(row.dataset.task), row, { x: e.clientX, y: e.clientY });
+  },
+);
 
 function help() {
   dialog(
@@ -3955,7 +3986,7 @@ const commands = {
   openSection: () =>
     choose(tr("Abschnitt öffnen", "Open section"), () =>
       state.sections
-        .toSorted((a, b) => (b.p === view) - (a.p === view))
+        .toSorted((a, b) => Number(b.p === view) - Number(a.p === view))
         .map((s) => ({
           name: title(s.p) + " / " + s.name,
           icon: "gallery-vertical",
@@ -4045,46 +4076,49 @@ const commands = {
 
 let sequence = "",
   sequenceTimer;
-document.addEventListener("keydown", (e) => {
-  if (!state || e.defaultPrevented || e.isComposing || isDragging()) return;
-  const press = combo(e);
-  if (!press) return;
-  if (modal.open) {
-    if (press === "?" && modal.querySelector(".keys")) modal.close();
-    return;
-  }
-  if (carry) {
-    e.preventDefault();
-    return carryKey(press);
-  }
-  if (e.target.closest("input, textarea, select")) {
-    // From the search field down into the results.
-    if (e.target.id !== "query" || !["ArrowDown", "Escape"].includes(press))
+document.addEventListener(
+  "keydown",
+  (/** @type {Targeted<KeyboardEvent>} */ e) => {
+    if (!state || e.defaultPrevented || e.isComposing || isDragging()) return;
+    const press = combo(e);
+    if (!press) return;
+    if (modal.open) {
+      if (press === "?" && modal.querySelector(".keys")) modal.close();
       return;
-    e.target.blur();
-    cursor = 0;
-    if (press === "ArrowDown") step(1);
-    return e.preventDefault();
-  }
-  const contexts = [
-    targets().length && "task",
-    view === "Calendar" && "calendar",
-    typeof view === "number" && "project",
-    sortable() && "list",
-  ].filter(Boolean);
-  const started = sequence;
-  sequence = "";
-  clearTimeout(sequenceTimer);
-  if (!started && startsSequence(press)) {
-    sequence = press;
-    sequenceTimer = setTimeout(() => (sequence = ""), 1500);
-    return;
-  }
-  const command = findCommand(
-    started ? started + " " + press : press,
-    contexts,
-  );
-  // Holding a key down repeats moving, nothing else.
-  if (!command || (e.repeat && !/^(up|down|extend)/.test(command))) return;
-  if (commands[command]() !== false) e.preventDefault();
-});
+    }
+    if (carry) {
+      e.preventDefault();
+      return carryKey(press);
+    }
+    if (e.target.closest("input, textarea, select")) {
+      // From the search field down into the results.
+      if (e.target.id !== "query" || !["ArrowDown", "Escape"].includes(press))
+        return;
+      e.target.blur();
+      cursor = 0;
+      if (press === "ArrowDown") step(1);
+      return e.preventDefault();
+    }
+    const contexts = [
+      targets().length && "task",
+      view === "Calendar" && "calendar",
+      typeof view === "number" && "project",
+      sortable() && "list",
+    ].filter(Boolean);
+    const started = sequence;
+    sequence = "";
+    clearTimeout(sequenceTimer);
+    if (!started && startsSequence(press)) {
+      sequence = press;
+      sequenceTimer = setTimeout(() => (sequence = ""), 1500);
+      return;
+    }
+    const command = findCommand(
+      started ? started + " " + press : press,
+      contexts,
+    );
+    // Holding a key down repeats moving, nothing else.
+    if (!command || (e.repeat && !/^(up|down|extend)/.test(command))) return;
+    if (commands[command]() !== false) e.preventDefault();
+  },
+);

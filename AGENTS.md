@@ -9,6 +9,16 @@ Pairlist is not a clone of Todoist or any other task manager. Do not name, descr
 - Do not copy another product's feature names, wording or look as a reference point ("Todoist-style", "same as in Todoist", "like Things"). If a behaviour was inspired by another app, the inspiration stays out of the repo.
 - When you touch existing text that breaks this rule outside the import, reword it.
 
+## Types: JSDoc, checked by TypeScript
+
+The code stays plain JavaScript with no build step. TypeScript only checks it: `pnpm run types`, which `pnpm run check` and CI run as well. It must pass with no errors.
+
+- Shapes that cross files (task, project, state, the offline queue) live in `types/data.d.ts`. Use them by name in JSDoc, `/** @param {Task} t */`; they need no import. When you add a column, a field to `state` or a field to a queue entry, add it there in the same change.
+- Browser globals and the DOM lookups go in `types/browser.d.ts`, the service worker's in `types/worker.d.ts`. `public/sw.js` is checked on its own with `tsconfig.worker.json`, because it has no DOM.
+- Annotate where a value enters: function parameters, rows from SQLite, `localStorage`, event targets in listeners on a whole area (`Targeted<MouseEvent>`). Let TypeScript infer the rest.
+- Fix an error with a correct type or a cast at that spot, `/** @type {HTMLInputElement} */ (x)`. Do not add `@ts-ignore`, `@ts-nocheck` or `any` just to silence a check; if the type is really unknown, say why in a comment.
+- Tests (`*.test.js`) are not type checked. Their stand-ins for the DOM do not match its types on purpose.
+
 ## Keep the README and docs current
 
 The README is the front door for people who want to run Pairlist on their own server. Keep it short and inviting: what Pairlist is, what it can do, a quick start that works, updating, backups and a table of the documents in `docs/`. Details go into `docs/`, not into the README.

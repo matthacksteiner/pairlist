@@ -8,7 +8,8 @@ self.dueText = (due, alarm, now = new Date()) => {
   const day = new Date(due + "T00:00");
   const at = alarm ? new Date(alarm) : null;
   const days = Math.round(
-    (day - new Date(now.getFullYear(), now.getMonth(), now.getDate())) /
+    (day.getTime() -
+      new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) /
       86400000,
   );
   const format = (date, options) =>

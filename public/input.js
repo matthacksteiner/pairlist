@@ -281,6 +281,7 @@ const OF = "(?:im|in|of|des)";
 // of the match: `strong` after a word like "on", `tail` at the end of the
 // title, `whole` as the only text, `beside` next to a time, `before` and
 // `after` as the text around it. It returns null when the words mean something else.
+/** @type {[body: string, read: (g: string[], day: any, place?: any) => any][]} */
 const dateRules = [
   [
     "(heute|heu|today|tod|toay|tdoay)",

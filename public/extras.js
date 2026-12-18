@@ -42,6 +42,7 @@ export function filterTask(t, user, today) {
     (!prefs.due || (prefs.due === "late" ? t.due && t.due < today : !t.due))
   );
 }
+/** @param {Record<string, string>} [values] */
 function options(key, items, values = prefs, name = "filter") {
   return (
     '<select aria-label="' +
@@ -455,7 +456,8 @@ export function installDrag(
   entries,
   save,
   projects = false,
-  aim = () => {},
+  /** @type {(x: number, y: number, task: Task) => { el?: Element, drop?: Function } | undefined} */
+  aim = () => undefined,
 ) {
   dragCleanup.get(container)?.();
   dragCleanup.set(container, () => clear());
@@ -763,7 +765,8 @@ export async function attach(api, id, file) {
   checkSize(file);
   const reader = new FileReader();
   const data = await new Promise((resolve, reject) => {
-    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onload = () =>
+      resolve(/** @type {string} */ (reader.result).split(",")[1]);
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
   });
@@ -801,7 +804,9 @@ export async function discussion(t, me, api, refresh, native) {
     </div>`;
   const entries = area.querySelector(".entries");
   const draft = area.querySelector("textarea");
-  const picker = area.querySelector("input[type=file]");
+  const picker = /** @type {HTMLInputElement} */ (
+    area.querySelector("input[type=file]")
+  );
   const upload = area.querySelector("[data-upload]");
   let draftVersion = 0;
   draft.oninput = () => {
@@ -822,7 +827,7 @@ export async function discussion(t, me, api, refresh, native) {
       ...data.files.map((x) => ({ ...x, action: "removeFile" })),
     ].sort((a, b) => a.created - b.created);
     area.querySelector("h3").hidden = !thread.length;
-    area.querySelector("h3 small").textContent = thread.length;
+    area.querySelector("h3 small").textContent = String(thread.length);
     entries.innerHTML = thread
       .map(
         (item) => `
@@ -852,7 +857,7 @@ export async function discussion(t, me, api, refresh, native) {
   upload.onclick = () => {
     if (!upload.hasAttribute("aria-disabled")) picker.click();
   };
-  area.onclick = async (e) => {
+  area.onclick = async (/** @type {Targeted<PointerEvent>} */ e) => {
     const button = e.target.closest("button");
     if (!button || button === upload) return;
     const { comment, remove, id, file } = button.dataset;

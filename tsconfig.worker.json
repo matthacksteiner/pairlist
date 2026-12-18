@@ -1,0 +1,10 @@
+{
+  // The service worker runs without a DOM, so it gets the worker globals.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2024", "webworker"],
+    "types": []
+  },
+  "include": ["public/sw.js", "types/data.d.ts", "types/worker.d.ts"],
+  "exclude": []
+}

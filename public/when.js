@@ -25,7 +25,8 @@ const weekdayName = (n, weekday) =>
 let pressed = null;
 document.addEventListener(
   "pointerdown",
-  (e) => (pressed = e.target.closest?.('[aria-expanded="true"]') || null),
+  (/** @type {Targeted<PointerEvent>} */ e) =>
+    (pressed = e.target.closest?.('[aria-expanded="true"]') || null),
   true,
 );
 
@@ -94,15 +95,17 @@ export function openList(host, from, label, items) {
     )
     .join("");
   lucide.createIcons();
-  const buttons = [...el.children];
-  el.onclick = (e) => {
+  const buttons = /** @type {HTMLElement[]} */ ([...el.children]);
+  el.onclick = (/** @type {Targeted<PointerEvent>} */ e) => {
     const button = e.target.closest("button");
     if (!button) return;
     el.hidePopover();
     items[button.dataset.item].run();
   };
   el.addEventListener("keydown", (e) => {
-    const i = buttons.indexOf(document.activeElement),
+    const i = buttons.indexOf(
+        /** @type {HTMLElement} */ (document.activeElement),
+      ),
       to = {
         ArrowDown: i + 1,
         ArrowUp: i < 0 ? -1 : i - 1,
@@ -352,7 +355,8 @@ export function openWhen(host, from, value, { repeats, text, apply, done }) {
  <fieldset class="on"><legend>${tr("Am", "On")}</legend><div></div></fieldset>
  <fieldset><legend>${tr("Endet", "Ends")}</legend>${radio("ends", 0, tr("Nie", "Never"), !value.until)}<div class="end">${radio("ends", 1, tr("Am Datum", "On date"), value.until)}<input type="date" name="until" aria-label="${tr("Enddatum", "End date")}" min="${due}" value="${value.until}"></div></fieldset>
  <footer><button type="button">${tr("Abbrechen", "Cancel")}</button><button class="primary">${L("Save")}</button></footer>`;
-    const f = form.elements,
+    /** @type {HTMLFormControlsCollection & { interval: HTMLInputElement, unit: HTMLSelectElement, until: HTMLInputElement, ends: RadioNodeList, from: RadioNodeList, on?: { value: string } }} */
+    const f = /** @type {any} */ (form.elements),
       on = form.querySelector(".on");
     function names() {
       for (const option of f.unit.options)
@@ -401,7 +405,9 @@ export function openWhen(host, from, value, { repeats, text, apply, done }) {
     form.onchange = () => {
       f.until.required = f.ends.value === "1";
       f.until.setCustomValidity("");
-      for (const x of form.querySelectorAll("[name=days]"))
+      for (const x of form.querySelectorAll(
+        /** @type {"input"} */ ("[name=days]"),
+      ))
         x.setCustomValidity("");
     };
     form.querySelector("footer button").onclick = leave;
@@ -413,11 +419,15 @@ export function openWhen(host, from, value, { repeats, text, apply, done }) {
     };
     form.onsubmit = (e) => {
       e.preventDefault();
-      const days = [...form.querySelectorAll("[name=days]:checked")].map(
-        (x) => +x.value,
-      );
+      const days = [
+        ...form.querySelectorAll(
+          /** @type {"input"} */ ("[name=days]:checked"),
+        ),
+      ].map((x) => +x.value);
       if (f.unit.value === "week" && !days.length) {
-        const first = form.querySelector("[name=days]");
+        const first = form.querySelector(
+          /** @type {"input"} */ ("[name=days]"),
+        );
         first.setCustomValidity(tr("Wochentag wählen", "Choose a weekday"));
         return first.reportValidity();
       }

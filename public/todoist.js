@@ -4,7 +4,10 @@ function encode(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () =>
-      resolve({ name: file.name, data: reader.result.split(",")[1] });
+      resolve({
+        name: file.name,
+        data: /** @type {string} */ (reader.result).split(",")[1],
+      });
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
   });
