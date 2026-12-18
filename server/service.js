@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 // Only wake a user's own connections and those of affected project members.
-export function setup({ db, run, one, all, check, str }) {
+export function setup({ db, run, one, all, transaction, check, str }) {
   db.exec(`
  CREATE TABLE IF NOT EXISTS recoveries(u INTEGER PRIMARY KEY,digest TEXT,expires INTEGER);
  CREATE TABLE IF NOT EXISTS operations(u INTEGER,op TEXT,result TEXT,created INTEGER,PRIMARY KEY(u,op));
@@ -183,16 +183,11 @@ export function setup({ db, run, one, all, check, str }) {
             t.section === first.section,
         );
       }
-      db.exec("BEGIN IMMEDIATE");
-      try {
+      transaction(() => {
         b.ids.forEach((id, pos) =>
           run("INSERT OR REPLACE INTO positions VALUES(?,?,?)", u, id, pos),
         );
-        db.exec("COMMIT");
-      } catch (e) {
-        db.exec("ROLLBACK");
-        throw e;
-      }
+      });
       return {};
     }
     const t = get(b.id);

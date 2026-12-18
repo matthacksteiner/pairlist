@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 import { isIP } from "node:net";
 import { nextOccurrence, shifted } from "./recurrence.js";
 import { validRule } from "../public/input.js";
-import { DatabaseSync } from "node:sqlite";
+import { openDatabase } from "./db.js";
 import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { mkdirSync, readFileSync } from "node:fs";
@@ -39,45 +39,21 @@ if (env.INSECURE === "1" && secure)
   console.warn("pairlist: INSECURE=1 only applies when HOST is 127.0.0.1");
 const cost = 17;
 const dir = env.DATA || "data";
-/** @type {import("node:sqlite").DatabaseSync} */
+/** @type {ReturnType<typeof openDatabase>} */
 let db;
 try {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  db = new DatabaseSync(dir + "/pair.db");
-  // Sorts stay in memory: the container's file system is read-only, and
-  // SQLite would otherwise want a temporary file for a large one.
-  db.exec(
-    "PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA temp_store=MEMORY;",
-  );
-  // Switching a new database to WAL does not wait for a second process that
-  // starts at the same moment, such as `invite` right after the first start.
-  for (let tries = 50; ; tries--) {
-    try {
-      db.exec("PRAGMA journal_mode=WAL");
-      break;
-    } catch (e) {
-      if ((e.errcode & 0xff) !== 5 || !tries) throw e;
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
-    }
-  }
+  db = openDatabase(dir + "/pair.db");
 } catch (e) {
   fail("cannot open the database in DATA=" + dir + ": " + e.message);
 }
-// Rows come back as `any`: the query decides their shape, so the code that
-// hands them on says which type they have (see types/data.d.ts).
-/** @typedef {import("node:sqlite").SQLInputValue} Input */
-const run = (/** @type {string} */ q, /** @type {Input[]} */ ...a) =>
-    db.prepare(q).run(...a),
-  /** @type {(q: string, ...a: Input[]) => any} */
-  one = (q, ...a) => db.prepare(q).get(...a),
-  /** @type {(q: string, ...a: Input[]) => any[]} */
-  all = (q, ...a) => db.prepare(q).all(...a);
+const { run, one, all, transaction } = db;
 const token = () => randomBytes(24).toString("hex"),
   hash = (s) => createHash("sha256").update(s).digest("hex");
 // All migrations in one transaction: an upgrade that stops halfway leaves the
 // database as it was, and a second process (such as `invite`) waits for it.
-db.exec("BEGIN IMMEDIATE");
-db.exec(`
+const { service, voice } = db.transaction(() => {
+  db.exec(`
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE COLLATE NOCASE,salt TEXT,pw BLOB);
 CREATE TABLE IF NOT EXISTS sessions(key TEXT PRIMARY KEY,u INTEGER,expires INTEGER);
 CREATE TABLE IF NOT EXISTS invites(key TEXT PRIMARY KEY,expires INTEGER);
@@ -85,100 +61,106 @@ CREATE TABLE IF NOT EXISTS projects(id INTEGER PRIMARY KEY AUTOINCREMENT,name TE
 CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT,notes TEXT,p INTEGER,u INTEGER,due TEXT,alarm INTEGER,priority INTEGER,assigned INTEGER,done INTEGER DEFAULT 0,sent INTEGER DEFAULT 0,v INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS devices(endpoint TEXT PRIMARY KEY,u INTEGER,sub TEXT,s TEXT);
 CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
-// Tasks completed before this column existed get their time from the history.
-const undated = !one(
-  "SELECT name FROM pragma_table_info('tasks') WHERE name='doneAt'",
-);
-// Finished occurrences from before this column existed are marked below.
-const unmarked = !one(
-  "SELECT name FROM pragma_table_info('tasks') WHERE name='past'",
-);
-for (const [field, type] of Object.entries({
-  repeat: "TEXT DEFAULT ''",
-  zone: "TEXT DEFAULT 'UTC'",
-  anchor: "INTEGER DEFAULT 1",
-  interval: "INTEGER DEFAULT 1",
-  fromDone: "INTEGER DEFAULT 0",
-  // Last day of a repetition, empty when it never ends
-  until: "TEXT DEFAULT ''",
-  parent: "INTEGER DEFAULT 0",
-  section: "TEXT DEFAULT ''",
-  labels: "TEXT DEFAULT ''",
-  // Reminder at a place: {name,lat,lon,radius,leave} as JSON
-  place: "TEXT DEFAULT ''",
-  // When the task was completed, 0 while it is open or if unknown
-  doneAt: "INTEGER DEFAULT 0",
-  // 1 for the copy that a repeating task leaves behind for each finished date
-  past: "INTEGER DEFAULT 0",
-})) {
-  if (
-    !one("SELECT name FROM pragma_table_info(?) WHERE name=?", "tasks", field)
-  )
-    db.exec("ALTER TABLE tasks ADD COLUMN " + field + " " + type);
-}
-db.exec(
-  "CREATE TABLE IF NOT EXISTS sections(p INTEGER,name TEXT COLLATE NOCASE,UNIQUE(p,name))",
-);
-db.exec(
-  "CREATE TABLE IF NOT EXISTS notices(id INTEGER PRIMARY KEY AUTOINCREMENT,task INTEGER UNIQUE,u INTEGER,actor TEXT)",
-);
-if (!one("SELECT name FROM pragma_table_info('users') WHERE name='logN'"))
-  db.exec("ALTER TABLE users ADD COLUMN logN INTEGER DEFAULT 14");
-// Empty until the account picks a theme on one of its devices.
-if (!one("SELECT name FROM pragma_table_info('users') WHERE name='theme'"))
-  db.exec("ALTER TABLE users ADD COLUMN theme TEXT DEFAULT ''");
-db.exec(
-  "CREATE TRIGGER IF NOT EXISTS remove_notice AFTER DELETE ON tasks BEGIN DELETE FROM notices WHERE task=OLD.id; END;",
-);
-for (const column of ["todoistKey", "importNotes"]) {
-  if (
-    !one("SELECT name FROM pragma_table_info('projects') WHERE name=?", column)
-  )
-    db.exec("ALTER TABLE projects ADD COLUMN " + column + " TEXT");
-}
-db.exec(
-  "CREATE TABLE IF NOT EXISTS todoistUndo(batch TEXT PRIMARY KEY,u INTEGER,expires INTEGER,projects TEXT,snapshot TEXT)",
-);
-// The people besides the owner who share a project, in the order they joined.
-db.exec(
-  "CREATE TABLE IF NOT EXISTS members(p INTEGER REFERENCES projects(id) ON DELETE CASCADE,u INTEGER,PRIMARY KEY(p,u))",
-);
-db.exec("CREATE INDEX IF NOT EXISTS member_projects ON members(u)");
-// A project used to have one partner in its own column.
-if (
-  one("SELECT name FROM pragma_table_info('projects') WHERE name='partner'")
-) {
-  run(
-    "INSERT OR IGNORE INTO members(p,u) SELECT id,partner FROM projects WHERE partner IS NOT NULL",
+  // Tasks completed before this column existed get their time from the history.
+  const undated = !one(
+    "SELECT name FROM pragma_table_info('tasks') WHERE name='doneAt'",
   );
-  db.exec("DROP TRIGGER IF EXISTS project_unshared");
-  db.exec("ALTER TABLE projects DROP COLUMN partner");
-}
-const service = setup({ db, run, one, all, check, str });
-const voice = voiceSetup({ db, run, all, check });
-if (undated)
-  run(
-    "UPDATE tasks SET doneAt=COALESCE((SELECT max(created) FROM history WHERE task=tasks.id AND action='complete'),0) WHERE done=1",
+  // Finished occurrences from before this column existed are marked below.
+  const unmarked = !one(
+    "SELECT name FROM pragma_table_info('tasks') WHERE name='past'",
   );
-// Such a copy stands next to its repeating task. Unlike any other task the
-// history knows neither its creation nor its completion.
-if (unmarked)
-  run(
-    `UPDATE tasks SET past=1 WHERE done=1 AND repeat=''
+  for (const [field, type] of Object.entries({
+    repeat: "TEXT DEFAULT ''",
+    zone: "TEXT DEFAULT 'UTC'",
+    anchor: "INTEGER DEFAULT 1",
+    interval: "INTEGER DEFAULT 1",
+    fromDone: "INTEGER DEFAULT 0",
+    // Last day of a repetition, empty when it never ends
+    until: "TEXT DEFAULT ''",
+    parent: "INTEGER DEFAULT 0",
+    section: "TEXT DEFAULT ''",
+    labels: "TEXT DEFAULT ''",
+    // Reminder at a place: {name,lat,lon,radius,leave} as JSON
+    place: "TEXT DEFAULT ''",
+    // When the task was completed, 0 while it is open or if unknown
+    doneAt: "INTEGER DEFAULT 0",
+    // 1 for the copy that a repeating task leaves behind for each finished date
+    past: "INTEGER DEFAULT 0",
+  })) {
+    if (
+      !one("SELECT name FROM pragma_table_info(?) WHERE name=?", "tasks", field)
+    )
+      db.exec("ALTER TABLE tasks ADD COLUMN " + field + " " + type);
+  }
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS sections(p INTEGER,name TEXT COLLATE NOCASE,UNIQUE(p,name))",
+  );
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS notices(id INTEGER PRIMARY KEY AUTOINCREMENT,task INTEGER UNIQUE,u INTEGER,actor TEXT)",
+  );
+  if (!one("SELECT name FROM pragma_table_info('users') WHERE name='logN'"))
+    db.exec("ALTER TABLE users ADD COLUMN logN INTEGER DEFAULT 14");
+  // Empty until the account picks a theme on one of its devices.
+  if (!one("SELECT name FROM pragma_table_info('users') WHERE name='theme'"))
+    db.exec("ALTER TABLE users ADD COLUMN theme TEXT DEFAULT ''");
+  db.exec(
+    "CREATE TRIGGER IF NOT EXISTS remove_notice AFTER DELETE ON tasks BEGIN DELETE FROM notices WHERE task=OLD.id; END;",
+  );
+  for (const column of ["todoistKey", "importNotes"]) {
+    if (
+      !one(
+        "SELECT name FROM pragma_table_info('projects') WHERE name=?",
+        column,
+      )
+    )
+      db.exec("ALTER TABLE projects ADD COLUMN " + column + " TEXT");
+  }
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS todoistUndo(batch TEXT PRIMARY KEY,u INTEGER,expires INTEGER,projects TEXT,snapshot TEXT)",
+  );
+  // The people besides the owner who share a project, in the order they joined.
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS members(p INTEGER REFERENCES projects(id) ON DELETE CASCADE,u INTEGER,PRIMARY KEY(p,u))",
+  );
+  db.exec("CREATE INDEX IF NOT EXISTS member_projects ON members(u)");
+  // A project used to have one partner in its own column.
+  if (
+    one("SELECT name FROM pragma_table_info('projects') WHERE name='partner'")
+  ) {
+    run(
+      "INSERT OR IGNORE INTO members(p,u) SELECT id,partner FROM projects WHERE partner IS NOT NULL",
+    );
+    db.exec("DROP TRIGGER IF EXISTS project_unshared");
+    db.exec("ALTER TABLE projects DROP COLUMN partner");
+  }
+  const service = setup({ db, run, one, all, transaction, check, str });
+  const voice = voiceSetup({ db, run, all, check });
+  if (undated)
+    run(
+      "UPDATE tasks SET doneAt=COALESCE((SELECT max(created) FROM history WHERE task=tasks.id AND action='complete'),0) WHERE done=1",
+    );
+  // Such a copy stands next to its repeating task. Unlike any other task the
+  // history knows neither its creation nor its completion.
+  if (unmarked)
+    run(
+      `UPDATE tasks SET past=1 WHERE done=1 AND repeat=''
  AND EXISTS (SELECT 1 FROM tasks o WHERE o.repeat<>'' AND o.id<tasks.id AND o.title=tasks.title AND o.p=tasks.p AND o.parent=tasks.parent)
  AND NOT EXISTS (SELECT 1 FROM history WHERE task=tasks.id AND action IN ('create','complete'))`,
-  );
-if (!one("SELECT * FROM keys")) {
-  const k = push.generateVAPIDKeys();
-  run("INSERT INTO keys VALUES(?,?)", k.publicKey, k.privateKey);
-}
-db.exec("COMMIT");
+    );
+  if (!one("SELECT * FROM keys")) {
+    const k = push.generateVAPIDKeys();
+    run("INSERT INTO keys VALUES(?,?)", k.publicKey, k.privateKey);
+  }
+  return { service, voice };
+});
 function sendPush(users, payload) {
-  for (const d of all(
+  /** @type {{ endpoint: string, sub: string }[]} */
+  const devices = all(
     "SELECT endpoint,sub FROM devices JOIN sessions ON s=key WHERE expires>? AND devices.u IN (SELECT value FROM json_each(?))",
     Date.now(),
     JSON.stringify(users.filter(Boolean)),
-  )) {
+  );
+  for (const d of devices) {
     let sent;
     try {
       // A push service that does not answer must not hold sockets forever.
@@ -214,6 +196,7 @@ if (process.argv[2] === "invite") {
   process.exit();
 }
 if (process.argv[2] === "recover") {
+  /** @type {{ id: number }} */
   const user = one(
     "SELECT id FROM users WHERE name=?",
     str(process.argv[3], 32),
@@ -230,6 +213,7 @@ if (process.argv[2] === "recover") {
   db.close();
   process.exit();
 }
+/** @type {{ pub: string, priv: string }} */
 const { pub, priv } = one("SELECT * FROM keys");
 try {
   push.setVapidDetails(env.CONTACT || "mailto:admin@example.org", pub, priv);
@@ -349,6 +333,7 @@ async function api(b, key, res, ip) {
         one("SELECT key FROM invites WHERE key=? AND expires>?", code, now),
         "Invalid or expired invitation",
       );
+    /** @type {{ id: number, salt?: string, pw?: Uint8Array, logN?: number }} */
     let user = one("SELECT * FROM users WHERE name=?", name);
     if (register) check(!user, "Username taken");
     const reset = a === "reset";
@@ -371,8 +356,7 @@ async function api(b, key, res, ip) {
     try {
       const pw = await compute(reset ? cost : (user?.logN ?? cost));
       if (reset) {
-        db.exec("BEGIN IMMEDIATE");
-        try {
+        db.transaction(() => {
           check(
             run(
               "DELETE FROM recoveries WHERE u=? AND digest=? AND expires>?",
@@ -391,16 +375,11 @@ async function api(b, key, res, ip) {
           );
           run("DELETE FROM devices WHERE u=?", user.id);
           run("DELETE FROM sessions WHERE u=?", user.id);
-          db.exec("COMMIT");
-          service.notify(user.id);
-        } catch (e) {
-          db.exec("ROLLBACK");
-          throw e;
-        }
+        });
+        service.notify(user.id);
       } else if (register) {
         // Recheck the invitation and username after yielding to the hash worker.
-        db.exec("BEGIN IMMEDIATE");
-        try {
+        db.transaction(() => {
           check(
             run(
               "DELETE FROM invites WHERE key=? AND expires>?",
@@ -420,11 +399,7 @@ async function api(b, key, res, ip) {
             "Username taken",
           );
           user = one("SELECT id FROM users WHERE name=?", name);
-          db.exec("COMMIT");
-        } catch (e) {
-          db.exec("ROLLBACK");
-          throw e;
-        }
+        });
       } else {
         check(
           user?.pw?.length === pw.length && timingSafeEqual(user.pw, pw),
@@ -465,6 +440,7 @@ async function api(b, key, res, ip) {
     );
     return {};
   }
+  /** @type {Me} */
   const me = one(
     "SELECT id,name,theme FROM users JOIN sessions ON users.id=u WHERE key=? AND expires>?",
     key,
@@ -475,7 +451,7 @@ async function api(b, key, res, ip) {
   if (b.accountId !== undefined) check(b.accountId === u, "Sign in again", 409);
   if (["todoistPreview", "todoistImport", "todoistUndo"].includes(a)) {
     check(++bucket("todoist:" + u).count <= 20, "Try again in a minute", 429);
-    return todoist({ db, one, all, run, check, str, service }, me, b);
+    return todoist({ one, all, run, transaction, check, str, service }, me, b);
   }
   if (a === "voiceSettings") return voice.settings(u, b);
   if (a === "wait") return service.wait(u, b.cursor, res);
@@ -489,6 +465,7 @@ async function api(b, key, res, ip) {
     );
     const account = bucket("user:" + ip + ":" + me.name.toLowerCase());
     check(account.count < 3 && hashing < 2, "Try again in a minute", 429);
+    /** @type {{ salt: string, pw: Uint8Array, logN: number }} */
     const user = one("SELECT salt,pw,logN FROM users WHERE id=?", u);
     hashing++;
     account.count++;
@@ -550,16 +527,15 @@ async function api(b, key, res, ip) {
       u,
       u,
     );
-    const members = Map.groupBy(
-      all(
-        "SELECT m.p,m.u id,x.name FROM members m JOIN users x ON x.id=m.u WHERE m.p IN (" +
-          service.mine +
-          ") ORDER BY m.rowid",
-        u,
-        u,
-      ),
-      (m) => m.p,
+    /** @type {(Member & { p: number })[]} */
+    const projectMembers = all(
+      "SELECT m.p,m.u id,x.name FROM members m JOIN users x ON x.id=m.u WHERE m.p IN (" +
+        service.mine +
+        ") ORDER BY m.rowid",
+      u,
+      u,
     );
+    const members = Map.groupBy(projectMembers, (m) => m.p);
     for (const x of rows) {
       x.members = (members.get(x.id) || []).map(({ id, name }) => ({
         id,
@@ -619,6 +595,7 @@ async function api(b, key, res, ip) {
     // Once more with the subprojects right behind their project.
     save(projects().map((x) => x.id));
   };
+  /** @returns {Notice[]} */
   const notices = () =>
     all(
       "SELECT n.id,n.task,n.actor,t.title FROM notices n JOIN tasks t ON n.task=t.id JOIN projects p ON t.p=p.id WHERE n.u=? AND t.assigned=n.u AND t.done=0 AND (p.owner=n.u OR EXISTS(SELECT 1 FROM members m WHERE m.p=p.id AND m.u=n.u)) ORDER BY n.id DESC",
@@ -637,6 +614,7 @@ async function api(b, key, res, ip) {
     return {};
   }
   if (a === "alarms" || a === "mobile") {
+    /** @type {{ id: number, title: string, alarm: number }[]} */
     const alarms = all(
       "SELECT id,title,alarm FROM tasks WHERE done=0 AND alarm>? AND assigned IN (0,?) AND ((p=0 AND u=?) OR p IN (" +
         service.mine +
@@ -745,6 +723,7 @@ async function api(b, key, res, ip) {
     return state;
   } else if (a === "voice") {
     check(++bucket("voice:" + u).count <= 6, "Try again in a minute", 429);
+    /** @type {Section[]} */
     const sections = all(
       "SELECT * FROM sections WHERE p IN (" + service.mine + ")",
       u,
@@ -793,8 +772,7 @@ async function api(b, key, res, ip) {
       run("DELETE FROM sections WHERE p=? AND name=?", b.p, name);
     } else run("INSERT OR IGNORE INTO sections VALUES(?,?)", b.p, name);
   } else if (a === "project") {
-    db.exec("BEGIN IMMEDIATE");
-    try {
+    db.transaction(() => {
       if (!b.id) {
         const { lastInsertRowid } = run(
           "INSERT INTO projects(name,owner) VALUES(?,?)",
@@ -804,12 +782,7 @@ async function api(b, key, res, ip) {
         const next = b.above ?? b.below;
         // Without a place it comes last, also after projects added later.
         if (next !== undefined || b.parent)
-          arrange(
-            // A number: the database does not read big integers.
-            /** @type {number} */ (lastInsertRowid),
-            b.parent ?? project(next).parent,
-            b,
-          );
+          arrange(lastInsertRowid, b.parent ?? project(next).parent, b);
         service.notify(u);
       } else {
         const p = project(b.id);
@@ -842,6 +815,7 @@ async function api(b, key, res, ip) {
           const ids = [
             ...new Set(
               names.map((name) => {
+                /** @type {{ id: number }} */
                 const user = one(
                   "SELECT id FROM users WHERE name=?",
                   str(name, 32),
@@ -876,22 +850,13 @@ async function api(b, key, res, ip) {
         if (b.parent !== undefined && b.parent !== p.parent)
           arrange(p.id, b.parent);
       }
-      db.exec("COMMIT");
-    } catch (e) {
-      db.exec("ROLLBACK");
-      throw e;
-    }
+    });
   } else if (a === "moveProject") {
     // Personal as well, so a shared project can be moved by both.
     const { id } = project(b.id);
-    db.exec("BEGIN IMMEDIATE");
-    try {
+    db.transaction(() => {
       arrange(id, b.parent, b);
-      db.exec("COMMIT");
-    } catch (e) {
-      db.exec("ROLLBACK");
-      throw e;
-    }
+    });
     service.notify(u);
   } else if (a === "activity") {
     return service.report(u, b);
@@ -921,6 +886,7 @@ async function api(b, key, res, ip) {
     check(["save", "delete", "toggle"].includes(a));
     if (b.op !== undefined) {
       check(typeof b.op === "string" && /^[a-zA-Z0-9_-]{8,100}$/.test(b.op));
+      /** @type {{ result: string }} */
       const previous = one(
         "SELECT result FROM operations WHERE u=? AND op=?",
         u,
@@ -930,10 +896,8 @@ async function api(b, key, res, ip) {
     }
     // Pushes wait for the commit, so none announces a change that was undone.
     const later = [];
-    db.exec("BEGIN IMMEDIATE");
-    let result;
-    try {
-      result = mutate();
+    const result = db.transaction(() => {
+      const result = mutate();
       if (b.op)
         run(
           "INSERT INTO operations VALUES(?,?,?,?)",
@@ -942,14 +906,12 @@ async function api(b, key, res, ip) {
           JSON.stringify(result),
           now,
         );
-      db.exec("COMMIT");
-    } catch (e) {
-      db.exec("ROLLBACK");
-      throw e;
-    }
+      return result;
+    });
     for (const send of later) send();
     return result;
     // Every task below this one, on all levels.
+    /** @returns {Task[]} */
     function descendants(id) {
       return all(
         "WITH RECURSIVE tree(id) AS (SELECT id FROM tasks WHERE parent=? UNION SELECT tasks.id FROM tasks JOIN tree ON tasks.parent=tree.id) SELECT tasks.* FROM tasks JOIN tree ON tasks.id=tree.id",
@@ -957,6 +919,7 @@ async function api(b, key, res, ip) {
       );
     }
     function mutate() {
+      /** @type {Task | undefined} */
       let t;
       // The subtasks the client means, all of them if it does not say.
       check(b.below === undefined || Array.isArray(b.below));
@@ -1115,6 +1078,7 @@ async function api(b, key, res, ip) {
           );
         let ancestor = parent;
         while (ancestor) {
+          /** @type {Task} */
           const row = one("SELECT * FROM tasks WHERE id=?", ancestor);
           check(
             row && row.p === b.p && (p || row.u === u) && ancestor !== t?.id,
@@ -1126,11 +1090,13 @@ async function api(b, key, res, ip) {
         if (!p) section = "";
         if (section) {
           run("INSERT OR IGNORE INTO sections VALUES(?,?)", b.p, section);
-          section = one(
+          /** @type {{ name: string }} */
+          const row = one(
             "SELECT name FROM sections WHERE p=? AND name=?",
             b.p,
             section,
-          ).name;
+          );
+          section = row.name;
         }
         const args = [
           str(b.title, 300),
@@ -1164,7 +1130,11 @@ async function api(b, key, res, ip) {
             "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,repeat,zone,anchor,interval,fromDone,until,parent,section,labels,place) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             ...args,
           );
-        const taskId = t?.id ?? one("SELECT last_insert_rowid() AS id").id;
+        const taskId =
+          t?.id ??
+          /** @type {{ id: number }} */ (
+            one("SELECT last_insert_rowid() AS id")
+          ).id;
         if (t?.assigned !== b.assigned) {
           run("DELETE FROM notices WHERE task=?", taskId);
           if (b.assigned && b.assigned !== u && !t?.done) {
@@ -1195,6 +1165,7 @@ async function api(b, key, res, ip) {
           run("DELETE FROM positions WHERE task=?", t.id);
           service.notify(...service.people(t.p));
         }
+        /** @type {Task} */
         const updated = one("SELECT * FROM tasks WHERE id=?", taskId);
         service.record(me, updated, t ? "edit" : "create");
         return { id: taskId, v: updated.v };
@@ -1398,10 +1369,12 @@ process.once("SIGTERM", stop);
 process.once("SIGINT", stop);
 const alarms = setInterval(() => {
   try {
-    for (const t of all(
+    /** @type {Task[]} */
+    const due = all(
       "SELECT * FROM tasks WHERE done=0 AND sent=0 AND alarm>0 AND alarm<=?",
       Date.now(),
-    )) {
+    );
+    for (const t of due) {
       const users = t.assigned
         ? [t.assigned]
         : t.p
