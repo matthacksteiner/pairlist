@@ -4,11 +4,11 @@ A short map of the code for people who want to change it. How to set up a develo
 
 ## Files
 
-- `server.js`: the HTTP server, the SQLite schema and its migrations, accounts, sessions and rate limits, web push, the static files and the command line (`invite`, `recover`). All app traffic goes through one endpoint, `POST /api`, with the operation named in the JSON body (`action`).
-- `service.js`: comments, attachments, ordering, task details, the widget data and the long-poll registry.
-- `recurrence.js`: calculates the next occurrence of a repeating task.
-- `todoist.js`: parses and imports Todoist backups.
-- `voice.js`: voice input. Keeps the speech service settings, sends a recording to the configured OpenAI-compatible service and turns its answer into quick-input lines, which the clients parse like typed text.
+- `server/index.js`: the HTTP server, the SQLite schema and its migrations, accounts, sessions and rate limits, web push, the static files and the command line (`invite`, `recover`). All app traffic goes through one endpoint, `POST /api`, with the operation named in the JSON body (`action`).
+- `server/service.js`: comments, attachments, ordering, task details, the widget data and the long-poll registry.
+- `server/recurrence.js`: calculates the next occurrence of a repeating task.
+- `server/todoist.js`: parses and imports Todoist backups.
+- `server/voice.js`: voice input. Keeps the speech service settings, sends a recording to the configured OpenAI-compatible service and turns its answer into quick-input lines, which the clients parse like typed text.
 - `public/`: the web app as plain ES modules, with no build step and no framework. `app.js` is the main view, `input.js` the quick-input parser, `offline.js` the offline queue, `sw.js` the service worker (shell cache and push), `push.js` the browser push registration, `voice.js` recording and reviewing voice input, `language.js` the interface language.
 - `public/lang/`: one file per interface language besides English. Each maps the English text in the code to its own, see [Translations](#translations).
 - `types/`: type declarations for the checks with TypeScript. `data.d.ts` describes the data the server sends and the offline queue stores, `browser.d.ts` and `worker.d.ts` the globals of the web app and the service worker. `tsconfig.json` and `tsconfig.worker.json` configure the check; nothing is compiled.
@@ -23,7 +23,7 @@ The web app is written in English, and `L("Add task")` shows a text in the langu
 - Counts use `plural(n, "{n} subtask", "{n} subtasks")`. The language file gives each plural form of its language under the English plural: `{ one: "…", few: "…", other: "…" }`.
 - When the same English words need two translations, the key names the meaning first: `L("repeat|Never")`. The part before `|` does not show.
 - Ordinals come from `ordinal(n)` with the forms under `"{n}th"`. A day of the month alone asks for `"date|{n}th"`, because French, Spanish and Italian write it as a plain number: "le 15", but "le 3e jeudi".
-- To add a language, copy `public/lang/de.js`, translate the values, and add the code to `languages` in `language.js`, to the static files in `server.js`, and to the shell and the notification texts in `public/sw.js`. `language.test.js` checks that each language has every text with the same placeholders.
+- To add a language, copy `public/lang/de.js`, translate the values, and add the code to `languages` in `language.js`, to the static files in `server/index.js`, and to the shell and the notification texts in `public/sw.js`. `test/language.test.js` checks that each language has every text with the same placeholders.
 - The Android app keeps its texts in `mobile/androidApp/src/main/res/values*/strings.xml`. A language there needs a `values-<code>/strings.xml` with every name of `values/strings.xml`, an entry in `res/xml/locales_config.xml` and in `languages` in `ui/Strings.kt`. Ordinals use `ui_ordinal_*` and `ui_monthday_*`, picked by `ordinalForm` in `ui/Strings.kt`; a new language with ordinal forms other than `other` adds its rule there.
 - The quick input in the title understands German and English only, whatever the interface language. Examples of its syntax stay in one of those two.
 
@@ -37,4 +37,4 @@ The only runtime dependencies are `@js-temporal/polyfill`, `csv-parse`, `fflate`
 
 ## Tests
 
-The tests in the repository root (`*.test.js`) run with `node --test` and start the real server with a temporary database. Some of them read files in `mobile/`, so run them from a complete checkout. `bash ops/smoke.sh` rehearses backup and restore with Docker. The Android tests are described in [android.md](android.md#build-and-test).
+The tests in `test/` (`*.test.js`) run with `node --test` and start the real server with a temporary database. Some of them read files in `mobile/`, so run them from a complete checkout. `bash ops/smoke.sh` rehearses backup and restore with Docker. The Android tests are described in [android.md](android.md#build-and-test).

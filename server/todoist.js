@@ -2,7 +2,7 @@ import { parse } from "csv-parse/sync";
 import { unzipSync } from "fflate";
 import { randomUUID, createHash } from "node:crypto";
 import { Temporal } from "@js-temporal/polyfill";
-import { parseTask } from "./public/input.js";
+import { parseTask } from "../public/input.js";
 
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 function requireValid(value, message = "Invalid Todoist export") {

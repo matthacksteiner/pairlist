@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseTask } from "./public/input.js";
-import { nextOccurrence } from "./recurrence.js";
+import { parseTask } from "../public/input.js";
+import { nextOccurrence } from "../server/recurrence.js";
 const parse = (text) =>
   parseTask(text, [{ id: 2, name: "Mein Haus" }], new Date(2026, 11, 13, 16), [
     { p: 2, name: "Küche" },

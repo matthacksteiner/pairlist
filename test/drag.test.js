@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.document = { documentElement: {} };
 const { depths, parentChoices, planDrop, projectTree } =
-  await import("./public/extras.js");
+  await import("../public/extras.js");
 
 const task = (id, depth = 0, parent = 0, section = "") => ({
   task: { id, parent, section },

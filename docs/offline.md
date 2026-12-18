@@ -54,7 +54,7 @@ Clearing site data also deletes all local queues. Storage quota failures
 propagate to the caller. Web Locks serialize tabs when available. Use a single
 window on platforms without Web Locks.
 
-Run `pnpm exec node --test offline.test.js push.test.js` for the isolated
+Run `pnpm exec node --test test/offline.test.js test/push.test.js` for the isolated
 queue, service worker and push tests. For a device check, wait for the worker
 to activate, reload offline, create a parent and child, edit the child, then
 reconnect. Verify both tasks and their relationship after another reload.

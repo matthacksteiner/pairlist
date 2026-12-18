@@ -11,7 +11,7 @@ test("private inbox, partner editing, conflicts and revocation", async (t) => {
   const DATA = mkdtempSync(tmpdir() + "/pair-"),
     PORT = "0",
     env = { ...process.env, PORT, DATA, HOST: "127.0.0.1", INSECURE: "0" };
-  const code = execFileSync(process.execPath, ["server.js", "invite"], {
+  const code = execFileSync(process.execPath, ["server/index.js", "invite"], {
     env,
     encoding: "utf8",
   }).trim();
@@ -25,7 +25,7 @@ test("private inbox, partner editing, conflicts and revocation", async (t) => {
   db.exec(
     "INSERT INTO sessions VALUES('expired',0,1);INSERT INTO invites VALUES('expired',1);INSERT INTO devices VALUES('obsolete',0,'{}','expired');INSERT INTO notices(task,u,actor) VALUES(99,0,'old')",
   );
-  const server = spawn(process.execPath, ["server.js"], {
+  const server = spawn(process.execPath, ["server/index.js"], {
     env,
     stdio: ["ignore", "ignore", "pipe", "ipc"],
   });

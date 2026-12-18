@@ -14,14 +14,14 @@
     "skipLibCheck": true
   },
   "include": [
-    "*.js",
+    "server/*.js",
     "public/*.js",
     "ops/*.mjs",
     "scripts/*.mjs",
     "types/data.d.ts",
     "types/browser.d.ts"
   ],
-  // Tests are checked by running them. Their stand-ins for the DOM are not
+  // Tests in test/ are checked by running them. Their stand-ins for the DOM are not
   // meant to match its types. The service worker has its own config.
-  "exclude": ["*.test.js", "public/sw.js", "public/icons.min.js"]
+  "exclude": ["public/sw.js", "public/icons.min.js"]
 }

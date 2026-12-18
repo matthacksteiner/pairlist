@@ -20,7 +20,7 @@ const TYPES = {
 const LARGEST = 5 * 1024 * 1024;
 // The interface languages, named for the model, and the name each gives the
 // inbox, so a task the model sends there reads as "#<name>" in the app.
-// language.test.js checks the names against public/lang/ and Android.
+// test/language.test.js checks the names against public/lang/ and Android.
 export const LANGUAGES = {
   en: "English",
   de: "German",

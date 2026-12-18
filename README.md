@@ -48,7 +48,7 @@ After a minute, `app` and `backup` show as healthy and `proxy` as running.
 **3. Create the first account**
 
 ```sh
-docker compose exec -T app node server.js invite
+docker compose exec -T app node server/index.js invite
 ```
 
 This prints a one-time signup code that is valid for 24 hours. Open `https://tasks.example.org`, select **Have an invitation? Create account**, enter the code and choose a username and a password of at least 10 characters.
@@ -57,7 +57,7 @@ This prints a one-time signup code that is valid for 24 hours. Open `https://tas
 
 Each person needs their own code. Create one with the command above, or in the app: select your username in the sidebar (on phones under **Browse**) and choose **Invite partner**. Only the first account has this button. Send the address and the code privately. Once they have signed up, open a project, choose **Share** and enter their usernames.
 
-There is no email-based password reset. Create a recovery code in the account menu and keep it in your password manager. As the operator you can always issue one with `docker compose exec -T app node server.js recover USERNAME`.
+There is no email-based password reset. Create a recovery code in the account menu and keep it in your password manager. As the operator you can always issue one with `docker compose exec -T app node server/index.js recover USERNAME`.
 
 Already run nginx on ports 80 and 443? Use it instead of Caddy, see [Configuration](docs/configuration.md#existing-nginx-on-the-host).
 
@@ -71,7 +71,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-`pnpm dev` serves <http://127.0.0.1:3847> over plain HTTP and keeps data in `./data`. Get a signup code with `node server.js invite` in a second terminal.
+`pnpm dev` serves <http://127.0.0.1:3847> over plain HTTP and keeps data in `./data`. Get a signup code with `node server/index.js invite` in a second terminal.
 
 ## Android app
 

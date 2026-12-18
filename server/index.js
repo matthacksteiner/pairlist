@@ -4,7 +4,7 @@ import { INBOX, languageOf, voiceSetup } from "./voice.js";
 import { promisify } from "node:util";
 import { isIP } from "node:net";
 import { nextOccurrence, shifted } from "./recurrence.js";
-import { validRule } from "./public/input.js";
+import { validRule } from "../public/input.js";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";

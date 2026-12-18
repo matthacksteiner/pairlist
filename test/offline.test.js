@@ -13,7 +13,7 @@ Object.defineProperty(globalThis, "localStorage", {
   },
 });
 let n = 0;
-const tab = () => import("./public/offline.js?tab=" + ++n);
+const tab = () => import("../public/offline.js?tab=" + ++n);
 const down = async () => {
   throw new TypeError("network");
 };
@@ -184,7 +184,7 @@ test("service worker restores shell only and retains push handlers", async () =>
     match: async () => "offline",
   };
   vm.runInNewContext(
-    await readFile(new URL("./public/sw.js", import.meta.url), "utf8"),
+    await readFile(new URL("../public/sw.js", import.meta.url), "utf8"),
     { self, URL, Request, fetch: down, caches: { open: async () => cache } },
   );
   let response;
@@ -493,7 +493,7 @@ test("a push names its task and opens it", async () => {
   };
   const navigator = { language: "de-AT" };
   vm.runInNewContext(
-    await readFile(new URL("./public/sw.js", import.meta.url), "utf8"),
+    await readFile(new URL("../public/sw.js", import.meta.url), "utf8"),
     {
       self,
       navigator,

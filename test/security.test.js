@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { parseExport } from "./todoist.js";
+import { parseExport } from "../server/todoist.js";
 
 // A server on a free port with its own database, stopped after the test.
 async function start(t, extra = {}, prepare) {
@@ -24,14 +24,14 @@ async function start(t, extra = {}, prepare) {
     ...extra,
   };
   const invite = () =>
-    execFileSync(process.execPath, ["server.js", "invite"], {
+    execFileSync(process.execPath, ["server/index.js", "invite"], {
       env,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
   const code = invite();
   prepare?.(DATA);
-  const server = spawn(process.execPath, ["server.js"], {
+  const server = spawn(process.execPath, ["server/index.js"], {
     env,
     stdio: ["ignore", "pipe", "pipe", "ipc"],
   });
@@ -441,7 +441,7 @@ test("bad settings stop the start with a clear message", async () => {
       [{ CONTACT: "ftp://x.org" }, /CONTACT must be an https: URL/],
       [{ DATA: file }, /cannot open the database in DATA=/],
     ]) {
-      const result = spawnSync(process.execPath, ["server.js"], {
+      const result = spawnSync(process.execPath, ["server/index.js"], {
         env: { ...process.env, DATA, PORT: "0", ...setting },
         encoding: "utf8",
         timeout: 10000,

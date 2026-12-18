@@ -20,13 +20,13 @@ const draft = {
 test("a task and its subtasks are completed, repeated and deleted together", async (t) => {
   const DATA = mkdtempSync(tmpdir() + "/pair-subtasks-"),
     env = { ...process.env, PORT: "0", DATA, HOST: "127.0.0.1" };
-  const code = execFileSync(process.execPath, ["server.js", "invite"], {
+  const code = execFileSync(process.execPath, ["server/index.js", "invite"], {
     env,
     encoding: "utf8",
   }).trim();
   let server, url, cookie;
   async function start() {
-    server = spawn(process.execPath, ["server.js"], {
+    server = spawn(process.execPath, ["server/index.js"], {
       env,
       stdio: ["ignore", "ignore", "ignore", "ipc"],
     });

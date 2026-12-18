@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { zipSync } from "fflate";
-import { parseExport } from "./todoist.js";
+import { parseExport } from "../server/todoist.js";
 
 const header = "\ufeffTYPE,CONTENT,PRIORITY,INDENT,DATE,DESCRIPTION\r\n";
 const file = (name, text) => ({

@@ -22,13 +22,17 @@ test("collaboration API with two accounts", async (t) => {
   });
 
   const env = { ...process.env, DATA: dataDir, PORT: "0", HOST: "127.0.0.1" };
-  const invitation = execFileSync(process.execPath, ["server.js", "invite"], {
-    env,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-    timeout: 10000,
-  }).trim();
-  server = spawn(process.execPath, ["server.js"], {
+  const invitation = execFileSync(
+    process.execPath,
+    ["server/index.js", "invite"],
+    {
+      env,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 10000,
+    },
+  ).trim();
+  server = spawn(process.execPath, ["server/index.js"], {
     env,
     stdio: ["ignore", "ignore", "ignore", "ipc"],
   });
