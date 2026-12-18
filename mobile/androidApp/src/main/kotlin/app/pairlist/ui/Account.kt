@@ -203,6 +203,11 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 		Act(R.drawable.ic_server, tr("Server wechseln", "Change server"), !busy) { dialog = "server" }
 		Act(R.drawable.ic_log_out, tr("Abmelden", "Sign out"), !busy, Tokens.danger) { if (status.pending > 0) message(sync) else perform { Repo.signOut() } }
 		if (busy) LinearProgressIndicator()
+		val build = remember {
+			val info = context.packageManager.getPackageInfo(context.packageName, 0)
+			"${info.versionName} (${if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()})"
+		}
+		Text("Version $build", Modifier.padding(top = Tokens.s16), color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
 	}
 	if (dialog == "server") ChangeServerDialog(settings.server, status.pending, ::dismiss)
 	else if (dialog.isNotBlank()) AlertDialog(onDismissRequest = { if (!busy) dismiss() }, title = {

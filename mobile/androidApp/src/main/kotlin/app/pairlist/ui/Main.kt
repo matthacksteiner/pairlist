@@ -5,6 +5,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -188,9 +189,13 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 			HorizontalDivider(color = Tokens.line)
 		}
 	}) { padding ->
-		if (view == View.Browse) Browse(model, state, Modifier.padding(padding), account, { notices = true }, project, message)
-		else if (view == View.Projects) Projects(model, state, status.offline, Modifier.padding(padding), project, message)
-		else Box(Modifier.fillMaxSize().padding(padding).clipToBounds()) { key(view) {
+		if (view == View.Browse) Pull(model, message, Modifier.padding(padding)) {
+			Browse(model, state, Modifier.fillMaxSize(), account, { notices = true }, project, message)
+		}
+		else if (view == View.Projects) Pull(model, message, Modifier.padding(padding)) {
+			Projects(model, state, status.offline, Modifier.fillMaxSize(), project, message)
+		}
+		else Pull(model, message, Modifier.padding(padding).clipToBounds()) { key(view) {
 			val list = rememberLazyListState()
 			// A view switch is always the user's own action, so the new list fades in.
 			val fade = remember { Animatable(0f) }
@@ -250,6 +255,18 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	}
 	if (notices) Notices(state, { notices = false }, open, message)
 	section?.let { name -> if (p != null) SectionDialog(p.id, name, { section = null }, message) }
+}
+
+// Pull down at the top of a list to send pending changes and load the latest state, like in Todoist.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Pull(model: PairModel, message: (String) -> Unit, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
+	val offline = tr("Offline – Änderungen werden später synchronisiert", "Offline – changes will sync later")
+	val pull = rememberPullToRefreshState()
+	PullToRefreshBox(model.pulling, { model.pull(offline, message) }, modifier.fillMaxSize(), pull, indicator = {
+		PullToRefreshDefaults.Indicator(pull, model.pulling, Modifier.align(Alignment.TopCenter),
+			containerColor = Tokens.surface, color = Tokens.accent)
+	}, content = content)
 }
 
 // The heading of a day in Upcoming. Today and tomorrow are named first, the year shows only outside the current one.

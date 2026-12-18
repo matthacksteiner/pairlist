@@ -197,6 +197,35 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 	// Shown once by the UI after a failed poll, like the web's "Could not sync. Retrying…".
 	var syncFailed by mutableStateOf(false)
 
+	// Pull to sync: sends the queued changes and loads the latest state. The spinner stays a moment,
+	// so a fast answer still reads as "synced" and not as a flicker.
+	var pulling by mutableStateOf(false)
+		private set
+	// Counts the finished pulls, so a screen with its own data, like the activity report, loads it again.
+	var pulls by mutableIntStateOf(0)
+		private set
+
+	fun pull(offline: String, message: (String) -> Unit) {
+		if (pulling) return
+		pulling = true
+		viewModelScope.launch {
+			val started = System.currentTimeMillis()
+			try {
+				Repo.refresh()
+				val status = Repo.status.value
+				if (status.offline) message(offline)
+				// Browse has no banner, so a conflict that still holds the queued edits is said here.
+				else status.conflict?.let { message(errorText(getApplication(), it)) }
+			} catch (e: CancellationException) { throw e }
+			catch (e: Exception) { message(errorText(getApplication(), e.message ?: "Request failed")) }
+			finally {
+				delay((600 - (System.currentTimeMillis() - started)).coerceAtLeast(0))
+				pulling = false
+				pulls++
+			}
+		}
+	}
+
 	// A task just completed and the number of subtasks it took along, for the message that offers to undo it. Consumed once.
 	var completed by mutableStateOf<Pair<Long, Int>?>(null)
 

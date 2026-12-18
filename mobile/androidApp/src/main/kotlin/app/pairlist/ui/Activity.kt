@@ -76,7 +76,7 @@ internal fun rememberEvents(model: PairModel, state: State, offline: Boolean, me
 		val zone = TimeZone.currentSystemDefault()
 		Events(state.history.filter { filter.matches(it, today, zone) }) { filter.query(today, zone, it) }
 	}
-	LaunchedEffect(events, state.history.firstOrNull()?.id, offline) {
+	LaunchedEffect(events, state.history.firstOrNull()?.id, offline, model.pulls) {
 		if (offline) return@LaunchedEffect
 		try { events.load() }
 		catch (e: CancellationException) { throw e }
