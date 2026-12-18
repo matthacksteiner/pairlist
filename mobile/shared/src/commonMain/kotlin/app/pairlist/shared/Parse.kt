@@ -370,6 +370,7 @@ private val words = mapOf(
 			"during" to "pendant",
 			"to" to "au|jusqu['’]au",
 			"clockAt" to "à",
+			"afterTime" to "avec|pour|chez|au|à|dans|en|le|la|les",
 			"clockNear" to "vers|d[èe]s|avant|jusqu['’]à",
 			"oclock" to "heures?",
 			"hMark" to "h",
@@ -444,6 +445,7 @@ private val words = mapOf(
 			"during" to "durante",
 			"to" to "al|hasta\\s+el",
 			"clockAt" to "a\\s+las?",
+			"afterTime" to "con|para|en|al|de|el|la|los|las",
 			"clockNear" to "hacia\\s+las?|desde\\s+las?|hasta\\s+las?|antes\\s+de\\s+las?",
 			"oclock" to "horas?",
 			"hMark" to "h",
@@ -520,6 +522,7 @@ private val words = mapOf(
 			"during" to "durante",
 			"to" to "al",
 			"clockAt" to "alle(?:\\s+ore)?|ore",
+			"afterTime" to "con|per|al|allo|alla|in|da|dal|il|la|lo",
 			"clockNear" to "verso\\s+le|dalle|fino\\s+alle|entro\\s+le",
 			"noDate" to "senza\\s+data",
 		),
@@ -593,6 +596,7 @@ private val words = mapOf(
 			"during" to "gedurende",
 			"to" to "tot",
 			"clockAt" to "om",
+			"afterTime" to "met|voor|in|bij|naar|de|het|op",
 			"clockNear" to "rond|vanaf|tot|voor",
 			"oclock" to "uur",
 			"halfBefore" to "half",
@@ -1245,11 +1249,14 @@ private class Grammar(codes: List<String>) {
 	// "Over 3 uur" is in three hours, "9 uur" nine o'clock.
 	private val afterIn = rx("(?:^|\\s)$IN\\s*$")
 	private val isUnit = rx(UNIT)
-	// "At 9 tomorrow" and "à 9 le matin" go on with a date, "à 9 euros" does not.
+	// In French, Spanish, Italian and Dutch "à 9 euros" is an amount. There an
+	// hour alone is a time only when a date, a capital or a word that starts a
+	// phrase follows. German and English read it as a time anyway.
+	private val guarded = "afterTime" in langs[0].meanings
 	private val wordAfter = Regex("^[$SPACE]+\\p{Ll}")
 	private val dateAfter = rx(
 		"^\\s+(?:(?:${v("partAt")}|${v("partOf")}|$OF|$ARTICLE)\\s+)?" +
-			"(?:$PART|$WEEKDAY|$MONTH|${v("today")}|${v("tomorrow")}|${v("afterTomorrow")}|${v("yesterday")}|$NEXT|$SOON_AFTER|$IN|$EVERY|$AND_WORD|${v("on")}|${v("dayThe")}|${v("untilWord")}|${v("fromWord")}|${v("forWord")}|${v("to")})(?=\\s|[,;.]|$)",
+			"(?:$PART|$WEEKDAY|$MONTH|${v("today")}|${v("tomorrow")}|${v("afterTomorrow")}|${v("yesterday")}|$NEXT|$SOON_AFTER|$IN|$EVERY|${v("everyOther")}|$AND_WORD|${v("on")}|${v("dayThe")}|${v("untilWord")}|${v("fromWord")}|${v("forWord")}|${v("to")}|${v("afterTime")})(?=\\s|[,;.]|$)",
 	)
 
 	// "Apr 11@12:30" has no space in front of the time.
@@ -1262,8 +1269,7 @@ private class Grammar(codes: List<String>) {
 				"(?:\\s*(${v("oclock")}|p\\.?\\s?m\\.?|(?<=\\d)a\\.?m\\.?|a\\.?\\s?m\\.?$NOT_GERMAN_AM|o['’]?clock)|([ap]))?(?:\\s+sharp)?",
 		) { g, c ->
 			val named = g[6].isNotEmpty() || (g[7].isNotEmpty() && (g[1].isNotEmpty() || g[7].equals("p", ignoreCase = true)))
-			// An hour alone is a time at the end of the title or before a date.
-			val bare = !named && g[3].isEmpty() && g[5].isEmpty()
+			val bare = guarded && !named && g[3].isEmpty() && g[5].isEmpty()
 			when {
 				g[7].isNotEmpty() && !named -> null
 				g[3] == "-" && g[6].isEmpty() -> null
