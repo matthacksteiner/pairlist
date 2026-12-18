@@ -701,8 +701,32 @@ em.late {
   color: var(--ink);
   font-weight: 600;
 }
+/* The sidebar holds the filled add button. Under the list it is a quiet
+   line, and its circle fills only on hover. */
 main > .add {
   margin-top: 1rem;
+  /* Plus and label line up with the check circles and titles above */
+  padding-left: 0;
+  gap: 1.125rem;
+  background: none;
+  color: var(--muted);
+  font-weight: 500;
+}
+main > .add:hover {
+  background: none;
+  opacity: 1;
+  color: var(--ink);
+}
+main > .add svg {
+  background: none;
+  color: inherit;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+main > .add:hover svg {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* Sections and subtasks */
