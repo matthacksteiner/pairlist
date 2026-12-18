@@ -33,7 +33,18 @@ data class Project(
 	val favorite: Int = 0,
 	/** The project above this one, 0 at the top level. Personal, like the order. */
 	val parent: Long = 0,
+	/** Everyone besides the owner who shares the project, in the order they joined. */
+	val members: List<Member> = emptyList(),
 )
+
+@Serializable
+data class Member(val id: Long, val name: String)
+
+/** The owner first, then the members. A snapshot saved before projects had members knows the one partner only. */
+fun Project.people(): List<Member> =
+	listOf(Member(owner, creator)) + members.ifEmpty { listOfNotNull(partner?.let { Member(it, guest.orEmpty()) }) }
+
+val Project.shared: Boolean get() = people().size > 1
 
 @Serializable
 data class Section(val p: Long, val name: String)

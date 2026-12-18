@@ -153,9 +153,9 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 				else Glyph(R.drawable.ic_arrow_left, stringResource(R.string.back)) { model.goBack() }
 				Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
 					style = MaterialTheme.typography.headlineSmall)
-				if (p?.partner != null) {
+				if (p?.shared == true) {
 					Avatar(state.me.name, true)
-					Avatar(if (p.owner == state.me.id) p.guest.orEmpty() else p.creator, false)
+					for (other in p.people()) if (other.id != state.me.id) Avatar(other.name, false)
 				}
 				if (p != null) IconToggleButton(p.favorite != 0, { on -> run { favorite(p, on) } }) {
 					Icon(painterResource(R.drawable.ic_star), stringResource(R.string.favorite), Modifier.size(Tokens.s22),

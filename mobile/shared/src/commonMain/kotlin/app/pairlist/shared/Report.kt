@@ -54,6 +54,6 @@ fun newest(page: List<History>, known: List<History>): List<History> =
 
 /** The projects and people to choose from may be gone by now. */
 fun Report.valid(state: State): Report {
-	val people = state.projects.filter { it.partner != null }.flatMap { listOf(it.owner, it.partner) }
+	val people = state.projects.filter { it.shared }.flatMap { p -> p.people().map { it.id } }
 	return copy(p = p.takeIf { it == 0L || state.projects.any { x -> x.id == it } }, who = who.takeIf { it in people })
 }

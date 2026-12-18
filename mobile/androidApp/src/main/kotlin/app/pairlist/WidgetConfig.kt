@@ -21,6 +21,7 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import app.pairlist.shared.View
+import app.pairlist.shared.shared
 import app.pairlist.ui.PairTheme
 import app.pairlist.ui.Tokens
 import kotlinx.coroutines.launch
@@ -73,7 +74,7 @@ private fun Choices(choices: List<View>, projects: List<app.pairlist.shared.Proj
 		items(choices) { view ->
 			val project = (view as? View.ProjectView)?.let { v -> projects.find { it.id == v.id } }
 			val (label, icon) = when {
-				project != null -> project.name to if (project.partner == null) R.drawable.ic_hash else R.drawable.ic_users
+				project != null -> project.name to if (!project.shared) R.drawable.ic_hash else R.drawable.ic_users
 				view == View.Inbox -> stringResource(R.string.inbox) to R.drawable.ic_inbox
 				view == View.Upcoming -> stringResource(R.string.upcoming) to R.drawable.ic_calendar_days
 				else -> stringResource(R.string.today) to R.drawable.ic_calendar_check

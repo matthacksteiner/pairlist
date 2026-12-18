@@ -52,6 +52,8 @@ class ReportTest {
 		assertEquals(Report(10, 2), Report(10, 2).valid(state))
 		assertEquals(Report(0, 1), Report(0, 1).valid(state))
 		assertEquals(Report(null, null), Report(11, 3).valid(state))
+		val trip = Project(12, "Trip", owner = 1, members = listOf(Member(2, "anna"), Member(3, "ben")))
+		assertEquals(Report(12, 3), Report(12, 3).valid(State(Me(1, "me"), projects = listOf(trip))))
 		// Without a shared project there is nobody to choose.
 		assertEquals(Report(), Report(who = 1).valid(State(Me(1, "me"), projects = listOf(Project(10, "Home", owner = 1)))))
 	}

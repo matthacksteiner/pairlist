@@ -85,7 +85,7 @@ export function filters(state) {
     options("person", [
       ["", tr("Alle Personen", "Anyone")],
       ["me", tr("Mir zugewiesen", "Assigned to me")],
-      ["other", tr("Andere Person", "Other person")],
+      ["other", tr("Anderen zugewiesen", "Assigned to others")],
       ["none", tr("Ohne Zuweisung", "Unassigned")],
     ]) +
     options("tag", [
@@ -208,12 +208,20 @@ export const inReport = (h, { p, who, actions, since }) =>
   (who === undefined || h.u === who) &&
   (!actions || actions.includes(h.action)) &&
   (!since || h.created >= since);
+// The owner first, then the members, each as { id, name }. A state saved
+// before projects had members knows the one partner only.
+export function projectPeople(p) {
+  if (!p) return [];
+  const members =
+    p.members ?? (p.partner ? [{ id: p.partner, name: p.guest }] : []);
+  return [{ id: p.owner, name: p.creator }, ...members];
+}
+export const isShared = (p) => projectPeople(p).length > 1;
 export function reportFilters(state) {
   const people = new Map();
-  for (const x of state.projects) {
-    if (!x.partner) continue;
-    people.set(x.owner, x.creator).set(x.partner, x.guest);
-  }
+  for (const x of state.projects)
+    if (isShared(x))
+      for (const { id, name } of projectPeople(x)) people.set(id, name);
   people.delete(state.me.id);
   const pick = (key, items) => options(key, items, reportPrefs, "report");
   return (

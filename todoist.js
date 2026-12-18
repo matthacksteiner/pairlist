@@ -231,7 +231,7 @@ export function parseExport(files) {
   }
 }
 
-// Never undo over later edits, including changes by a partner. Only compare
+// Never undo over later edits, including changes by other members. Only compare
 // attachment IDs, since attachment content cannot be updated in place.
 function snapshot(all, ids) {
   const params = JSON.stringify(ids);
@@ -248,6 +248,7 @@ function snapshot(all, ids) {
         ({ sent, ...task }) => task,
       ),
       all("SELECT * FROM sections WHERE " + scope + " ORDER BY rowid", params),
+      all("SELECT p,u FROM members WHERE " + scope + " ORDER BY p,u", params),
       ...["comments", "attachments"].map((table) =>
         all(
           "SELECT rowid FROM " + table + " WHERE " + link + " ORDER BY rowid",
@@ -278,13 +279,13 @@ export function todoist({ db, one, all, run, check, str, service }, me, b) {
       const ids = JSON.parse(receipt.projects);
       check(snapshot(all, ids) === receipt.snapshot, "Import changed", 409);
       for (const id of ids) {
-        const project = one(
-          "SELECT partner FROM projects WHERE id=? AND owner=?",
-          id,
-          u,
+        check(
+          one("SELECT 1 FROM projects WHERE id=? AND owner=?", id, u),
+          "Import changed",
+          409,
         );
-        check(project, "Import changed", 409);
-        if (project.partner) notify.add(project.partner);
+        for (const member of all("SELECT u FROM members WHERE p=?", id))
+          notify.add(member.u);
         run("DELETE FROM tasks WHERE p=?", id);
         run("DELETE FROM sections WHERE p=?", id);
         run("DELETE FROM projects WHERE id=?", id);
@@ -359,14 +360,14 @@ export function todoist({ db, one, all, run, check, str, service }, me, b) {
       check(!choice.guest || (guest && guest.id !== u), "Check partner name");
       if (guest) notify.add(guest.id);
       const p = run(
-        "INSERT INTO projects(name,owner,partner,todoistKey,importNotes) VALUES(?,?,?,?,?)",
+        "INSERT INTO projects(name,owner,todoistKey,importNotes) VALUES(?,?,?,?)",
         name,
         u,
-        guest?.id ?? null,
         project.key,
         // Every state carries these, so a huge export must not bloat it.
         project.comments.join("\n\n").slice(0, 50000),
       ).lastInsertRowid;
+      if (guest) run("INSERT INTO members(p,u) VALUES(?,?)", p, guest.id);
       for (const section of project.sections)
         run("INSERT OR IGNORE INTO sections VALUES(?,?)", p, section);
       const ids = [];

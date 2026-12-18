@@ -25,7 +25,9 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 	val scope = rememberCoroutineScope()
 	val context = LocalContext.current
 	var name by rememberSaveable { mutableStateOf(project?.name.orEmpty()) }
-	var guest by rememberSaveable { mutableStateOf(project?.guest.orEmpty()) }
+	// The members as the dialog found them, and as typed: names separated by commas.
+	val before = rememberSaveable { project?.people().orEmpty().drop(1).joinToString(", ") { it.name } }
+	var members by rememberSaveable { mutableStateOf(before) }
 	var notes by rememberSaveable { mutableStateOf(false) }
 	var confirm by rememberSaveable { mutableStateOf("") }
 	var busy by remember { mutableStateOf(false) }
@@ -35,6 +37,11 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 	val projects = snapshot?.projects.orEmpty()
 	val above = rememberSaveable { project?.parent ?: 0 }
 	var parent by rememberSaveable { mutableLongStateOf(above) }
+	fun names(text: String) = text.split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+	fun missing(from: List<String>, names: List<String>) = names.filter { name -> from.none { it.equals(name, ignoreCase = true) } }
+	val added = missing(names(before), names(members))
+	val removed = missing(names(members), names(before))
+	val changed = owner && project != null && (added.isNotEmpty() || removed.isNotEmpty())
 	fun save(delete: Boolean = false) {
 		if (busy) return
 		busy = true
@@ -45,7 +52,15 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 					project?.let { put("id", it.id) }
 					// Left alone it stays out: it may have moved on another device.
 					if (!delete && (project == null || parent != above)) put("parent", parent)
-					if (!delete && owner) { put("name", name.trim()); put("guest", guest.trim()) }
+					if (!delete && owner) {
+						put("name", name.trim())
+						// Sent only when changed, so renaming keeps whoever joined meanwhile. A server from before
+						// members reads the one partner from "guest" instead and needs it on every save.
+						if (project != null) {
+							if (changed) put("members", buildJsonArray { names(members).forEach { add(it) } }) else put("members", JsonNull)
+							put("guest", (if (changed) names(members) else names(before)).firstOrNull().orEmpty())
+						}
+					}
 				})
 				// Show where it went.
 				if (!delete) generateSequence(parent) { at -> projects.find { it.id == at }?.parent }.takeWhile { it != 0L }.forEach { Repo.setFolded(it, false) }
@@ -69,25 +84,26 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 				if (notes) Text(project?.importNotes.orEmpty())
 			}
 			if (owner && project != null) {
-				OutlinedTextField(guest, { guest = it.take(32) }, Modifier.focusRequester(focus), singleLine = true,
-					label = { Text(stringResource(R.string.share_with)) }, placeholder = { Text(stringResource(R.string.partner_s_username)) })
-				Text(stringResource(R.string.they_can_edit_all_tasks_clear_the_username_to_revoke_ac), style = MaterialTheme.typography.bodySmall)
+				OutlinedTextField(members, { members = it }, Modifier.focusRequester(focus), singleLine = true,
+					label = { Text(stringResource(R.string.share_with)) }, placeholder = { Text(stringResource(R.string.usernames_separated_by_commas)) })
+				Text(stringResource(R.string.they_can_edit_all_tasks_remove_a_name), style = MaterialTheme.typography.bodySmall)
 				TextButton({ confirm = "delete" }, enabled = !busy) { Text(stringResource(R.string.text_delete), color = Tokens.danger) }
 			}
 			if (error.isNotEmpty()) Text(error, color = Tokens.danger)
 			AccentButton(stringResource(R.string.save), !busy && name.isNotBlank()) {
-				if (owner && project != null && guest.trim() != project.guest.orEmpty()) confirm = "share" else save()
+				if (changed) confirm = "share" else save()
 			}
 			TextButton(close) { Text(stringResource(R.string.close)) }
 		}
 	}
 	if (confirm.isNotEmpty()) {
 		val delete = confirm == "delete"
-		ConfirmEdit(when {
-			delete -> deleteQuestion(project, snapshot)
-			guest.isBlank() -> stringResource(R.string.remove_access)
-			else -> stringResource(R.string.share_all_project_tasks_with).trim() + " " + guest.trim() + "?"
-		}, stringResource(if (delete) R.string.text_delete else R.string.save), { confirm = "" }) {
+		val share = stringResource(R.string.share_all_project_tasks_with).trim()
+		val revoke = stringResource(R.string.remove_access_for).trim()
+		ConfirmEdit(if (delete) deleteQuestion(project, snapshot) else listOfNotNull(
+			added.takeIf { it.isNotEmpty() }?.let { "$share ${it.joinToString(", ")}?" },
+			removed.takeIf { it.isNotEmpty() }?.let { "$revoke ${it.joinToString(", ")}?" },
+		).joinToString("\n"), stringResource(if (delete) R.string.text_delete else R.string.save), { confirm = "" }) {
 			confirm = ""
 			save(delete)
 		}

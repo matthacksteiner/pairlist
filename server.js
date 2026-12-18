@@ -71,7 +71,7 @@ db.exec(`
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE COLLATE NOCASE,salt TEXT,pw BLOB);
 CREATE TABLE IF NOT EXISTS sessions(key TEXT PRIMARY KEY,u INTEGER,expires INTEGER);
 CREATE TABLE IF NOT EXISTS invites(key TEXT PRIMARY KEY,expires INTEGER);
-CREATE TABLE IF NOT EXISTS projects(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT,owner INTEGER,partner INTEGER);
+CREATE TABLE IF NOT EXISTS projects(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT,owner INTEGER);
 CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT,notes TEXT,p INTEGER,u INTEGER,due TEXT,alarm INTEGER,priority INTEGER,assigned INTEGER,done INTEGER DEFAULT 0,sent INTEGER DEFAULT 0,v INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS devices(endpoint TEXT PRIMARY KEY,u INTEGER,sub TEXT,s TEXT);
 CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
@@ -129,6 +129,21 @@ for (const column of ["todoistKey", "importNotes"]) {
 db.exec(
   "CREATE TABLE IF NOT EXISTS todoistUndo(batch TEXT PRIMARY KEY,u INTEGER,expires INTEGER,projects TEXT,snapshot TEXT)",
 );
+// The people besides the owner who share a project, in the order they joined.
+db.exec(
+  "CREATE TABLE IF NOT EXISTS members(p INTEGER REFERENCES projects(id) ON DELETE CASCADE,u INTEGER,PRIMARY KEY(p,u))",
+);
+db.exec("CREATE INDEX IF NOT EXISTS member_projects ON members(u)");
+// A project used to have one partner in its own column.
+if (
+  one("SELECT name FROM pragma_table_info('projects') WHERE name='partner'")
+) {
+  run(
+    "INSERT OR IGNORE INTO members(p,u) SELECT id,partner FROM projects WHERE partner IS NOT NULL",
+  );
+  db.exec("DROP TRIGGER IF EXISTS project_unshared");
+  db.exec("ALTER TABLE projects DROP COLUMN partner");
+}
 const service = setup({ db, run, one, all, check, str });
 if (undated)
   run(
@@ -512,13 +527,34 @@ async function api(b, key, res, ip) {
   // Both the order and the parent are personal.
   const projects = () => {
     const rows = all(
-      "SELECT p.*,a.name creator,b.name guest,EXISTS(SELECT 1 FROM projectFavorites f WHERE f.p=p.id AND f.u=?) favorite,COALESCE(h.parent,0) parent FROM projects p JOIN users a ON owner=a.id LEFT JOIN users b ON partner=b.id LEFT JOIN projectPositions o ON o.p=p.id AND o.u=? LEFT JOIN projectParents h ON h.p=p.id AND h.u=? WHERE owner=? OR partner=? ORDER BY o.pos IS NULL,o.pos,p.id",
+      "SELECT p.*,a.name creator,EXISTS(SELECT 1 FROM projectFavorites f WHERE f.p=p.id AND f.u=?) favorite,COALESCE(h.parent,0) parent FROM projects p JOIN users a ON owner=a.id LEFT JOIN projectPositions o ON o.p=p.id AND o.u=? LEFT JOIN projectParents h ON h.p=p.id AND h.u=? WHERE p.id IN (" +
+        service.mine +
+        ") ORDER BY o.pos IS NULL,o.pos,p.id",
       u,
       u,
       u,
       u,
       u,
     );
+    const members = Map.groupBy(
+      all(
+        "SELECT m.p,m.u id,x.name FROM members m JOIN users x ON x.id=m.u WHERE m.p IN (" +
+          service.mine +
+          ") ORDER BY m.rowid",
+        u,
+        u,
+      ),
+      (m) => m.p,
+    );
+    for (const x of rows) {
+      x.members = (members.get(x.id) || []).map(({ id, name }) => ({
+        id,
+        name,
+      }));
+      // Older Android apps know a single partner only.
+      x.partner = x.members[0]?.id ?? null;
+      x.guest = x.members[0]?.name ?? null;
+    }
     const below = (parent) =>
       rows
         .filter((x) => x.parent === parent)
@@ -570,7 +606,7 @@ async function api(b, key, res, ip) {
   };
   const notices = () =>
     all(
-      "SELECT n.id,n.task,n.actor,t.title FROM notices n JOIN tasks t ON n.task=t.id JOIN projects p ON t.p=p.id WHERE n.u=? AND t.assigned=n.u AND t.done=0 AND (p.owner=n.u OR p.partner=n.u) ORDER BY n.id DESC",
+      "SELECT n.id,n.task,n.actor,t.title FROM notices n JOIN tasks t ON n.task=t.id JOIN projects p ON t.p=p.id WHERE n.u=? AND t.assigned=n.u AND t.done=0 AND (p.owner=n.u OR EXISTS(SELECT 1 FROM members m WHERE m.p=p.id AND m.u=n.u)) ORDER BY n.id DESC",
       u,
     );
   if (a === "read") {
@@ -587,7 +623,9 @@ async function api(b, key, res, ip) {
   }
   if (a === "alarms" || a === "mobile") {
     const alarms = all(
-      "SELECT id,title,alarm FROM tasks WHERE done=0 AND alarm>? AND assigned IN (0,?) AND ((p=0 AND u=?) OR p IN (SELECT id FROM projects WHERE owner=? OR partner=?))",
+      "SELECT id,title,alarm FROM tasks WHERE done=0 AND alarm>? AND assigned IN (0,?) AND ((p=0 AND u=?) OR p IN (" +
+        service.mine +
+        "))",
       now,
       u,
       u,
@@ -679,7 +717,7 @@ async function api(b, key, res, ip) {
       notices: notices(),
       projects: projects(),
       sections: all(
-        "SELECT * FROM sections WHERE p IN (SELECT id FROM projects WHERE owner=? OR partner=?)",
+        "SELECT * FROM sections WHERE p IN (" + service.mine + ")",
         u,
         u,
       ),
@@ -718,26 +756,65 @@ async function api(b, key, res, ip) {
       } else {
         const p = project(b.id);
         check(p.owner === u, "Owner only", 403);
-        const guest = b.guest
-          ? one("SELECT id FROM users WHERE name=?", str(b.guest))
-          : null;
-        check(
-          !b.guest || (guest && guest.id !== u),
-          "Enter your partner’s registered username",
-        );
-        service.notify(p.owner, p.partner, guest?.id);
-        run(
-          "UPDATE projects SET name=?,partner=? WHERE id=?",
-          str(b.name),
-          guest?.id ?? null,
-          p.id,
-        );
-        run(
-          "UPDATE tasks SET assigned=0,v=v+1 WHERE p=? AND assigned NOT IN(0,?,?)",
-          p.id,
-          u,
-          guest?.id || 0,
-        );
+        const before = p.members.map((x) => x.id);
+        // Left out or null, the members stay as they are. Current Android apps
+        // send null next to the "guest" that servers from before members read.
+        let names;
+        if (b.members != null) {
+          check(
+            Array.isArray(b.members) &&
+              b.members.every((x) => typeof x === "string"),
+          );
+          names = b.members.filter((x) => x.trim());
+        } else if (b.members === undefined && b.guest !== undefined) {
+          // Older Android apps send the one partner they show on every save.
+          check(typeof b.guest === "string");
+          const guest = b.guest.trim().toLowerCase(),
+            current = p.members.map((x) => x.name.toLowerCase());
+          if (guest ? !current.includes(guest) : current.length) {
+            check(
+              current.length <= 1,
+              "Update the app to change several members",
+              409,
+            );
+            names = guest ? [b.guest] : [];
+          }
+        }
+        if (names) {
+          const ids = [
+            ...new Set(
+              names.map((name) => {
+                const user = one(
+                  "SELECT id FROM users WHERE name=?",
+                  str(name, 32),
+                );
+                check(
+                  user && user.id !== u,
+                  "Enter registered usernames of other people",
+                );
+                return user.id;
+              }),
+            ),
+          ];
+          const list = JSON.stringify(ids);
+          run(
+            "DELETE FROM members WHERE p=? AND u NOT IN (SELECT value FROM json_each(?))",
+            p.id,
+            list,
+          );
+          for (const id of ids)
+            run("INSERT OR IGNORE INTO members(p,u) VALUES(?,?)", p.id, id);
+          run(
+            "UPDATE tasks SET assigned=0,v=v+1 WHERE p=? AND assigned NOT IN (0,?) AND assigned NOT IN (SELECT value FROM json_each(?))",
+            p.id,
+            u,
+            list,
+          );
+          // Those who lost access reload as well.
+          service.notify(...ids);
+        }
+        service.notify(u, ...before);
+        run("UPDATE projects SET name=? WHERE id=?", str(b.name), p.id);
         if (b.parent !== undefined && b.parent !== p.parent)
           arrange(p.id, b.parent);
       }
@@ -766,7 +843,7 @@ async function api(b, key, res, ip) {
       project(b.id).id,
     );
   } else if (a === "favoriteProject") {
-    // Personal, so the partner of a shared project is not affected.
+    // Personal, so the other members of a shared project are not affected.
     const p = project(b.id);
     if (b.enabled)
       run("INSERT OR IGNORE INTO projectFavorites VALUES(?,?)", u, p.id);
@@ -781,7 +858,7 @@ async function api(b, key, res, ip) {
     );
     run("DELETE FROM sections WHERE p=?", b.id);
     run("DELETE FROM projects WHERE id=?", b.id);
-    service.notify(u, p.partner);
+    service.notify(u, ...p.members.map((x) => x.id));
   } else {
     check(["save", "delete", "toggle"].includes(a));
     if (b.op !== undefined) {
@@ -911,7 +988,13 @@ async function api(b, key, res, ip) {
       } else {
         check(a === "save");
         const p = b.p === 0 ? null : project(b.p);
-        check([0, u, p?.partner || 0, p?.owner || 0].includes(b.assigned));
+        check(
+          [
+            0,
+            u,
+            ...(p ? [p.owner, ...p.members.map((x) => x.id)] : []),
+          ].includes(b.assigned),
+        );
         check(
           typeof b.notes === "string" &&
             b.notes.length <= 4000 &&
@@ -1052,8 +1135,7 @@ async function api(b, key, res, ip) {
           );
         if (t && t.p !== b.p) {
           run("DELETE FROM positions WHERE task=?", t.id);
-          const old = one("SELECT owner,partner FROM projects WHERE id=?", t.p);
-          service.notify(old?.owner, old?.partner);
+          service.notify(...service.people(t.p));
         }
         const updated = one("SELECT * FROM tasks WHERE id=?", taskId);
         service.record(me, updated, t ? "edit" : "create");
@@ -1251,11 +1333,10 @@ const alarms = setInterval(() => {
       "SELECT * FROM tasks WHERE done=0 AND sent=0 AND alarm>0 AND alarm<=?",
       Date.now(),
     )) {
-      const p = one("SELECT * FROM projects WHERE id=?", t.p);
       const users = t.assigned
         ? [t.assigned]
-        : p
-          ? [p.owner, p.partner]
+        : t.p
+          ? service.people(t.p)
           : [t.u];
       // Read recipients first: if that fails, the next tick retries the alarm.
       sendPush(users, {

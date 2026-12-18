@@ -91,7 +91,7 @@ internal fun Projects(model: PairModel, state: State, offline: Boolean, modifier
 			Icon(painterResource(R.drawable.ic_hash), null, Modifier.size(Tokens.s22))
 			Row(Modifier.weight(1f).padding(horizontal = Tokens.s16), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
 				Text(p.name, Modifier.weight(1f, false), maxLines = 1, overflow = TextOverflow.Ellipsis)
-				if (p.partner != null) Icon(painterResource(R.drawable.ic_users), tr("Geteilt", "Shared"), Modifier.size(Tokens.s16), tint = Tokens.muted)
+				if (p.shared) Icon(painterResource(R.drawable.ic_users), tr("Geteilt", "Shared"), Modifier.size(Tokens.s16), tint = Tokens.muted)
 			}
 			if (projects.any { it.parent == p.id }) Fold(p, p.id in folded, run)
 			Box(Modifier.size(Tokens.s48), contentAlignment = Alignment.Center) {

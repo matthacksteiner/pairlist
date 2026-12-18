@@ -64,11 +64,11 @@ const de = {
   "Project settings": "Projekteinstellungen",
   "Project name": "Projektname",
   "Share with": "Teilen mit",
-  "Partner’s username": "Benutzername der anderen Person",
-  "They can edit all tasks. Clear the username to revoke access.":
-    "Die Person kann alle Aufgaben bearbeiten. Entferne den Namen, um den Zugriff zu entziehen.",
+  "Usernames, separated by commas": "Benutzernamen, durch Komma getrennt",
+  "They can edit all tasks. Remove a name to revoke access.":
+    "Sie können alle Aufgaben bearbeiten. Entferne einen Namen, um den Zugriff zu entziehen.",
   "Share all project tasks with ": "Alle Projektaufgaben teilen mit ",
-  "Remove access?": "Zugriff entfernen?",
+  "Remove access for ": "Zugriff entfernen für ",
   "No changes made": "Keine Änderungen",
   Delete: "Löschen",
   "New task": "Neue Aufgabe",
@@ -85,6 +85,7 @@ const de = {
   "Remind at": "Erinnerung am",
   "Assigned to": "Zugewiesen an",
   Both: "Beide",
+  Everyone: "Alle",
   "Move cancelled": "Verschieben abgebrochen",
   "Delete task permanently?": "Aufgabe endgültig löschen?",
   "Projects can only be nested four levels":
@@ -152,8 +153,8 @@ const de = {
   "Only the first account can invite": "Nur das erste Konto kann einladen",
   "Project unavailable": "Projekt nicht verfügbar",
   "Owner only": "Nur für den Eigentümer",
-  "Enter your partner’s registered username":
-    "Gib den registrierten Benutzernamen der anderen Person ein",
+  "Enter registered usernames of other people":
+    "Gib registrierte Benutzernamen anderer Personen ein",
   "Move or delete all tasks first, including completed tasks":
     "Verschiebe oder lösche zuerst alle Aufgaben, auch die erledigten",
   "Task unavailable": "Aufgabe nicht verfügbar",

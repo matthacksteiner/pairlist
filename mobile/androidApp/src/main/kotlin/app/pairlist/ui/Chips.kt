@@ -28,7 +28,9 @@ import app.pairlist.shared.Task
 import java.time.*
 import java.time.temporal.ChronoUnit
 import app.pairlist.shared.encoded
+import app.pairlist.shared.people
 import app.pairlist.shared.placeOf
+import app.pairlist.shared.shared
 
 // The label stands above the pill, so a long label or value no longer wraps inside the button.
 @Composable
@@ -102,10 +104,11 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 	val zone = ZoneId.systemDefault()
 	val today = LocalDate.now()
 	val due = task.due.ifEmpty { today.toString() }
-	val project = state.projects.find { it.id == task.p && it.partner != null }
-	val assignees = if (project == null) emptyList() else listOf(
-		0L to tr("Beide", "Both"), project.owner to project.creator, requireNotNull(project.partner) to project.guest.orEmpty()
-	)
+	val project = state.projects.find { it.id == task.p && it.shared }
+	val assignees = if (project == null) emptyList() else {
+		val people = project.people()
+		listOf(0L to if (people.size > 2) tr("Alle", "Everyone") else tr("Beide", "Both")) + people.map { it.id to it.name }
+	}
 	val alarm = if (task.alarm == 0L) null else Instant.ofEpochMilli(task.alarm).atZone(ZoneId.systemDefault())
 	val time = alarm?.toLocalTime()?.withNano(0)?.withSecond(0)
 	val date = alarm?.toLocalDate()?.toString() ?: due

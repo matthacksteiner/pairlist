@@ -52,6 +52,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import app.pairlist.PairModel
 import app.pairlist.deletion
+import app.pairlist.members
 import app.pairlist.Repo
 import app.pairlist.clipboardHasImage
 import app.pairlist.clipboardImage
@@ -240,7 +241,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			val parent = state.tasks.find { it.id == next.parent && it.p == next.p }
 			draft = next.copy(
 				parent = parent?.id ?: 0,
-				assigned = if (project?.partner != null && next.assigned in listOf(project.owner, project.partner)) next.assigned else 0,
+				assigned = if (next.assigned in members(project)) next.assigned else 0,
 				section = if (next.p == 0L) "" else parent?.section ?: next.section,
 			)
 		}
@@ -282,7 +283,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		val token = if (parsed != null && field.selection.collapsed) marker.find(before) else null
 		val query = token?.groupValues?.get(2).orEmpty()
 		val options = when (token?.groupValues?.get(1).takeUnless { subtask && it != "@" }) {
-			"#" -> listOf(Option(inbox, R.drawable.ic_inbox)) + projectTree(state.projects).map { (p, depth) -> Option(p.name, R.drawable.ic_hash, p.partner != null, p.id, if (query.isEmpty()) depth else 0) }
+			"#" -> listOf(Option(inbox, R.drawable.ic_inbox)) + projectTree(state.projects).map { (p, depth) -> Option(p.name, R.drawable.ic_hash, p.shared, p.id, if (query.isEmpty()) depth else 0) }
 			"/" -> state.sections.filter { it.p == draft.p }.map { Option(it.name, R.drawable.ic_gallery_vertical) } +
 				if (draft.section.isBlank()) emptyList() else listOf(noSection)
 			"@" -> state.tasks.flatMap { it.labels.split(" ") }.filter(String::isNotBlank).distinct().map { Option(it.removePrefix("@"), R.drawable.ic_tag) }

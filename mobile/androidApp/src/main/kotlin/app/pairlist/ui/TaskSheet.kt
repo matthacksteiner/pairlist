@@ -144,7 +144,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 	val project = state.projects.find { it.id == task.p }
 	val inbox = stringResource(R.string.inbox)
 	val priorities = listOf(R.string.urgent, R.string.high, R.string.medium, R.string.normal).mapIndexed { i, name -> "P${i + 1} · " + stringResource(name) }
-	val people = members(project).zip(listOf(project?.creator.orEmpty(), project?.guest.orEmpty()))
+	val people = project?.takeIf { it.shared }?.people().orEmpty().map { it.id to it.name }
 	val alarm = if (task.alarm == 0L) null else Instant.ofEpochMilli(task.alarm).atZone(ZoneId.systemDefault())
 	val place = placeOf(task)
 	val time: (ZonedDateTime) -> String = { it.format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT).withLocale(locale)) }
@@ -294,7 +294,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 		for ((p, depth) in listOf(null to 0) + projectTree(state.projects).map { it.project to it.depth }) {
 			val indent = Tokens.s20 * depth
 			val here = (p?.id ?: 0) == task.p
-			Entry(if (p == null) R.drawable.ic_inbox else if (p.partner == null) R.drawable.ic_hash else R.drawable.ic_users, p?.name ?: inbox,
+			Entry(if (p == null) R.drawable.ic_inbox else if (!p.shared) R.drawable.ic_hash else R.drawable.ic_users, p?.name ?: inbox,
 				Modifier.padding(start = indent), chosen = here && task.section.isEmpty()) { move(p, "") }
 			if (p != null) for (section in state.sections.filter { it.p == p.id })
 				Entry(R.drawable.ic_gallery_vertical, section.name, Modifier.padding(start = Tokens.s24 + indent), Tokens.muted,
@@ -342,7 +342,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 								Entry(R.drawable.ic_flag, name, tint = priorityColor(i + 1), chosen = task.priority == i + 1) { change { copy(priority = i + 1) } }
 							}
 							"alarm" -> alarms()
-							"assign" -> (listOf(0L to stringResource(R.string.both)) + people).forEach { (who, name) ->
+							"assign" -> (listOf(0L to if (people.size > 2) tr("Alle", "Everyone") else stringResource(R.string.both)) + people).forEach { (who, name) ->
 								Entry(if (who == 0L) R.drawable.ic_users else R.drawable.ic_user, name, chosen = task.assigned == who) { change { copy(assigned = who) } }
 							}
 							"move" -> projects()

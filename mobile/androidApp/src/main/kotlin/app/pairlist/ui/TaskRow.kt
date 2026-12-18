@@ -129,7 +129,7 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 		}
 		if (t.assigned != 0L) {
 			val me = t.assigned == state.me.id
-			Avatar(if (me) state.me.name else if (t.assigned == project?.owner) project.creator else project?.guest.orEmpty(), me)
+			Avatar(if (me) state.me.name else project?.people()?.find { it.id == t.assigned }?.name.orEmpty(), me)
 		}
 	}
 }

@@ -47,10 +47,10 @@
 	<string name="project_settings">Projekteinstellungen</string>
 	<string name="project_name">Projektname</string>
 	<string name="share_with">Teilen mit</string>
-	<string name="partner_s_username">Benutzername der anderen Person</string>
-	<string name="they_can_edit_all_tasks_clear_the_username_to_revoke_ac">Die Person kann alle Aufgaben bearbeiten. Entferne den Namen, um den Zugriff zu entziehen.</string>
+	<string name="usernames_separated_by_commas">Benutzernamen, durch Komma getrennt</string>
+	<string name="they_can_edit_all_tasks_remove_a_name">Sie können alle Aufgaben bearbeiten. Entferne einen Namen, um den Zugriff zu entziehen.</string>
 	<string name="share_all_project_tasks_with">Alle Projektaufgaben teilen mit </string>
-	<string name="remove_access">Zugriff entfernen?</string>
+	<string name="remove_access_for">Zugriff entfernen für </string>
 	<string name="no_changes_made">Keine Änderungen</string>
 	<string name="text_delete">Löschen</string>
 	<string name="new_task">Neue Aufgabe</string>
@@ -128,6 +128,7 @@
 	<string name="error_project_unavailable">Projekt nicht verfügbar</string>
 	<string name="error_owner_only">Nur für den Eigentümer</string>
 	<string name="error_enter_your_partner_s_registered_username">Gib den registrierten Benutzernamen der anderen Person ein</string>
+	<string name="error_enter_registered_usernames">Gib registrierte Benutzernamen anderer Personen ein</string>
 	<string name="error_move_or_delete_all_tasks_first_including_completed_task">Verschiebe oder lösche zuerst alle Aufgaben, auch die erledigten</string>
 	<string name="error_task_unavailable">Aufgabe nicht verfügbar</string>
 	<string name="error_task_changed_reopen_it_to_see_the_latest_version">Die Aufgabe wurde geändert. Öffne sie erneut für die aktuelle Version.</string>
@@ -162,7 +163,7 @@
 	<string name="any_priority">Alle Prioritäten</string>
 	<string name="anyone">Alle Personen</string>
 	<string name="assigned_to_me">Mir zugewiesen</string>
-	<string name="other_person">Andere Person</string>
+	<string name="other_person">Anderen zugewiesen</string>
 	<string name="unassigned">Ohne Zuweisung</string>
 	<string name="all_labels">Alle Etiketten</string>
 	<string name="any_date">Jede Fälligkeit</string>

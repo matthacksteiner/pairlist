@@ -40,7 +40,7 @@ internal fun Browse(model: PairModel, state: State, modifier: Modifier, account:
 	// The arrow stands below the plus of the heading. The rows without one keep its room, so the numbers line up.
 	val arrows = state.projects.any { it.parent != 0L }
 	@Composable fun link(p: Project, depth: Int = 0, parent: Boolean = false, tree: Boolean = false) = row(View.ProjectView(p.id), p.name,
-		R.drawable.ic_hash, depth, p.partner != null, if (parent) { { Fold(p, p.id in folded, run) } }
+		R.drawable.ic_hash, depth, p.shared, if (parent) { { Fold(p, p.id in folded, run) } }
 		else if (tree && arrows) { { Spacer(Modifier.size(Tokens.s48)) } } else null)
 	Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
 		Row(Modifier.fillMaxWidth().padding(start = Tokens.s20, end = Tokens.s6, top = Tokens.s8), verticalAlignment = Alignment.CenterVertically) {

@@ -47,10 +47,10 @@
 	<string name="project_settings">Project settings</string>
 	<string name="project_name">Project name</string>
 	<string name="share_with">Share with</string>
-	<string name="partner_s_username">Partner’s username</string>
-	<string name="they_can_edit_all_tasks_clear_the_username_to_revoke_ac">They can edit all tasks. Clear the username to revoke access.</string>
+	<string name="usernames_separated_by_commas">Usernames, separated by commas</string>
+	<string name="they_can_edit_all_tasks_remove_a_name">They can edit all tasks. Remove a name to revoke access.</string>
 	<string name="share_all_project_tasks_with">Share all project tasks with </string>
-	<string name="remove_access">Remove access?</string>
+	<string name="remove_access_for">Remove access for </string>
 	<string name="no_changes_made">No changes made</string>
 	<string name="text_delete">Delete</string>
 	<string name="new_task">New task</string>
@@ -128,6 +128,7 @@
 	<string name="error_project_unavailable">Project unavailable</string>
 	<string name="error_owner_only">Owner only</string>
 	<string name="error_enter_your_partner_s_registered_username">Enter your partner’s registered username</string>
+	<string name="error_enter_registered_usernames">Enter registered usernames of other people</string>
 	<string name="error_move_or_delete_all_tasks_first_including_completed_task">Move or delete all tasks first, including completed tasks</string>
 	<string name="error_task_unavailable">Task unavailable</string>
 	<string name="error_task_changed_reopen_it_to_see_the_latest_version">Task changed. Reopen it to see the latest version.</string>
@@ -162,7 +163,7 @@
 	<string name="any_priority">Any priority</string>
 	<string name="anyone">Anyone</string>
 	<string name="assigned_to_me">Assigned to me</string>
-	<string name="other_person">Other person</string>
+	<string name="other_person">Assigned to others</string>
 	<string name="unassigned">Unassigned</string>
 	<string name="all_labels">All labels</string>
 	<string name="any_date">Any date</string>

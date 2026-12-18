@@ -32,8 +32,8 @@ fun taskPayload(task: Task): JsonObject = buildJsonObject {
 	put("zone", task.zone)
 }
 
-// The two people of a shared project, nobody for a private one.
-fun members(project: Project?): List<Long> = project?.partner?.let { listOf(project.owner, it) }.orEmpty()
+// The people of a shared project, nobody for a private one.
+fun members(project: Project?): List<Long> = project?.takeIf { it.shared }?.people()?.map { it.id }.orEmpty()
 
 // In the new place the task stands on its own, and only someone who can see it stays assigned.
 fun movedTo(task: Task, project: Project?, section: String): Task = task.copy(p = project?.id ?: 0, section = section, parent = 0,

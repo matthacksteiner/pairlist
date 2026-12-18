@@ -1,6 +1,6 @@
 # Pairlist
 
-Pairlist is a self-hosted task manager for two people, such as a couple or two flatmates. It has private inboxes, shared projects, reminders and a native Android app. You run it on your own server, so your tasks stay with you. It is a small Node 24 server with a SQLite file, a plain JavaScript web app without a build step, and an Android app written in Kotlin and Jetpack Compose. The same server supplies both interfaces.
+Pairlist is a self-hosted task manager for two people, such as a couple or two flatmates, or a few more. It has private inboxes, shared projects, reminders and a native Android app. You run it on your own server, so your tasks stay with you. It is a small Node 24 server with a SQLite file, a plain JavaScript web app without a build step, and an Android app written in Kotlin and Jetpack Compose. The same server supplies both interfaces.
 
 ## Contents
 
@@ -50,7 +50,7 @@ Pairlist is a self-hosted task manager for two people, such as a couple or two f
 
 **Accounts and operations**
 
-- A two-person permission model: shared projects and a private inbox. Signup is by invitation only.
+- A small permission model: projects shared with one or more people and a private inbox. Signup is by invitation only.
 - One-command Docker Compose deployment with automatic HTTPS through Caddy, online backups and a verified recovery flow.
 
 ## Quick start (Docker)
@@ -150,7 +150,7 @@ git pull
 docker compose up -d --build
 ```
 
-The server extends its database schema by itself on start. Update the server before the Android app. For a deployment managed with the scripts, run `bash ops/deploy.sh upgrade pairlist tasks.example.org` instead. It builds the images, takes a verified snapshot and then replaces the containers. With `PROXY=host`, pass the same value again.
+The server extends its database schema by itself on start. Update the server before the Android app. Since projects can have several members, an older server no longer runs on the updated database; to go back, restore the snapshot taken before the update. For a deployment managed with the scripts, run `bash ops/deploy.sh upgrade pairlist tasks.example.org` instead. It builds the images, takes a verified snapshot and then replaces the containers. With `PROXY=host`, pass the same value again.
 
 ## Backups and restore
 
@@ -173,9 +173,9 @@ If someone forgets their password, they select **Forgot password?** on the sign-
 
 ### Sharing and projects
 
-Create a project with **New** beside Projects. Open it, choose **Share** and enter your partner's exact username. Either person can add, edit, complete, move and delete tasks. **Manage** lets the owner revoke access by clearing the username. The inbox is private. A shared project has one partner at a time. Moving a task into your inbox removes it from the shared list.
+Create a project with **New** beside Projects. Open it, choose **Share** and enter the exact usernames of the people to share it with, separated by commas. Every member can add, edit, complete, move and delete tasks. Only the owner changes the members: **Manage** revokes access when you remove a name. The inbox is private. Moving a task into your inbox removes it from the shared list. An Android app from before members shows only the first member and can change the members only of a project with at most one; update it to manage more.
 
-To create a subproject, pick a **Parent project** in the project dialog. In the browser, drag a project in the sidebar or on the **Projects** page (click the heading above the list). In the Android app, open **Browse → Manage projects** and drag the handle. Moving sideways changes the level. Each person arranges the projects for themselves, so a shared project can sit in a different place for your partner. Deleting a project moves its subprojects up one level.
+To create a subproject, pick a **Parent project** in the project dialog. In the browser, drag a project in the sidebar or on the **Projects** page (click the heading above the list). In the Android app, open **Browse → Manage projects** and drag the handle. Moving sideways changes the level. Each person arranges the projects for themselves, so a shared project can sit in a different place for each member. Deleting a project moves its subprojects up one level.
 
 ### Quick input
 
@@ -202,7 +202,7 @@ Completing a recurring task keeps the finished date in the history and calculate
 
 ### Reminders and web push
 
-A due date controls Today and Upcoming. Set **Remind at** separately for a one-time notification. On Android, a time picked together with the date sets that reminder too. Both people receive unassigned shared reminders. Assigned reminders go to the assignee, and a task assigned to the other person shows up in their notifications. Reminder timestamps follow the device time zone. Due dates are calendar dates.
+A due date controls Today and Upcoming. Set **Remind at** separately for a one-time notification. On Android, a time picked together with the date sets that reminder too. Everyone in a shared project receives its unassigned reminders. Assigned reminders go to the assignee, and a task assigned to someone else shows up in their notifications. Reminder timestamps follow the device time zone. Due dates are calendar dates.
 
 On each device open your account and select **Enable reminders**, then allow notifications. In the browser:
 
@@ -229,7 +229,7 @@ The native app needs Android 8 or later and talks to your server over HTTPS. Ent
 - Android schedules alarms locally and refreshes the list on boot from the last saved schedule. While open it waits for server changes using long polling. Pull down at the top of a list to sync at once. WorkManager requests background sync every 15 minutes. Battery saving, connectivity and Android scheduling can delay it. Open the app after urgent changes. A previously scheduled alarm can still fire before a cancellation syncs.
 - On each device open your account, select **Enable reminders**, and allow notifications and, for precise timing, alarms and reminders.
 - A reminder shows the task, its project and when it is due, with three buttons: **Complete**, **Schedule** (pick another date without opening the app) and **Snooze**. Snoozing only affects this device and leaves the task as it is. Choose the length, from 5 minutes to a day, in your account under **When snoozed**. A reminder that came due while the phone was off is marked as missed.
-- For a reminder at a place, open a task, tap **Reminder** and then **At a place**. Android needs the precise location **all the time** and **Location Accuracy** switched on. Google Play services watches the places on the device; your position is never sent to the Pairlist server. The chosen place (name, coordinates, radius) is stored with the task, so in a shared project your partner sees it. Searching an address uses Android's geocoder, usually Google's. Up to 100 places are watched, the newest first. Android may report an arrival a few minutes late, and devices without Google Play services do not report it.
+- For a reminder at a place, open a task, tap **Reminder** and then **At a place**. Android needs the precise location **all the time** and **Location Accuracy** switched on. Google Play services watches the places on the device; your position is never sent to the Pairlist server. The chosen place (name, coordinates, radius) is stored with the task, so in a shared project the other members see it. Searching an address uses Android's geocoder, usually Google's. Up to 100 places are watched, the newest first. Android may report an arrival a few minutes late, and devices without Google Play services do not report it.
 
 Build instructions, build variants, signing and release steps are in [ANDROID.md](ANDROID.md).
 

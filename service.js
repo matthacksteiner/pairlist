@@ -19,9 +19,9 @@ export function setup({ db, run, one, all, check, str }) {
  CREATE TRIGGER IF NOT EXISTS project_children_up BEFORE DELETE ON projects BEGIN
   UPDATE projectParents SET parent=(SELECT x.parent FROM projectParents x WHERE x.p=OLD.id AND x.u=projectParents.u) WHERE parent=OLD.id;
  END;
- CREATE TRIGGER IF NOT EXISTS project_unshared AFTER UPDATE OF partner ON projects WHEN OLD.partner IS NOT NULL AND OLD.partner IS NOT NEW.partner BEGIN
-  UPDATE projectParents SET parent=(SELECT x.parent FROM projectParents x WHERE x.p=OLD.id AND x.u=OLD.partner) WHERE parent=OLD.id AND u=OLD.partner;
-  DELETE FROM projectParents WHERE p=OLD.id AND u=OLD.partner;
+ CREATE TRIGGER IF NOT EXISTS member_removed AFTER DELETE ON members BEGIN
+  UPDATE projectParents SET parent=(SELECT x.parent FROM projectParents x WHERE x.p=OLD.p AND x.u=OLD.u) WHERE parent=OLD.p AND u=OLD.u;
+  DELETE FROM projectParents WHERE p=OLD.p AND u=OLD.u;
  END;
  CREATE TRIGGER IF NOT EXISTS project_cleanup AFTER DELETE ON projects BEGIN DELETE FROM history WHERE p=OLD.id;END;
  `);
@@ -59,8 +59,21 @@ export function setup({ db, run, one, all, check, str }) {
     for (const group of listeners.values())
       for (const finish of group) finish();
   }
-  const visible =
-    "((t.p=0 AND t.u=?) OR t.p IN (SELECT id FROM projects WHERE owner=? OR partner=?))";
+  // The projects a user sees, with the user's id twice.
+  const mine =
+    "SELECT id FROM projects WHERE owner=? UNION SELECT p FROM members WHERE u=?";
+  // The owner and the members of a project, nobody for the inbox.
+  function people(p) {
+    const project = one("SELECT owner FROM projects WHERE id=?", p);
+    if (!project) return [];
+    return [
+      project.owner,
+      ...all("SELECT u FROM members WHERE p=? ORDER BY rowid", p).map(
+        (x) => x.u,
+      ),
+    ];
+  }
+  const visible = "((t.p=0 AND t.u=?) OR t.p IN (" + mine + "))";
   function tasks(u) {
     return all(
       `SELECT t.*,r.pos,
@@ -86,7 +99,9 @@ export function setup({ db, run, one, all, check, str }) {
   }
   function activity(u) {
     return all(
-      "SELECT * FROM history WHERE (p=0 AND u=?) OR p IN (SELECT id FROM projects WHERE owner=? OR partner=?) ORDER BY id DESC LIMIT 150",
+      "SELECT * FROM history WHERE (p=0 AND u=?) OR p IN (" +
+        mine +
+        ") ORDER BY id DESC LIMIT 150",
       u,
       u,
       u,
@@ -94,9 +109,7 @@ export function setup({ db, run, one, all, check, str }) {
   }
   // One page of the history, newest first, with the filters of the report.
   function report(u, { p, who, actions, since, before }) {
-    const where = [
-        "((p=0 AND u=?) OR p IN (SELECT id FROM projects WHERE owner=? OR partner=?))",
-      ],
+    const where = ["((p=0 AND u=?) OR p IN (" + mine + "))"],
       values = [u, u, u];
     const filter = (sql, value) => {
       if (value === undefined) return;
@@ -136,8 +149,7 @@ export function setup({ db, run, one, all, check, str }) {
       t.title,
       Date.now(),
     );
-    const project = one("SELECT owner,partner FROM projects WHERE id=?", t.p);
-    notify(me.id, project?.owner, project?.partner);
+    notify(me.id, ...people(t.p));
   }
   function handle(me, b) {
     const u = me.id,
@@ -252,5 +264,7 @@ export function setup({ db, run, one, all, check, str }) {
     report,
     record,
     handle,
+    mine,
+    people,
   };
 }

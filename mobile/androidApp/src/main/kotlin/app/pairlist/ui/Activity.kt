@@ -103,8 +103,8 @@ internal fun <T> Pick(selected: T, options: List<Pair<T, String>>, name: String 
 @Composable
 private fun ReportFilters(model: PairModel, state: State) {
 	val filter = model.report
-	val partners = state.projects.filter { it.partner != null }
-		.flatMap { listOf(it.owner to it.creator, it.partner!! to it.guest.orEmpty()) }.distinctBy { it.first }.filter { it.first != state.me.id }
+	val partners = state.projects.filter { it.shared }
+		.flatMap { p -> p.people().map { it.id to it.name } }.distinctBy { it.first }.filter { it.first != state.me.id }
 	Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Tokens.s20, vertical = Tokens.s4), Arrangement.spacedBy(Tokens.s8)) {
 		Pick(filter.kind, listOf("" to tr("Alle Aktivitäten", "All activity"), "done" to tr("Erledigte Aufgaben", "Completed tasks"),
 			"create" to tr("Erstellte Aufgaben", "Created tasks"), "edit" to tr("Bearbeitete Aufgaben", "Edited tasks"),

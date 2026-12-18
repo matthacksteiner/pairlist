@@ -19,7 +19,7 @@ Include:
 
 Pairlist is built for two people who trust each other and for a server that its operator controls. It is not a multi-tenant service. The points below describe what the code does today.
 
-- **Accounts.** Signup is by one-time invitation code only. A code is valid for 24 hours and is stored as a SHA-256 hash. Only the first account can create codes in the app; the operator can create more on the server. Both people can read and change the tasks of a project they share. The inbox is private.
+- **Accounts.** Signup is by one-time invitation code only. A code is valid for 24 hours and is stored as a SHA-256 hash. Only the first account can create codes in the app; the operator can create more on the server. The owner and every member can read and change the tasks of a shared project; only the owner adds or removes members, and removed members lose access at once. The inbox is private.
 - **Passwords.** Passwords have 10 to 200 characters and are hashed with scrypt (N = 2^17, r = 8, p = 1) with a per-user salt. Older hashes are upgraded on a successful sign-in. A password reset signs the account out everywhere. Recovery codes are stored as hashes.
 - **Sessions.** The session cookie `pair` is `HttpOnly`, `SameSite=Strict` and `Secure` (the `Secure` flag is dropped only with `INSECURE=1` on `127.0.0.1`), and lasts 90 days. The server stores only a hash of the session token.
 - **CSRF.** The API accepts only `POST /api` with the header `X-Pairlist: 1`. Together with `SameSite=Strict`, other sites cannot make a browser send such requests.

@@ -23,6 +23,8 @@ import {
   pastedImages,
   checkSize,
   attach,
+  projectPeople,
+  isShared,
 } from "./extras.js";
 import { importTodoist } from "./todoist.js";
 import {
@@ -362,7 +364,7 @@ const nav = (v, label, i, extra = "") => {
 const projectDots = (p) =>
   `<button type="button" class="only dots" data-a="projectMenu:${p.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${tr("Optionen für", "Options for")} ${esc(p.name)}">${icon("ellipsis")}</button>`;
 const projectRow = (p) =>
-  nav(p.id, p.name, "hash", p.partner ? icon("users") : "") + projectDots(p);
+  nav(p.id, p.name, "hash", isShared(p) ? icon("users") : "") + projectDots(p);
 // The projects as a tree. Holding one moves it, see installProjectDrag().
 function projectList(tree, foldable, label = L("Projects")) {
   return `<nav class="projects" aria-label="${label}">${tree
@@ -508,7 +510,14 @@ function projectMenu(p, button, point) {
         "section",
       ],
     ],
-    [own && [L("Share"), "user-plus", () => editProject(p, "guest"), "share"]],
+    [
+      own && [
+        L("Share"),
+        "user-plus",
+        () => editProject(p, "members"),
+        "share",
+      ],
+    ],
     [
       [
         tr("Link zum Projekt kopieren", "Copy link to project"),
@@ -666,16 +675,22 @@ function render() {
   if (+reportPrefs.p && !state.projects.some((p) => p.id === +reportPrefs.p))
     reportPrefs.p = "";
   if (
-    ![state.me.id, ...state.projects.flatMap((x) => [x.owner, x.partner])]
+    ![
+      state.me.id,
+      ...state.projects.flatMap((x) => projectPeople(x).map((y) => y.id)),
+    ]
       .map(String)
       .includes(reportPrefs.who)
   )
     reportPrefs.who = "";
   const p = state.projects.find((x) => x.id === view);
-  const people = p?.partner
+  const people = isShared(p)
     ? '<span class="avatars">' +
       avatar(state.me.name, "me") +
-      avatar(p.owner === state.me.id ? p.guest : p.creator, "partner") +
+      projectPeople(p)
+        .filter((x) => x.id !== state.me.id)
+        .map((x) => avatar(x.name, "partner"))
+        .join("") +
       "</span>"
     : "";
   const unread = state.notices.length;
@@ -687,7 +702,7 @@ function render() {
  ${projectNav()}
  ${btn("account", esc(state.me.name), "circle-user-round", "account")}</aside>
  <main><header class="view-head"><div class="view-top">${view in barViews ? "" : btn("go:Browse", L("Back"), "arrow-left", "only mobile")}<h1>${esc(p ? p.name : label(L(view)))}</h1>
- ${p ? `<div class="view-actions">${people}<button type="button" class="only favorite" data-a="favorite:${p.id}" aria-pressed="${!!p.favorite}" aria-label="${tr("Favorit", "Favorite")}" title="${p.favorite ? tr("Aus Favoriten entfernen", "Remove from favorites") : tr("Zu Favoriten hinzufügen", "Add to favorites")}">${icon("star")}</button>${p.owner === state.me.id ? btn("editProject", p.partner ? L("Manage") : L("Share"), "users") : ""}${projectDots(p)}</div>` : view === "Inbox" || view === "Today" ? `<div class="view-actions">${projectDots({ id: here(), name: L(view) })}</div>` : ""}</div><p class="view-meta"></p><button type="button" class="sorted" data-a="unsort" hidden></button><div class="progress" hidden><i></i></div></header>
+ ${p ? `<div class="view-actions">${people}<button type="button" class="only favorite" data-a="favorite:${p.id}" aria-pressed="${!!p.favorite}" aria-label="${tr("Favorit", "Favorite")}" title="${p.favorite ? tr("Aus Favoriten entfernen", "Remove from favorites") : tr("Zu Favoriten hinzufügen", "Add to favorites")}">${icon("star")}</button>${p.owner === state.me.id ? btn("editProject", isShared(p) ? L("Manage") : L("Share"), "users") : ""}${projectDots(p)}</div>` : view === "Inbox" || view === "Today" ? `<div class="view-actions">${projectDots({ id: here(), name: L(view) })}</div>` : ""}</div><p class="view-meta"></p><button type="button" class="sorted" data-a="unsort" hidden></button><div class="progress" hidden><i></i></div></header>
  ${view === "Search" ? '<input id="query" aria-label="' + L("Search") + '" placeholder="' + L("Search tasks, notes and projects") + '"  type="search" value="' + esc(query) + '">' : view === "Projects" ? `<input id="project-query" type="search" aria-label="${tr("Projekte durchsuchen", "Search projects")}" placeholder="${tr("Projekte durchsuchen", "Search projects")}" value="${esc(projectQuery)}">` : ""}
  <button id="sync-status" data-a="sync" hidden></button>
  ${view === "Calendar" ? calendar(state.tasks, today()) : view === "Filters" ? filters(state) : view === "Activity" ? reportFilters(state) : ""}
@@ -732,13 +747,13 @@ const byPosition = (a, b) =>
   byUrgency(a, b);
 const byUrgency = (a, b) =>
   (a.due || "z").localeCompare(b.due || "z") || a.priority - b.priority;
+// Nobody in particular: both of two people, or everyone in a larger project.
+const anyone = (p) => L(projectPeople(p).length > 2 ? "Everyone" : "Both");
 const personName = (t) => {
   const p = state.projects.find((x) => x.id === t.p);
   return !t.assigned
     ? "\uffff"
-    : p?.owner === t.assigned
-      ? p.creator
-      : p?.guest || state.me.name;
+    : projectPeople(p).find((x) => x.id === t.assigned)?.name || state.me.name;
 };
 const sortings = {
   due: ["Datum", "date", byUrgency],
@@ -1141,6 +1156,7 @@ function dialog(title, html, save, extra = "") {
 // `spot` puts a new project { above: id } or { below: id } another one.
 function project(p = {}, spot = {}) {
   const own = !p.id || p.owner === state.me.id,
+    before = (p.members ?? []).map((x) => x.name),
     next = state.projects.find((x) => x.id === (spot.above ?? spot.below)),
     parent = (p.id ? p.parent : next?.parent) || 0,
     parents = parentChoices(state.projects, p.id);
@@ -1149,25 +1165,48 @@ function project(p = {}, spot = {}) {
     `<label>${L("Project name")}<input name="name" required maxlength="100" value="${esc(p.name)}" ${own ? "autofocus" : "readonly"}></label>
  <label>${tr("Hauptprojekt", "Parent project")}<select name="parent">${opt(0, tr("Kein Hauptprojekt", "No parent"), parent) + parents.map((x) => opt(x.p.id, "\u2003".repeat(x.depth) + x.p.name, parent)).join("")}</select></label>
  ${p.importNotes ? '<details class="import-notes"><summary>' + tr("Todoist-Projektkommentare", "Todoist project comments") + "</summary><p>" + esc(p.importNotes) + "</p></details>" : ""}
- ${p.id && own ? "<label>" + L("Share with") + '<input name="guest" placeholder="' + L("Partner’s username") + '"  value="' + esc(p.guest) + '"></label><small>' + L("They can edit all tasks. Clear the username to revoke access.") + "</small>" : ""}`,
-    async (data) => {
+ ${p.id && own ? "<label>" + L("Share with") + '<input name="members" autocomplete="off" placeholder="' + L("Usernames, separated by commas") + '"  value="' + esc(before.join(", ")) + '"></label><small>' + L("They can edit all tasks. Remove a name to revoke access.") + "</small>" : ""}`,
+    async ({ members, ...data }) => {
       const to = +data.parent,
         moved = to !== parent;
+      // Sent only when changed, so renaming keeps whoever joined meanwhile.
+      let names;
       if (own && p.id) {
-        if (
-          data.guest !== (p.guest ?? "") &&
-          !confirm(
-            data.guest
-              ? L("Share all project tasks with ") + data.guest + "?"
-              : L("Remove access?"),
+        const typed = [
+            ...new Map(
+              members
+                .split(",")
+                .map((x) => x.trim())
+                .filter(Boolean)
+                .map((x) => [x.toLowerCase(), x]),
+            ).values(),
+          ],
+          has = (list, name) =>
+            list.some((x) => x.toLowerCase() === name.toLowerCase()),
+          added = typed.filter((x) => !has(before, x)),
+          removed = before.filter((x) => !has(typed, x));
+        if (added.length || removed.length) {
+          if (
+            !confirm(
+              [
+                added.length &&
+                  L("Share all project tasks with ") + added.join(", ") + "?",
+                removed.length &&
+                  L("Remove access for ") + removed.join(", ") + "?",
+              ]
+                .filter(Boolean)
+                .join("\n"),
+            )
           )
-        )
-          throw Error("No changes made");
+            throw Error("No changes made");
+          names = typed;
+        }
       }
       if (own)
         await api("project", {
           id: p.id,
           ...data,
+          members: names,
           // Left alone it stays out: it may have moved on another device.
           parent: !p.id || moved ? to : undefined,
           // In another project the place next to the sibling means nothing.
@@ -1766,9 +1805,7 @@ function renderRows(items) {
     const owner =
       t.assigned === state.me.id
         ? L("Me")
-        : p?.owner === t.assigned
-          ? p.creator
-          : p?.guest;
+        : projectPeople(p).find((x) => x.id === t.assigned)?.name;
     const children = groups.get(t.id) || [],
       count = progress(all.get(t.id) || []) || "";
     entries.push({ task: t, section: t.section, depth, hidden });
@@ -2397,10 +2434,11 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     const chosen = f.assigned.options.length
       ? Number(f.assigned.value)
       : t.assigned;
-    f.assigned.innerHTML = project?.partner
-      ? opt(0, L("Both"), chosen) +
-        opt(project.owner, project.creator, chosen) +
-        opt(project.partner, project.guest, chosen)
+    f.assigned.innerHTML = isShared(project)
+      ? opt(0, anyone(project), chosen) +
+        projectPeople(project)
+          .map((x) => opt(x.id, x.name, chosen))
+          .join("")
       : opt(0, L("Me"), 0);
     const excluded = new Set(t.id ? [t.id] : []);
     for (let size = -1; size !== excluded.size;) {
@@ -2427,7 +2465,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       .map((x) => opt(x.name, x.name))
       .join("");
     f.section.disabled = f.section.hidden = !project;
-    chips.assigned.hidden = !project?.partner;
+    chips.assigned.hidden = !isShared(project);
     if (chips.assigned.hidden) toggle("assigned", false);
     parentChanged();
     update();
@@ -2460,11 +2498,8 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
   };
   const people = () =>
     state.projects.flatMap((x) =>
-      x.partner
-        ? [
-            { p: x.id, id: x.owner, name: x.creator },
-            { p: x.id, id: x.partner, name: x.guest },
-          ]
+      isShared(x)
+        ? projectPeople(x).map(({ id, name }) => ({ p: x.id, id, name }))
         : [],
     );
   let previous = {};
@@ -2606,7 +2641,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
         ...projectTree(state.projects).map(({ p, depth }) => ({
           name: p.name,
           icon: "hash",
-          shared: p.partner,
+          shared: isShared(p),
           depth,
         })),
       ];
@@ -2616,8 +2651,8 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
         .map((x) => ({ name: x.name, icon: "gallery-vertical" }));
     if (symbol === "+") {
       const x = state.projects.find((x) => x.id === +f.p.value);
-      return x?.partner
-        ? [x.creator, x.guest].map((name) => ({ name, icon: "user" }))
+      return isShared(x)
+        ? projectPeople(x).map(({ name }) => ({ name, icon: "user" }))
         : [];
     }
     if (symbol === "!") return reminderChoices();
@@ -2753,8 +2788,7 @@ function subtasks(t, form, people) {
         const below = progress(children(x.id)),
           project = state.projects.find((y) => y.id === x.p),
           own = x.assigned === state.me.id,
-          name =
-            x.assigned === project?.owner ? project.creator : project?.guest;
+          name = projectPeople(project).find((y) => y.id === x.assigned)?.name;
         const about = [
           x.priority < 4 && `<b class="flag">P${x.priority}</b>`,
           x.due &&
@@ -3280,7 +3314,7 @@ function chooseLabels(tasks) {
 }
 function choosePerson(tasks) {
   const p = state.projects.find((x) => x.id === tasks[0].p);
-  if (!p?.partner || tasks.some((t) => t.p !== p.id))
+  if (!isShared(p) || tasks.some((t) => t.p !== p.id))
     return message(
       tr(
         "Zuweisen geht nur in einem geteilten Projekt",
@@ -3289,9 +3323,8 @@ function choosePerson(tasks) {
     );
   choose(L("Assign"), () =>
     [
-      [0, L("Both"), "users"],
-      [p.owner, p.creator, "user"],
-      [p.partner, p.guest, "user"],
+      [0, anyone(p), "users"],
+      ...projectPeople(p).map((x) => [x.id, x.name, "user"]),
     ].map(([assigned, name, i]) => ({
       name,
       icon: i,
@@ -3333,7 +3366,7 @@ async function move(tasks, p, section) {
   // Subtasks come along with their parent.
   const roots = topmost(tasks);
   const project = state.projects.find((x) => x.id === p),
-    people = [project?.owner, project?.partner];
+    people = projectPeople(project).map((x) => x.id);
   const back = await edit(roots, (old) => ({
     p,
     section,
@@ -3836,7 +3869,7 @@ function sortBy(key) {
 }
 function manageProject(field) {
   const p = state.projects.find((x) => x.id === view);
-  if (field === "guest" && p.owner !== state.me.id)
+  if (field === "members" && p.owner !== state.me.id)
     return message(L("Owner only"));
   editProject(p, field);
 }
@@ -3998,7 +4031,7 @@ const commands = {
 
   newProject: () => project(),
   section: () => act("section"),
-  share: () => manageProject("guest"),
+  share: () => manageProject("members"),
   project: () => manageProject("name"),
   sortDue: () => sortBy("due"),
   sortPriority: () => sortBy("priority"),
