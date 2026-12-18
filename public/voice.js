@@ -13,8 +13,41 @@ const FORMATS = [
   ["audio/mp4", "mp4"],
 ];
 
+let asking = false;
+
 export const canRecord = () =>
   !!window.MediaRecorder && !!navigator.mediaDevices?.getUserMedia;
+
+/**
+ * Holding the button for half a second calls `start` instead of its click.
+ * @param {HTMLElement} button
+ * @param {() => void} start
+ */
+export function holdToSpeak(button, start) {
+  let timer = undefined,
+    held = false;
+  const stop = () => clearTimeout(timer);
+  button.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    held = false;
+    timer = setTimeout(() => {
+      // A redraw may have replaced the button meanwhile.
+      if (!button.isConnected) return;
+      held = true;
+      navigator.vibrate?.(20);
+      start();
+    }, 500);
+  });
+  for (const type of ["pointerup", "pointerleave", "pointercancel"])
+    button.addEventListener(type, stop);
+  // The click after a hold must not open the task dialog as well.
+  button.addEventListener("click", (e) => {
+    if (!held) return;
+    held = false;
+    e.stopPropagation();
+  });
+  button.addEventListener("contextmenu", (e) => e.preventDefault());
+}
 
 const local = (d) =>
   new Date(d.getTime() - d.getTimezoneOffset() * 60000)
@@ -53,7 +86,10 @@ export async function speak({
   p,
 }) {
   const title = tr("Aufgaben sprechen", "Speak tasks");
+  // A second click while the browser still asks for the microphone starts nothing.
+  if (asking) return;
   let stream;
+  asking = true;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch {
@@ -63,6 +99,8 @@ export async function speak({
         "Pairlist may not use the microphone.",
       ),
     );
+  } finally {
+    asking = false;
   }
   const [type, format] = FORMATS.find(([x]) =>
     MediaRecorder.isTypeSupported(x),
@@ -130,7 +168,12 @@ export async function speak({
       message(e.message);
     }
   };
-  modal.querySelector(".voice-stop").onclick = () => recorder.stop();
+  const stop = /** @type {HTMLButtonElement} */ (
+    modal.querySelector(".voice-stop")
+  );
+  stop.onclick = () => recorder.stop();
+  // Enter stops the recording. The dialog may have been open already, so autofocus would not apply.
+  stop.focus();
   recorder.start();
 }
 

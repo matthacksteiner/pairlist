@@ -10,7 +10,7 @@ class LaunchTest {
 	private val day = LocalDate(2026, 12, 14)
 
 	@Test fun parsesAndRoundTrips() {
-		val all = listOf(Launch.OpenTask(12), Launch.NewTask("inbox"), Launch.NewTask("project:3"), Launch.OpenView("today"))
+		val all = listOf(Launch.OpenTask(12), Launch.NewTask("inbox"), Launch.NewTask("project:3"), Launch.OpenView("today"), Launch.Speak)
 		assertEquals(Launch.OpenTask(12), parseLaunch("pairlist://task/12"))
 		assertEquals(Launch.NewTask("project:3"), parseLaunch("pairlist://new/project:3"))
 		assertEquals(Launch.OpenView("upcoming"), parseLaunch("pairlist://view/upcoming"))
@@ -21,7 +21,7 @@ class LaunchTest {
 		for (uri in listOf(
 			null, "", "https://x/task/1", "pairlist://task/abc", "pairlist://task/-1", "pairlist://task/0",
 			"pairlist://task/1/2", "pairlist://task/1?x=1", "pairlist://task/1#x", "pairlist://view/calendar",
-			"pairlist://new/project:abc", "pairlist://new/project:0", "pairlist://other/1", "pairlist://task/",
+			"pairlist://new/project:abc", "pairlist://new/project:0", "pairlist://other/1", "pairlist://task/", "pairlist://speak/today",
 		)) assertNull(parseLaunch(uri), uri)
 	}
 

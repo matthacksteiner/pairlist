@@ -83,6 +83,7 @@ export const groups = [
     "Add a task",
     [
       ["add", "q", "Schnelleingabe", "Quick add"],
+      ["voice", "shift+q", "Aufgaben sprechen", "Speak tasks"],
       ["addLast", "a", "Am Ende der Liste", "At the end of the list"],
       ["addFirst", "shift+a", "Am Anfang der Liste", "At the top of the list"],
       [

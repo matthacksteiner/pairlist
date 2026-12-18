@@ -193,7 +193,7 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		private set
 	var voiceStart = 0L
 		private set
-	// Set by the microphone button on the list: the next new-task sheet starts recording right away.
+	// Set by holding the plus button or by the app shortcut: the next new-task sheet starts recording right away.
 	var voiceNext = false
 	val voiceLines = mutableStateListOf<String>()
 	var voiceTranscript by mutableStateOf("")

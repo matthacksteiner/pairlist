@@ -36,6 +36,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.datetime.TimeZone
@@ -132,16 +134,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 		else if (model.animate) tween<IntOffset>(Tokens.normal, easing = Tokens.ease) else null
 	Scaffold(contentWindowInsets = WindowInsets.safeDrawing, snackbarHost = { SnackbarHost(host) }, floatingActionButton = {
 		if (view != View.Search && view != View.Activity && view != View.Projects)
-			Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tokens.s12)) {
-				if (state.voice) SmallFloatingActionButton({ model.voiceNext = true; open(model.newTask()) },
-					shape = RoundedCornerShape(Tokens.s12), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-					Icon(painterResource(R.drawable.ic_mic), tr("Aufgaben sprechen", "Speak tasks"), Modifier.size(Tokens.s22))
-				}
-				FloatingActionButton({ open(model.newTask()) }, Modifier.size(Tokens.s60), shape = RoundedCornerShape(Tokens.s18),
-					containerColor = Tokens.accent, contentColor = Tokens.onAccent) {
-					Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.add_task), Modifier.size(Tokens.s28))
-				}
-			}
+			AddButton(state.voice, { open(model.newTask()) }) { model.voiceNext = true; open(model.newTask()) }
 	}, bottomBar = {
 		// The keyboard takes the bar's place, like it takes the screen's.
 		if (!ime) NavigationBar {
@@ -314,3 +307,18 @@ private fun FinishedHeader(count: Int, modifier: Modifier, hide: () -> Unit) =
 
 private fun flat(node: Node, depth: Int, folded: Set<Long>): List<Pair<Task, Int>> =
 	listOf(node.task to depth) + if (node.task.id in folded) emptyList() else node.children.flatMap { flat(it, depth + 1, folded) }
+
+// The plus button. Holding it starts voice input, once the server has a speech service.
+@Composable
+private fun AddButton(voice: Boolean, add: () -> Unit, speak: () -> Unit) {
+	val haptics = LocalHapticFeedback.current
+	val shape = RoundedCornerShape(Tokens.s18)
+	Surface(Modifier.size(Tokens.s60).clip(shape).combinedClickable(role = Role.Button, onClick = add,
+		onLongClickLabel = if (voice) tr("Aufgaben sprechen", "Speak tasks") else null,
+		onLongClick = if (voice) ({ haptics.performHapticFeedback(HapticFeedbackType.LongPress); speak() }) else null),
+		shape = shape, color = Tokens.accent, contentColor = Tokens.onAccent, shadowElevation = 6.dp) {
+		Box(contentAlignment = Alignment.Center) {
+			Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.add_task), Modifier.size(Tokens.s28))
+		}
+	}
+}

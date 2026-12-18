@@ -393,7 +393,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		LaunchedEffect(Unit) {
 			if (!model.voiceNext) return@LaunchedEffect
 			model.voiceNext = false
-			if (task == null && !subtask) { spoken = true; record() }
+			if (task == null && !subtask && state.voice) { spoken = true; record() }
 		}
 		// A save closes the sheet on its own (see saveDone), so only a cancelled recording or review closes it here.
 		var heard by rememberSaveable { mutableStateOf(false) }
@@ -499,8 +499,9 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 								val section = tr("Abschnitt", "Section")
 								if (draft.parent == 0L && state.sections.any { it.p == draft.p && draft.p != 0L }) QuickIcon(R.drawable.ic_gallery_vertical, draft.section,
 									if (draft.section.isEmpty()) section else "$section: ${draft.section}", choosing == "/") { choose("/") }
-								if (state.voice && model.voice.isEmpty()) QuickIcon(R.drawable.ic_mic, "", tr("Aufgaben sprechen", "Speak tasks"), false) { record() }
 							}) {
+								// Next to the send button, so it is in reach and not lost among the chips.
+								if (!subtask && state.voice && model.voice.isEmpty() && draft.title.isBlank() && notes.text.isBlank() && model.images.isEmpty()) QuickIcon(R.drawable.ic_mic, "", tr("Aufgaben sprechen", "Speak tasks"), false) { record() }
 								val ready = !busy && reading == 0 && draft.title.isNotBlank()
 								Box(Modifier.size(Tokens.s44).alpha(if (ready) 1f else .4f).clip(CircleShape).background(Tokens.brand)
 									.clickable(ready, role = Role.Button) { submit() }, contentAlignment = Alignment.Center) {

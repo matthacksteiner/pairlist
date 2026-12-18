@@ -27,7 +27,7 @@ import {
   isShared,
 } from "./extras.js";
 import { importTodoist } from "./todoist.js";
-import { canRecord, speak, voiceSettings } from "./voice.js";
+import { canRecord, holdToSpeak, speak, voiceSettings } from "./voice.js";
 import {
   descendants,
   offlineApi,
@@ -111,11 +111,8 @@ const btn = (a, label, i = "", c = "") =>
     .replace(/<[^>]*>/g, " ")
     .trim()
     .replaceAll('"', "&quot;")}">${i ? icon(i) : ""}${label}</button>`;
-// Shown once the first account has set up a speech service.
-const voiceButton = (c) =>
-  state.voice && canRecord()
-    ? btn("voice", tr("Aufgaben sprechen", "Speak tasks"), "mic", c)
-    : "";
+// Voice input works once the first account has set up a speech service.
+const canSpeak = () => state.voice && canRecord();
 const brand =
   '<strong class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12"/><path d="M9 25l6 6 12-15M21 25l6 6 12-15"/></svg>Pairlist</strong>';
 // The brand mark as one big check, used on sign-in and in empty views.
@@ -726,7 +723,7 @@ function render() {
     : "";
   const unread = state.notices.length;
   root.innerHTML = `<aside><div class="top">${brand}${btn("notices", L("Notifications") + (unread ? " · " + unread : ""), "bell", "only bell" + (unread ? " unread" : ""))}</div>
- ${btn("add", L("Add task"), "plus", "add")}${voiceButton("add voice")}
+ ${btn("add", L("Add task"), "plus", "add")}
  <nav aria-label="${tr("Ansichten", "Views")}">${Object.entries(tabs)
    .map(([v, i]) => nav(v, label(L(v)), i))
    .join("")}</nav>
@@ -738,7 +735,9 @@ function render() {
  <button id="sync-status" data-a="sync" hidden></button>
  ${view === "Calendar" ? calendar(state.tasks, today()) : view === "Filters" ? filters(state) : view === "Activity" ? reportFilters(state) : ""}
  <button id="push-status" type="button" data-a="notify" hidden></button>
- <article></article>${!["Search", "Activity", "Projects"].includes(String(view)) ? btn("add", L("Add task"), "plus", "add") + btn("add", L("Add task"), "plus", "fab only") + voiceButton("fab voice only") : ""}</main>${tabBar()}${selectionBar()}`;
+ <article></article>${!["Search", "Activity", "Projects"].includes(String(view)) ? btn("add", L("Add task"), "plus", "add") + btn("add", L("Add task"), "plus", "fab only") : ""}</main>${tabBar()}${selectionBar()}`;
+  const fab = $(".fab");
+  if (fab && canSpeak()) holdToSpeak(fab, () => act("voice"));
   showPushStatus();
   syncStatus();
   if ($("#query"))
@@ -1526,7 +1525,14 @@ async function act(action, button) {
     case "add":
       task();
       break;
-    case "voice":
+    case "voice": {
+      if (!canSpeak()) break;
+      // From the new-task dialog the tasks go into the project chosen there.
+      const chosen = modal.open
+        ? /** @type {HTMLSelectElement | null} */ (
+            modal.querySelector('form [name="p"]')
+          )
+        : null;
       await speak({
         api,
         // Answered for this account only, even if another tab switched it.
@@ -1536,9 +1542,10 @@ async function act(action, button) {
         message,
         paintMarks,
         state,
-        p: typeof view === "number" ? view : 0,
+        p: chosen ? +chosen.value : typeof view === "number" ? view : 0,
       });
       break;
+    }
     case "voiceSettings":
       await voiceSettings({ api, dialog, modal });
       break;
@@ -2360,7 +2367,17 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
         if (spot) await arrange(saved.id, spot);
       };
     },
-    t.id ? btn("close", tr("Verwerfen", "Discard")) : where,
+    t.id
+      ? btn("close", tr("Verwerfen", "Discard"))
+      : where +
+          (!t.parent && canSpeak()
+            ? btn(
+                "voice",
+                tr("Aufgaben sprechen", "Speak tasks"),
+                "mic",
+                "only voice-start",
+              )
+            : ""),
   );
   if (t.id > 0)
     void discussion(t, state.me, api, refresh, native).then(() => {
@@ -2372,8 +2389,16 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
   if (!t.id) quickAdd(form);
   // A new task keeps its pasted images until it is saved.
   const heldRow = form.querySelector(".held");
+  // Voice input replaces the dialog, so it is offered only while nothing is typed or attached.
+  function offerVoice() {
+    const mic = form.querySelector(".voice-start");
+    if (mic)
+      mic.hidden =
+        !!f.title.value.trim() || !!f.notes.value.trim() || held.length > 0;
+  }
   function hold() {
     heldRow.hidden = !held.length;
+    offerVoice();
     heldRow.innerHTML = held
       .map(
         (file, i) =>
@@ -2617,6 +2642,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     box.hidden = !parsed?.invalid;
     box.textContent = box.hidden ? "" : L("Check date, time or interval");
     paintMarks(f.title, parsed?.marks || []);
+    offerVoice();
     update();
   }
   function shortDate(value) {
@@ -2691,6 +2717,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     changed();
   }
   f.title.onscroll = () => paintMarks(f.title);
+  f.notes.addEventListener("input", offerVoice);
   const suggest = suggestions(f.title, (symbol) => {
     if (!parsed) return [];
     if (symbol === "#")
@@ -4064,6 +4091,7 @@ const commands = {
   },
 
   add: () => task(),
+  voice: () => act("voice"),
   addLast: () => addHere({ last: true }),
   addFirst: () => addHere({ first: true }),
 

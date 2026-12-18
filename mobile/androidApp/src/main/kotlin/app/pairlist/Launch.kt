@@ -9,6 +9,8 @@ sealed interface Launch {
 	data class OpenTask(val id: Long) : Launch
 	data class NewTask(val key: String) : Launch
 	data class OpenView(val key: String) : Launch
+	// The app shortcut: a new task in the inbox, recording right away.
+	data object Speak : Launch
 }
 
 private const val scheme = "pairlist://"
@@ -26,6 +28,7 @@ fun parseLaunch(uri: String?): Launch? {
 		"task" -> positive(value)?.let { Launch.OpenTask(it) }
 		"new" -> value.takeIf(::validKey)?.let { Launch.NewTask(it) }
 		"view" -> value.takeIf(::validKey)?.let { Launch.OpenView(it) }
+		"speak" -> if (value == "inbox") Launch.Speak else null
 		else -> null
 	}
 }
@@ -34,6 +37,7 @@ fun launchUri(launch: Launch) = scheme + when (launch) {
 	is Launch.OpenTask -> "task/${launch.id}"
 	is Launch.NewTask -> "new/${launch.key}"
 	is Launch.OpenView -> "view/${launch.key}"
+	Launch.Speak -> "speak/inbox"
 }
 
 fun newTaskFor(view: View, today: LocalDate) = Task(

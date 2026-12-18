@@ -26,6 +26,9 @@ import androidx.navigation.navArgument
 import app.pairlist.shared.State
 import app.pairlist.shared.Task
 import app.pairlist.ui.*
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -138,12 +141,29 @@ private fun Routes(model: PairModel, state: State) {
 		CompletedMessage(model, host, message)
 	}
 	val addSubtask: (Task) -> Unit = { open(it.copy(due = model.newTask().due)) }
+	// Long-pressing the app icon offers "Speak tasks" while the server has a speech service.
+	val context = LocalContext.current
+	val name = stringResource(R.string.speak_tasks)
+	LaunchedEffect(state.voice, name) {
+		runCatching {
+			if (!state.voice) return@runCatching ShortcutManagerCompat.removeDynamicShortcuts(context, listOf("speak"))
+			ShortcutManagerCompat.pushDynamicShortcut(context, ShortcutInfoCompat.Builder(context, "speak")
+				.setShortLabel(name).setLongLabel(name).setIcon(IconCompat.createWithResource(context, R.drawable.ic_shortcut_mic))
+				.setIntent(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(launchUri(Launch.Speak)), context, MainActivity::class.java))
+				.build())
+		}
+	}
 	LaunchedEffect(model.launch) {
 		val launch = model.launch ?: return@LaunchedEffect
 		model.launch = null
 		when (launch) {
 			is Launch.OpenTask -> state.tasks.find { it.id == launch.id }?.let(open)
 			is Launch.NewTask -> open(newTaskFor(widgetView(launch.key, state), model.today))
+			// A recording or review that is already running stays where it is.
+			Launch.Speak -> if (model.voice.isEmpty()) {
+				model.voiceNext = state.voice
+				open(newTaskFor(widgetView("inbox", state), model.today))
+			}
 			is Launch.OpenView -> {
 				nav.popBackStack("main", false)
 				model.view = widgetView(launch.key, state)

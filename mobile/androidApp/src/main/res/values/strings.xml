@@ -31,6 +31,7 @@
 	<string name="completed">Completed</string>
 	<string name="projects">Projects</string>
 	<string name="add_task">Add task</string>
+	<string name="speak_tasks">Speak tasks</string>
 	<string name="browse">Browse</string>
 	<string name="text_new">New</string>
 	<string name="manage">Manage</string>
