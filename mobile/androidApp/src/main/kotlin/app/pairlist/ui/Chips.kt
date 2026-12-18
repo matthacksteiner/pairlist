@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -107,17 +108,17 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 	val project = state.projects.find { it.id == task.p && it.shared }
 	val assignees = if (project == null) emptyList() else {
 		val people = project.people()
-		listOf(0L to if (people.size > 2) tr("Alle", "Everyone") else tr("Beide", "Both")) + people.map { it.id to it.name }
+		listOf(0L to if (people.size > 2) stringResource(R.string.ui_everyone_short) else stringResource(R.string.both)) + people.map { it.id to it.name }
 	}
 	val alarm = if (task.alarm == 0L) null else Instant.ofEpochMilli(task.alarm).atZone(ZoneId.systemDefault())
 	val time = alarm?.toLocalTime()?.withNano(0)?.withSecond(0)
 	val date = alarm?.toLocalDate()?.toString() ?: due
 	val place = placeOf(task)
 	var placing by remember { mutableStateOf(false) }
-	val reminder = tr("Erinnerung", "Reminder")
-	val priority = tr("Priorität", "Priority")
-	val assign = tr("Zuweisen", "Assign")
-	val calendar = tr("Datum", "Date")
+	val reminder = stringResource(R.string.reminder)
+	val priority = stringResource(R.string.priority)
+	val assign = stringResource(R.string.assign)
+	val calendar = stringResource(R.string.date)
 	val repeats = if (task.repeat.isEmpty() || task.done != 0) "" else repeatText(task.copy(interval = task.interval.coerceAtLeast(1), due = due))
 	@Composable fun chip(id: String, icon: Int, name: String, label: String, set: Boolean, tint: Color = Color.Unspecified, again: String = "",
 		toggle: () -> Unit = { rank(false); panel = if (panel == id) "" else id }) {
@@ -136,27 +137,26 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 			place?.name?.substringBefore(",")).joinToString(" · ").ifEmpty { reminder }, alarm != null || place != null)
 		if (project != null) chip("assigned", R.drawable.ic_users, assign, assignees.find { it.first == task.assigned && it.first != 0L }?.second ?: assign,
 			task.assigned != 0L)
-		chip("more", R.drawable.ic_ellipsis, tr("Mehr", "More"), task.labels.ifBlank { tr("Mehr", "More") }, task.labels.isNotBlank() || (!quick && task.parent != 0L))
+		chip("more", R.drawable.ic_ellipsis, stringResource(R.string.more), task.labels.ifBlank { stringResource(R.string.more) }, task.labels.isNotBlank() || (!quick && task.parent != 0L))
 	}
 	if (!quick) FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) { chips() }
 	when (panel) {
 		"alarm" -> FlowRow {
-			OutlinedButton({ picking = "alarm" }, shape = RoundedCornerShape(Tokens.controlRadius)) { Text(tr("Erinnern am", "Remind at")) }
-			if (alarm != null) TextButton({ edit(task.copy(alarm = 0)); panel = "" }) { Text(tr("Entfernen", "Remove")) }
-			TextButton({ placing = true }) { Text(place?.let { placeText(it) } ?: tr("An einem Ort", "At a place"), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+			OutlinedButton({ picking = "alarm" }, shape = RoundedCornerShape(Tokens.controlRadius)) { Text(stringResource(R.string.remind_at)) }
+			if (alarm != null) TextButton({ edit(task.copy(alarm = 0)); panel = "" }) { Text(stringResource(R.string.remove)) }
+			TextButton({ placing = true }) { Text(place?.let { placeText(it) } ?: stringResource(R.string.ui_at_a_place), maxLines = 1, overflow = TextOverflow.Ellipsis) }
 		}
 		"assigned" -> if (project != null) EditChoice(assign, task.assigned, assignees) { edit(task.copy(assigned = it)) }
 		"more" -> {
 			PairField(task.labels, { edit(task.copy(labels = it.take(500))) }, Modifier.fillMaxWidth(),
-				label = { Text(tr("Etiketten", "Labels")) }, singleLine = true)
+				label = { Text(stringResource(R.string.labels)) }, singleLine = true)
 			// A new task is no subtask. Those are added in the task above them or indented in the list.
 			if (!quick) {
 				val parents = remember(state.tasks, task.id, task.p) { validParents(state, task, originalParent) }
-				EditChoice(tr("Übergeordnete Aufgabe", "Parent task"), task.parent,
-					listOf(0L to tr("Keine", "None")) + parents.map { it.id to it.title }) { edit(task.copy(parent = it)) }
+				EditChoice(stringResource(R.string.parent_task), task.parent,
+					listOf(0L to stringResource(R.string.none)) + parents.map { it.id to it.title }) { edit(task.copy(parent = it)) }
 			}
-			Text(tr("Im Titel: #Projekt · /Abschnitt · @Etikett · p1–p4 · morgen 8 Uhr",
-				"In the title: #project · /section · @label · p1–p4 · tomorrow 8am"), style = MaterialTheme.typography.bodySmall)
+			Text(stringResource(R.string.ui_in_the_title_project_section_label_p1_p4_tomorrow_), style = MaterialTheme.typography.bodySmall)
 		}
 	}
 	when (picking) {

@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.*
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,7 +29,7 @@ import kotlinx.serialization.json.*
 @Composable
 internal fun Fold(p: Project, folded: Boolean, run: (suspend () -> Unit) -> Unit) =
 	IconButton({ run { Repo.setFolded(p.id, !folded) } }) {
-		val label = if (folded) tr("Unterprojekte anzeigen", "Show subprojects") else tr("Unterprojekte ausblenden", "Hide subprojects")
+		val label = if (folded) stringResource(R.string.ui_show_subprojects) else stringResource(R.string.ui_hide_subprojects)
 		Icon(painterResource(R.drawable.ic_chevron_right), "$label: ${p.name}", Modifier.size(Tokens.s18).rotate(if (folded) 0f else 90f), tint = Tokens.muted)
 	}
 
@@ -54,7 +55,7 @@ internal fun Projects(model: PairModel, state: State, offline: Boolean, modifier
 		drag.limit = { deepest(projects, it) }
 	}
 	DragScroll(drag, list)
-	val blocked = if (offline) tr("Offline lassen sich Projekte nicht verschieben", "You're offline. Projects can't be moved right now") else null
+	val blocked = if (offline) stringResource(R.string.ui_offline_projects_not_movable) else null
 	val move: (Drop, Long) -> Boolean = move@{ drop, id ->
 		if (drag.busy || state.projects.none { it.id == id }) return@move false
 		val above = drop.ids.getOrNull(drop.ids.indexOf(id) + 1)
@@ -91,7 +92,7 @@ internal fun Projects(model: PairModel, state: State, offline: Boolean, modifier
 			Icon(painterResource(R.drawable.ic_hash), null, Modifier.size(Tokens.s22))
 			Row(Modifier.weight(1f).padding(horizontal = Tokens.s16), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
 				Text(p.name, Modifier.weight(1f, false), maxLines = 1, overflow = TextOverflow.Ellipsis)
-				if (p.shared) Icon(painterResource(R.drawable.ic_users), tr("Geteilt", "Shared"), Modifier.size(Tokens.s16), tint = Tokens.muted)
+				if (p.shared) Icon(painterResource(R.drawable.ic_users), stringResource(R.string.ui_shared), Modifier.size(Tokens.s16), tint = Tokens.muted)
 			}
 			if (projects.any { it.parent == p.id }) Fold(p, p.id in folded, run)
 			Box(Modifier.size(Tokens.s48), contentAlignment = Alignment.Center) {
@@ -116,7 +117,7 @@ internal fun Projects(model: PairModel, state: State, offline: Boolean, modifier
 			}
 			if (drag.active && drag.index == entries.size) line()
 			if (projects.isEmpty()) item {
-				Text(tr("Noch keine Projekte", "No projects yet"), Modifier.padding(Tokens.s20), color = Tokens.muted)
+				Text(stringResource(R.string.ui_no_projects_yet), Modifier.padding(Tokens.s20), color = Tokens.muted)
 			}
 		}
 		drag.source?.let { row(it, 0, Modifier.lifted(drag)) }

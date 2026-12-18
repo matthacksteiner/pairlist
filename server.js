@@ -1,6 +1,6 @@
 import { todoist } from "./todoist.js";
 import { setup } from "./service.js";
-import { voiceSetup } from "./voice.js";
+import { INBOX, languageOf, voiceSetup } from "./voice.js";
 import { promisify } from "node:util";
 import { isIP } from "node:net";
 import { nextOccurrence, shifted } from "./recurrence.js";
@@ -768,7 +768,7 @@ async function api(b, key, res, ip) {
     // The inbox under the name the client's parser knows it by.
     const inbox = {
       id: 0,
-      name: b.lang === "de" ? "Eingang" : "Inbox",
+      name: INBOX[languageOf(b.lang)],
       sections: [],
       people: [],
     };
@@ -1214,6 +1214,10 @@ const files = {
   "/repeat.js": ["public/repeat.js", "text/javascript"],
   "/language.js": ["public/language.js", "text/javascript"],
   "/lang/de.js": ["public/lang/de.js", "text/javascript"],
+  "/lang/fr.js": ["public/lang/fr.js", "text/javascript"],
+  "/lang/es.js": ["public/lang/es.js", "text/javascript"],
+  "/lang/it.js": ["public/lang/it.js", "text/javascript"],
+  "/lang/nl.js": ["public/lang/nl.js", "text/javascript"],
   "/push.js": ["public/push.js", "text/javascript"],
   "/offline.js": ["public/offline.js", "text/javascript"],
   "/extras.js": ["public/extras.js", "text/javascript"],

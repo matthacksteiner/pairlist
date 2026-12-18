@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.*
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pairlist.*
@@ -29,7 +30,7 @@ internal fun Browse(model: PairModel, state: State, modifier: Modifier, account:
 			// The small icon of a shared project stands after the name, like in Manage projects.
 			Row(Modifier.weight(1f).padding(horizontal = Tokens.s16), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
 				Text(name, Modifier.weight(1f, false), maxLines = 1, overflow = TextOverflow.Ellipsis)
-				if (shared) Icon(painterResource(R.drawable.ic_users), tr("Geteilt", "Shared"), Modifier.size(Tokens.s16), tint = Tokens.muted)
+				if (shared) Icon(painterResource(R.drawable.ic_users), stringResource(R.string.ui_shared), Modifier.size(Tokens.s16), tint = Tokens.muted)
 			}
 			if (n > 0) Text(n.toString(), color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
 			end?.invoke()
@@ -72,7 +73,7 @@ internal fun Browse(model: PairModel, state: State, modifier: Modifier, account:
 		projectTree(state.projects, folded).filter { !it.hidden }.forEach { (p, depth) ->
 			key(p.id) { link(p, depth, state.projects.any { it.parent == p.id }, true) }
 		}
-		row(View.Projects, tr("Projekte verwalten", "Manage projects"), R.drawable.ic_pencil)
+		row(View.Projects, stringResource(R.string.ui_manage_projects), R.drawable.ic_pencil)
 		// Room for the add button.
 		Spacer(Modifier.height(Tokens.s64 + Tokens.s36))
 	}

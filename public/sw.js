@@ -16,6 +16,34 @@ const texts = {
     assigned: "{actor} hat in {project} eine Aufgabe zugewiesen",
     enable: "Bitte aktiviere Benachrichtigungen in Pairlist erneut.",
   },
+  fr: {
+    yesterday: "Hier",
+    today: "Aujourd’hui",
+    tomorrow: "Demain",
+    assigned: "{actor} a attribué une tâche dans {project}",
+    enable: "Veuillez réactiver les notifications dans Pairlist.",
+  },
+  es: {
+    yesterday: "Ayer",
+    today: "Hoy",
+    tomorrow: "Mañana",
+    assigned: "{actor} ha asignado una tarea en {project}",
+    enable: "Vuelve a activar las notificaciones en Pairlist.",
+  },
+  it: {
+    yesterday: "Ieri",
+    today: "Oggi",
+    tomorrow: "Domani",
+    assigned: "{actor} ha assegnato un’attività in {project}",
+    enable: "Riattiva le notifiche in Pairlist.",
+  },
+  nl: {
+    yesterday: "Gisteren",
+    today: "Vandaag",
+    tomorrow: "Morgen",
+    assigned: "{actor} heeft een taak toegewezen in {project}",
+    enable: "Schakel meldingen in Pairlist opnieuw in.",
+  },
 };
 const text = () =>
   texts[/** @type {keyof typeof texts} */ (navigator.language.slice(0, 2))] ||
@@ -132,6 +160,10 @@ const shell = new Set([
   "/voice.js",
   "/language.js",
   "/lang/de.js",
+  "/lang/fr.js",
+  "/lang/es.js",
+  "/lang/it.js",
+  "/lang/nl.js",
   "/offline.js",
   "/push.js",
   "/extras.js",

@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -32,6 +33,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
@@ -77,21 +80,17 @@ import kotlin.time.Clock
 // What the server or the recorder said, in the language of the app.
 @Composable
 internal fun voiceMessage(raw: String) = when (raw) {
-	"Voice input is not set up" -> tr("Spracheingabe ist nicht eingerichtet", raw)
-	"Recording failed" -> tr("Aufnahme fehlgeschlagen", raw)
-	"No tasks recognized" -> tr("Keine Aufgaben erkannt", raw)
+	"Voice input is not set up" -> stringResource(R.string.ui_voice_input_is_not_set_up)
+	"Recording failed" -> stringResource(R.string.ui_recording_failed)
 	else -> raw
 }
 
 // Shown while recording, so it is clear that one recording can hold several tasks with dates and priorities.
 @Composable
 private fun examples() = listOf(
-	tr("„Morgen um 9 den Zahnarzt anrufen, Milch und Brot kaufen und bis Donnerstag die Steuer abgeben, das ist dringend.“",
-		"“Call the dentist tomorrow at 9, buy milk and bread, and file the taxes by Thursday, that one is urgent.”"),
-	tr("„Nächsten Montag das Angebot an Lisa schicken und jeden Sonntag die Pflanzen gießen.“",
-		"“Send the quote to Lisa next Monday and water the plants every Sunday.”"),
-	tr("„Heute Abend Geschenkpapier besorgen, am Wochenende das Fahrrad putzen und in zwei Wochen die Reifen wechseln.“",
-		"“Get wrapping paper tonight, clean the bike this weekend and change the tyres in two weeks.”"),
+	stringResource(R.string.ui_voice_example_1),
+	stringResource(R.string.ui_voice_example_2),
+	stringResource(R.string.ui_voice_example_3),
 )
 
 // Voice input on its own screen: recording with an example of what to say, waiting, then the review of the lines.
@@ -108,7 +107,10 @@ internal fun VoiceFlow(model: PairModel, state: State, initial: Task, busy: Bool
 	// The error is read here, as the sheet behind clears it once it has said it.
 	val haptics = LocalHapticFeedback.current
 	val error = model.voiceError
-	LaunchedEffect(model.voice) { if (model.voice == "review") haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
+	LaunchedEffect(model.voice) {
+		if (model.voice == "review")
+			haptics.performHapticFeedback(if (model.voiceLines.isEmpty()) HapticFeedbackType.Reject else HapticFeedbackType.Confirm)
+	}
 	LaunchedEffect(error) { if (error.isNotEmpty()) haptics.performHapticFeedback(HapticFeedbackType.Reject) }
 	if (phase.isEmpty()) return
 	val review = phase == "review"
@@ -183,33 +185,32 @@ private fun Listening(model: PairModel, recording: Boolean) {
 	Column(Modifier.fillMaxSize().padding(horizontal = Tokens.s28)) {
 		Column(Modifier.weight(1f).fillMaxWidth(), Arrangement.Center) {
 			if (recording) {
-				Text(tr("Zum Beispiel", "For example"), color = Tokens.muted, style = MaterialTheme.typography.labelLarge)
+				Text(stringResource(R.string.ui_for_example), color = Tokens.muted, style = MaterialTheme.typography.labelLarge)
 				Text(example, Modifier.padding(top = Tokens.s12), color = Tokens.muted,
 					style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold))
 				Waveform(levels, { slide.value }, Modifier.padding(top = Tokens.s32).fillMaxWidth().height(Tokens.s40))
 			} else {
-				Text(tr("Aufgaben werden erkannt …", "Finding the tasks…"), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+				Text(stringResource(R.string.ui_finding_the_tasks), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
 					style = MaterialTheme.typography.headlineSmall)
 				LinearProgressIndicator(Modifier.padding(top = Tokens.s20).fillMaxWidth(.4f), color = Tokens.ink, trackColor = Tokens.line)
 			}
 		}
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s8)) {
 			if (recording) Box(Modifier.size(Tokens.s8).alpha(pulse).background(Tokens.danger, CircleShape))
-			Text(if (recording) "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}" else tr("Einen Moment", "One moment"),
+			Text(if (recording) "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}" else stringResource(R.string.ui_one_moment),
 				style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
 		}
-		Text(if (recording) tr("Sprich ruhig mehrere Aufgaben hintereinander. Du prüfst sie, bevor sie gespeichert werden.",
-			"Say as many tasks as you like. You check them before they are saved.")
-			else tr("Die Aufnahme wird ausgewertet.", "The recording is being read."),
+		Text(if (recording) stringResource(R.string.ui_voice_hint)
+			else stringResource(R.string.ui_recording_is_being_read),
 			Modifier.padding(top = Tokens.s4), color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
 		Row(Modifier.fillMaxWidth().padding(top = Tokens.s24, bottom = Tokens.s24), Arrangement.SpaceBetween, Alignment.CenterVertically) {
 			Box(Modifier.size(Tokens.s56).clip(CircleShape).background(Tokens.ink.copy(alpha = .07f))
-				.clickable(role = Role.Button, onClickLabel = tr("Abbrechen", "Cancel"), onClick = model::cancelVoice), contentAlignment = Alignment.Center) {
-				Icon(painterResource(R.drawable.ic_x), tr("Abbrechen", "Cancel"), Modifier.size(Tokens.s22))
+				.clickable(role = Role.Button, onClickLabel = stringResource(R.string.cancel), onClick = model::cancelVoice), contentAlignment = Alignment.Center) {
+				Icon(painterResource(R.drawable.ic_x), stringResource(R.string.cancel), Modifier.size(Tokens.s22))
 			}
 			Box(Modifier.size(Tokens.s64).alpha(if (recording) 1f else .4f).clip(CircleShape).background(Tokens.brand)
 				.clickable(recording, role = Role.Button, onClick = model::sendVoice), contentAlignment = Alignment.Center) {
-				Icon(painterResource(R.drawable.ic_arrow_up), tr("Fertig", "Done"), Modifier.size(Tokens.s26), tint = Tokens.onBrand)
+				Icon(painterResource(R.drawable.ic_arrow_up), stringResource(R.string.done_alt), Modifier.size(Tokens.s26), tint = Tokens.onBrand)
 			}
 		}
 	}
@@ -240,21 +241,24 @@ private fun Waveform(levels: List<Float>, slide: () -> Float, modifier: Modifier
 @Composable
 private fun VoiceReview(model: PairModel, state: State, initial: Task, busy: Boolean, add: (List<String>) -> Unit) {
 	val context = LocalContext.current
-	val inbox = tr("Eingang", "Inbox")
+	val inbox = stringResource(R.string.inbox)
 	var problem by remember { mutableStateOf("") }
 	var transcript by remember { mutableStateOf(false) }
+	// Nothing to do was heard, such as a date alone: the review says so, shows the transcript and can only close.
+	// Read once, so removing every line keeps the button instead.
+	val none = rememberSaveable { model.voiceLines.isEmpty() }
 	val count = model.voiceLines.count { it.isNotBlank() }
 	val line = Tokens.line
 	Column(Modifier.fillMaxSize()) {
 		Column(Modifier.padding(start = Tokens.s20, end = Tokens.s20, top = Tokens.s16, bottom = Tokens.s4)) {
-			Text(tr("Aufgaben prüfen", "Review tasks"), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-			Text(tr("Tippe auf eine Zeile, um sie zu ändern.", "Tap a line to change it."), color = Tokens.muted,
+			Text(stringResource(R.string.ui_review_tasks), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+			Text(stringResource(if (none) R.string.ui_no_task_heard else R.string.ui_tap_a_line_to_change_it), color = Tokens.muted,
 				style = MaterialTheme.typography.bodyMedium)
 		}
 		Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
 			model.voiceLines.forEachIndexed { i, text ->
 				val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-				val parsed = parseTask(text, state.projects + Project(0, inbox), now, state.sections, initial.p)
+				val parsed = parseTask(text, state.projects + Project(0, inbox), now, state.sections, initial.p, lang = appLanguage())
 				// A row like in the list: the circle in the color of the priority, the divider below the title.
 				Row(Modifier.fillMaxWidth().drawBehind {
 					drawRect(line, Offset(Tokens.s20.toPx(), size.height - Tokens.s1.toPx()), Size(size.width, Tokens.s1.toPx()))
@@ -266,7 +270,7 @@ private fun VoiceReview(model: PairModel, state: State, initial: Task, busy: Boo
 						enabled = !busy, textStyle = MaterialTheme.typography.bodyLarge.copy(color = Tokens.ink), maxLines = 4,
 						visualTransformation = highlight(parsed.marks), cursorBrush = SolidColor(Tokens.ink))
 					IconButton({ model.voiceLines.removeAt(i); problem = "" }, enabled = !busy) {
-						Icon(painterResource(R.drawable.ic_x), tr("Entfernen", "Remove"), Modifier.size(Tokens.s18), tint = Tokens.muted)
+						Icon(painterResource(R.drawable.ic_x), stringResource(R.string.remove), Modifier.size(Tokens.s18), tint = Tokens.muted)
 					}
 				}
 			}
@@ -274,7 +278,7 @@ private fun VoiceReview(model: PairModel, state: State, initial: Task, busy: Boo
 				Row(Modifier.fillMaxWidth().toggleable(transcript, role = Role.Switch) { transcript = it }.heightIn(min = Tokens.s48)
 					.padding(horizontal = Tokens.s20), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
 					Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(Tokens.s16).rotate(if (transcript) 90f else 0f), tint = Tokens.muted)
-					Text(tr("Transkript", "Transcript"), color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
+					Text(stringResource(R.string.ui_transcript), color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
 				}
 				if (transcript) Text(model.voiceTranscript, Modifier.padding(start = Tokens.s20, end = Tokens.s20, bottom = Tokens.s12),
 					color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
@@ -284,8 +288,8 @@ private fun VoiceReview(model: PairModel, state: State, initial: Task, busy: Boo
 		}
 		Row(Modifier.fillMaxWidth().padding(horizontal = Tokens.s16, vertical = Tokens.s12), Arrangement.spacedBy(Tokens.s8, Alignment.End),
 			Alignment.CenterVertically) {
-			TextButton(model::cancelVoice, enabled = !busy) { Text(tr("Abbrechen", "Cancel")) }
-			PairButton({
+			TextButton(model::cancelVoice, enabled = !busy) { Text(stringResource(if (none) R.string.close else R.string.cancel)) }
+			if (!none) PairButton({
 				model.voiceError = ""
 				try {
 					add(model.voiceLines.filter { it.isNotBlank() })
@@ -293,7 +297,7 @@ private fun VoiceReview(model: PairModel, state: State, initial: Task, busy: Boo
 					problem = errorText(context, e.message)
 				}
 			}, enabled = !busy && count > 0) {
-				Text(if (count == 1) tr("1 Aufgabe hinzufügen", "Add 1 task") else tr("$count Aufgaben hinzufügen", "Add $count tasks"))
+				Text(pluralStringResource(R.plurals.ui_add_tasks, count, count))
 			}
 		}
 	}
@@ -302,9 +306,9 @@ private fun VoiceReview(model: PairModel, state: State, initial: Task, busy: Boo
 // The suggested model pairs, as names the server's ids stand for.
 @Composable
 private fun presetName(id: String) = when (id) {
-	"best" -> tr("Empfohlen", "Recommended") to "Voxtral + Claude Haiku"
-	"cheap" -> tr("Günstig", "Cheapest") to "Nemotron + MiMo"
-	"direct" -> tr("Ein Schritt", "One step") to tr("MiMo hört selbst zu", "MiMo listens itself")
+	"best" -> stringResource(R.string.ui_recommended) to "Voxtral + Claude Haiku"
+	"cheap" -> stringResource(R.string.ui_cheapest) to "Nemotron + MiMo"
+	"direct" -> stringResource(R.string.ui_one_step) to stringResource(R.string.ui_mimo_listens_itself)
 	else -> id to ""
 }
 
@@ -334,19 +338,19 @@ private fun SavedKey(mode: KeyMode, moved: Boolean, enabled: Boolean, change: (K
 		.padding(start = Tokens.fieldPadding, end = Tokens.s4), Arrangement.spacedBy(Tokens.s8), Alignment.CenterVertically) {
 		Icon(painterResource(if (gone) R.drawable.ic_trash2 else R.drawable.ic_key_round), null, Modifier.size(Tokens.s16), tint = color)
 		Text(when {
-			moved -> tr("Wird mit der neuen Adresse entfernt", "Removed with the new address")
-			gone -> tr("Wird beim Speichern entfernt", "Removed when you save")
-			else -> tr("Gespeichert", "Saved")
+			moved -> stringResource(R.string.ui_removed_with_the_new_address)
+			gone -> stringResource(R.string.ui_removed_when_you_save)
+			else -> stringResource(R.string.ui_saved)
 		}, Modifier.weight(1f).padding(vertical = Tokens.s10).semantics { liveRegion = LiveRegionMode.Polite }, color = color,
 			fontWeight = FontWeight.Medium)
 		TextButton({ change(if (mode == KeyMode.Remove) KeyMode.Keep else KeyMode.Replace) }, enabled = enabled) {
 			Text(when {
-				mode == KeyMode.Remove -> tr("Rückgängig", "Undo")
-				moved -> tr("Neuer Schlüssel", "New key")
-				else -> tr("Ersetzen", "Replace")
+				mode == KeyMode.Remove -> stringResource(R.string.undo)
+				moved -> stringResource(R.string.ui_new_key)
+				else -> stringResource(R.string.ui_replace)
 			}, color = Tokens.ink)
 		}
-		if (!gone) TextButton({ change(KeyMode.Remove) }, enabled = enabled) { Text(tr("Entfernen", "Remove"), color = Tokens.ink) }
+		if (!gone) TextButton({ change(KeyMode.Remove) }, enabled = enabled) { Text(stringResource(R.string.remove), color = Tokens.ink) }
 	}
 }
 
@@ -426,15 +430,14 @@ internal fun VoiceSettings(dismiss: () -> Unit) {
 			dismiss()
 		}
 	}
-	FullScreenForm(tr("Spracheingabe", "Voice input"), dismiss, tr("Speichern", "Save"), enabled, ::save, !busy) {
-		Text(tr("Ein Dienst mit OpenAI-kompatibler Schnittstelle erkennt die Sprache und macht daraus Aufgaben. Die Einstellung gilt für alle Konten auf diesem Server.",
-			"A service with an OpenAI-compatible API recognizes the speech and turns it into tasks. The setting applies to every account on this server."),
+	FullScreenForm(stringResource(R.string.ui_voice_input), dismiss, stringResource(R.string.save), enabled, ::save, !busy) {
+		Text(stringResource(R.string.ui_a_service_with_an_openai),
 			color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
-		PairField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = enabled, title = tr("Basis-URL", "Base URL"),
+		PairField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = enabled, title = stringResource(R.string.ui_base_url),
 			placeholder = { Text("https://openrouter.ai/api/v1") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
 		if (keySet && keyMode != KeyMode.Replace) {
 			Column {
-				Text(tr("API-Schlüssel", "API key"), Modifier.padding(bottom = Tokens.s6), color = Tokens.muted, style = MaterialTheme.typography.labelLarge)
+				Text(stringResource(R.string.ui_api_key), Modifier.padding(bottom = Tokens.s6), color = Tokens.muted, style = MaterialTheme.typography.labelLarge)
 				SavedKey(keyMode, !sameService(savedUrl, url), enabled) { keyMode = it; key = "" }
 			}
 		} else {
@@ -443,30 +446,30 @@ internal fun VoiceSettings(dismiss: () -> Unit) {
 			if (keySet) LaunchedEffect(Unit) { focus.requestFocus() }
 			PairField(key, { key = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true, enabled = enabled,
 				visualTransformation = PasswordVisualTransformation(),
-				title = if (keySet) tr("Neuer API-Schlüssel", "New API key") else tr("API-Schlüssel", "API key"),
+				title = if (keySet) stringResource(R.string.ui_new_api_key) else stringResource(R.string.ui_api_key),
 				trailingIcon = if (keySet) { {
 					IconButton({ keyMode = KeyMode.Keep; key = "" }, enabled = enabled) {
-						Icon(painterResource(R.drawable.ic_x), tr("Gespeicherten Schlüssel behalten", "Keep the saved key"), Modifier.size(Tokens.s20))
+						Icon(painterResource(R.drawable.ic_x), stringResource(R.string.ui_keep_the_saved_key), Modifier.size(Tokens.s20))
 					}
 				} } else null)
 		}
-		FormHeading(tr("Modelle", "Models"))
+		FormHeading(stringResource(R.string.ui_models))
 		if (suggested) Column {
 			for ((id, t, m) in presets) {
 				val (name, detail) = presetName(id)
 				ChoiceRow(choice == id, name, detail, enabled) { choice = id; transcribe = t; model = m }
 			}
-			ChoiceRow(choice.isEmpty(), tr("Eigene Modelle", "Own models"), tr("Modell-IDs selbst eintragen", "Enter the model ids yourself"), enabled) {
+			ChoiceRow(choice.isEmpty(), stringResource(R.string.ui_own_models), stringResource(R.string.ui_enter_model_ids), enabled) {
 				choice = ""
 			}
 		}
 		if (own) {
 			// Typing makes them own models, also while the suggestions are hidden for another address.
 			PairField(transcribe, { transcribe = it; choice = "" }, Modifier.fillMaxWidth(), singleLine = true, enabled = enabled,
-				title = tr("Transkriptionsmodell (optional)", "Transcription model (optional)"),
-				supportingText = { Text(tr("Leer lassen, wenn das Aufgabenmodell Audio selbst versteht.", "Leave empty if the task model understands audio itself.")) })
+				title = stringResource(R.string.ui_transcription_model_optional),
+				supportingText = { Text(stringResource(R.string.ui_voice_transcription_hint)) })
 			PairField(model, { model = it; choice = "" }, Modifier.fillMaxWidth(), singleLine = true, enabled = enabled,
-				title = tr("Aufgabenmodell", "Task model"))
+				title = stringResource(R.string.ui_task_model))
 		}
 		if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
 		if (error.isNotEmpty()) Text(error, color = Tokens.danger)

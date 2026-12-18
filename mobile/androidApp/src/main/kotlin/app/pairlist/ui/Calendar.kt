@@ -11,6 +11,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.*
+import androidx.compose.ui.res.stringResource
 import app.pairlist.*
 import app.pairlist.shared.*
 import app.pairlist.shared.State
@@ -31,8 +32,8 @@ internal fun Calendar(model: PairModel, state: State) {
 	val date = model.date.toJavaLocalDate()
 	val month = date.withDayOfMonth(1)
 	val start = month.minusDays(month.dayOfWeek.value - 1L)
-	val previous = tr("Voriger Monat", "Previous month")
-	val next = tr("Nächster Monat", "Next month")
+	val previous = stringResource(R.string.ui_previous_month)
+	val next = stringResource(R.string.ui_next_month)
 	val counts = remember(state) { state.tasks.filter { it.done == 0 }.groupingBy { it.due }.eachCount() }
 	Column(Modifier.padding(horizontal = Tokens.s10)) {
 		Row(Modifier.padding(start = Tokens.s10), verticalAlignment = Alignment.CenterVertically) {

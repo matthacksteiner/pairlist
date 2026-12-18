@@ -45,11 +45,11 @@ class WhenTest {
 
 	// The wording of repeat.test.js.
 	@Test fun suggestionsFollowTheDay() {
-		fun texts(locale: Locale) = presets("2026-12-17", locale).map { (_, name, detail) -> "$name $detail".trim() }
+		fun texts(locale: Locale) = presets("2026-12-17", locale, say(locale)).map { (_, name, detail) -> "$name $detail".trim() }
 		assertEquals(listOf("Täglich", "Wöchentlich am Donnerstag", "Werktags (Mo–Fr)", "Monatlich am 17.", "Jährlich am 17. Dezember"), texts(Locale.GERMAN))
 		assertEquals(listOf("Daily", "Weekly on Thursday", "Weekdays (Mon–Fri)", "Monthly on the 17th", "Yearly on the 17th of December"), texts(Locale.ENGLISH))
-		assertEquals("am letzten Donnerstag", onText("last", "2026-12-17", Locale.GERMAN))
-		assertEquals("on the last Thursday", onText("last", "2026-12-17", Locale.ENGLISH))
+		assertEquals("am letzten Donnerstag", onText("last", "2026-12-17", Locale.GERMAN, say(Locale.GERMAN)))
+		assertEquals("on the last Thursday", onText("last", "2026-12-17", Locale.ENGLISH, say(Locale.ENGLISH)))
 	}
 
 	@Test fun unclearTextSetsNothing() {

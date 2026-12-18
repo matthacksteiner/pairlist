@@ -18,6 +18,29 @@ const TYPES = {
 };
 // Decoded size of a recording: five minutes need far less in any of the formats.
 const LARGEST = 5 * 1024 * 1024;
+// The interface languages, named for the model, and the name each gives the
+// inbox, so a task the model sends there reads as "#<name>" in the app.
+// language.test.js checks the names against public/lang/ and Android.
+export const LANGUAGES = {
+  en: "English",
+  de: "German",
+  fr: "French",
+  es: "Spanish",
+  it: "Italian",
+  nl: "Dutch",
+};
+// The language a client asks for, or English for anything else.
+/** @param {unknown} lang */
+export const languageOf = (lang) =>
+  typeof lang === "string" && Object.hasOwn(LANGUAGES, lang) ? lang : "en";
+export const INBOX = {
+  en: "Inbox",
+  de: "Eingang",
+  fr: "Boîte de réception",
+  es: "Bandeja de entrada",
+  it: "Posta in arrivo",
+  nl: "Inbox",
+};
 const MOST = 50;
 const WEEKDAYS = [
   "Sunday",
@@ -70,7 +93,7 @@ Rules:
 - "priority": 1 for urgent, 2 for important, 3 for a little important, otherwise 4.
 - "labels": only names from the list below, otherwise [].
 
-Now: ${weekday}, ${day}, ${time}. App language: ${c.lang === "de" ? "German" : "English"}.
+Now: ${weekday}, ${day}, ${time}. App language: ${LANGUAGES[c.lang]}.
 Open project: ${JSON.stringify(c.current?.name ?? "Inbox")}
 Projects with their sections and people: ${JSON.stringify(c.projects)}
 Labels: ${JSON.stringify(c.labels)}`;
@@ -239,7 +262,7 @@ export function voiceSetup({ db, run, all, check }) {
       const c = {
         ...known,
         now: b.now,
-        lang: b.lang === "de" ? "de" : "en",
+        lang: languageOf(b.lang),
         spoken: !s.transcribe,
       };
       let transcript = "";

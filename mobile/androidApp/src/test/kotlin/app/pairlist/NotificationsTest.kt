@@ -12,8 +12,8 @@ import kotlin.test.assertNull
 class NotificationsTest {
 	private val now = ZonedDateTime.parse("2026-12-17T08:21:45+01:00[Europe/Vienna]")
 	private fun at(time: String) = ZonedDateTime.parse("$time:00+01:00[Europe/Vienna]").toInstant().toEpochMilli()
-	private fun german(due: String, alarm: String = "") = dueText(Task(1, due = due, alarm = if (alarm.isEmpty()) 0 else at(alarm)), now, Locale.GERMAN)
-	private fun english(due: String, alarm: String = "") = dueText(Task(1, due = due, alarm = if (alarm.isEmpty()) 0 else at(alarm)), now, Locale.ENGLISH)
+	private fun german(due: String, alarm: String = "") = dueText(Task(1, due = due, alarm = if (alarm.isEmpty()) 0 else at(alarm)), now, Locale.GERMAN, say(Locale.GERMAN))
+	private fun english(due: String, alarm: String = "") = dueText(Task(1, due = due, alarm = if (alarm.isEmpty()) 0 else at(alarm)), now, Locale.ENGLISH, say(Locale.ENGLISH))
 
 	@Test fun timeOfTheDueDayCounts() {
 		assertEquals("Deine Aufgabe war vor 45 Sekunden fällig", german("2026-12-17", "2026-12-17T08:21"))

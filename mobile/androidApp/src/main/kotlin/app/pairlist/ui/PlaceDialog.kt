@@ -56,10 +56,9 @@ internal fun EnablePlaces() {
 	}
 	if (allowed && ready) return
 	if (allowed) return Column {
-		Text(tr("Erinnerungen an Orten kommen erst, wenn Standort und „Standortgenauigkeit“ in den Android-Einstellungen eingeschaltet sind.",
-			"Reminders at places only arrive once location and “Location Accuracy” are switched on in the Android settings."),
+		Text(stringResource(R.string.ui_place_location_accuracy_off),
 			color = Tokens.danger, style = MaterialTheme.typography.bodySmall)
-		TextButton({ openSettings(context, Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }) { Text(tr("Einstellungen öffnen", "Open settings")) }
+		TextButton({ openSettings(context, Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }) { Text(stringResource(R.string.ui_open_settings)) }
 	}
 	// After two refusals Android answers at once without asking. Then only the settings help.
 	var asked by remember { mutableLongStateOf(0L) }
@@ -74,8 +73,7 @@ internal fun EnablePlaces() {
 		if (canLocate(context)) askAlways() else if (refused()) openSettings(context)
 	}
 	Column {
-		Text(tr("Für Erinnerungen an Orten braucht Pairlist deinen genauen Standort, und zwar immer. Er wird nur auf diesem Gerät geprüft. Gespeichert wird allein der gewählte Ort.",
-			"To remind you at places, Pairlist needs your precise location all the time. It is only checked on this device. Only the place you choose is stored."),
+		Text(stringResource(R.string.ui_place_location_consent),
 			color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
 		TextButton({
 			if (canLocate(context)) askAlways()
@@ -83,7 +81,7 @@ internal fun EnablePlaces() {
 				asked = SystemClock.elapsedRealtime()
 				first.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION))
 			}
-		}) { Text(tr("Standort erlauben", "Allow location")) }
+		}) { Text(stringResource(R.string.ui_allow_location)) }
 	}
 }
 
@@ -108,10 +106,10 @@ internal fun PlaceDialog(state: State, current: Place?, onClose: () -> Unit, pic
 	var found by remember { mutableStateOf<List<Place>>(emptyList()) }
 	var error by remember { mutableStateOf("") }
 	var busy by remember { mutableStateOf(false) }
-	val nothing = tr("Kein Ort gefunden", "No place found")
-	val unavailable = tr("Suche gerade nicht möglich. Prüfe die Verbindung.", "Search unavailable right now. Check your connection.")
-	val unknown = tr("Standort nicht verfügbar. Ist er eingeschaltet?", "Location unavailable. Is it switched on?")
-	val here = tr("Aktueller Standort", "Current location")
+	val nothing = stringResource(R.string.ui_no_place_found)
+	val unavailable = stringResource(R.string.ui_search_unavailable_right_now_check)
+	val unknown = stringResource(R.string.ui_location_unavailable_is_it)
+	val here = stringResource(R.string.ui_current_location)
 	fun run(failed: String, action: suspend () -> Unit) {
 		if (busy) return
 		busy = true
@@ -135,16 +133,16 @@ internal fun PlaceDialog(state: State, current: Place?, onClose: () -> Unit, pic
 	}
 	val permission = rememberLauncherForActivityResult(RequestMultiplePermissions()) { if (canLocate(context)) locate() else error = unknown }
 	val ready = place?.name?.isNotBlank() == true
-	FullScreenForm(tr("An einem Ort", "At a place"), onClose, tr("Speichern", "Save"), ready, { place?.let { pick(it.copy(name = it.name.trim(), leave = leave)) } }) {
+	FullScreenForm(stringResource(R.string.ui_at_a_place), onClose, stringResource(R.string.save), ready, { place?.let { pick(it.copy(name = it.name.trim(), leave = leave)) } }) {
 		SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-			listOf(tr("Bei Ankunft", "Arriving"), tr("Beim Verlassen", "Leaving")).forEachIndexed { i, name ->
+			listOf(stringResource(R.string.ui_arriving), stringResource(R.string.ui_leaving)).forEachIndexed { i, name ->
 				SegmentedButton(leave == (i == 1), { leave = i == 1 }, SegmentedButtonDefaults.itemShape(i, 2, RoundedCornerShape(Tokens.controlRadius)), icon = {}) { Text(name, maxLines = 1) }
 			}
 		}
 		val chosen = place
 		if (chosen == null) {
 			PairField(query, { query = it.take(200) }, Modifier.fillMaxWidth(), singleLine = true,
-				title = tr("Adresse oder Ort", "Address or place"),
+				title = stringResource(R.string.ui_address_or_place),
 				keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }),
 				trailingIcon = { IconButton(::search, enabled = !busy && query.isNotBlank()) { Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search), Modifier.size(Tokens.s20)) } })
 			if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -159,17 +157,17 @@ internal fun PlaceDialog(state: State, current: Place?, onClose: () -> Unit, pic
 				}
 			}
 		} else {
-			PairField(chosen.name, { place = chosen.copy(name = it.take(120)) }, Modifier.fillMaxWidth(), title = tr("Name", "Name"), maxLines = 3)
-			FormHeading(tr("Umkreis", "Radius"))
+			PairField(chosen.name, { place = chosen.copy(name = it.take(120)) }, Modifier.fillMaxWidth(), title = stringResource(R.string.ui_name), maxLines = 3)
+			FormHeading(stringResource(R.string.ui_radius))
 			FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) {
 				for (meters in listOf(100, 250, 500, 1000)) FilterChip(chosen.radius == meters, { place = chosen.copy(radius = meters) },
 					{ Text(if (meters < 1000) "$meters m" else "${meters / 1000} km") })
 			}
-			TextButton({ place = null; found = emptyList() }, Modifier.offset(x = -Tokens.s12)) { Text(tr("Anderer Ort", "Another place")) }
+			TextButton({ place = null; found = emptyList() }, Modifier.offset(x = -Tokens.s12)) { Text(stringResource(R.string.ui_another_place)) }
 			EnablePlaces()
 		}
 		if (current != null) TextButton({ pick(null) }, Modifier.padding(top = Tokens.s12).offset(x = -Tokens.s12)) {
-			Text(tr("Ort entfernen", "Remove place"), color = Tokens.danger)
+			Text(stringResource(R.string.ui_remove_place), color = Tokens.danger)
 		}
 	}
 }

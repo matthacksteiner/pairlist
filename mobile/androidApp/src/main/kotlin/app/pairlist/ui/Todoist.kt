@@ -13,9 +13,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.pairlist.R
 import app.pairlist.Repo
 import app.pairlist.readDocument
 import app.pairlist.shared.ApiError
@@ -87,7 +90,6 @@ class TodoistState : ViewModel() {
 	}
 }
 
-private fun plural(count: Int, one: String, other: String) = "$count " + if (count == 1) one else other
 
 @Composable
 private fun ImportProject(row: ImportRow, busy: Boolean) {
@@ -99,35 +101,35 @@ private fun ImportProject(row: ImportRow, busy: Boolean) {
 	}
 	val sections = row.source.field("sections").toIntOrNull() ?: 0
 	val comments = row.source.field("comments").toIntOrNull() ?: 0
-	Text(plural(row.tasks.size, tr("Aufgabe", "task"), tr("Aufgaben", "tasks")) + " · " +
-		plural(sections, tr("Abschnitt", "section"), tr("Abschnitte", "sections")) +
-		(if (comments > 0) " · $comments " + tr("Projektkommentare", "project comments") else ""),
+	Text(pluralStringResource(R.plurals.ui_count_tasks, row.tasks.size, row.tasks.size) + " · " +
+		pluralStringResource(R.plurals.ui_count_sections, sections, sections) +
+		(if (comments > 0) " · " + pluralStringResource(R.plurals.ui_count_project_comments, comments, comments) else ""),
 		style = MaterialTheme.typography.bodySmall)
 	if (row.duplicate) {
-		Text(tr("Bereits importiert", "Already imported"))
+		Text(stringResource(R.string.error_already_imported))
 		return
 	}
 	TextButton({ row.sharing = !row.sharing }, enabled = enabled) {
-		Text(tr("Projekt & Freigabe", "Project & sharing") + " · " + row.guest.ifBlank { tr("Privat", "Private") })
+		Text(stringResource(R.string.project_sharing) + " · " + row.guest.ifBlank { stringResource(R.string.text_private) })
 	}
 	if (row.sharing && enabled) {
 		PairField(row.name, { row.name = it.take(100) }, Modifier.fillMaxWidth(),
-			singleLine = true, label = { Text(tr("Neuer Projektname", "New project name")) })
+			singleLine = true, label = { Text(stringResource(R.string.new_project_name)) })
 		PairField(row.guest, { name ->
 			row.guest = name.take(32)
 			if (row.guest.isBlank()) row.assigned.indices.forEach { if (row.assigned[it] == "guest") row.assigned[it] = "" }
-		}, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Teilen mit", "Share with")) },
-			placeholder = { Text(tr("Pairlist-Benutzername (optional)", "Pairlist username (optional)")) })
-		Text(tr("Diese Person kann alle Aufgaben sehen und bearbeiten.", "This person can view and edit every task."))
-		val options = listOf("" to tr("Nur in Notizen", "Notes only"), "me" to tr("Mir zuweisen", "Assign to me")) +
-			if (row.guest.isBlank()) emptyList() else listOf("guest" to tr("Partner zuweisen", "Assign to partner"))
+		}, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.share_with)) },
+			placeholder = { Text(stringResource(R.string.pairlist_username_optional)) })
+		Text(stringResource(R.string.this_person_can_view_and_edit_every_task))
+		val options = listOf("" to stringResource(R.string.notes_only), "me" to stringResource(R.string.assign_to_me)) +
+			if (row.guest.isBlank()) emptyList() else listOf("guest" to stringResource(R.string.assign_to_partner))
 		row.people.forEachIndexed { index, person ->
 			EditChoice(person.jsonPrimitive.content.substringBefore(" ("), row.assigned[index], options) { row.assigned[index] = it }
 		}
 	}
 	if (row.tasks.isNotEmpty()) TextButton({ row.expanded = !row.expanded }, enabled = enabled) {
-		Text(if (row.unresolved == 0) tr("Aufgaben ansehen", "View tasks")
-			else plural(row.unresolved, tr("Termin prüfen", "date to review"), tr("Termine prüfen", "dates to review")))
+		Text(if (row.unresolved == 0) stringResource(R.string.view_tasks)
+			else pluralStringResource(R.plurals.ui_count_dates_to_review, row.unresolved, row.unresolved))
 	}
 }
 
@@ -144,12 +146,10 @@ fun Todoist(state: State, onClose: () -> Unit, message: (String) -> Unit, model:
 	LaunchedEffect(model.finished) { if (model.finished) onCloseNow() }
 	LaunchedEffect(model.error) { if (model.error.isNotEmpty()) { message(model.error); model.error = "" } }
 	var confirm by rememberSaveable { mutableStateOf("") }
-	val maximum = tr("Datei leer oder größer als 5 MiB", "Empty file or larger than 5 MiB")
-	val badExport = tr("Ungültiger Todoist-Export. Bitte ZIP oder CSV prüfen.", "Invalid Todoist export. Check your ZIP or CSV.")
-	val lost = tr("Verbindung unterbrochen. Bitte vor einem neuen Versuch die Projekte prüfen.",
-		"Connection lost. Check your projects before retrying.")
-	val expired = tr("Die Projekte wurden geändert oder die Zeit ist abgelaufen. Es wurde nichts entfernt.",
-		"Projects changed or time expired. Nothing was removed.")
+	val maximum = stringResource(R.string.empty_file_or_larger_than_5_mib)
+	val badExport = stringResource(R.string.invalid_todoist_export_check_your_zip_or_csv)
+	val lost = stringResource(R.string.connection_lost_check_your_projects_before_retrying)
+	val expired = stringResource(R.string.projects_changed_or_time_expired_nothing_was_removed)
 	val zone = remember { ZoneId.systemDefault().id }
 
 	fun perform(action: suspend () -> Unit) = model.perform({ e ->
@@ -200,40 +200,35 @@ fun Todoist(state: State, onClose: () -> Unit, message: (String) -> Unit, model:
 		}
 	}
 	val complete = result
-	val undo = tr("Rückgängig", "Undo")
-	val import = tr("Importieren", "Import")
+	val undo = stringResource(R.string.undo)
+	val import = stringResource(R.string.text_import)
 	BackHandler(enabled = busy) {}
 	Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(Tokens.s16),
 		verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
-		BackTitle(if (complete != null) tr("Import abgeschlossen", "Import complete") else tr("Aus Todoist importieren", "Import from Todoist"), !busy) {
+		BackTitle(if (complete != null) stringResource(R.string.import_complete) else stringResource(R.string.import_from_todoist), !busy) {
 			if (rows != null) { rows = null; files = null } else onClose()
 		}
 		if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
 		if (complete != null) {
 			val imported = complete.getValue("imported").jsonArray
-			Text("${imported.size} " + tr("Projekte", "projects") + " · " +
-				imported.sumOf { it.jsonObject.getValue("count").jsonPrimitive.int } + " " + tr("Aufgaben", "tasks"))
-			Text(if (cannotUndo) expired else tr("Du kannst den Import hier 15 Minuten lang rückgängig machen, solange niemand die Projekte ändert.",
-				"You can undo this import here for 15 minutes if the projects remain unchanged."))
+			val tasks = imported.sumOf { it.jsonObject.getValue("count").jsonPrimitive.int }
+			Text(pluralStringResource(R.plurals.ui_count_projects, imported.size, imported.size) + " · " + pluralStringResource(R.plurals.ui_count_tasks, tasks, tasks))
+			Text(if (cannotUndo) expired else stringResource(R.string.you_can_undo_this_import_here_for_15_minutes_if_the_pro))
 			OutlinedButton({ confirm = "undo" }, enabled = !busy && !cannotUndo, shape = RoundedCornerShape(Tokens.controlRadius)) { Text(undo) }
 		} else if (rows == null) {
-			Text(tr("Wähle ein Todoist-Backup (ZIP) oder exportiere einzelne Projekte über „Import und Export“ als CSV.",
-				"Choose a Todoist backup (ZIP) or export individual projects as CSV using “Import & export”."))
-			Text(tr("Bis 5 MiB. Pairlist liest die Dateien auf deinem Server. Erst nach der Vorschau werden Projekte angelegt.",
-				"Up to 5 MiB. Pairlist reads files on your server. Projects are created only after preview."))
-			PairButton({ picker.launch(arrayOf("*/*")) }, enabled = !busy) { Text(tr("Dateien auswählen", "Choose files")) }
+			Text(stringResource(R.string.choose_a_todoist_backup_zip_or_export_individual_projec))
+			Text(stringResource(R.string.up_to_5_mib_pairlist_reads_files_on_your_server_project))
+			PairButton({ picker.launch(arrayOf("*/*")) }, enabled = !busy) { Text(stringResource(R.string.choose_files)) }
 		} else {
 			LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
 				item {
-					Text(tr("Jedes gewählte Projekt wird neu und privat angelegt, sofern du es nicht ausdrücklich teilst.",
-						"Each selected project is created separately and stays private unless you share it."))
-					Text(tr("Uhrzeiten werden zu Erinnerungen. Offene Termine, Todoist-Erinnerungen und Aufgabenkommentare bleiben als Notizen erhalten. Für Wiederholungen bitte das vorgeschlagene nächste Datum prüfen. Anhänge werden nicht heruntergeladen.",
-						"Times become reminders. Unresolved dates, Todoist reminders and task comments are kept in notes. Check the suggested next date of each recurrence. Attachments are not downloaded."),
+					Text(stringResource(R.string.each_selected_project_is_created_separately_and_stays_p))
+					Text(stringResource(R.string.unresolved_dates_times_reminders_and_task_comments_are_),
 						style = MaterialTheme.typography.bodySmall)
 					val pick = projects.any { !it.duplicate && !it.selected }
 					if (projects.count { !it.duplicate } > 1) TextButton({
 						projects.filterNot { it.duplicate }.forEach { it.selected = pick }
-					}, enabled = !busy) { Text(if (pick) tr("Alle auswählen", "Select all") else tr("Alle abwählen", "Deselect all")) }
+					}, enabled = !busy) { Text(if (pick) stringResource(R.string.select_all) else stringResource(R.string.deselect_all)) }
 				}
 				for (row in projects) {
 					item { Column { ImportProject(row, busy) } }
@@ -246,15 +241,15 @@ fun Todoist(state: State, onClose: () -> Unit, message: (String) -> Unit, model:
 								val day = row.dates[index].orEmpty()
 								FlowRow {
 									var picking by remember { mutableStateOf(false) }
-									if (picking) WhenPicker(tr("Datum", "Date"), dayOr(day, java.time.LocalDate.now()), null, AskTime.No, { picking = false }) { on, _, _ ->
+									if (picking) WhenPicker(stringResource(R.string.date), dayOr(day, java.time.LocalDate.now()), null, AskTime.No, { picking = false }) { on, _, _ ->
 										row.dates[index] = on.toString()
 									}
 									TextButton({ picking = true }, enabled = !busy) {
 										Text(task.field("raw") + " · " + day.ifEmpty {
-											if (task.field("repeat").isNotBlank()) tr("Nächste Wiederholung", "Next occurrence") else tr("Datum", "Date")
+											if (task.field("repeat").isNotBlank()) stringResource(R.string.next_occurrence) else stringResource(R.string.date)
 										})
 									}
-									if (day.isNotBlank()) TextButton({ row.dates.remove(index) }, enabled = !busy) { Text(tr("Entfernen", "Remove")) }
+									if (day.isNotBlank()) TextButton({ row.dates.remove(index) }, enabled = !busy) { Text(stringResource(R.string.remove)) }
 								}
 							}
 						}
@@ -265,10 +260,9 @@ fun Todoist(state: State, onClose: () -> Unit, message: (String) -> Unit, model:
 				selected.all { it.name.isNotBlank() }) { Text("$import (${selected.size})") }
 		}
 	}
-	if (confirm == "share") ConfirmEdit(tr("Diese Projekte teilen?", "Share these projects?") + "\n" +
+	if (confirm == "share") ConfirmEdit(stringResource(R.string.share_these_projects) + "\n" +
 		shared.joinToString("\n") { it.name + " → " + it.guest }, import, { confirm = "" }, ::startImport)
-	if (confirm == "undo" && complete != null) ConfirmEdit(tr("Alle Projekte dieses Imports wieder entfernen?",
-		"Remove all projects from this import?"), undo, { confirm = "" }) {
+	if (confirm == "undo" && complete != null) ConfirmEdit(stringResource(R.string.remove_all_projects_from_this_import), undo, { confirm = "" }) {
 		confirm = ""
 		perform {
 			try {

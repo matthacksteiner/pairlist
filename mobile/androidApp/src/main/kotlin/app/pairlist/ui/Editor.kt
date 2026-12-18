@@ -79,7 +79,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 internal fun ConfirmEdit(question: String, confirm: String, dismiss: () -> Unit, accept: () -> Unit) {
 	PairDialog(onDismissRequest = dismiss, text = { Text(question) }, confirmButton = {
 		PairButton(accept) { Text(confirm) }
-	}, dismissButton = { TextButton(dismiss) { Text(tr("Abbrechen", "Cancel")) } })
+	}, dismissButton = { TextButton(dismiss) { Text(stringResource(R.string.cancel)) } })
 }
 
 private val taskSaver = Saver<Task, String>({ it.toJson().toString() }, { json.decodeFromString<Task>(it) })
@@ -200,12 +200,12 @@ private fun PastedImages(model: PairModel, busy: Boolean, paste: () -> Unit) {
 	val offer = remember(focused) { clipboardHasImage(context) } && model.images.isEmpty()
 	if (offer) TextButton(paste, enabled = !busy) {
 		Icon(painterResource(R.drawable.ic_paperclip), null, Modifier.size(Tokens.s18))
-		Text(tr("Kopiertes Bild anhängen", "Attach copied image"), Modifier.padding(start = Tokens.s6))
+		Text(stringResource(R.string.ui_attach_copied_image), Modifier.padding(start = Tokens.s6))
 	}
 	FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) {
 		for (image in model.images) InputChip(false, { model.images -= image }, { Text(image.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
 			enabled = !busy, leadingIcon = { Icon(painterResource(R.drawable.ic_paperclip), null, Modifier.size(Tokens.s18)) },
-			trailingIcon = { Icon(painterResource(R.drawable.ic_x), tr("Entfernen", "Remove"), Modifier.size(Tokens.s18)) })
+			trailingIcon = { Icon(painterResource(R.drawable.ic_x), stringResource(R.string.remove), Modifier.size(Tokens.s18)) })
 	}
 }
 
@@ -247,13 +247,13 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		val dismiss = { if (typed) confirm = "discard" else onClose() }
 		BackHandler(enabled = busy || task == null) { if (!busy) dismiss() }
 		val focus = remember { FocusRequester() }
-		val inbox = tr("Eingang", "Inbox")
+		val inbox = stringResource(R.string.inbox)
 		// Two projects can have the same name. The one picked from the list comes first.
 		var picked by rememberSaveable { mutableLongStateOf(-1) }
 		// A new subtask belongs to the project and section of the task above it, so neither counts in its title.
 		val subtask = task == null && original.parent != 0L
 		fun parse(raw: String) = parseTask(raw, if (subtask) emptyList() else (state.projects + Project(0, inbox)).sortedBy { it.id != picked },
-			Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()), if (subtask) emptyList() else state.sections, defaults.p)
+			Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()), if (subtask) emptyList() else state.sections, defaults.p, lang = appLanguage())
 		var candidate by remember { mutableStateOf(parse(draft.title)) }
 		val parsed = candidate.takeUnless { literal }
 		fun update(next: Task) {
@@ -302,7 +302,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			notes.clearText()
 		}
 		val marks = highlight(parsed?.marks.orEmpty())
-		val noSection = Option(tr("Ohne Abschnitt", "No section"), R.drawable.ic_x)
+		val noSection = Option(stringResource(R.string.no_section), R.drawable.ic_x)
 		val before = field.text.take(field.selection.start)
 		val token = if (parsed != null && field.selection.collapsed) marker.find(before) else null
 		val query = token?.groupValues?.get(2).orEmpty()
@@ -342,9 +342,9 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			focus.requestFocus()
 		}
 		val heading = when (choosing) {
-			"#" -> tr("Meine Projekte", "My projects")
-			"/" -> tr("Abschnitte", "Sections")
-			else -> tr("Etiketten", "Labels")
+			"#" -> stringResource(R.string.ui_my_projects)
+			"/" -> stringResource(R.string.ui_sections)
+			else -> stringResource(R.string.labels)
 		}
 		@Composable fun choices(modifier: Modifier) {
 			if (ranking) Suggestions(stringResource(R.string.priority), listOf(R.string.urgent, R.string.high, R.string.medium, R.string.normal).mapIndexed { i, name ->
@@ -357,20 +357,19 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		}
 		// A symbol without a choice is left over from the buttons.
 		val name = (parsed?.title?.replace(Regex("""(?:^|\s)[#/]$"""), "") ?: draft.title).trim()
-		val invalid = tr("Datum, Uhrzeit oder Intervall prüfen", "Check date, time or interval")
+		val invalid = stringResource(R.string.check_date_time_or_interval)
 		// The partner may revoke the project while this is open; the draft stays and asks for a new choice.
 		val gone = draft.p != 0L && state.projects.none { it.id == draft.p }
 		val problem = when {
-			gone -> tr("Projekt wählen", "Choose project")
-			!parsed?.section.isNullOrBlank() && draft.p == 0L -> tr("Projekt für diesen Abschnitt wählen", "Select a project for this section")
+			gone -> stringResource(R.string.ui_choose_project)
+			!parsed?.section.isNullOrBlank() && draft.p == 0L -> stringResource(R.string.select_a_project_for_this_section)
 			parsed?.invalid == true || (draft.repeat.isNotEmpty() && draft.interval !in 1..365) -> invalid
-			name.isEmpty() -> tr("Aufgabennamen eingeben", "Enter a task name")
-			draft.repeat.isNotBlank() && draft.due.isEmpty() -> tr("Fälligkeitsdatum für die Wiederholung wählen", "Choose a due date for repetition")
+			name.isEmpty() -> stringResource(R.string.enter_a_task_name)
+			draft.repeat.isNotBlank() && draft.due.isEmpty() -> stringResource(R.string.error_choose_a_due_date_for_repetition)
 			else -> null
 		}
-		val unavailable = tr("Datei nicht verfügbar oder größer als 5 MiB", "File unavailable or over 5 MiB")
-		val disconnected = tr("Bilder brauchen eine Verbindung. Entferne sie oder versuche es später.",
-			"Images need a connection. Remove them or try again later.")
+		val unavailable = stringResource(R.string.ui_file_unavailable_or_over_5_mib)
+		val disconnected = stringResource(R.string.ui_images_need_connection)
 		// A task saved before its image is read would go without it.
 		var reading by remember { mutableIntStateOf(0) }
 		fun paste(image: android.net.Uri) {
@@ -382,10 +381,10 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 				finally { reading-- }
 			}
 		}
-		val future = tr("Erinnerung in der Zukunft wählen", "Choose a future reminder")
+		val future = stringResource(R.string.choose_a_future_reminder)
 		// Speaking tasks: the recording lives in the model, the lines of the review are saved together.
-		val lang = if (LocalConfiguration.current.locales[0].language == "de") "de" else "en"
-		val denied = tr("Mikrofon in den Einstellungen erlauben", "Allow the microphone in settings")
+		val lang = LocalConfiguration.current.locales[0].language.takeIf { it in setOf("en", "de", "fr", "es", "it", "nl") } ?: "en"
+		val denied = stringResource(R.string.ui_allow_the_microphone_in_settings)
 		val microphone = rememberLauncherForActivityResult(RequestPermission()) { if (it) model.startVoice(lang, original.p) else { quiet = false; notify(denied) } }
 		fun record() {
 			if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) model.startVoice(lang, original.p)
@@ -407,6 +406,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			if (task == null && !subtask && state.voice) { spoken = true; record() }
 		}
 		// A save closes the sheet on its own (see saveDone), so only a cancelled recording or review closes it here.
+		// A failed recording or request keeps it open, so its message shows below (see voiceError).
 		var heard by rememberSaveable { mutableStateOf(false) }
 		var sending by rememberSaveable { mutableStateOf(false) }
 		LaunchedEffect(model.voice, model.saving) {
@@ -414,7 +414,12 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			when {
 				model.saving -> sending = true
 				model.voice.isNotEmpty() -> { heard = true; sending = false }
-				heard && !sending -> { if (animationsOn(context)) delay(Tokens.shrink + 80L); onClose() }
+				heard && !sending -> {
+					heard = false
+					if (model.voiceError.isNotEmpty()) return@LaunchedEffect
+					if (animationsOn(context)) delay(Tokens.shrink + 80L)
+					onClose()
+				}
 			}
 		}
 		val failure = voiceMessage(model.voiceError)
@@ -459,8 +464,8 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			model.save(if (delete) "delete" else "save", payload)
 		}
 
-		val save = tr("Speichern", "Save")
-		val delete = tr("Löschen", "Delete")
+		val save = stringResource(R.string.save)
+		val delete = stringResource(R.string.text_delete)
 		val projects = listOf(0L to inbox) + state.projects.map { it.id to it.name }
 		fun chooseProject(id: Long, section: String = "") {
 			defaults = defaults.copy(p = id, section = section)
@@ -473,7 +478,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 				if (parsed?.invalid == true) Text(invalid, color = Tokens.danger)
 				Row(verticalAlignment = Alignment.CenterVertically) {
 					Checkbox(literal, { preview(draft.title, it) })
-					Text(tr("Titel exakt übernehmen", "Use exact title"))
+					Text(stringResource(R.string.use_exact_title))
 				}
 			}
 		}
@@ -489,30 +494,30 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 						if (LocalDark.current) Tokens.surface else Tokens.bg, shadowElevation = Tokens.s8) {
 						Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState())
 							.padding(start = Tokens.s16, end = Tokens.s16, top = Tokens.s8, bottom = Tokens.s8)) {
-							Bare(field, ::type, if (original.parent != 0L) tr("Unteraufgabe", "Subtask")
-								else tr("Morgen 8 Uhr Tee kochen", "Tomorrow 8am Make tea"), MaterialTheme.typography.bodyLarge, Tokens.ink,
+							Bare(field, ::type, if (original.parent != 0L) stringResource(R.string.ui_subtask)
+								else stringResource(R.string.tomorrow_8am_make_tea), MaterialTheme.typography.bodyLarge, Tokens.ink,
 								Modifier.focusRequester(focus), marks) { submit() }
 							val small = MaterialTheme.typography.bodyMedium
 							LaunchedEffect(notes) { snapshotFlow { notes.text.toString() }.collect { draft = draft.copy(notes = it) } }
 							BasicTextField(notes, Modifier.fillMaxWidth().pastesImages(::paste), inputTransformation = InputTransformation.maxLength(4000),
 								lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4), textStyle = small.copy(color = Tokens.muted),
 								cursorBrush = SolidColor(Tokens.ink), decorator = {
-									Hinted(notes.text.isEmpty(), tr("Beschreibung", "Description"), small, it)
+									Hinted(notes.text.isEmpty(), stringResource(R.string.description), small, it)
 								})
 							hints()
 							PastedImages(model, busy) { clipboardImage(context)?.let(::paste) }
 							if (draft.alarm != 0L || draft.place.isNotEmpty()) EnableReminders()
 							Chips(state, draft, original.parent, true, ranking, { ranking = it }, ::update, where = {
 								if (subtask) return@Chips
-								val place = if (gone) tr("Projekt wählen", "Choose project") else projects.first { it.first == draft.p }.second
+								val place = if (gone) stringResource(R.string.ui_choose_project) else projects.first { it.first == draft.p }.second
 								QuickIcon(if (draft.p == 0L) R.drawable.ic_inbox else R.drawable.ic_hash, if (draft.p == 0L) "" else place,
-									tr("Projekt", "Project") + ": " + place, choosing == "#") { choose("#") }
-								val section = tr("Abschnitt", "Section")
+									stringResource(R.string.project) + ": " + place, choosing == "#") { choose("#") }
+								val section = stringResource(R.string.section)
 								if (draft.parent == 0L && state.sections.any { it.p == draft.p && draft.p != 0L }) QuickIcon(R.drawable.ic_gallery_vertical, draft.section,
 									if (draft.section.isEmpty()) section else "$section: ${draft.section}", choosing == "/") { choose("/") }
 							}) {
 								// Next to the send button, so it is in reach and not lost among the chips.
-								if (!subtask && state.voice && model.voice.isEmpty() && draft.title.isBlank() && notes.text.isBlank() && model.images.isEmpty()) QuickIcon(R.drawable.ic_mic, "", tr("Aufgaben sprechen", "Speak tasks"), false) { record() }
+								if (!subtask && state.voice && model.voice.isEmpty() && draft.title.isBlank() && notes.text.isBlank() && model.images.isEmpty()) QuickIcon(R.drawable.ic_mic, "", stringResource(R.string.speak_tasks), false) { record() }
 								val ready = !busy && reading == 0 && draft.title.isNotBlank()
 								val haptics = LocalHapticFeedback.current
 								Box(Modifier.size(Tokens.s44).alpha(if (ready) 1f else .4f).clip(CircleShape).background(Tokens.brand)
@@ -526,26 +531,26 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			}
 		} else Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = Tokens.s16)) {
 			Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-				TextButton(onClose, enabled = !busy) { Text(tr("Abbrechen", "Cancel")) }
+				TextButton(onClose, enabled = !busy) { Text(stringResource(R.string.cancel)) }
 				PairButton({ submit() }, enabled = !busy) { Text(save) }
 			}
 			Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = Tokens.s12),
 				verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
-				Text(tr("Aufgabe bearbeiten", "Edit task"), style = MaterialTheme.typography.titleLarge)
+				Text(stringResource(R.string.edit_task), style = MaterialTheme.typography.titleLarge)
 				PairField(field, ::type, Modifier.fillMaxWidth().focusRequester(focus),
-					label = { Text(tr("Aufgabenname", "Task name")) }, singleLine = true, visualTransformation = marks,
-					placeholder = { Text(tr("Morgen 8 Uhr Tee kochen", "Tomorrow 8am Make tea")) })
+					label = { Text(stringResource(R.string.task_name)) }, singleLine = true, visualTransformation = marks,
+					placeholder = { Text(stringResource(R.string.tomorrow_8am_make_tea)) })
 				if (!ranking) choices(Modifier.heightIn(max = Tokens.suggestions).fillMaxWidth())
 				PairField(draft.notes, { draft = draft.copy(notes = it.take(4000)) }, Modifier.fillMaxWidth(),
-					label = { Text(tr("Beschreibung", "Description")) })
+					label = { Text(stringResource(R.string.description)) })
 				hints()
 				Chips(state, draft, original.parent, false, ranking, { ranking = it }, ::update)
 				if (ranking) choices(Modifier.heightIn(max = Tokens.suggestions).fillMaxWidth())
 				if (draft.alarm != 0L || draft.place.isNotEmpty()) EnableReminders()
-				EditChoice(tr("Projekt", "Project"), draft.p, projects, ::chooseProject)
+				EditChoice(stringResource(R.string.project), draft.p, projects, ::chooseProject)
 				if (draft.p != 0L) {
 					PairField(draft.section, { draft = draft.copy(section = it.take(80)) }, Modifier.fillMaxWidth(),
-						label = { Text(tr("Abschnitt", "Section")) }, singleLine = true, readOnly = draft.parent != 0L)
+						label = { Text(stringResource(R.string.section)) }, singleLine = true, readOnly = draft.parent != 0L)
 					if (draft.parent == 0L) FlowRow {
 						for (section in state.sections.filter { it.p == draft.p && it.name.startsWith(draft.section, true) }.take(5)) {
 							TextButton({ draft = draft.copy(section = section.name) }) { Text(section.name) }
@@ -554,7 +559,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 				}
 				FlowRow {
 					TextButton({ onOpen(Task(0, p = original.p, parent = original.id, section = original.section)) }, enabled = !busy) {
-						Text(tr("Unteraufgabe hinzufügen", "Add subtask"))
+						Text(stringResource(R.string.add_subtask))
 					}
 					TextButton({ confirm = "delete" }, enabled = !busy) { Text(delete, color = Tokens.danger) }
 				}
@@ -562,8 +567,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		}
 		LaunchedEffect(quiet) { if (task == null && !quiet) focus.requestFocus() }
 		if (task == null && !subtask) VoiceFlow(model, state, original, busy, ::addVoice)
-		if (confirm == "discard") ConfirmEdit(tr("Entwurf verwerfen?", "Discard draft?"), tr("Verwerfen", "Discard"), { confirm = "" }, onClose)
+		if (confirm == "discard") ConfirmEdit(stringResource(R.string.ui_discard_draft), stringResource(R.string.ui_discard), { confirm = "" }, onClose)
 		if (confirm == "delete") ConfirmEdit(deleteQuestion(state, original), delete, { confirm = "" }) { submit(true) }
-		if (confirm == "move") ConfirmEdit(tr("Aufgabe inklusive Kommentaren und Dateien verschieben und Sichtbarkeit ändern?",
-			"Move the task, comments and files and change who can see them?"), save, { confirm = "" }) { submit() }
+		if (confirm == "move") ConfirmEdit(stringResource(R.string.move_the_task_comments_and_files_and_change_who_can_see), save, { confirm = "" }) { submit() }
 	}

@@ -22,7 +22,9 @@ The web app is written in English, and `L("Add task")` shows a text in the langu
 - Values go into the text with placeholders: `L("Added to “{project}”", { project })`. Keep whole sentences together, so a language can put the words in its own order.
 - Counts use `plural(n, "{n} subtask", "{n} subtasks")`. The language file gives each plural form of its language under the English plural: `{ one: "…", few: "…", other: "…" }`.
 - When the same English words need two translations, the key names the meaning first: `L("repeat|Never")`. The part before `|` does not show.
+- Ordinals come from `ordinal(n)` with the forms under `"{n}th"`. A day of the month alone asks for `"date|{n}th"`, because French, Spanish and Italian write it as a plain number: "le 15", but "le 3e jeudi".
 - To add a language, copy `public/lang/de.js`, translate the values, and add the code to `languages` in `language.js`, to the static files in `server.js`, and to the shell and the notification texts in `public/sw.js`. `language.test.js` checks that each language has every text with the same placeholders.
+- The Android app keeps its texts in `mobile/androidApp/src/main/res/values*/strings.xml`. A language there needs a `values-<code>/strings.xml` with every name of `values/strings.xml`, an entry in `res/xml/locales_config.xml` and in `languages` in `ui/Strings.kt`. Ordinals use `ui_ordinal_*` and `ui_monthday_*`, picked by `ordinalForm` in `ui/Strings.kt`; a new language with ordinal forms other than `other` adds its rule there.
 - The quick input in the title understands German and English only, whatever the interface language. Examples of its syntax stay in one of those two.
 
 ## Data and sync

@@ -60,9 +60,13 @@ export function settle({ unit, interval, days, on = "" }, due) {
   }
   // Noon, so a clock change cannot shift the day.
   const day = new Date(due + "T12:00");
-  while (
+  // A week without days names no day, so the search stops after eleven years.
+  for (
+    let left = 4018;
+    left &&
     rule &&
-    !fits(rule, day.getFullYear(), day.getMonth() + 1, day.getDate())
+    !fits(rule, day.getFullYear(), day.getMonth() + 1, day.getDate());
+    left--
   )
     day.setDate(day.getDate() + 1);
   const pad = (n, size = 2) => String(n).padStart(size, "0");
@@ -109,7 +113,7 @@ export function ruleText(rule, after = false) {
       return L(after ? "on the|last {day}" : "last {day}", { day: noun });
     return kind
       ? L("{nth} {day}", { nth: ordinal(+n), day: noun })
-      : ordinal(+n);
+      : ordinal(+n, "date");
   };
   return on
     .split(",")

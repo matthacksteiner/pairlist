@@ -8,6 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.*
+import androidx.compose.ui.res.stringResource
 import app.pairlist.*
 import app.pairlist.R
 import app.pairlist.shared.*
@@ -20,7 +21,7 @@ internal fun Banner(status: Status, message: (String) -> Unit) {
 	if (!status.offline && status.pending == 0 && status.conflict == null) return
 	var confirm by remember { mutableStateOf(false) }
 	val run = actionRunner(message)
-	val reason = status.conflict?.let { tr("Konflikt prüfen", "Review conflict") + " · " + errorText(LocalContext.current, it) }
+	val reason = status.conflict?.let { stringResource(R.string.review_conflict) + " · " + errorText(LocalContext.current, it) }
 	val label = reason ?: if (status.offline) "Offline" else stringResource(R.string.sync)
 	TextButton({ if (reason != null) confirm = true else run { Repo.refresh() } }) {
 		Text("$label · ${status.pending} " + stringResource(R.string.pending), color = if (reason == null) Tokens.ink else Tokens.danger)

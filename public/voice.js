@@ -144,7 +144,7 @@ export async function speak({
         audio,
         format,
         now: local(new Date()),
-        lang: lang === "de" ? "de" : "en",
+        lang,
         p,
       });
       if (session !== current) return;

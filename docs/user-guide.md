@@ -6,7 +6,7 @@ How to use Pairlist in the browser and on Android. For running the server, see t
 
 **Tasks and projects**
 
-- Recurring tasks anchored to the original day across daylight saving changes, with German and English quick input.
+- Recurring tasks anchored to the original day across daylight saving changes, with quick input in English plus the interface language (German, French, Spanish, Italian or Dutch).
 - Voice input: speak several tasks at once, review them and add them all, once the first account has set up a speech service.
 - Subtasks to any depth, completed, repeated and deleted together with their parent.
 - Subprojects over four levels: fold them, search and manage them on the **Projects** page, and drag them into another place or another project.
@@ -18,9 +18,9 @@ How to use Pairlist in the browser and on Android. For running the server, see t
 
 - Calendar view, filters, favourite projects, drag-to-reorder and an activity report, grouped by day with filters for project, person, kind and date.
 - A project menu behind the three dots at the top of an open project: edit, favourite, add a section, share, copy the link, show its completed tasks or its activity, delete. The Inbox and Today have one for their completed tasks and activity, in Today those of the day. In the browser the same dots (or a right click) also sit next to each project in the sidebar, where they add a project above or below.
-- A menu on every task with date, priority, reminder, move, duplicate, copy and delete: right-click it, use its three dots or press `.`. On selected tasks it changes all of them. On Android a tap opens the task as a sheet from below, with the menu behind its three dots.
+- A menu on every task with date, priority, reminder, move, duplicate, copy and delete: right-click it, use its three dots or press `.`. On selected tasks it changes all of them. On Android a tap opens the task as a sheet from below, with the menu behind its three dots. Moving a task to another project asks nothing first; the message that follows offers **Undo**.
 - Keyboard shortcuts in the browser: press `?` for the overview, or open it from the account menu. They act on the focused task, otherwise on the one under the mouse. `Z` undoes the last steps, except deleting.
-- German and English interface, switchable in the account menu.
+- Interface in English, German, French, Spanish, Italian and Dutch, switchable in the account menu.
 - Seven themes with their own colours and font (Lemon, Lime, Neon, Amethyst, Brass, Lagoon, Coral), each in light and dark. Pick one in the account menu; it syncs to the other devices of your account. Light or dark stays a choice per device.
 
 **Reminders and sync**
@@ -56,7 +56,7 @@ To create a subproject, pick a **Parent project** in the project dialog. In the 
 
 ## Quick input
 
-Type a date, a project or a priority into the task title and Pairlist sets them for you. The input understands German and English regardless of the interface language. **Use exact title** keeps the wording unchanged.
+Type a date, a project or a priority into the task title and Pairlist sets them for you. The input always understands English, plus the interface language: German with a German or English interface, otherwise French, Spanish, Italian or Dutch. **Use exact title** keeps the wording unchanged.
 
 - `tomorrow 8am Make tea p1 #Home /Kitchen @early`
 - `every Monday at 9am Review notes p3 @work`
@@ -68,10 +68,11 @@ Type a date, a project or a priority into the task title and Pairlist sets them 
 - `every 3rd Monday and last workday until 31 Dec Report` repeats on the named days. The end date itself still counts.
 - `every 2 hours Drink water`, `every Mon, Wed at 5pm Gym` and `jeden 15. und letzten Tag im Monat Miete` work as well.
 - `no date` or `kein Datum` removes the date.
+- With a French interface `demain 9h Appeler Marie` or `tous les lundis Réunion`, with Spanish `pasado mañana por la tarde Dentista` or `cada 2 semanas Riego`, with Italian `domani alle 15 Chiamare Luca` or `ogni venerdì Spesa`, with Dutch `morgenochtend Bakker` or `om de week Planten`.
 
-Recognized parts are highlighted while you type. After `#`, `/` and `@` a list of projects, sections or labels appears. Tap an entry or choose it with the arrow keys and Enter. `#Inbox` (or `#Eingang`, depending on the interface language) puts the task into the inbox.
+Recognized parts are highlighted while you type. After `#`, `/` and `@` a list of projects, sections or labels appears. Tap an entry or choose it with the arrow keys and Enter. `#Inbox` (or the inbox name of the interface language) puts the task into the inbox.
 
-Recognition is rule-based. Dates such as 31.12.2027 and 2027-12-31 work as well. It understands common German and English date phrases, apart from durations such as `for 45 min` and relative reminders such as `!30 min before`. A bare number like `3.` or `24.12` counts as a date only at the end of the title or after a word such as `am` or `on`. A recognized time sets a reminder. Choose an existing project with `#` and an existing section of that project with `/`. Add new sections through the **Section** field. Unknown parts such as `#123` or `/milk` stay in the title. Search finds `@labels`. P1 is the highest priority, P4 the lowest.
+Recognition is rule-based. Dates such as 31.12.2027 and 2027-12-31 work as well. It understands common date phrases in these languages, apart from durations such as `for 45 min` and relative reminders such as `!30 min before`. A bare number like `3.` or `24.12` counts as a date only at the end of the title or after a word such as `am` or `on`. A recognized time sets a reminder. Choose an existing project with `#` and an existing section of that project with `/`. Add new sections through the **Section** field. Unknown parts such as `#123` or `/milk` stay in the title. Search finds `@labels`. P1 is the highest priority, P4 the lowest.
 
 ## Voice input
 
@@ -79,7 +80,7 @@ Speak freely, for example "call the dentist tomorrow at 9, pay the rent on Frida
 
 - Tap the microphone next to the save button when you add a task, or hold the plus button on a phone. In the browser, `Shift+Q` starts it as well; in the Android app, long-press the app icon and choose **Speak tasks**. Allow the microphone when asked.
 - Speak, then select **Done** or press `Enter`. `Escape` drops the recording. A recording stops by itself after 5 minutes. In the Android app the recording fills the screen and shows an example of what you can say; the arrow button is **Done**, the cross drops the recording.
-- **Review tasks** shows one line per task, written as [quick input](#quick-input) with the recognized parts highlighted. Change a line by typing, remove one with the cross, and see what was understood under **Transcript**. **Add 3 tasks** adds them all. Nothing is saved before that.
+- **Review tasks** shows one line per task, written as [quick input](#quick-input) with the recognized parts highlighted. Change a line by typing, remove one with the cross, and see what was understood under **Transcript**. **Add 3 tasks** adds them all. Nothing is saved before that. If nothing to do was heard, for example only a date, the review says so and shows the transcript; try again with what is to be done.
 - Tasks go into the open project unless you name another one. Names of projects, sections, people and labels count only if they already exist. People can be assigned in shared projects.
 
 The button appears only once the first account has set up a speech service under **Voice input** in the account menu (see [configuration.md](configuration.md#voice-input)). The recording is sent through your Pairlist server to that service, so it needs a connection.

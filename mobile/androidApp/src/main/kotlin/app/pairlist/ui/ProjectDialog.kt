@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.res.*
@@ -78,7 +79,7 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 	}
 	fun submit() { if (changed) confirm = "share" else save() }
 	val ready = !busy && name.isNotBlank()
-	val parents = listOf(0L to tr("Kein Hauptprojekt", "No parent")) +
+	val parents = listOf(0L to stringResource(R.string.ui_no_parent)) +
 		parentChoices(projects, project?.id ?: 0).map { it.project.id to "\u2003".repeat(it.depth) + it.project.name }
 	if (project == null) {
 		// A new project is a name and a place: a sheet above the keyboard, like a new task.
@@ -92,12 +93,12 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 					keyboardActions = KeyboardActions(onDone = { if (ready) save() }))
 				SendButton(stringResource(R.string.new_project), ready) { save() }
 			}
-			EditChoice(tr("Hauptprojekt", "Parent project"), parent, parents) { parent = it }
+			EditChoice(stringResource(R.string.ui_parent_project), parent, parents) { parent = it }
 			if (error.isNotEmpty()) Text(error, color = Tokens.danger)
 		}
 	} else FormScreen(stringResource(R.string.project_settings), close, stringResource(R.string.save), ready, ::submit, !busy) {
 		PairField(name, { name = it.take(100) }, Modifier.fillMaxWidth(), singleLine = true, readOnly = !owner, title = stringResource(R.string.project_name))
-		EditChoice(tr("Hauptprojekt", "Parent project"), parent, parents) { parent = it }
+		EditChoice(stringResource(R.string.ui_parent_project), parent, parents) { parent = it }
 		if (!project.importNotes.isNullOrBlank()) {
 			TextButton({ notes = !notes }, Modifier.offset(x = -Tokens.s12)) { Text(stringResource(R.string.todoist_project_comments)) }
 			if (notes) Text(project.importNotes.orEmpty())
