@@ -1,0 +1,147 @@
+[
+  {
+    "name": "a task saved in the inbox shows in the state",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Milk",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "reply": { "id": "$any", "v": 1 }
+      }
+    ],
+    "state": { "tasks": [{ "title": "Milk", "p": 0, "done": 0 }] }
+  },
+  {
+    "name": "toggling completes and reopens",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Milk",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "saved"
+      },
+      { "action": "toggle", "data": { "id": "$saved.id", "v": 1 } },
+      { "action": "state", "reply": { "tasks": [{ "done": 1 }] } },
+      { "action": "toggle", "data": { "id": "$saved.id", "v": 2 } }
+    ],
+    "state": { "tasks": [{ "done": 0 }] }
+  },
+  {
+    "name": "a stale version is refused",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Milk",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "saved"
+      },
+      {
+        "action": "toggle",
+        "data": { "id": "$saved.id", "v": 5 },
+        "status": 409,
+        "reply": {
+          "error": "Task changed. Reopen it to see the latest version."
+        }
+      }
+    ]
+  },
+  {
+    "name": "deleting a parent needs its subtasks named",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Shopping",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "parent"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Milk",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "parent": "$parent.id"
+        },
+        "as": "child"
+      },
+      {
+        "action": "delete",
+        "data": { "id": "$parent.id", "v": 1 },
+        "status": 400,
+        "reply": { "error": "Move or delete subtasks first" }
+      },
+      {
+        "action": "delete",
+        "data": { "id": "$parent.id", "v": 1, "below": ["$child.id"] }
+      }
+    ],
+    "state": { "tasks": [] }
+  },
+  {
+    "name": "a repeated op returns the first reply",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Milk",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "op": "case-op-0001"
+        },
+        "as": "first",
+        "reply": { "id": "$any", "v": 1 }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Milk",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "op": "case-op-0001"
+        },
+        "reply": { "id": "$first.id", "v": "$first.v" }
+      }
+    ],
+    "state": { "tasks": [{ "id": "$first.id", "title": "Milk" }] }
+  }
+]

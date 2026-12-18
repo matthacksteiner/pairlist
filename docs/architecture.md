@@ -38,3 +38,5 @@ The only runtime dependencies are `@js-temporal/polyfill`, `csv-parse`, `fflate`
 ## Tests
 
 The tests in `test/` (`*.test.js`) run with `node --test` and start the real server with a temporary database. Some of them read files in `mobile/`, so run them from a complete checkout. `bash ops/smoke.sh` rehearses backup and restore with Docker. The Android tests are described in [android.md](android.md#build-and-test).
+
+**Shared test cases.** The Node server and Android host test runners use the same JSON cases in [`mobile/shared/src/commonTest/resources/cases/`](../mobile/shared/src/commonTest/resources/cases/README.md). When a server change affects user-visible behaviour, add or update a shared case so both runners check the expected result.

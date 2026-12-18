@@ -1,0 +1,31 @@
+# Shared test cases
+
+The Node server runner and the Android host test runner read the same JSON files. Each API case starts with a fresh account and runs its steps in order.
+
+An API case file is an array of objects with these fields:
+
+- `name` (string) is the test name.
+- `zone` (optional string) is the time zone for date tokens. It defaults to `Europe/Vienna`.
+- `targets` (optional array of `server` and/or `app`) selects the runners. It defaults to both.
+- `steps` is an array of requests. Each has an `action` (string) and optional `data` (object), `as` (string), `status` (number, default `200`), and `reply` (any JSON value). The runner sends `{ ...data, action }`, checks the status and any expected `reply`, and stores the actual response under `as` when supplied.
+- `state` (optional object) is matched against the reply to a final `state` request made by the runner. Use explicit `state` steps to check intermediate results.
+
+Tokens can replace whole values in `data`, `reply`, and `state`, including nested values.
+
+| Token                            | Meaning                                                                                                                                                               |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `$me`                            | The current account's ID.                                                                                                                                             |
+| `$<as>.<field>`                  | A field in an earlier reply saved under `as`. Dotted paths such as `$saved.task.id` can reach nested fields.                                                          |
+| `$today`, `$today+N`, `$today-N` | The calendar date in the case's zone, in `YYYY-MM-DD` form, with an optional offset of `N` days. The runner resolves these against the date at the start of the case. |
+| `$any`                           | Matches any present value, including `null`. Use it in expected replies and state.                                                                                    |
+
+An expected object lists the properties to check. The actual object can have additional properties. Expected arrays match element by element in order and require the same length. To check for elements in any order, use `{ "$includes": [...] }`. Each listed expectation must match some element of the actual array. Match an API error with `{ "error": "message" }`. The Android runner reads the message from `ApiError.message`.
+
+Keep each API file to at most 25 cases and split larger files. The Node runner starts a fresh server per file, registers the first account with a CLI invitation, and registers a new invited account for each case. It runs the cases in a file sequentially to stay within the server's authentication limits.
+
+## Function cases
+
+A file named `fn-*.json` contains an array of `{ "name": string, "function": string, "args": any[], "result": any }` cases. The runners call the named function with `args` and match its return value against `result`.
+
+| Function | Server export |
+| -------- | ------------- |
