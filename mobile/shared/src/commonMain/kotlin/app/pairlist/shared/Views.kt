@@ -154,10 +154,11 @@ fun count(state: State, view: View, today: LocalDate, date: LocalDate = today): 
 fun todayProgress(state: State, today: LocalDate, zone: TimeZone): Progress {
 	val open = visible(state, View.Today, today, today, Filter(), "")
 	val openIds = open.map { it.id }.toSet()
+	// The latest completion or reopening of a task today decides.
 	val finished = state.history
-		.filter { it.task !in openIds && (it.action == "complete" || it.action == "repeat") }
+		.filter { it.task !in openIds && it.action in listOf("complete", "repeat", "reopen") }
 		.filter { Instant.fromEpochMilliseconds(it.created).toLocalDateTime(zone).date == today }
-		.map { it.task }
-		.toSet()
-	return Progress(finished.size, open.size)
+		.groupBy { it.task }
+		.count { (_, events) -> events.maxBy { it.id }.action != "reopen" }
+	return Progress(finished, open.size)
 }

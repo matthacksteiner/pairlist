@@ -60,6 +60,26 @@ test("todayProgress counts distinct tasks completed today", () => {
   assert.equal(localDay(at(0, 0)), day);
 });
 
+test("todayProgress leaves out a task reopened after its completion", () => {
+  const now = Date.now(),
+    day = localDay(now);
+  // Newest first, as the server sends the history.
+  const reopened = [
+    { id: 2, action: "reopen", task: 1, created: now },
+    { id: 1, action: "complete", task: 1, created: now },
+  ];
+  assert.equal(todayProgress(reopened, 0, day), null);
+  const completedAgain = [
+    { id: 4, action: "complete", task: 2, created: now },
+    { id: 3, action: "reopen", task: 2, created: now },
+  ];
+  assert.deepEqual(todayProgress(completedAgain, 1, day), {
+    done: 1,
+    open: 1,
+    ratio: 0.5,
+  });
+});
+
 test("transition without animate updates directly", async () => {
   const calls = fakeDocument();
   let updates = 0;
