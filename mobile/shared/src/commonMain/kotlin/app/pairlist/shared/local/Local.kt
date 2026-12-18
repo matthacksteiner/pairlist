@@ -15,7 +15,8 @@ data class LocalEnv(val db: Db, val now: () -> Long)
 suspend fun localCall(env: LocalEnv, action: String, body: JsonObject): JsonElement {
 	when (action) {
 		"state", "save", "delete", "toggle", "section", "project", "moveProject", "favoriteProject", "deleteProject", "order",
-		"details", "comment", "upload", "download", "removeFile", "removeComment" -> Unit
+		"details", "comment", "upload", "download", "removeFile", "removeComment",
+		"activity", "projectActivity", "widget", "alarms", "read", "theme" -> Unit
 		else -> throw ApiError(400, "Request failed")
 	}
 	if ("accountId" in body) checkRequest(body["accountId"].integer() == localUser, "Sign in again", 409)
@@ -25,6 +26,12 @@ suspend fun localCall(env: LocalEnv, action: String, body: JsonObject): JsonElem
 			"save", "delete", "toggle" -> mutateTask(env, action, body)
 			"order" -> order(env.db, body)
 			"details", "comment", "upload", "download", "removeFile", "removeComment" -> handleDetails(env, action, body)
+			"activity" -> report(env.db, body)
+			"projectActivity" -> projectActivity(env.db, body)
+			"widget" -> widget(env.db)
+			"alarms" -> alarms(env)
+			"read" -> read(body)
+			"theme" -> theme(env.db, body)
 			else -> mutateProject(env.db, action, body)
 		}
 	}

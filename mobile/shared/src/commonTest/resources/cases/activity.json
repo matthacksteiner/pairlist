@@ -1,0 +1,553 @@
+[
+  {
+    "name": "the activity report filters by project, person, kind and date and pages by id",
+    "project": "Trip",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Book the train",
+          "p": "$project.id",
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "ticket"
+      },
+      {
+        "action": "toggle",
+        "data": {
+          "id": "$ticket.id",
+          "v": "$ticket.v"
+        }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Milk",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "milk"
+      },
+      {
+        "action": "toggle",
+        "data": {
+          "id": "$milk.id",
+          "v": "$milk.v"
+        }
+      },
+      {
+        "action": "activity",
+        "as": "report",
+        "reply": [
+          {
+            "id": "$any",
+            "u": "$me",
+            "p": 0,
+            "actor": "$any",
+            "action": "complete",
+            "task": "$milk.id",
+            "created": "$any"
+          },
+          {
+            "id": "$any",
+            "u": "$me",
+            "p": 0,
+            "actor": "$any",
+            "action": "create",
+            "task": "$milk.id",
+            "created": "$any"
+          },
+          {
+            "id": "$any",
+            "u": "$me",
+            "p": "$project.id",
+            "actor": "$any",
+            "action": "complete",
+            "task": "$ticket.id",
+            "created": "$any"
+          },
+          {
+            "id": "$any",
+            "u": "$me",
+            "p": "$project.id",
+            "actor": "$any",
+            "action": "create",
+            "task": "$ticket.id",
+            "created": "$any"
+          }
+        ]
+      },
+      {
+        "action": "activity",
+        "data": {
+          "p": "$project.id",
+          "who": "$me",
+          "actions": ["complete", "repeat"],
+          "since": "$report.2.created"
+        },
+        "reply": [
+          {
+            "id": "$any",
+            "u": "$me",
+            "p": "$project.id",
+            "actor": "$any",
+            "action": "complete",
+            "task": "$ticket.id",
+            "created": "$any"
+          }
+        ]
+      },
+      {
+        "action": "activity",
+        "data": {
+          "p": 0,
+          "actions": ["complete", "repeat"],
+          "since": 4070908800000
+        },
+        "reply": []
+      },
+      {
+        "action": "activity",
+        "data": {
+          "p": "$project.id",
+          "before": "$report.2.id"
+        },
+        "reply": [
+          {
+            "id": "$any",
+            "u": "$me",
+            "p": "$project.id",
+            "actor": "$any",
+            "action": "create",
+            "task": "$ticket.id",
+            "created": "$any"
+          }
+        ]
+      },
+      {
+        "action": "activity",
+        "data": {
+          "since": null
+        },
+        "status": 400,
+        "reply": {
+          "error": "Invalid request"
+        }
+      },
+      {
+        "action": "activity",
+        "data": {
+          "p": "1"
+        },
+        "status": 400,
+        "reply": {
+          "error": "Invalid request"
+        }
+      },
+      {
+        "action": "activity",
+        "data": {
+          "actions": []
+        },
+        "status": 400,
+        "reply": {
+          "error": "Invalid request"
+        }
+      },
+      {
+        "action": "activity",
+        "data": {
+          "actions": ["complete", 1]
+        },
+        "status": 400,
+        "reply": {
+          "error": "Invalid request"
+        }
+      }
+    ]
+  },
+  {
+    "name": "project activity returns the latest entries for a visible project",
+    "project": "Trip",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Book the train",
+          "p": "$project.id",
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "ticket"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Milk",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "milk"
+      },
+      {
+        "action": "toggle",
+        "data": {
+          "id": "$ticket.id",
+          "v": "$ticket.v"
+        }
+      },
+      {
+        "action": "projectActivity",
+        "data": {
+          "id": "$project.id"
+        },
+        "reply": [
+          {
+            "id": "$any",
+            "u": "$me",
+            "p": "$project.id",
+            "actor": "$any",
+            "action": "complete",
+            "task": "$ticket.id",
+            "created": "$any"
+          },
+          {
+            "id": "$any",
+            "u": "$me",
+            "p": "$project.id",
+            "actor": "$any",
+            "action": "create",
+            "task": "$ticket.id",
+            "created": "$any"
+          }
+        ]
+      },
+      {
+        "action": "projectActivity",
+        "data": {
+          "id": 0
+        },
+        "status": 403,
+        "reply": {
+          "error": "Project unavailable"
+        }
+      }
+    ]
+  },
+  {
+    "name": "widget lists open tasks by due date, priority and newest id",
+    "project": "Trip",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Train",
+          "p": "$project.id",
+          "notes": "",
+          "due": "$today",
+          "alarm": 0,
+          "priority": 1,
+          "assigned": 0
+        },
+        "as": "train"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Map",
+          "p": 0,
+          "notes": "",
+          "due": "$today",
+          "alarm": 0,
+          "priority": 1,
+          "assigned": 0
+        },
+        "as": "map"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Milk",
+          "p": 0,
+          "notes": "",
+          "due": "$today",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "milk"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Hotel",
+          "p": 0,
+          "notes": "",
+          "due": "$today+1",
+          "alarm": 0,
+          "priority": 1,
+          "assigned": 0
+        },
+        "as": "hotel"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Coat",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 1,
+          "assigned": 0
+        },
+        "as": "coat"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Ticket",
+          "p": 0,
+          "notes": "",
+          "due": "$today",
+          "alarm": 0,
+          "priority": 1,
+          "assigned": 0
+        },
+        "as": "ticket"
+      },
+      {
+        "action": "toggle",
+        "data": {
+          "id": "$ticket.id",
+          "v": "$ticket.v"
+        }
+      },
+      {
+        "action": "widget",
+        "reply": [
+          {
+            "id": "$map.id",
+            "title": "Map",
+            "due": "$today"
+          },
+          {
+            "id": "$train.id",
+            "title": "Train",
+            "due": "$today"
+          },
+          {
+            "id": "$milk.id",
+            "title": "Milk",
+            "due": "$today"
+          },
+          {
+            "id": "$hotel.id",
+            "title": "Hotel",
+            "due": "$today+1"
+          },
+          {
+            "id": "$coat.id",
+            "title": "Coat",
+            "due": ""
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "alarms returns only future alarms on open tasks",
+    "project": "Trip",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Past reminder",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 946684800000,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "past"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "No reminder",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "none"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Completed reminder",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 4070908800000,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "done"
+      },
+      {
+        "action": "toggle",
+        "data": {
+          "id": "$done.id",
+          "v": "$done.v"
+        }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Future reminder",
+          "p": "$project.id",
+          "notes": "",
+          "due": "",
+          "alarm": 4070908800000,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "future"
+      },
+      {
+        "action": "alarms",
+        "reply": [
+          {
+            "id": "$future.id",
+            "title": "Future reminder",
+            "alarm": 4070908800000
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "read accepts a notice id when there are no notices",
+    "steps": [
+      {
+        "action": "read",
+        "data": {
+          "id": 1
+        },
+        "reply": {}
+      },
+      {
+        "action": "read",
+        "data": {
+          "id": 0
+        },
+        "status": 400,
+        "reply": {
+          "error": "Invalid request"
+        }
+      },
+      {
+        "action": "read",
+        "data": {
+          "id": "1"
+        },
+        "status": 400,
+        "reply": {
+          "error": "Invalid request"
+        }
+      }
+    ],
+    "state": {
+      "notices": []
+    }
+  },
+  {
+    "name": "a valid theme is stored in state and invalid themes leave it intact",
+    "steps": [
+      {
+        "action": "state",
+        "reply": {
+          "me": {
+            "theme": ""
+          }
+        }
+      },
+      {
+        "action": "theme",
+        "data": {
+          "theme": "coral"
+        },
+        "reply": {}
+      },
+      {
+        "action": "state",
+        "reply": {
+          "me": {
+            "theme": "coral"
+          }
+        }
+      },
+      {
+        "action": "theme",
+        "data": {
+          "theme": " coral "
+        },
+        "reply": {}
+      },
+      {
+        "action": "theme",
+        "data": {
+          "theme": "Coral"
+        },
+        "status": 400,
+        "reply": {
+          "error": "Invalid request"
+        }
+      },
+      {
+        "action": "theme",
+        "data": {
+          "theme": ""
+        },
+        "status": 400,
+        "reply": {
+          "error": "Invalid request"
+        }
+      },
+      {
+        "action": "theme",
+        "data": {
+          "theme": "aaaaaaaaaaaaaaaaaaaaa"
+        },
+        "status": 400,
+        "reply": {
+          "error": "Invalid request"
+        }
+      }
+    ],
+    "state": {
+      "me": {
+        "theme": "coral"
+      }
+    }
+  }
+]

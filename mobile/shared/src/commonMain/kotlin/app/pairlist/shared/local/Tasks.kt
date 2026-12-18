@@ -345,11 +345,6 @@ private fun tasks(db: Db): List<Row> = db.all(
 	localUser, localUser,
 )
 
-private fun activity(db: Db): List<Row> = db.all(
-	"SELECT * FROM history WHERE (p=0 AND u=?) OR p IN (SELECT id FROM projects) ORDER BY id DESC LIMIT 150",
-	localUser,
-)
-
 internal fun record(env: LocalEnv, t: Row, action: String) {
 	env.db.run(
 		"INSERT INTO history(u,p,actor,action,task,title,created) VALUES(?,?,?,?,?,?,?)",
@@ -357,4 +352,4 @@ internal fun record(env: LocalEnv, t: Row, action: String) {
 	)
 }
 
-private fun rowsJson(rows: List<Row>): JsonArray = JsonArray(rows.map { it.toJsonObject() })
+internal fun rowsJson(rows: List<Row>): JsonArray = JsonArray(rows.map { it.toJsonObject() })
