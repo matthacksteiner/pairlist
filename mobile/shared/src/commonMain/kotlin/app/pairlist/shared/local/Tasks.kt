@@ -61,7 +61,7 @@ private fun coordinate(value: Double): JsonPrimitive {
 	return json.parseToJsonElement(text) as JsonPrimitive
 }
 
-private fun str(value: JsonElement?, max: Int): String {
+internal fun str(value: JsonElement?, max: Int): String {
 	val text = value.string() ?: throw ApiError(400, "Invalid request")
 	val trimmed = text.trimJs()
 	checkRequest(trimmed.isNotEmpty() && text.length <= max)
@@ -72,7 +72,7 @@ private fun String.trimJs(): String = trim { c ->
 	c in '\u0009'..'\u000d' || c in '\u2000'..'\u200a' || c in " \u00a0\u1680\u2028\u2029\u202f\u205f\u3000\ufeff"
 }
 
-private fun JsonElement?.truthy(): Boolean = when (this) {
+internal fun JsonElement?.truthy(): Boolean = when (this) {
 	null, JsonNull -> false
 	is JsonPrimitive -> if (isString) content.isNotEmpty() else number()?.let { it != 0.0 && !it.isNaN() } ?: (content == "true")
 	else -> true
@@ -82,7 +82,9 @@ internal fun state(db: Db): JsonObject = buildJsonObject {
 	put("me", checkNotNull(db.one("SELECT id,name,theme FROM users WHERE id=?", localUser)).toJsonObject())
 	put("pushEnabled", false)
 	put("notices", JsonArray(emptyList()))
-	put("projects", JsonArray(emptyList()))
+	put("projects", JsonArray(projects(db).map { row ->
+		JsonObject(row.toJsonObject() + ("members" to JsonArray(emptyList())))
+	}))
 	put("sections", rowsJson(db.all("SELECT * FROM sections WHERE p IN (SELECT id FROM projects)")))
 	put("tasks", rowsJson(tasks(db)))
 	put("history", rowsJson(activity(db)))
@@ -280,10 +282,6 @@ private fun save(env: LocalEnv, b: JsonObject, t: Row?): JsonObject {
 	return taskReply(taskId, updated.getValue("v") as Long)
 }
 
-private fun project(db: Db, id: Long) {
-	checkRequest(db.one("SELECT id FROM projects WHERE id=?", id) != null, "Project unavailable", 403)
-}
-
 private fun taskReply(id: Long, v: Long): JsonObject = buildJsonObject {
 	put("id", id)
 	put("v", v)
@@ -336,7 +334,7 @@ private val validRule = Regex(
 )
 
 // Port of server/service.js. The JS is the source of truth.
-private const val visible = "((t.p=0 AND t.u=?) OR t.p IN (SELECT id FROM projects))"
+internal const val visible = "((t.p=0 AND t.u=?) OR t.p IN (SELECT id FROM projects))"
 
 private fun tasks(db: Db): List<Row> = db.all(
 	"""SELECT t.*,r.pos,

@@ -1,0 +1,620 @@
+[
+  {
+    "name": "projects can be created and renamed",
+    "steps": [
+      { "action": "project", "data": { "name": "  House  " }, "reply": {} },
+      {
+        "action": "state",
+        "reply": {
+          "projects": [
+            {
+              "name": "House",
+              "parent": 0,
+              "owner": "$me",
+              "creator": "$any",
+              "favorite": 0,
+              "members": [],
+              "partner": null,
+              "guest": null
+            }
+          ]
+        },
+        "as": "root"
+      },
+      {
+        "action": "project",
+        "data": { "id": "$root.projects.0.id", "name": "Home" },
+        "reply": {}
+      }
+    ],
+    "state": {
+      "projects": [
+        {
+          "id": "$root.projects.0.id",
+          "name": "Home",
+          "parent": 0,
+          "members": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "projects can nest four levels and a fifth leaves the hierarchy unchanged",
+    "steps": [
+      { "action": "project", "data": { "name": "One" }, "reply": {} },
+      {
+        "action": "state",
+        "reply": { "projects": [{ "name": "One" }] },
+        "as": "root"
+      },
+      {
+        "action": "project",
+        "data": { "name": "Two", "parent": "$root.projects.0.id" },
+        "reply": {}
+      },
+      {
+        "action": "state",
+        "reply": { "projects": [{ "name": "One" }, { "name": "Two" }] },
+        "as": "children"
+      },
+      {
+        "action": "project",
+        "data": { "name": "Three", "parent": "$children.projects.1.id" },
+        "reply": {}
+      },
+      {
+        "action": "state",
+        "reply": {
+          "projects": [
+            { "name": "One" },
+            { "name": "Two" },
+            { "name": "Three" }
+          ]
+        },
+        "as": "grandchildren"
+      },
+      {
+        "action": "project",
+        "data": { "name": "Four", "parent": "$grandchildren.projects.2.id" },
+        "reply": {}
+      },
+      {
+        "action": "state",
+        "reply": {
+          "projects": [
+            { "name": "One" },
+            { "name": "Two" },
+            { "name": "Three" },
+            { "name": "Four" }
+          ]
+        },
+        "as": "four"
+      },
+      {
+        "action": "project",
+        "data": { "name": "Five", "parent": "$four.projects.3.id" },
+        "status": 400,
+        "reply": { "error": "Projects can only be nested four levels" }
+      },
+      {
+        "action": "moveProject",
+        "data": {
+          "id": "$root.projects.0.id",
+          "parent": "$four.projects.3.id"
+        },
+        "status": 400,
+        "reply": { "error": "A project cannot be moved into itself" }
+      },
+      { "action": "project", "data": { "name": "Other" }, "reply": {} },
+      {
+        "action": "state",
+        "reply": {
+          "projects": [
+            { "name": "One" },
+            { "name": "Two" },
+            { "name": "Three" },
+            { "name": "Four" },
+            { "name": "Other" }
+          ]
+        },
+        "as": "other"
+      },
+      {
+        "action": "project",
+        "data": {
+          "id": "$root.projects.0.id",
+          "parent": "$other.projects.4.id",
+          "name": "Renamed"
+        },
+        "status": 400,
+        "reply": { "error": "Projects can only be nested four levels" }
+      }
+    ],
+    "state": {
+      "projects": [
+        { "name": "One", "parent": 0 },
+        { "name": "Two", "parent": "$root.projects.0.id" },
+        { "name": "Three", "parent": "$children.projects.1.id" },
+        { "name": "Four", "parent": "$grandchildren.projects.2.id" },
+        { "name": "Other", "parent": 0 }
+      ]
+    }
+  },
+  {
+    "name": "projects move across parents and can sit before or after a sibling",
+    "steps": [
+      { "action": "project", "data": { "name": "A" }, "reply": {} },
+      { "action": "project", "data": { "name": "B" }, "reply": {} },
+      {
+        "action": "state",
+        "reply": { "projects": [{ "name": "A" }, { "name": "B" }] },
+        "as": "roots"
+      },
+      {
+        "action": "project",
+        "data": { "name": "C", "parent": "$roots.projects.0.id" },
+        "reply": {}
+      },
+      {
+        "action": "project",
+        "data": { "name": "D", "parent": "$roots.projects.1.id" },
+        "reply": {}
+      },
+      {
+        "action": "state",
+        "reply": {
+          "projects": [
+            { "name": "A" },
+            { "name": "C" },
+            { "name": "B" },
+            { "name": "D" }
+          ]
+        },
+        "as": "initial"
+      },
+      {
+        "action": "moveProject",
+        "data": {
+          "id": "$initial.projects.1.id",
+          "parent": "$initial.projects.2.id",
+          "above": "$initial.projects.3.id"
+        },
+        "reply": {}
+      },
+      {
+        "action": "state",
+        "reply": {
+          "projects": [
+            { "name": "A" },
+            { "name": "B" },
+            { "name": "C", "parent": "$initial.projects.2.id" },
+            { "name": "D", "parent": "$initial.projects.2.id" }
+          ]
+        }
+      },
+      {
+        "action": "moveProject",
+        "data": {
+          "id": "$initial.projects.1.id",
+          "parent": "$initial.projects.2.id",
+          "below": "$initial.projects.3.id"
+        },
+        "reply": {}
+      },
+      {
+        "action": "state",
+        "reply": {
+          "projects": [
+            { "name": "A" },
+            { "name": "B" },
+            { "name": "D", "parent": "$initial.projects.2.id" },
+            { "name": "C", "parent": "$initial.projects.2.id" }
+          ]
+        }
+      },
+      {
+        "action": "moveProject",
+        "data": {
+          "id": "$initial.projects.1.id",
+          "parent": "$initial.projects.0.id",
+          "above": "$initial.projects.3.id"
+        },
+        "status": 400,
+        "reply": { "error": "Invalid request" }
+      },
+      {
+        "action": "project",
+        "data": { "name": "E", "above": "$initial.projects.1.id" },
+        "reply": {}
+      },
+      {
+        "action": "state",
+        "reply": {
+          "projects": [
+            { "name": "A" },
+            { "name": "B" },
+            { "name": "D" },
+            { "name": "E", "parent": "$initial.projects.2.id" },
+            { "name": "C" }
+          ]
+        }
+      },
+      {
+        "action": "moveProject",
+        "data": {
+          "id": "$initial.projects.2.id",
+          "parent": 0,
+          "above": "$initial.projects.0.id"
+        },
+        "reply": {}
+      },
+      {
+        "action": "project",
+        "data": { "id": "$initial.projects.1.id", "name": "C", "parent": 0 },
+        "reply": {}
+      }
+    ],
+    "state": {
+      "projects": [
+        { "id": "$initial.projects.2.id", "parent": 0 },
+        { "id": "$initial.projects.3.id", "parent": "$initial.projects.2.id" },
+        { "name": "E", "parent": "$initial.projects.2.id" },
+        { "id": "$initial.projects.0.id", "parent": 0 },
+        { "id": "$initial.projects.1.id", "parent": 0 }
+      ]
+    }
+  },
+  {
+    "name": "a project can be favorited and unfavorited",
+    "project": "House",
+    "steps": [
+      {
+        "action": "favoriteProject",
+        "data": { "id": "$project.id", "enabled": true },
+        "reply": {}
+      },
+      {
+        "action": "favoriteProject",
+        "data": { "id": "$project.id", "enabled": true },
+        "reply": {}
+      },
+      {
+        "action": "state",
+        "reply": { "projects": [{ "id": "$project.id", "favorite": 1 }] }
+      },
+      {
+        "action": "favoriteProject",
+        "data": { "id": "$project.id", "enabled": false },
+        "reply": {}
+      }
+    ],
+    "state": { "projects": [{ "id": "$project.id", "favorite": 0 }] }
+  },
+  {
+    "name": "an empty section can be renamed by adding its replacement and removing the old name",
+    "project": "House",
+    "steps": [
+      {
+        "action": "section",
+        "data": { "p": "$project.id", "name": " Rooms " },
+        "reply": {}
+      },
+      {
+        "action": "state",
+        "reply": { "sections": [{ "p": "$project.id", "name": "Rooms" }] }
+      },
+      {
+        "action": "section",
+        "data": { "p": "$project.id", "name": "Upstairs" },
+        "reply": {}
+      },
+      {
+        "action": "section",
+        "data": { "p": "$project.id", "name": "rooms", "remove": true },
+        "reply": {}
+      }
+    ],
+    "state": { "sections": [{ "p": "$project.id", "name": "Upstairs" }] }
+  },
+  {
+    "name": "a section with tasks cannot be removed",
+    "project": "House",
+    "steps": [
+      {
+        "action": "section",
+        "data": { "p": "$project.id", "name": "Rooms" },
+        "reply": {}
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Paint",
+          "notes": "",
+          "p": "$project.id",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "section": "Rooms"
+        },
+        "as": "paint"
+      },
+      {
+        "action": "section",
+        "data": { "p": "$project.id", "name": "rooms", "remove": true },
+        "status": 400,
+        "reply": { "error": "Section contains tasks" }
+      }
+    ],
+    "state": {
+      "sections": [{ "p": "$project.id", "name": "Rooms" }],
+      "tasks": [{ "id": "$paint.id", "section": "Rooms" }]
+    }
+  },
+  {
+    "name": "a project containing a completed task cannot be deleted",
+    "project": "House",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Paint",
+          "notes": "",
+          "p": "$project.id",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "paint"
+      },
+      { "action": "toggle", "data": { "id": "$paint.id", "v": 1 } },
+      {
+        "action": "deleteProject",
+        "data": { "id": "$project.id" },
+        "status": 400,
+        "reply": {
+          "error": "Move or delete all tasks first, including completed tasks"
+        }
+      }
+    ],
+    "state": {
+      "projects": [{ "id": "$project.id" }],
+      "tasks": [{ "id": "$paint.id", "done": 1 }]
+    }
+  },
+  {
+    "name": "an empty project is deleted with its sections",
+    "project": "House",
+    "steps": [
+      {
+        "action": "section",
+        "data": { "p": "$project.id", "name": "Rooms" },
+        "reply": {}
+      },
+      {
+        "action": "favoriteProject",
+        "data": { "id": "$project.id", "enabled": true },
+        "reply": {}
+      },
+      {
+        "action": "deleteProject",
+        "data": { "id": "$project.id" },
+        "reply": {}
+      }
+    ],
+    "state": { "projects": [], "sections": [] }
+  },
+  {
+    "name": "deleting a parent lifts its children to the next surviving level",
+    "steps": [
+      { "action": "project", "data": { "name": "One" }, "reply": {} },
+      {
+        "action": "state",
+        "reply": { "projects": [{ "name": "One" }] },
+        "as": "root"
+      },
+      {
+        "action": "project",
+        "data": { "name": "Two", "parent": "$root.projects.0.id" },
+        "reply": {}
+      },
+      {
+        "action": "state",
+        "reply": { "projects": [{ "name": "One" }, { "name": "Two" }] },
+        "as": "children"
+      },
+      {
+        "action": "project",
+        "data": { "name": "Three", "parent": "$children.projects.1.id" },
+        "reply": {}
+      },
+      {
+        "action": "state",
+        "reply": {
+          "projects": [
+            { "name": "One" },
+            { "name": "Two" },
+            { "name": "Three" }
+          ]
+        },
+        "as": "grandchildren"
+      },
+      {
+        "action": "deleteProject",
+        "data": { "id": "$children.projects.1.id" },
+        "reply": {}
+      },
+      {
+        "action": "state",
+        "reply": {
+          "projects": [
+            { "id": "$root.projects.0.id", "parent": 0 },
+            {
+              "id": "$grandchildren.projects.2.id",
+              "parent": "$root.projects.0.id"
+            }
+          ]
+        }
+      },
+      {
+        "action": "deleteProject",
+        "data": { "id": "$root.projects.0.id" },
+        "reply": {}
+      }
+    ],
+    "state": {
+      "projects": [{ "id": "$grandchildren.projects.2.id", "parent": 0 }]
+    }
+  },
+  {
+    "name": "task order is stored separately for the project and its section",
+    "project": "House",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Paint",
+          "notes": "",
+          "p": "$project.id",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "paint"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Sweep",
+          "notes": "",
+          "p": "$project.id",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "sweep"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Hang shelves",
+          "notes": "",
+          "p": "$project.id",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "section": "Rooms"
+        },
+        "as": "shelves"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Move desk",
+          "notes": "",
+          "p": "$project.id",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "section": "Rooms"
+        },
+        "as": "desk"
+      },
+      {
+        "action": "order",
+        "data": { "ids": ["$paint.id", "$sweep.id"] },
+        "reply": {}
+      },
+      {
+        "action": "order",
+        "data": { "ids": ["$shelves.id", "$desk.id"] },
+        "reply": {}
+      },
+      {
+        "action": "order",
+        "data": { "ids": ["$sweep.id", "$desk.id"] },
+        "status": 400,
+        "reply": { "error": "Invalid request" }
+      },
+      {
+        "action": "order",
+        "data": { "ids": ["$sweep.id", "$sweep.id"] },
+        "status": 400,
+        "reply": { "error": "Invalid request" }
+      },
+      {
+        "action": "order",
+        "data": { "ids": [0] },
+        "status": 403,
+        "reply": { "error": "Task unavailable" }
+      }
+    ],
+    "state": {
+      "tasks": [
+        { "id": "$desk.id", "section": "Rooms", "pos": 1 },
+        { "id": "$shelves.id", "section": "Rooms", "pos": 0 },
+        { "id": "$sweep.id", "section": "", "pos": 1 },
+        { "id": "$paint.id", "section": "", "pos": 0 }
+      ]
+    }
+  },
+  {
+    "name": "project requests cannot set sharing fields on the device",
+    "targets": ["app"],
+    "project": "House",
+    "steps": [
+      {
+        "action": "project",
+        "data": { "name": "New", "members": ["someone"] },
+        "status": 400,
+        "reply": { "error": "Request failed" }
+      },
+      {
+        "action": "project",
+        "data": { "id": "$project.id", "name": "Renamed", "members": null },
+        "status": 400,
+        "reply": { "error": "Request failed" }
+      },
+      {
+        "action": "project",
+        "data": { "name": "New", "partner": 2 },
+        "status": 400,
+        "reply": { "error": "Request failed" }
+      },
+      {
+        "action": "project",
+        "data": { "id": "$project.id", "name": "Renamed", "partner": null },
+        "status": 400,
+        "reply": { "error": "Request failed" }
+      },
+      {
+        "action": "project",
+        "data": { "name": "New", "guest": "someone" },
+        "status": 400,
+        "reply": { "error": "Request failed" }
+      },
+      {
+        "action": "project",
+        "data": { "id": "$project.id", "name": "Renamed", "guest": "" },
+        "status": 400,
+        "reply": { "error": "Request failed" }
+      }
+    ],
+    "state": {
+      "projects": [
+        {
+          "id": "$project.id",
+          "name": "House",
+          "members": [],
+          "partner": null,
+          "guest": null
+        }
+      ]
+    }
+  }
+]
