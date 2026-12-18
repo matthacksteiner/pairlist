@@ -203,7 +203,7 @@ fun Todoist(state: State, onClose: () -> Unit, message: (String) -> Unit, model:
 	val undo = stringResource(R.string.undo)
 	val import = stringResource(R.string.text_import)
 	BackHandler(enabled = busy) {}
-	Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(Tokens.s16),
+	Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = Tokens.s20, vertical = Tokens.s16),
 		verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
 		BackTitle(if (complete != null) stringResource(R.string.import_complete) else stringResource(R.string.import_from_todoist), !busy) {
 			if (rows != null) { rows = null; files = null } else onClose()

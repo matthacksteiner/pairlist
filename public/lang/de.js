@@ -261,6 +261,8 @@ export default {
     "Pfeiltasten verschieben, Leertaste legt ab, Esc bricht ab",
   "Choose a project": "Wähle ein Projekt",
   "Link copied": "Link kopiert",
+  "Code copied": "Code kopiert",
+  "Copy code": "Code kopieren",
   "Next weekend": "Nächstes Wochenende",
   "This weekend": "Dieses Wochenende",
   "Go to project": "Zum Projekt",

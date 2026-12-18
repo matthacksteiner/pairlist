@@ -315,7 +315,7 @@ export async function voiceSettings({ api, dialog, modal }) {
  ${
    s.keySet
      ? `<fieldset class="voice-key"><legend>${L("API key")}</legend>
- <div class="voice-key-saved"><span><i data-lucide="key-round"></i><i data-lucide="trash-2"></i><span></span></span><button type="button" data-key="replace"></button><button type="button" data-key="remove">${L("Remove")}</button></div>
+ <div class="voice-key-saved"><span><i data-lucide="key-round"></i><i data-lucide="trash-2"></i><span></span></span><div><button type="button" data-key="replace"></button><button type="button" data-key="remove">${L("Remove")}</button></div></div>
  <div class="voice-key-new"><input name="key" type="password" maxlength="500" autocomplete="off" spellcheck="false" aria-label="${L("New API key")}" placeholder="${L("New API key")}"><button type="button" class="only" data-key="keep" aria-label="${L("Keep the saved key")}" title="${L("Keep the saved key")}"><i data-lucide="x"></i></button></div>
  </fieldset>`
      : field("key", L("API key"), "", 'type="password" maxlength="500"')

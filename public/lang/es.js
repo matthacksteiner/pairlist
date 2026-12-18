@@ -259,6 +259,8 @@ export default {
     "Las flechas mueven, Espacio suelta, Esc cancela",
   "Choose a project": "Elige un proyecto",
   "Link copied": "Enlace copiado",
+  "Code copied": "Código copiado",
+  "Copy code": "Copiar código",
   "Next weekend": "El fin de semana que viene",
   "This weekend": "Este fin de semana",
   "Go to project": "Ir al proyecto",

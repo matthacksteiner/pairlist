@@ -5,6 +5,7 @@ import {
   filterTask,
   calendar,
   filters,
+  filtering,
   avatar,
   historyList,
   inReport,
@@ -82,6 +83,7 @@ document.addEventListener(
     }
     if (e.target.dataset.filter) {
       prefs[e.target.dataset.filter] = e.target.value;
+      $('[data-a="clearFilters"]').hidden = !filtering();
       list();
     }
     if (e.target.id === "live") native.live(e.target.checked);
@@ -1257,6 +1259,21 @@ function account() {
       btn("logout", L("Sign out"), "log-out"),
   );
 }
+// A one-use code shows in full, wrapped if needed, with a button that copies it.
+// An invitation can also go to another app; a recovery code stays here.
+/** @param {string} title @param {string} text @param {string} label @param {string} code @param {boolean} [share] */
+function showCode(title, text, label, code, share = false) {
+  dialog(
+    title,
+    `<p>${text}</p><code class="code" aria-label="${label}">${esc(code)}</code>`,
+    null,
+    (share && navigator.share ? btn("shareCode", L("Share"), "share-2") : "") +
+      btn("copyCode", L("Copy code"), "copy", "primary"),
+  );
+  /** @type {HTMLButtonElement} */ (
+    modal.querySelector('[data-a="copyCode"]')
+  ).focus();
+}
 document.onclick = (/** @type {Targeted<PointerEvent>} */ e) => {
   const button = e.target.closest("[data-a]");
   if (toast.contains(button)) toast.hidden = true;
@@ -1337,17 +1354,14 @@ async function act(action, button) {
             Object.fromEntries(new FormData(e.target)),
           );
           modal.close();
-          dialog(
+          showCode(
             title,
-            "<p>" +
-              L(
-                "Store this one-use code in your password manager. Resetting signs out every device.",
-              ) +
-              `</p><input readonly aria-label="${title}" value="` +
-              esc(code) +
-              '">',
+            L(
+              "Store this one-use code in your password manager. Resetting signs out every device.",
+            ),
+            title,
+            code,
           );
-          modal.querySelector("input").select();
         } finally {
           submit.disabled = false;
         }
@@ -1381,6 +1395,8 @@ async function act(action, button) {
     case "clearFilters":
       for (const k of Object.keys(prefs)) if (k !== "date") prefs[k] = "";
       render();
+      // The button is gone, so the focus moves to the first filter.
+      $("[data-filter]")?.focus();
       break;
     case "go":
       await go(id || s);
@@ -1613,17 +1629,29 @@ async function act(action, button) {
       native.changeServer();
       break;
     case "invite":
-      dialog(
+      showCode(
         L("Invite partner"),
-        "<p>" +
-          L(
-            "Share this one-use code privately. It expires in 24 hours. Once they register, share a project with their username.",
-          ) +
-          `</p><input readonly aria-label="${L("Invitation code")}" value="` +
-          esc((await api("invite")).code) +
-          '">',
+        L(
+          "Share this one-use code privately. It expires in 24 hours. Once they register, share a project with their username.",
+        ),
+        L("Invitation code"),
+        (await api("invite")).code,
+        true,
       );
-      modal.querySelector("input").select();
+      break;
+    case "copyCode":
+      await copyText(
+        modal.querySelector(".code").textContent,
+        L("Code copied"),
+      );
+      break;
+    case "shareCode":
+      // Closing the share sheet without choosing an app is no error.
+      await navigator
+        .share({ text: modal.querySelector(".code").textContent })
+        .catch((e) => {
+          if (e.name !== "AbortError") throw e;
+        });
       break;
     case "logout":
       if (offlineStatus().pending) {
@@ -1706,6 +1734,21 @@ function formatDate(value) {
     day: "numeric",
     month: "short",
     year: "numeric",
+  });
+}
+// The due date on a task row: today and tomorrow by name, otherwise weekday,
+// day and month, with the year only outside the current one.
+function rowDate(value) {
+  const now = today(),
+    next = new Date(now + "T12:00");
+  next.setDate(next.getDate() + 1);
+  if (value === now) return L("Today");
+  if (value === day(next)) return L("Tomorrow");
+  return new Date(value + "T12:00").toLocaleDateString(lang, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: value.slice(0, 4) === now.slice(0, 4) ? undefined : "numeric",
   });
 }
 // The day above its tasks, written like the title in the Calendar view.
@@ -1801,8 +1844,7 @@ function renderRows(items) {
     const below = children
       .map((x) => row(x, depth + 1, hidden || folded.has(t.id)))
       .join("");
-    const date =
-      t.due === today() ? L("Today") : t.due ? formatDate(t.due) : "";
+    const date = t.due ? rowDate(t.due) : "";
     const reminder = t.alarm
       ? new Date(t.alarm).toLocaleString(lang, {
           dateStyle:
@@ -1826,9 +1868,9 @@ function renderRows(items) {
  ${t.repeat ? "<span>" + icon("repeat") + repeatText(t) + "</span>" : ""}
   ${t.notes ? icon("align-left") : ""}
  ${count && !children.length ? "<span>" + icon("list-plus") + count + "</span>" : ""}
- ${view !== t.p && t.p ? "<span>#" + esc(title(t.p)) + (t.section ? " /" + esc(t.section) : "") + "</span>" : t.done && !depth && t.section ? "<span>/" + esc(t.section) + "</span>" : ""}
+ ${view !== t.p && t.p && !depth ? "<span>#" + esc(title(t.p)) + (t.section ? " /" + esc(t.section) : "") + "</span>" : t.done && !depth && t.section ? "<span>/" + esc(t.section) + "</span>" : ""}
  ${t.commentCount ? "<span>" + icon("message-circle") + t.commentCount + "</span>" : ""}${t.fileCount ? "<span>" + icon("paperclip") + t.fileCount + "</span>" : ""}
- ${t.labels ? "<span>" + esc(t.labels) + "</span>" : ""}</small></button>${t.assigned ? (t.assigned === state.me.id ? avatar(state.me.name, "me", "small") : avatar(owner, "partner", "small")) : ""}</section>${below}`;
+ ${t.labels ? "<span>" + icon("tag") + esc(t.labels) + "</span>" : ""}</small></button>${t.assigned ? (t.assigned === state.me.id ? avatar(state.me.name, "me", "small") : avatar(owner, "partner", "small")) : ""}</section>${below}`;
   }
   // Completed tasks of a project, the inbox or Today follow below all open ones.
   // A completed subtask stays with its open parent.
@@ -2793,7 +2835,7 @@ function subtasks(t, form, people) {
         const about = [
           x.priority < 4 && `<b class="flag">P${x.priority}</b>`,
           x.due &&
-            `<em class="${x.done ? "" : dueTone(x.due, x.alarm ? local(new Date(x.alarm)).slice(0, 16) : "", local(new Date()).slice(0, 16))}">${icon("calendar")}${x.due === today() ? L("Today") : formatDate(x.due)}</em>`,
+            `<em class="${x.done ? "" : dueTone(x.due, x.alarm ? local(new Date(x.alarm)).slice(0, 16) : "", local(new Date()).slice(0, 16))}">${icon("calendar")}${rowDate(x.due)}</em>`,
           x.repeat && `<span>${icon("repeat")}${repeatText(x)}</span>`,
           below && `<span>${icon("list-plus")}${below}</span>`,
           x.commentCount &&
@@ -3637,8 +3679,9 @@ function carryKey(press) {
 }
 document.addEventListener("pointerdown", () => carry && endCarry(), true);
 
+// Without a clipboard, as on a plain http address, the text shows instead.
 const copyText = (text, done) =>
-  navigator.clipboard.writeText(text).then(
+  (navigator.clipboard?.writeText(text) ?? Promise.reject()).then(
     () => message(done),
     () => message(text),
   );

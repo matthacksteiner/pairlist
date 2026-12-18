@@ -36,6 +36,9 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import app.pairlist.R
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.window.DialogProperties
 
@@ -92,10 +95,10 @@ internal fun PairField(value: String, onValueChange: (String) -> Unit, modifier:
 @Composable
 internal fun PairField(value: TextFieldValue, onValueChange: (TextFieldValue) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
 	label: (@Composable () -> Unit)? = null, placeholder: (@Composable () -> Unit)? = null, singleLine: Boolean = false,
-	visualTransformation: VisualTransformation = VisualTransformation.None) {
+	visualTransformation: VisualTransformation = VisualTransformation.None, keyboardOptions: KeyboardOptions = KeyboardOptions.Default) {
 	val interaction = remember { MutableInteractionSource() }
 	BasicTextField(value, onValueChange, modifier.defaultMinSize(TextFieldDefaults.MinWidth, Tokens.fieldHeight), enabled, textStyle = fieldStyle(enabled),
-		singleLine = singleLine, maxLines = if (singleLine) 1 else Int.MAX_VALUE, visualTransformation = visualTransformation,
+		keyboardOptions = keyboardOptions, singleLine = singleLine, maxLines = if (singleLine) 1 else Int.MAX_VALUE, visualTransformation = visualTransformation,
 		interactionSource = interaction, cursorBrush = SolidColor(Tokens.ink)) {
 		FieldLook(value.text, it, enabled, singleLine, visualTransformation, interaction, false, label, placeholder, null, null)
 	}
@@ -176,8 +179,9 @@ internal fun FormScreen(title: String, close: () -> Unit, action: String? = null
 					IconButton(close, enabled = closeEnabled) {
 						Icon(painterResource(R.drawable.ic_x), stringResource(R.string.close), Modifier.size(Tokens.s22))
 					}
-					Text(title, Modifier.weight(1f).padding(start = Tokens.s4).semantics { heading() }, maxLines = 1,
-						style = MaterialTheme.typography.titleLarge)
+					// A long title next to a wide action takes a second line, split at syllables, instead of being cut off.
+					Text(title, Modifier.weight(1f).padding(start = Tokens.s4, end = Tokens.s8).semantics { heading() }, maxLines = 2,
+						overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Heading))
 					if (action != null) PairButton(onAction, enabled = actionEnabled) { Text(action) }
 				}
 				Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = Tokens.s20, end = Tokens.s20, top = Tokens.s8, bottom = Tokens.s24),

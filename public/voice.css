@@ -110,11 +110,11 @@ footer .voice-start:not([hidden]) + .primary {
   padding: 0;
   border: 0;
 }
+/* Named like the fields above it */
 .voice-models legend {
   padding: 0 0 0.25rem;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  color: var(--muted);
 }
 .voice-models label {
   display: flex;
@@ -161,18 +161,27 @@ footer .voice-start:not([hidden]) + .primary {
 }
 .voice-key-saved {
   /* As high as the fields: 44px buttons inside the hairline border */
+  flex-wrap: wrap;
   padding: 0 0.125rem 0 0.875rem;
   border: 0.0625rem solid var(--edge);
   border-radius: var(--radius-m);
   background: var(--surface);
 }
+/* The status never shrinks below its longest word. Where the buttons do not fit
+   next to it, they move to a line of their own instead of squeezing it. */
 .voice-key-saved > span {
   display: flex;
-  flex: 1;
+  flex: 1 1 0;
   align-items: center;
   gap: 0.5rem;
-  min-width: 0;
+  min-width: min-content;
+  min-height: 2.75rem;
   font-weight: 500;
+}
+.voice-key-saved > div {
+  display: flex;
+  gap: 0.25rem;
+  margin-left: auto;
 }
 .voice-key-saved svg {
   width: 1rem;

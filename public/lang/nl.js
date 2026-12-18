@@ -259,6 +259,8 @@ export default {
     "Pijltjestoetsen verplaatsen, spatie zet neer, Esc annuleert",
   "Choose a project": "Kies een project",
   "Link copied": "Link gekopieerd",
+  "Code copied": "Code gekopieerd",
+  "Copy code": "Code kopiëren",
   "Next weekend": "Volgend weekend",
   "This weekend": "Dit weekend",
   "Go to project": "Naar project",

@@ -262,6 +262,8 @@ export default {
     "Les flèches déplacent, Espace dépose, Échap annule",
   "Choose a project": "Choisissez un projet",
   "Link copied": "Lien copié",
+  "Code copied": "Code copié",
+  "Copy code": "Copier le code",
   "Next weekend": "Week-end prochain",
   "This weekend": "Ce week-end",
   "Go to project": "Aller au projet",

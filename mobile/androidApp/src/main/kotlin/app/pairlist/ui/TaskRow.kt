@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.style.TextDecoration
 import java.time.*
 import java.time.format.*
+import kotlinx.datetime.toJavaLocalDate
 
 @Composable
 internal fun Avatar(name: String, me: Boolean) {
@@ -105,8 +106,7 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 				if (t.priority < 4) meta(R.drawable.ic_flag, "P${t.priority}", color)
 				val locale = LocalConfiguration.current.locales[0]
 				if (t.due.isNotEmpty()) {
-					val due = if (t.due == model.today.toString()) stringResource(R.string.today)
-						else runCatching { formatDate(t.due, locale) }.getOrDefault(t.due)
+					val due = shortDate(t.due, model.today.toJavaLocalDate())
 					// A completed task's date is past, so it gets no tone.
 					val tone = (if (t.done == 0) dueTone(t, ZonedDateTime.now()).color() else Color.Unspecified)
 					meta(R.drawable.ic_calendar, due, if (tone.isSpecified) tone else Tokens.muted)
@@ -120,14 +120,15 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 				if (t.repeat.isNotEmpty()) meta(R.drawable.ic_repeat, repeatText(t))
 				if (t.notes.isNotEmpty()) meta(R.drawable.ic_align_left)
 				if (count.isNotEmpty() && fold == null) meta(R.drawable.ic_list_plus, count)
-				if (nested) Unit
+				// A subtask below its parent shares its project, which the parent already names.
+				if (nested || depth > 0) Unit
 				else if (project != null && model.view != View.ProjectView(t.p))
 					meta(R.drawable.ic_hash, project.name + if (t.section.isEmpty()) "" else " /${t.section}")
 				// Below the open tasks it stands outside its section.
 				else if (t.done != 0 && depth == 0 && t.section.isNotEmpty()) meta(R.drawable.ic_gallery_vertical, t.section)
 				if (t.commentCount > 0) meta(R.drawable.ic_message_circle, t.commentCount.toString())
 				if (t.fileCount > 0) meta(R.drawable.ic_paperclip, t.fileCount.toString())
-				if (t.labels.isNotBlank()) Text(t.labels, style = MaterialTheme.typography.bodySmall, color = Tokens.muted)
+				if (t.labels.isNotBlank()) meta(R.drawable.ic_tag, t.labels)
 			}
 		}
 		if (fold != null) {

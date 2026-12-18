@@ -257,6 +257,8 @@ export default {
     "Le frecce spostano, Spazio rilascia, Esc annulla",
   "Choose a project": "Scegli un progetto",
   "Link copied": "Link copiato",
+  "Code copied": "Codice copiato",
+  "Copy code": "Copia codice",
   "Next weekend": "Prossimo fine settimana",
   "This weekend": "Questo fine settimana",
   "Go to project": "Vai al progetto",

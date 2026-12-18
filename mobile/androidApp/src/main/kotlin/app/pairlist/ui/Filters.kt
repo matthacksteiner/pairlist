@@ -38,6 +38,7 @@ internal fun Filters(model: PairModel, state: State) {
 			stringResource(R.string.labels)) { model.filter = f.copy(tag = it) }
 		Pick(f.due, listOf("" to stringResource(R.string.any_date), "overdue" to stringResource(R.string.overdue),
 			"none" to stringResource(R.string.no_date)), stringResource(R.string.due_date)) { model.filter = f.copy(due = it) }
-		TextButton({ model.filter = Filter() }, Modifier.align(Alignment.CenterVertically)) { Text(stringResource(R.string.reset)) }
+		// Only when something is filtered: with nothing chosen there is nothing to reset.
+		if (f != Filter()) TextButton({ model.filter = Filter() }, Modifier.align(Alignment.CenterVertically)) { Text(stringResource(R.string.reset)) }
 	}
 }

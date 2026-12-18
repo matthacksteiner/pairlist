@@ -374,6 +374,9 @@ main {
 }
 h1 {
   flex: 1 1 9.375rem;
+  /* A word longer than the column breaks instead of running past it. A
+     shorter one moves the buttons to the next line rather than breaking. */
+  max-width: 100%;
   font-size: 2.25rem;
   font-weight: 700;
   line-height: 2.75rem;
@@ -1001,6 +1004,28 @@ dialog form {
 }
 dialog form > header {
   justify-content: space-between;
+}
+/* A long word in a title wraps instead of pushing the close button out */
+dialog form > header h2 {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+/* A one-use code: a tinted field that shows all of it, wrapped anywhere. One
+   tap selects the whole code. */
+.code {
+  display: block;
+  padding: 0.75rem 0.875rem;
+  border: 0.0625rem solid var(--edge);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  font:
+    1rem/1.5rem ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
 }
 dialog form > button:not(.primary) {
   width: 100%;
