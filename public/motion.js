@@ -55,16 +55,18 @@ export function localDay(ms) {
   return new Date(ms - offset).toISOString().slice(0, 10);
 }
 
-// Tasks finished today against the ones still open for today.
+// Tasks finished today against the ones still open for today. The latest
+// completion or reopening of a task today decides whether it counts.
 export function todayProgress(history, open, day) {
-  const finished = new Set();
+  const last = new Map();
   for (const h of history)
     if (
-      (h.action === "complete" || h.action === "repeat") &&
-      localDay(h.created) === day
+      ["complete", "repeat", "reopen"].includes(h.action) &&
+      localDay(h.created) === day &&
+      !(last.get(h.task)?.id > h.id)
     )
-      finished.add(h.task);
-  const done = finished.size;
+      last.set(h.task, h);
+  const done = [...last.values()].filter((h) => h.action !== "reopen").length;
   return done + open ? { done, open, ratio: done / (done + open) } : null;
 }
 

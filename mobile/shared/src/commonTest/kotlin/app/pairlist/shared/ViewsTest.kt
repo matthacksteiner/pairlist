@@ -225,6 +225,28 @@ class ViewsTest {
 	}
 
 	@Test
+	fun todayProgressLeavesOutATaskReopenedAfterItsCompletion() {
+		val zone = TimeZone.of("Europe/Vienna")
+		val noon = 1797246000000L
+		val reopened = state(
+			tasks = emptyList(),
+			history = listOf(
+				History(2, task = 100, action = "reopen", created = noon),
+				History(1, task = 100, action = "complete", created = noon),
+			),
+		)
+		assertEquals(Progress(done = 0, open = 0), todayProgress(reopened, today, zone))
+		val completedAgain = state(
+			tasks = emptyList(),
+			history = listOf(
+				History(4, task = 101, action = "complete", created = noon),
+				History(3, task = 101, action = "reopen", created = noon),
+			),
+		)
+		assertEquals(Progress(done = 1, open = 0), todayProgress(completedAgain, today, zone))
+	}
+
+	@Test
 	fun emptyProgress() {
 		assertEquals(Progress(0, 0), todayProgress(state(emptyList()), today, TimeZone.UTC))
 	}
