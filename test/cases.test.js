@@ -53,7 +53,11 @@ async function start(t) {
     return async (action, data = {}, status = 200) => {
       const response = await fetch(url, {
         method: "POST",
-        headers: { cookie, "x-pairlist": "1" },
+        headers: {
+          cookie,
+          "x-pairlist": "1",
+          ...(action === "upload" ? { "x-attachment": "1" } : {}),
+        },
         body: JSON.stringify({ ...data, action }),
         signal: AbortSignal.timeout(5000),
       });
@@ -88,6 +92,12 @@ function resolve(value, context, expected = false) {
     return anyValue;
   }
   if (typeof value !== "string") return value;
+  const bytes = /^\$base64:(\d+)$/.exec(value);
+  if (bytes) {
+    const data = Buffer.alloc(Number(bytes[1]));
+    for (let i = 0; i < data.length; i++) data[i] = i % 251;
+    return data.toString("base64");
+  }
   const date = /^\$today([+-]\d+)?$/.exec(value);
   if (date) return today.add({ days: Number(date[1] ?? 0) }).toString();
   if (/^\$[^.]+(?:\.[^.]+)+$/.test(value)) {

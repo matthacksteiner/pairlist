@@ -23,6 +23,7 @@ import kotlinx.serialization.json.long
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
+import kotlin.io.encoding.Base64
 import kotlin.test.assertEquals
 import kotlin.test.fail
 import kotlin.time.Instant
@@ -110,6 +111,7 @@ class CasesTest(private val name: String, private val file: String, private val 
 }
 
 private val anyValue = JsonPrimitive("\$any")
+private val base64Token = Regex("""\${'$'}base64:(\d+)""")
 private val dateToken = Regex("""\${'$'}today([+-]\d+)?""")
 private val replyToken = Regex("""\${'$'}[^.]+(?:\.[^.]+)+""")
 
@@ -128,6 +130,10 @@ private class CaseContext(private val today: LocalDate) {
 		if (token == "\$any") {
 			if (!expected) fail("$path: \$any is only valid in an expected value")
 			return anyValue
+		}
+		base64Token.matchEntire(token)?.let {
+			val bytes = ByteArray(it.groupValues[1].toInt()) { index -> (index % 251).toByte() }
+			return JsonPrimitive(Base64.encode(bytes))
 		}
 		dateToken.matchEntire(token)?.let {
 			val days = it.groupValues[1].toIntOrNull() ?: 0

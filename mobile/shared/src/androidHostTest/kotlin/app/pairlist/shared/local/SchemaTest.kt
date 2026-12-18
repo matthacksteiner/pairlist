@@ -107,6 +107,8 @@ class SchemaTest {
 		val first = db.run("INSERT INTO tasks(title) VALUES(?)", "Milk")
 		assertEquals(1, first.changes)
 		db.run("INSERT INTO notices(task) VALUES(?)", first.lastInsertRowid)
+		db.run("INSERT INTO comments(task,body) VALUES(?,?)", first.lastInsertRowid, "Ready")
+		db.run("INSERT INTO attachments(task,data) VALUES(?,?)", first.lastInsertRowid, byteArrayOf(42))
 		val other = db.run("INSERT INTO tasks(title) VALUES(?)", "Bread")
 		val position = db.run("INSERT INTO positions(rowid,u,task,pos) VALUES(?,?,?,?)", 99, 1, first.lastInsertRowid, 1)
 		assertEquals(99L, position.lastInsertRowid)
@@ -118,5 +120,7 @@ class SchemaTest {
 		assertEquals(mapOf("id" to other.lastInsertRowid), db.one("SELECT id FROM tasks"))
 		assertNull(db.one("SELECT * FROM notices"))
 		assertNull(db.one("SELECT * FROM positions"))
+		assertNull(db.one("SELECT * FROM comments"))
+		assertNull(db.one("SELECT * FROM attachments"))
 	}
 }

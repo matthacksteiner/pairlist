@@ -1,0 +1,122 @@
+[
+  {
+    "name": "comments and files appear in task details and can be removed",
+    "project": "Repair workshop",
+    "steps": [
+      {
+        "action": "save",
+        "data": { "title": "Fix bike", "p": "$project.id", "notes": "", "due": "", "alarm": 0, "priority": 4, "assigned": 0 },
+        "as": "task"
+      },
+      { "action": "comment", "data": { "id": "$task.id", "body": "  Bring a wrench.  " }, "reply": {} },
+      { "action": "comment", "data": { "id": "$task.id", "body": "I'll bring one." } },
+      { "action": "upload", "data": { "id": "$task.id", "name": "  repair/parts\\list\u0000\u001f\u202e\u2066.txt  ", "data": "AP8q" }, "reply": {} },
+      {
+        "action": "details",
+        "data": { "id": "$task.id" },
+        "as": "thread",
+        "reply": {
+          "comments": [
+            { "id": "$any", "task": "$task.id", "u": "$me", "body": "Bring a wrench.", "author": "$any", "created": "$any" },
+            { "id": "$any", "task": "$task.id", "u": "$me", "body": "I'll bring one.", "author": "$any", "created": "$any" }
+          ],
+          "files": [
+            { "id": "$any", "u": "$me", "name": "repair_parts_list____.txt", "size": 3, "author": "$any", "created": "$any" }
+          ]
+        }
+      },
+      {
+        "action": "state",
+        "reply": {
+          "tasks": [{ "id": "$task.id", "v": "$task.v", "commentCount": 2, "fileCount": 1 }],
+          "history": [
+            { "action": "upload", "task": "$task.id" },
+            { "action": "comment", "task": "$task.id" },
+            { "action": "comment", "task": "$task.id" },
+            { "action": "create", "task": "$task.id" }
+          ]
+        }
+      },
+      {
+        "action": "download",
+        "data": { "id": "$task.id", "item": "$thread.files.0.id" },
+        "reply": { "name": "repair_parts_list____.txt", "data": "AP8q" }
+      },
+      { "action": "removeComment", "data": { "id": "$task.id", "item": "$thread.comments.0.id" } },
+      { "action": "removeFile", "data": { "id": "$task.id", "item": "$thread.files.0.id" } },
+      {
+        "action": "details",
+        "data": { "id": "$task.id" },
+        "reply": { "comments": [{ "id": "$thread.comments.1.id" }], "files": [] }
+      },
+      { "action": "download", "data": { "id": "$task.id", "item": "$thread.files.0.id" }, "status": 404, "reply": { "error": "File unavailable" } },
+      { "action": "removeFile", "data": { "id": "$task.id", "item": "$thread.files.0.id" }, "status": 403, "reply": { "error": "Owner only" } },
+      { "action": "removeComment", "data": { "id": "$task.id", "item": "$thread.comments.0.id" }, "status": 403, "reply": { "error": "Owner only" } }
+    ],
+    "state": { "tasks": [{ "id": "$task.id", "commentCount": 1, "fileCount": 0 }] }
+  },
+  {
+    "name": "a 5 MiB file downloads intact and a larger upload is refused",
+    "steps": [
+      {
+        "action": "save",
+        "data": { "title": "Keep the original", "p": 0, "notes": "", "due": "", "alarm": 0, "priority": 4, "assigned": 0 },
+        "as": "task"
+      },
+      { "action": "upload", "data": { "id": "$task.id", "name": "large.bin", "data": "$base64:5242881" }, "status": 400, "reply": { "error": "Invalid request" } },
+      { "action": "upload", "data": { "id": "$task.id", "name": "fits.bin", "data": "$base64:5242880" } },
+      {
+        "action": "details",
+        "data": { "id": "$task.id" },
+        "as": "thread",
+        "reply": { "comments": [], "files": [{ "name": "fits.bin", "size": 5242880 }] }
+      },
+      {
+        "action": "download",
+        "data": { "id": "$task.id", "item": "$thread.files.0.id" },
+        "reply": { "name": "fits.bin", "data": "$base64:5242880" }
+      }
+    ],
+    "state": { "tasks": [{ "id": "$task.id", "commentCount": 0, "fileCount": 1 }] }
+  },
+  {
+    "name": "details reject blank comments, blank filenames and empty files",
+    "steps": [
+      {
+        "action": "save",
+        "data": { "title": "Review photos", "p": 0, "notes": "", "due": "", "alarm": 0, "priority": 4, "assigned": 0 },
+        "as": "task"
+      },
+      { "action": "comment", "data": { "id": "$task.id", "body": " \n " }, "status": 400, "reply": { "error": "Invalid request" } },
+      { "action": "upload", "data": { "id": "$task.id", "name": " ", "data": "YQ==" }, "status": 400, "reply": { "error": "Invalid request" } },
+      { "action": "upload", "data": { "id": "$task.id", "name": "empty.bin", "data": "A" }, "status": 400, "reply": { "error": "Invalid request" } },
+      { "action": "details", "data": { "id": "$task.id" }, "reply": { "comments": [], "files": [] } },
+      { "action": "upload", "data": { "id": "$task.id", "name": "lenient.bin", "data": " \n-_9!=ignored  " } },
+      { "action": "details", "data": { "id": "$task.id" }, "as": "thread" },
+      { "action": "download", "data": { "id": "$task.id", "item": "$thread.files.0.id" }, "reply": { "name": "lenient.bin", "data": "+/8=" } }
+    ]
+  },
+  {
+    "name": "deleting a task makes its comments and files unavailable",
+    "steps": [
+      {
+        "action": "save",
+        "data": { "title": "Old receipt", "p": 0, "notes": "", "due": "", "alarm": 0, "priority": 4, "assigned": 0 },
+        "as": "task"
+      },
+      {
+        "action": "save",
+        "data": { "title": "New receipt", "p": 0, "notes": "", "due": "", "alarm": 0, "priority": 4, "assigned": 0 },
+        "as": "other"
+      },
+      { "action": "comment", "data": { "id": "$task.id", "body": "Keep for now." } },
+      { "action": "upload", "data": { "id": "$task.id", "name": "receipt.txt", "data": "b2s=" } },
+      { "action": "details", "data": { "id": "$task.id" }, "as": "thread" },
+      { "action": "download", "data": { "id": "$other.id", "item": "$thread.files.0.id" }, "status": 404, "reply": { "error": "File unavailable" } },
+      { "action": "delete", "data": { "id": "$task.id", "v": "$task.v" } },
+      { "action": "details", "data": { "id": "$task.id" }, "status": 403, "reply": { "error": "Task unavailable" } },
+      { "action": "download", "data": { "id": "$task.id", "item": "$thread.files.0.id" }, "status": 403, "reply": { "error": "Task unavailable" } }
+    ],
+    "state": { "tasks": [{ "id": "$other.id", "commentCount": 0, "fileCount": 0 }] }
+  }
+]

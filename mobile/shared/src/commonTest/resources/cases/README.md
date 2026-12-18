@@ -19,6 +19,7 @@ Tokens can replace whole values in `data`, `reply`, and `state`, including neste
 | `$<as>.<field>`                  | A field in an earlier reply saved under `as`. Dotted paths such as `$saved.task.id` can reach nested fields.                                                          |
 | `$today`, `$today+N`, `$today-N` | The calendar date in the case's zone, in `YYYY-MM-DD` form, with an optional offset of `N` days. The runner resolves these against the date at the start of the case. |
 | `$any`                           | Matches any present value, including `null`. Use it in expected replies and state.                                                                                    |
+| `$base64:N`                      | Generates `N` bytes for attachment tests and encodes them as base64. Each byte is its index modulo 251.                                                               |
 
 An expected object lists the properties to check. The actual object can have additional properties. Expected arrays match element by element in order and require the same length. To check for elements in any order, use `{ "$includes": [...] }`. Each listed expectation must match some element of the actual array. Match an API error with `{ "error": "message" }`. The Android runner reads the message from `ApiError.message`.
 
