@@ -83,6 +83,7 @@ object Repo {
 			if (initialized) return@withLock
 			val app = context.applicationContext
 			migrateFromWebView(app)
+			app.preferences.edit { if (it[introDoneKey] == null) it[introDoneKey] = introDefault(it[serverKey].orEmpty()) }
 			val env = {
 				LocalEnv(deviceDb(app), System::currentTimeMillis,
 					VoiceAccess({ readVoiceKey(app) }, { writeVoiceKey(app, it) }, client))
@@ -190,6 +191,7 @@ object Repo {
 	suspend fun setLanguage(value: String) = setting { it[languageKey] = value }
 	suspend fun setAppearance(value: String) = setting { it[appearanceKey] = value }
 	suspend fun setSnooze(minutes: Int) = setting { it[snoozeKey] = minutes }
+	suspend fun setIntroDone(value: Boolean) = setting { it[introDoneKey] = value }
 	suspend fun setTheme(value: String) = setting { it[themeKey] = value; it[themeUnsentKey] = "$origin ${state.value?.me?.id}" }
 	// Turning Live off always sticks; turning it on is dropped when the session ended since the caller started.
 	suspend fun setLive(value: Boolean) {

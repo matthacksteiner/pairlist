@@ -34,6 +34,8 @@ data class Settings(
 	val foldedTasks: Set<String> = emptySet(),
 	// Minutes until a snoozed reminder comes back.
 	val snooze: Int = 30,
+	// False until the introduction after the first start was finished or skipped.
+	val introDone: Boolean = false,
 ) {
 	val local: Boolean get() = server == localOrigin
 
@@ -59,13 +61,18 @@ internal val foldedKey = stringSetPreferencesKey("foldedProjects")
 internal val foldedTasksKey = stringSetPreferencesKey("foldedTasks")
 internal val snoozeKey = intPreferencesKey("snooze")
 internal val migratedKey = booleanPreferencesKey("migrated")
+internal val introDoneKey = booleanPreferencesKey("introDone")
+
+// Written once, when the key is missing: an install that already has a server or the
+// local mode came from a version without the introduction and skips it.
+internal fun introDefault(server: String) = server.isNotEmpty()
 internal fun cookieKey(origin: String) = stringPreferencesKey("cookie:$origin")
 internal fun accountKey(origin: String) = longPreferencesKey("account:$origin")
 
 internal fun Preferences.settings() = Settings(
 	this[serverKey].orEmpty(), this[languageKey].orEmpty(), this[appearanceKey] ?: "system", this[themeKey] ?: "lemon",
 	this[liveKey] ?: false, this[seenKey].orEmpty(), this[withDoneKey].orEmpty(), this[foldedKey].orEmpty(), this[foldedTasksKey].orEmpty(),
-	this[snoozeKey] ?: 30,
+	this[snoozeKey] ?: 30, this[introDoneKey] ?: false,
 )
 
 internal class Store(private val dir: File, val preferences: DataStore<Preferences>) {
