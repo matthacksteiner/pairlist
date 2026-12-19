@@ -47,7 +47,9 @@ Pay the rent       Friday p1
 Buy milk           #Home
 ```
 
-Fix a line, drop one, then add them all with one tap. You choose the speech service: OpenRouter, OpenAI or any other with an OpenAI-compatible API, including one on your own hardware. [Set it up](docs/configuration.md#voice-input) once for the whole server.
+Fix a line, drop one, then add them all with one tap.
+
+Voice input works with your own API key. Pairlist has no speech service of its own and takes no cut: you pick the service and pay it directly. That can be OpenRouter, OpenAI or any other with an OpenAI-compatible API, including one on your own hardware. [Set it up](docs/configuration.md#voice-input) once for the whole server, or [on your phone](docs/user-guide.md#voice-input) when you use the Android app without a server.
 
 ## Type your tasks
 
