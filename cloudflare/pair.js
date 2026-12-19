@@ -75,7 +75,15 @@ export class Pair extends DurableObject {
   async #restore(at) {
     const { storage } = this.ctx;
     const bookmark =
-      typeof at === "number" ? await storage.getBookmarkForTime(at) : at;
+      typeof at === "number"
+        ? await storage.getBookmarkForTime(at).catch((error) => {
+            // Cloudflare has no history for some times, for example the first
+            // minutes after the database was created.
+            throw Object.assign(new Error("Cannot restore: " + error.message), {
+              status: 400,
+            });
+          })
+        : at;
     const undo = await storage.onNextSessionRestoreBookmark(bookmark);
     return { undo };
   }

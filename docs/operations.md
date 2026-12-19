@@ -170,7 +170,7 @@ If the Worker secret is unset or the bearer token is missing or incorrect, `/adm
 
 Cloudflare can restore the Durable Object's SQLite database to a point within the last 30 days. This restores the entire database, including tasks, attachments, sessions and notification state. Pause changes while you restore and verify the data. Point-in-time recovery is available on deployed Workers. See [Cloudflare's SQLite recovery documentation](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api).
 
-Send `at` as a Unix timestamp in milliseconds. This example restores to about one minute ago.
+Send `at` as a Unix timestamp in milliseconds. This example restores to about one minute ago. A newly created database may have no history for its first minutes. When Cloudflare rejects a time, `/admin` answers HTTP 400 with `{"error":"Cannot restore: …"}` and Cloudflare's reason.
 
 ```sh
 curl -sS --json "{\"command\":\"restore\",\"at\":$(node -p 'Date.now() - 60000')}" \
