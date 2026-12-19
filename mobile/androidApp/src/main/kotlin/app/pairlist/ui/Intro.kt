@@ -31,6 +31,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import app.pairlist.R
 import app.pairlist.shared.parseTask
@@ -62,9 +63,11 @@ fun Intro(local: Boolean, onDone: () -> Unit) {
 			StageLink(stringResource(R.string.ui_skip)) { onDone() }
 		}
 		HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { index ->
-			Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+			// Each page sits in the middle of the room it has, and scrolls when it needs more.
+			BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
 				Column(Modifier.widthIn(max = Tokens.maxFormWidth).fillMaxWidth().verticalScroll(rememberScrollState())
-					.padding(horizontal = Tokens.s24)) {
+					.heightIn(min = maxHeight).padding(horizontal = Tokens.s24, vertical = Tokens.s16),
+					verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
 					Page(pages[index], local, pager, index)
 				}
 			}
@@ -103,12 +106,9 @@ private fun Page(page: IntroPage, local: Boolean, pager: PagerState, index: Int)
 		IntroPage.Remind -> R.string.ui_intro_remind_title to R.string.ui_intro_remind_body
 	}
 	Box(Modifier.fillMaxWidth().height(Tokens.stageArt), contentAlignment = Alignment.Center) {
-		Drawing(Modifier.matchParentSize().graphicsLayer {
-			translationX = offset * size.width * .2f
-			scaleX = 1.25f
-			scaleY = 1.25f
-		}, playing, mirror = index % 2 == 1)
-		PaperCard(Modifier.fillMaxWidth().padding(horizontal = Tokens.s8).graphicsLayer {
+		// The drawing around the card, as around the pictures on the website: the card covers only the middle of the blob.
+		Drawing(Modifier.matchParentSize().graphicsLayer { translationX = offset * size.width * .2f }, playing, mirror = index % 2 == 1)
+		PaperCard(Modifier.fillMaxWidth(.84f).graphicsLayer {
 			translationX = offset * size.width * .45f
 			rotationZ = offset * 12f
 		}, tilt) {
@@ -122,10 +122,10 @@ private fun Page(page: IntroPage, local: Boolean, pager: PagerState, index: Int)
 			}
 		}
 	}
-	Spacer(Modifier.height(Tokens.s24))
-	Text(stringResource(title), style = MaterialTheme.typography.headlineMedium)
+	Spacer(Modifier.height(Tokens.s16))
+	Text(stringResource(title), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium)
 	Spacer(Modifier.height(Tokens.s12))
-	Text(stringResource(body), style = MaterialTheme.typography.bodyLarge)
+	Text(stringResource(body), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
 	val note = when (page) {
 		IntroPage.Speak -> if (local) R.string.ui_intro_speak_note_local else R.string.ui_intro_speak_note_server
 		IntroPage.Share -> if (local) R.string.ui_intro_share_note_local else R.string.ui_intro_share_note_server
@@ -133,13 +133,12 @@ private fun Page(page: IntroPage, local: Boolean, pager: PagerState, index: Int)
 	}
 	if (note != null) {
 		Spacer(Modifier.height(Tokens.s12))
-		Text(stringResource(note), color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
+		Text(stringResource(note), Modifier.fillMaxWidth(), color = Tokens.muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
 	}
 	if (page == IntroPage.Remind) {
 		Spacer(Modifier.height(Tokens.s8))
 		EnableReminders()
 	}
-	Spacer(Modifier.height(Tokens.s24))
 }
 
 // Runs from 0 to 1 over [millis] each time [playing] turns true; without motion it stays at 1.
@@ -210,7 +209,7 @@ private fun TypeScene(playing: Boolean) {
 				drawRoundRect(sceneMark, Offset(box.left - pad, box.top), androidx.compose.ui.geometry.Size(box.width + 2 * pad, box.height),
 					CornerRadius(radius))
 			}
-		}, color = Tokens.ink, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), onTextLayout = { layout = it })
+		}, color = Tokens.ink, style = MaterialTheme.typography.titleMedium, onTextLayout = { layout = it })
 		Row(horizontalArrangement = Arrangement.spacedBy(Tokens.s16), verticalAlignment = Alignment.CenterVertically) {
 			Chip(R.drawable.ic_calendar, stringResource(R.string.tomorrow), sceneDate, sceneDate, pop(dated))
 			Chip(R.drawable.ic_alarm_clock, alarmTime(parsed), Tokens.ink, Tokens.ink, pop(timed))

@@ -209,9 +209,9 @@ fun ServerPicker(initialError: String = "", onReady: () -> Unit = {}) {
 						Text(error, color = Tokens.danger)
 						StageLink(stringResource(R.string.ui_import_data), !busy) { pickImport.launch(arrayOf("*/*")) }
 					}
-					Box(Modifier.fillMaxWidth().padding(vertical = Tokens.s24)) {
-						// The drawing from the website peeks out around the two cards.
-						Drawing(Modifier.matchParentSize().scale(1.35f))
+					Box(Modifier.fillMaxWidth().heightIn(min = Tokens.stageChoices), contentAlignment = Alignment.Center) {
+						// The drawing from the website around the two cards, with room above and below so it shows.
+						Drawing(Modifier.matchParentSize().scale(1.2f))
 						Column(verticalArrangement = Arrangement.spacedBy(Tokens.s24)) {
 							Choice(stringResource(R.string.ui_use_on_this_device), stringResource(R.string.ui_local_tasks_stay_on_phone),
 								-2.5f, 0, !busy, { PhoneGlyph() }) { useLocal() }
