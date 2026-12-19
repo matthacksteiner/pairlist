@@ -156,6 +156,9 @@
 	<string name="forgot_password">Wachtwoord vergeten?</string>
 	<string name="review_conflict">Conflict bekijken</string>
 	<string name="sync">Synchroniseren</string>
+	<string name="widget_synced">Bijgewerkt %1$s</string>
+	<string name="widget_synced_offline">Offline · bijgewerkt %1$s</string>
+	<string name="widget_offline">Offline</string>
 	<string name="pending">in behandeling</string>
 	<string name="position">Positie </string>
 	<string name="todoist_project_comments">Todoist-projectopmerkingen</string>

@@ -156,6 +156,9 @@
 	<string name="forgot_password">Password dimenticata?</string>
 	<string name="review_conflict">Esamina il conflitto</string>
 	<string name="sync">Sincronizza</string>
+	<string name="widget_synced">Aggiornato %1$s</string>
+	<string name="widget_synced_offline">Offline · aggiornato %1$s</string>
+	<string name="widget_offline">Offline</string>
 	<string name="pending">in sospeso</string>
 	<string name="position">Posizione </string>
 	<string name="todoist_project_comments">Commenti del progetto di Todoist</string>

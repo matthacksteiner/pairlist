@@ -32,6 +32,8 @@ data class Status(
 	val offline: Boolean = false,
 	val conflict: String? = null,
 	val signedIn: Boolean = false,
+	// When the snapshot last came from the server, in epoch milliseconds. 0 when unknown.
+	val fetched: Long = 0,
 )
 
 internal typealias Request = suspend (String, CookieJar, String, JsonObject) -> JsonElement
@@ -175,7 +177,7 @@ object Repo {
 	private fun publish(next: Record?, offline: Boolean) {
 		record = next
 		current.value = next?.let(::preview)
-		sync.value = Status(next?.queue?.size ?: 0, offline, next?.conflict, token != null)
+		sync.value = Status(next?.queue?.size ?: 0, offline, next?.conflict, token != null, next?.fetched ?: 0)
 		onChanged(current.value)
 	}
 
@@ -406,7 +408,8 @@ object Repo {
 			}
 			if (fresh.me.id != id) unauthorized()
 		}
-		val updated = active.copy(base = fresh)
+		// The device database is always current, so only a server stamps when it answered.
+		val updated = active.copy(base = fresh, fetched = if (prefs.value.local) active.fetched else System.currentTimeMillis())
 		if (updated != active) persist(updated) else publish(updated, false)
 		try {
 			syncTheme(fresh.me)

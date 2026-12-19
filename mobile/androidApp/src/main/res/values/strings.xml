@@ -156,6 +156,9 @@
 	<string name="forgot_password">Forgot password?</string>
 	<string name="review_conflict">Review conflict</string>
 	<string name="sync">Sync</string>
+	<string name="widget_synced">Updated %1$s</string>
+	<string name="widget_synced_offline">Offline · updated %1$s</string>
+	<string name="widget_offline">Offline</string>
 	<string name="pending">pending</string>
 	<string name="position">Position </string>
 	<string name="todoist_project_comments">Todoist project comments</string>

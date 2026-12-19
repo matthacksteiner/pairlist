@@ -33,6 +33,8 @@ data class Record(
 	val queue: List<Entry> = emptyList(),
 	val next: Long = -1,
 	val conflict: String? = null,
+	/** When base last came from the server, in epoch milliseconds. 0 when unknown. */
+	val fetched: Long = 0,
 )
 
 private fun JsonObject.long(key: String): Long? = (this[key] as? JsonPrimitive)?.longOrNull
