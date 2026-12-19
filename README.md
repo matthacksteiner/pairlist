@@ -5,7 +5,7 @@
 <h1 align="center">Pairlist</h1>
 
 <p align="center">
-  <strong>Shared tasks for your household, on your own server or Cloudflare Workers.</strong><br>
+  <strong>Shared tasks for your household, on your own server, on Cloudflare Workers or just on your phone.</strong><br>
   Type them, speak them, share them. In the browser and on Android.<br>
   Free and open source, with every feature for everyone.
 </p>
@@ -23,7 +23,15 @@ Pairlist is a task manager for a couple, a family or flatmates. Everyone has a p
 
 Pairlist is free. There is no paid plan, no locked feature and no cap on people, projects or tasks.
 
-It is deliberately small: a Node server with a single SQLite file, a web app without a build step and a native Android app. One `docker compose up` gives you all of it, with HTTPS and daily backups. If you would rather not run a server, the same app runs on Cloudflare Workers, where Cloudflare hosts the database.
+It is deliberately small: a Node server with a single SQLite file, a web app without a build step and a native Android app.
+
+## Three ways to run it
+
+The web app and the Android app work the same way with both kinds of server.
+
+- **Your own server.** Your tasks stay on hardware you control. One `docker compose up` gives you HTTPS and daily verified backups.
+- **Cloudflare Workers.** There is no server to patch or watch. Cloudflare hosts the database with point-in-time recovery, on the Free or the Paid plan.
+- **Android app alone.** It needs no server, no account and no setup. Your tasks stay on your phone, backed up by Android or by an export file. To share projects, connect the app to a server. Your local tasks stay on the phone.
 
 ## Speak your tasks
 
