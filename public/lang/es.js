@@ -94,8 +94,8 @@ export default {
   "Starter tasks do not come back once you complete or delete them.":
     "Las tareas de inicio no vuelven una vez completadas o eliminadas.",
   "Type a whole task in one line": "Escribe una tarea entera en una línea",
-  "Try “{example}”: the date and time set when it is due, p1 makes it urgent and the rest is the title. Add # and the name of a project to file it there.":
-    "Prueba «{example}»: la fecha y la hora fijan cuándo vence, p1 la hace urgente y el resto es el título. Añade # y el nombre de un proyecto para guardarla allí.",
+  "Try “{example}”: the day sets the date, the time sets a reminder, p1 makes it urgent and the rest is the title. Add # and the name of a project to file it there.":
+    "Prueba «{example}»: el día fija la fecha, la hora un recordatorio, p1 la hace urgente y el resto es el título. Añade # y el nombre de un proyecto para guardarla allí.",
   "tomorrow 8am Buy milk p1": "mañana 8:00 Comprar leche p1",
   "Speak several tasks at once": "Di varias tareas a la vez",
   "Hold the plus button on your phone or click the microphone, say everything, check the list and add it all.":
@@ -105,8 +105,8 @@ export default {
   "Open your account and choose Invite partner. Once they have registered, share a project with their username.":
     "Abre tu cuenta y elige «Invitar a tu pareja». Cuando se haya registrado, comparte un proyecto con su nombre de usuario.",
   "Turn on reminders": "Activa los recordatorios",
-  "Open your account and choose Enable reminders, so due tasks reach this browser.":
-    "Abre tu cuenta y elige «Activar recordatorios» para que las tareas pendientes lleguen a este navegador.",
+  "Open your account and choose Enable reminders, so reminders reach this browser. A task reminds you when it has a time.":
+    "Abre tu cuenta y elige «Activar recordatorios» para que los recordatorios lleguen a este navegador. Una tarea te avisa cuando tiene hora.",
   "Sign out": "Cerrar sesión",
   "Share this one-use code privately. It expires in 24 hours. Once they register, share a project with their username.":
     "Comparte este código de un solo uso en privado. Caduca en 24 horas. Cuando se registre, comparte un proyecto con su nombre de usuario.",

@@ -666,7 +666,7 @@
 	<string name="ui_intro_speak_local">La entrada por voz usa tu propio servicio de voz. Añade su clave en Explorar → Ajustes → Entrada por voz.</string>
 	<string name="ui_intro_share_title">Comparte con quien le concierne</string>
 	<string name="ui_intro_share_body">Tu bandeja de entrada es solo tuya. Comparte un proyecto y todos sus miembros verán sus tareas y podrán encargarse de ellas.</string>
-	<string name="ui_intro_share_invite">Invita a alguien en Explorar → Ajustes → Invitar a tu pareja.</string>
+	<string name="ui_intro_share_invite">Para invitar a alguien, abre Explorar, toca tu nombre y elige Invitar a tu pareja.</string>
 	<string name="ui_intro_remind_title">No te pierdas ninguna tarea</string>
 	<string name="ui_intro_remind_body">Ponle una hora a una tarea y Pairlist te lo recuerda, aunque la app esté cerrada.</string>
 </resources>

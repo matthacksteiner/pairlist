@@ -93,8 +93,8 @@ export default {
   "Starter tasks do not come back once you complete or delete them.":
     "Le attività iniziali non tornano una volta completate o eliminate.",
   "Type a whole task in one line": "Scrivi un'attività intera in una riga",
-  "Try “{example}”: the date and time set when it is due, p1 makes it urgent and the rest is the title. Add # and the name of a project to file it there.":
-    "Prova «{example}»: data e ora stabiliscono la scadenza, p1 la rende urgente e il resto è il titolo. Aggiungi # e il nome di un progetto per metterla lì.",
+  "Try “{example}”: the day sets the date, the time sets a reminder, p1 makes it urgent and the rest is the title. Add # and the name of a project to file it there.":
+    "Prova «{example}»: il giorno stabilisce la data, l'ora un promemoria, p1 la rende urgente e il resto è il titolo. Aggiungi # e il nome di un progetto per metterla lì.",
   "tomorrow 8am Buy milk p1": "domani alle 8 Comprare il latte p1",
   "Speak several tasks at once": "Detta più attività in una volta",
   "Hold the plus button on your phone or click the microphone, say everything, check the list and add it all.":
@@ -104,8 +104,8 @@ export default {
   "Open your account and choose Invite partner. Once they have registered, share a project with their username.":
     "Apri il tuo account e scegli «Invita il partner». Una volta registrato, condividi un progetto con il suo nome utente.",
   "Turn on reminders": "Attiva i promemoria",
-  "Open your account and choose Enable reminders, so due tasks reach this browser.":
-    "Apri il tuo account e scegli «Attiva i promemoria», così le attività in scadenza arrivano in questo browser.",
+  "Open your account and choose Enable reminders, so reminders reach this browser. A task reminds you when it has a time.":
+    "Apri il tuo account e scegli «Attiva i promemoria», così i promemoria arrivano in questo browser. Un'attività ti avvisa quando ha un orario.",
   "Sign out": "Esci",
   "Share this one-use code privately. It expires in 24 hours. Once they register, share a project with their username.":
     "Condividi questo codice monouso in privato. Scade tra 24 ore. Dopo la registrazione, potrai condividere un progetto usando il suo nome utente.",

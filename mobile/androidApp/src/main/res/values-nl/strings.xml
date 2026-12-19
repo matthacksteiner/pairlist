@@ -638,7 +638,7 @@
 	<string name="ui_intro_speak_local">Spraakinvoer gebruikt je eigen spraakdienst. Voeg de sleutel toe onder Bladeren → Instellingen → Spraakinvoer.</string>
 	<string name="ui_intro_share_title">Deel met wie het aangaat</string>
 	<string name="ui_intro_share_body">Je inbox is alleen van jou. Deel een project, en iedereen erin ziet de taken en kan ze oppakken.</string>
-	<string name="ui_intro_share_invite">Nodig iemand uit onder Bladeren → Instellingen → Partner uitnodigen.</string>
+	<string name="ui_intro_share_invite">Om iemand uit te nodigen, open je Bladeren, tik je op je naam en kies je Partner uitnodigen.</string>
 	<string name="ui_intro_remind_title">Mis geen taak die af moet</string>
 	<string name="ui_intro_remind_body">Geef een taak een tijd en Pairlist herinnert je eraan, ook als de app dicht is.</string>
 </resources>

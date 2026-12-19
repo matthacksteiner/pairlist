@@ -666,7 +666,7 @@
 	<string name="ui_intro_speak_local">L’input vocale usa il tuo servizio vocale. Aggiungi la sua chiave in Sfoglia → Impostazioni → Input vocale.</string>
 	<string name="ui_intro_share_title">Condividi con chi è coinvolto</string>
 	<string name="ui_intro_share_body">La tua posta in arrivo è solo tua. Condividi un progetto e tutti i membri vedono le sue attività e possono occuparsene.</string>
-	<string name="ui_intro_share_invite">Invita qualcuno in Sfoglia → Impostazioni → Invita il partner.</string>
+	<string name="ui_intro_share_invite">Per invitare qualcuno, apri Sfoglia, tocca il tuo nome e scegli Invita il partner.</string>
 	<string name="ui_intro_remind_title">Non perdere nessuna scadenza</string>
 	<string name="ui_intro_remind_body">Dai un orario a un’attività e Pairlist te lo ricorda, anche ad app chiusa.</string>
 </resources>

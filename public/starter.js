@@ -38,7 +38,7 @@ export function starterTasks(L, { voice, first, push }) {
     {
       title: L("Type a whole task in one line"),
       notes: L(
-        "Try “{example}”: the date and time set when it is due, p1 makes it urgent and the rest is the title. Add # and the name of a project to file it there.",
+        "Try “{example}”: the day sets the date, the time sets a reminder, p1 makes it urgent and the rest is the title. Add # and the name of a project to file it there.",
         { example: L("tomorrow 8am Buy milk p1") },
       ),
     },
@@ -61,7 +61,7 @@ export function starterTasks(L, { voice, first, push }) {
     tasks.push({
       title: L("Turn on reminders"),
       notes: L(
-        "Open your account and choose Enable reminders, so due tasks reach this browser.",
+        "Open your account and choose Enable reminders, so reminders reach this browser. A task reminds you when it has a time.",
       ),
     });
   return tasks;

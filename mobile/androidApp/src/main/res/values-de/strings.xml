@@ -638,7 +638,7 @@
 	<string name="ui_intro_speak_local">Die Spracheingabe nutzt deinen eigenen Sprachdienst. Trag seinen Schlüssel unter Browsen → Einstellungen → Spracheingabe ein.</string>
 	<string name="ui_intro_share_title">Teile mit den Leuten, die es betrifft</string>
 	<string name="ui_intro_share_body">Dein Eingang gehört nur dir. Teile ein Projekt, und alle darin sehen seine Aufgaben und können sie übernehmen.</string>
-	<string name="ui_intro_share_invite">Lade jemanden unter Browsen → Einstellungen → Partner einladen ein.</string>
+	<string name="ui_intro_share_invite">Um jemanden einzuladen, öffne Browsen, tipp auf deinen Namen und wähl Partner einladen.</string>
 	<string name="ui_intro_remind_title">Verpass keine fällige Aufgabe</string>
 	<string name="ui_intro_remind_body">Gib einer Aufgabe eine Uhrzeit, und Pairlist erinnert dich, auch wenn die App geschlossen ist.</string>
 </resources>

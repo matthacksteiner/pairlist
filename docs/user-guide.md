@@ -107,7 +107,7 @@ On each device open your account and select **Enable reminders**, then allow not
 
 ## Android app
 
-The native app needs Android 8 or later. On first start, choose **Use on this device** or **Connect to a server**. A short introduction then shows the main features: typing a whole task in one line, speaking tasks, sharing (with a server) and reminders. Swipe through it or tap **Skip**. To see it again, open **Browse → Settings → Show introduction**. Download the app from the [releases page](https://github.com/matthacksteiner/pairlist/releases), or build it yourself as described in [android.md](android.md).
+The native app needs Android 8 or later. On first start, choose **Use on this device** or **Connect to a server**. A short introduction then shows the main features: typing a whole task in one line, speaking tasks, sharing (with a server) and reminders. Swipe through it or tap **Skip**. To see it again, open **Browse**, tap **Settings** (with a server, your username) and choose **Show introduction**. Download the app from the [releases page](https://github.com/matthacksteiner/pairlist/releases), or build it yourself as described in [android.md](android.md).
 
 ### Using the app without a server
 

@@ -638,7 +638,7 @@
 	<string name="ui_intro_speak_local">Voice input uses your own speech service. Add its key under Browse → Settings → Voice input.</string>
 	<string name="ui_intro_share_title">Share with the people it concerns</string>
 	<string name="ui_intro_share_body">Your inbox is yours alone. Share a project, and everyone in it sees its tasks and can take them on.</string>
-	<string name="ui_intro_share_invite">Invite someone under Browse → Settings → Invite partner.</string>
+	<string name="ui_intro_share_invite">To invite someone, open Browse, tap your name and choose Invite partner.</string>
 	<string name="ui_intro_remind_title">Never miss a due task</string>
 	<string name="ui_intro_remind_body">Give a task a time and Pairlist reminds you, even when the app is closed.</string>
 </resources>
