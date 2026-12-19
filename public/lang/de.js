@@ -90,6 +90,24 @@ export default {
   "Delete project permanently?": "Projekt endgültig löschen?",
   "Enable reminders": "Benachrichtigungen aktivieren",
   "Invite partner": "Partner einladen",
+  "Complete a task by clicking its circle":
+    "Hak eine Aufgabe ab, indem du auf ihren Kreis klickst",
+  "Starter tasks do not come back once you complete or delete them.":
+    "Erledigte oder gelöschte Starter-Aufgaben kommen nicht wieder.",
+  "Type a whole task in one line": "Schreib eine ganze Aufgabe in eine Zeile",
+  "Try “{example}”: the date and time set when it is due, p1 makes it urgent and the rest is the title. Add # and the name of a project to file it there.":
+    "Probier „{example}“: Datum und Uhrzeit legen fest, wann sie fällig ist, p1 macht sie dringend, der Rest ist der Titel. Mit # und dem Namen eines Projekts landet sie dort.",
+  "tomorrow 8am Buy milk p1": "morgen 8 Uhr Milch kaufen p1",
+  "Speak several tasks at once": "Sprich mehrere Aufgaben auf einmal",
+  "Hold the plus button on your phone or click the microphone, say everything, check the list and add it all.":
+    "Halte auf dem Handy den Plus-Button gedrückt oder klick aufs Mikrofon, sag alles, prüf die Liste und füg alles hinzu.",
+  "Invite someone and share a project":
+    "Lade jemanden ein und teile ein Projekt",
+  "Open your account and choose Invite partner. Once they have registered, share a project with their username.":
+    "Öffne dein Konto und wähl „Partner einladen“. Sobald die Person registriert ist, teilst du ein Projekt mit ihrem Benutzernamen.",
+  "Turn on reminders": "Schalte Erinnerungen ein",
+  "Open your account and choose Enable reminders, so due tasks reach this browser.":
+    "Öffne dein Konto und wähl „Benachrichtigungen aktivieren“, damit fällige Aufgaben diesen Browser erreichen.",
   "Sign out": "Abmelden",
   "Share this one-use code privately. It expires in 24 hours. Once they register, share a project with their username.":
     "Teile den Einmalcode privat. Er gilt 24 Stunden. Nach der Registrierung kannst du Projekte über den Benutzernamen teilen.",

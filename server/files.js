@@ -2,6 +2,7 @@ export const files = {
   "/": ["public/index.html", "text/html"],
   "/todoist.js": ["public/todoist.js", "text/javascript"],
   "/voice.js": ["public/voice.js", "text/javascript"],
+  "/starter.js": ["public/starter.js", "text/javascript"],
   "/input.js": ["public/input.js", "text/javascript"],
   "/keys.js": ["public/keys.js", "text/javascript"],
   "/menu.js": ["public/menu.js", "text/javascript"],

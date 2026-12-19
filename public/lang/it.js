@@ -88,6 +88,24 @@ export default {
   "Delete project permanently?": "Eliminare definitivamente il progetto?",
   "Enable reminders": "Attiva i promemoria",
   "Invite partner": "Invita il partner",
+  "Complete a task by clicking its circle":
+    "Completa un'attività cliccando sul suo cerchio",
+  "Starter tasks do not come back once you complete or delete them.":
+    "Le attività iniziali non tornano una volta completate o eliminate.",
+  "Type a whole task in one line": "Scrivi un'attività intera in una riga",
+  "Try “{example}”: the date and time set when it is due, p1 makes it urgent and the rest is the title. Add # and the name of a project to file it there.":
+    "Prova «{example}»: data e ora stabiliscono la scadenza, p1 la rende urgente e il resto è il titolo. Aggiungi # e il nome di un progetto per metterla lì.",
+  "tomorrow 8am Buy milk p1": "domani alle 8 Comprare il latte p1",
+  "Speak several tasks at once": "Detta più attività in una volta",
+  "Hold the plus button on your phone or click the microphone, say everything, check the list and add it all.":
+    "Tieni premuto il pulsante più sul telefono o clicca sul microfono, di' tutto, controlla l'elenco e aggiungi tutto.",
+  "Invite someone and share a project":
+    "Invita qualcuno e condividi un progetto",
+  "Open your account and choose Invite partner. Once they have registered, share a project with their username.":
+    "Apri il tuo account e scegli «Invita il partner». Una volta registrato, condividi un progetto con il suo nome utente.",
+  "Turn on reminders": "Attiva i promemoria",
+  "Open your account and choose Enable reminders, so due tasks reach this browser.":
+    "Apri il tuo account e scegli «Attiva i promemoria», così le attività in scadenza arrivano in questo browser.",
   "Sign out": "Esci",
   "Share this one-use code privately. It expires in 24 hours. Once they register, share a project with their username.":
     "Condividi questo codice monouso in privato. Scade tra 24 ore. Dopo la registrazione, potrai condividere un progetto usando il suo nome utente.",

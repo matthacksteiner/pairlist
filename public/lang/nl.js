@@ -89,6 +89,23 @@ export default {
   "Delete project permanently?": "Project definitief verwijderen?",
   "Enable reminders": "Herinneringen inschakelen",
   "Invite partner": "Partner uitnodigen",
+  "Complete a task by clicking its circle":
+    "Rond een taak af door op het rondje te klikken",
+  "Starter tasks do not come back once you complete or delete them.":
+    "Starttaken komen niet terug als je ze afrondt of verwijdert.",
+  "Type a whole task in one line": "Typ een hele taak op één regel",
+  "Try “{example}”: the date and time set when it is due, p1 makes it urgent and the rest is the title. Add # and the name of a project to file it there.":
+    "Probeer ‘{example}’: datum en tijd bepalen wanneer hij af moet, p1 maakt hem dringend en de rest is de titel. Voeg # en de naam van een project toe om hem daar op te bergen.",
+  "tomorrow 8am Buy milk p1": "morgen 8 uur Melk kopen p1",
+  "Speak several tasks at once": "Spreek meerdere taken tegelijk in",
+  "Hold the plus button on your phone or click the microphone, say everything, check the list and add it all.":
+    "Houd op je telefoon de plusknop ingedrukt of klik op de microfoon, zeg alles, controleer de lijst en voeg alles toe.",
+  "Invite someone and share a project": "Nodig iemand uit en deel een project",
+  "Open your account and choose Invite partner. Once they have registered, share a project with their username.":
+    "Open je account en kies ‘Partner uitnodigen’. Zodra die persoon zich heeft geregistreerd, deel je een project met de gebruikersnaam.",
+  "Turn on reminders": "Zet herinneringen aan",
+  "Open your account and choose Enable reminders, so due tasks reach this browser.":
+    "Open je account en kies ‘Herinneringen inschakelen’, zodat taken die af moeten deze browser bereiken.",
   "Sign out": "Uitloggen",
   "Share this one-use code privately. It expires in 24 hours. Once they register, share a project with their username.":
     "Deel deze eenmalige code privé. Hij is 24 uur geldig. Zodra je partner zich heeft geregistreerd, kun je projecten delen via de gebruikersnaam.",

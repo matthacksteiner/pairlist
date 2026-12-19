@@ -158,6 +158,7 @@ const shell = new Set([
   "/repeat.js",
   "/todoist.js",
   "/voice.js",
+  "/starter.js",
   "/language.js",
   "/lang/de.js",
   "/lang/fr.js",

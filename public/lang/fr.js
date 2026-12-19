@@ -91,6 +91,24 @@ export default {
   "Delete project permanently?": "Supprimer définitivement le projet ?",
   "Enable reminders": "Activer les rappels",
   "Invite partner": "Inviter votre partenaire",
+  "Complete a task by clicking its circle":
+    "Terminez une tâche en cliquant sur son cercle",
+  "Starter tasks do not come back once you complete or delete them.":
+    "Les tâches de départ ne reviennent pas une fois terminées ou supprimées.",
+  "Type a whole task in one line": "Écrivez une tâche entière en une ligne",
+  "Try “{example}”: the date and time set when it is due, p1 makes it urgent and the rest is the title. Add # and the name of a project to file it there.":
+    "Essayez « {example} » : la date et l’heure fixent l’échéance, p1 la rend urgente et le reste devient le titre. Ajoutez # et le nom d’un projet pour l’y ranger.",
+  "tomorrow 8am Buy milk p1": "demain 8h Acheter du lait p1",
+  "Speak several tasks at once": "Dictez plusieurs tâches d’un coup",
+  "Hold the plus button on your phone or click the microphone, say everything, check the list and add it all.":
+    "Maintenez le bouton plus sur votre téléphone ou cliquez sur le micro, dites tout, vérifiez la liste et ajoutez tout.",
+  "Invite someone and share a project":
+    "Invitez quelqu’un et partagez un projet",
+  "Open your account and choose Invite partner. Once they have registered, share a project with their username.":
+    "Ouvrez votre compte et choisissez « Inviter votre partenaire ». Une fois inscrit, partagez un projet avec son nom d’utilisateur.",
+  "Turn on reminders": "Activez les rappels",
+  "Open your account and choose Enable reminders, so due tasks reach this browser.":
+    "Ouvrez votre compte et choisissez « Activer les rappels » pour que les tâches à échéance arrivent dans ce navigateur.",
   "Sign out": "Se déconnecter",
   "Share this one-use code privately. It expires in 24 hours. Once they register, share a project with their username.":
     "Transmettez ce code à usage unique en privé. Il est valable 24 heures. Une fois la personne inscrite, partagez un projet avec son nom d’utilisateur.",
