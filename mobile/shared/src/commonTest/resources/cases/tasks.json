@@ -441,5 +441,91 @@
       "notices": [],
       "voice": false
     }
+  },
+  {
+    "name": "Malformed place JSON is refused",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Buy milk", "p": 0, "notes": "", "due": "", "alarm": 0, "priority": 4, "assigned": 0,
+          "place": "{\"name\":\"Home\",\"lat\":+48,\"lon\":16,\"radius\":100,\"leave\":false}"
+        },
+        "status": 400,
+        "reply": { "error": "Invalid place" }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Buy milk", "p": 0, "notes": "", "due": "", "alarm": 0, "priority": 4, "assigned": 0,
+          "place": "{\"name\":\"Home\",\"lat\":.5,\"lon\":16,\"radius\":100,\"leave\":false}"
+        },
+        "status": 400,
+        "reply": { "error": "Invalid place" }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Buy milk", "p": 0, "notes": "", "due": "", "alarm": 0, "priority": 4, "assigned": 0,
+          "place": "{\"name\":\"Home\",\"lat\":48,\"lon\":16,\"radius\":100,\"leave\":false,\"extra\":unquoted}"
+        },
+        "status": 400,
+        "reply": { "error": "Invalid place" }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Buy milk", "p": 0, "notes": "", "due": "", "alarm": 0, "priority": 4, "assigned": 0,
+          "place": "{\"name\":\"Home\",\"lat\":48,\"lon\":16,\"radius\":100,\"leave\":TRUE}"
+        },
+        "status": 400,
+        "reply": { "error": "Invalid place" }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Buy milk", "p": 0, "notes": "", "due": "", "alarm": 0, "priority": 4, "assigned": 0,
+          "place": "{\"name\":\"Home\",\"lat\":+48,\"lat\":48,\"lon\":16,\"radius\":100,\"leave\":false}"
+        },
+        "status": 400,
+        "reply": { "error": "Invalid place" }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Buy milk", "p": 0, "notes": "", "due": "", "alarm": 0, "priority": 4, "assigned": 0,
+          "place": "{\"name\":\"Home\",\"lat\":48,\"lon\":16,\"radius\":100,\"leave\":false,}"
+        },
+        "status": 400,
+        "reply": { "error": "Invalid place" }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Buy milk", "p": 0, "notes": "", "due": "", "alarm": 0, "priority": 4, "assigned": 0,
+          "place": "{\"name\":\"Home\",\"lat\":48 \"lon\":16,\"radius\":100,\"leave\":false}"
+        },
+        "status": 400,
+        "reply": { "error": "Invalid place" }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Buy milk", "p": 0, "notes": "", "due": "", "alarm": 0, "priority": 4, "assigned": 0,
+          "place": "{\"name\":\"Ho\tme\",\"lat\":48,\"lon\":16,\"radius\":100,\"leave\":false}"
+        },
+        "status": 400,
+        "reply": { "error": "Invalid place" }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Buy milk", "p": 0, "notes": "", "due": "", "alarm": 0, "priority": 4, "assigned": 0,
+          "place": "{\"name\":\"Home\",\"lat\":48,\"lon\":16,\"radius\":100,\"leave\":false,\"extra\":[01]}"
+        },
+        "status": 400,
+        "reply": { "error": "Invalid place" }
+      }
+    ]
   }
 ]

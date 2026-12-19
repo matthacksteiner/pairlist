@@ -19,10 +19,22 @@ private val operationId = Regex("[a-zA-Z0-9_-]{8,100}")
 private const val staleTask = "Task changed. Reopen it to see the latest version."
 private const val hasSubtasks = "Move or delete subtasks first"
 
+// The JSON tree parser also accepts bare literals that JSON.parse rejects.
+// Validate the token spelling before parsing, including values overwritten by duplicate keys.
+private val placeToken = Regex(
+	"""[ \t\r\n]+|[{}\[\]:,]|"([^"\\\u0000-\u001f]|\\(["\\/bfnrt]|u[0-9a-fA-F]{4}))*"|(?:null|true|false|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)(?=[ \t\r\n,}\]]|$)""",
+)
+
 private fun checkPlace(value: JsonElement?): String {
 	if (!value.truthy()) return ""
 	val place = try {
-		json.parseToJsonElement(str(value, 500)) as? JsonObject
+		val text = str(value, 500)
+		var offset = 0
+		while (offset < text.length) {
+			val token = placeToken.matchAt(text, offset) ?: throw ApiError(400, "Invalid place")
+			offset += token.value.length
+		}
+		json.parseToJsonElement(text) as? JsonObject
 	} catch (_: SerializationException) {
 		throw ApiError(400, "Invalid place")
 	} catch (_: ApiError) {

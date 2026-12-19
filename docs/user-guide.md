@@ -109,7 +109,7 @@ The native app needs Android 8 or later. On first start, choose **Use on this de
 
 ### Using the app without a server
 
-**Use on this device** opens your inbox without an account. Tasks, projects, reminders, comments and attachments are stored on your phone. Repeating tasks, calendars, filters, activity, widgets and the Todoist import work in this mode too.
+**Use on this device** opens your inbox without an account. Tasks, projects, reminders, comments and attachments are stored on your phone. Repeating tasks, calendars, filters, activity, widgets and the Todoist import work in this mode too. Opening the local database removes activity older than 180 days.
 
 Sharing, task assignment, invitations, sync between devices and Live notifications require a server. To switch, open **Browse → Settings → Connect to a server**. Your local tasks stay on your phone when you connect. To return to them, choose **Use on this device** from **Change server**.
 

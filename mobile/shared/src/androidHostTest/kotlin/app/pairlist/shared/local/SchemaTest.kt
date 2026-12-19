@@ -10,6 +10,23 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class SchemaTest {
+	@Test fun `local cleanup keeps entries at each retention cutoff`() {
+		val db = jdbcDb()
+		val day = 86400000L
+		val now = 200 * day
+		for (age in listOf(180 * day + 1, 180 * day)) {
+			db.run("INSERT INTO history(created) VALUES(?)", now - age)
+		}
+		for (age in listOf(90 * day + 1, 90 * day)) {
+			db.run("INSERT INTO operations VALUES(?,?,?,?)", localUser, "op-$age", "{}", now - age)
+		}
+
+		pruneLocal(db, now)
+
+		assertEquals(listOf(mapOf("created" to now - 180 * day)), db.all("SELECT created FROM history"))
+		assertEquals(listOf(mapOf("created" to now - 90 * day)), db.all("SELECT created FROM operations"))
+	}
+
 	@Test fun `migration creates the server tables`() {
 		val db = jdbcDb()
 		val tables = db.all("SELECT name FROM sqlite_master WHERE type='table'").map { it["name"] }

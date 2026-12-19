@@ -15,7 +15,10 @@ fun openAndroidDb(context: Context, name: String = localDatabase): AndroidDb {
 	val database = context.openOrCreateDatabase(name, Context.MODE_ENABLE_WRITE_AHEAD_LOGGING, null, preserveCorruptDatabase)
 	try {
 		database.setForeignKeyConstraintsEnabled(true)
-		return AndroidDb(database).also(::migrateLocal)
+		return AndroidDb(database).also { db ->
+			migrateLocal(db)
+			pruneLocal(db, System.currentTimeMillis())
+		}
 	} catch (failure: Throwable) {
 		runCatching { database.close() }.exceptionOrNull()?.let(failure::addSuppressed)
 		throw failure

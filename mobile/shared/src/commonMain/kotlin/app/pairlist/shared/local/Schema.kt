@@ -74,3 +74,10 @@ private val schema1 = listOf(
 	// Port of server/voice.js. The JS is the source of truth.
 	"CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT)",
 )
+
+// Match the server's retention cutoffs when the database opens.
+internal fun pruneLocal(db: Db, now: Long) = db.transaction {
+	db.run("DELETE FROM history WHERE created<?", now - 180 * 86400000L)
+	db.run("DELETE FROM operations WHERE created<?", now - 90 * 86400000L)
+	Unit
+}
