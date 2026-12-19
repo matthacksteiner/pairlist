@@ -6,7 +6,7 @@ import { after, before, test } from "node:test";
 import { files } from "../server/files.js";
 import { start } from "./target.js";
 
-let target, owner;
+let target, owner, fresh;
 const password = randomUUID();
 const draft = {
   p: 0,
@@ -47,6 +47,7 @@ async function register(name, call = client()) {
 
 before(async () => {
   target = await start();
+  fresh = await client()("state", {}, 401);
   owner = await register("owner");
 });
 after(async () => target?.stop());
@@ -74,6 +75,13 @@ test("app shell and headers", async () => {
       await res.arrayBuffer();
     }
   }
+});
+
+test("setup is offered only with a setup password and before the first account", async () => {
+  // The Cloudflare target has an ADMIN_TOKEN, the Node target has none.
+  const cloudflare = process.env.PAIRLIST_TARGET === "cloudflare";
+  assert.equal(fresh.setup, cloudflare ? true : undefined);
+  assert.equal((await client()("state", {}, 401)).setup, undefined);
 });
 
 test("register, login and session cookie", async () => {

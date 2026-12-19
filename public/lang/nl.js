@@ -28,6 +28,11 @@ export default {
   "Create account": "Account aanmaken",
   "Sign in": "Inloggen",
   "Already registered? Sign in": "Al geregistreerd? Log in",
+  "Set up Pairlist": "Pairlist instellen",
+  "Create the first account. Enter the setup password you chose when deploying Pairlist, the ADMIN_TOKEN.":
+    "Maak het eerste account aan. Voer het installatiewachtwoord in dat je koos bij het uitrollen van Pairlist, de ADMIN_TOKEN.",
+  "Setup password": "Installatiewachtwoord",
+  "Incorrect setup password": "Installatiewachtwoord onjuist",
   "Have an invitation? Create account":
     "Heb je een uitnodiging? Maak een account aan",
   "Change server": "Andere server",

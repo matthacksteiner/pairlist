@@ -136,7 +136,17 @@ Already run nginx on ports 80 and 443? Use it instead of Caddy, see [Configurati
 
 ### On Cloudflare Workers
 
-You need a Cloudflare account, Node 24 and pnpm. The admin token guards the operator commands; keep it in your password manager. Wrangler uploads it from your environment as a Worker secret.
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/matthacksteiner/pairlist)
+
+You need a Cloudflare account and a GitHub account, both free.
+
+1. Select the button. Cloudflare copies Pairlist into your GitHub account and creates everything it needs in your Cloudflare account.
+2. When it asks for `ADMIN_TOKEN`, choose a long password and save it in your password manager. This is your setup password.
+3. When the deploy is done, open the address Cloudflare shows for the Worker. Pairlist asks you to set it up: choose a username and a password and enter the setup password. That creates the first account.
+
+Every push to your copy on GitHub deploys again. To invite the others, select your username in the sidebar (on phones under **Browse**), choose **Invite partner** and send them the code.
+
+To deploy from your own computer instead, you need a Cloudflare account, Node 24 and pnpm. Wrangler uploads the setup password from your environment as the `ADMIN_TOKEN` Worker secret.
 
 ```sh
 git clone https://github.com/matthacksteiner/pairlist.git && cd pairlist
@@ -146,7 +156,7 @@ export ADMIN_TOKEN=$(openssl rand -hex 24) && echo "$ADMIN_TOKEN"
 pnpm exec wrangler deploy --secrets-file .dev.vars.example
 ```
 
-Use the HTTPS URL Wrangler prints to [create your first invitation](docs/operations.md#first-invitation-and-password-recovery), then open the app to create your account. See [Cloudflare configuration](docs/configuration.md#cloudflare-workers) for plans and custom domains.
+Open the HTTPS address Wrangler prints and create the first account with the setup password, as in step 3 above. See [Cloudflare configuration](docs/configuration.md#cloudflare-workers) for plans and custom domains.
 
 ## Try it on your own computer
 

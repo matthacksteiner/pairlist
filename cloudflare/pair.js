@@ -20,6 +20,7 @@ export class Pair extends DurableObject {
       this.#app = await createApp(cloudDb(ctx.storage.sql, ctx.storage), {
         secure: true,
         contact: validSubject(env.CONTACT) ? env.CONTACT : "",
+        setupPassword: env.ADMIN_TOKEN,
       });
       // A restored database may carry no alarm or a stale one.
       await this.#schedule();

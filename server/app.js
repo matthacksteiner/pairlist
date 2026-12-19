@@ -56,11 +56,15 @@ export function network(ip) {
  * @param {AppConfig} config
  * @returns {Promise<App>}
  */
-export async function createApp(db, { secure, contact }) {
+export async function createApp(db, { secure, contact, setupPassword = "" }) {
   const cost = 17;
   const { run, one, all, transaction } = db;
   const token = () => randomBytes(24).toString("hex"),
     hash = (s) => createHash("sha256").update(s).digest("hex");
+  // Until the first account exists, the setup password (ADMIN_TOKEN on
+  // Cloudflare) works as its invitation, so it can be created in the browser.
+  const setupOpen = () =>
+    !!setupPassword && !one("SELECT 1 FROM users LIMIT 1");
   // All migrations in one transaction: an upgrade that stops halfway leaves the
   // database as it was, and a second process (such as `invite`) waits for it.
   const { service, voice } = db.transaction(() => {
@@ -321,11 +325,22 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
       const account = bucket("user:" + ip + ":" + name.toLowerCase());
       check(account.count < 3 && hashing < 2, "Try again in a minute", 429);
       const register = a === "register";
-      const code = register ? hash(str(b.code)) : null;
-      if (register)
+      // Compared as typed: the setup password is not trimmed or length-limited.
+      const first =
+        register &&
+        setupOpen() &&
+        typeof b.code === "string" &&
+        timingSafeEqual(
+          Buffer.from(hash(b.code), "hex"),
+          Buffer.from(hash(setupPassword), "hex"),
+        );
+      const code = register && !first ? hash(str(b.code)) : null;
+      if (register && !first)
         check(
           one("SELECT key FROM invites WHERE key=? AND expires>?", code, now),
-          "Invalid or expired invitation",
+          setupOpen()
+            ? "Incorrect setup password"
+            : "Invalid or expired invitation",
         );
       /** @type {{ id: number, salt?: string, pw?: Uint8Array, logN?: number }} */
       let user = one("SELECT * FROM users WHERE name=?", name);
@@ -375,11 +390,13 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
           // Recheck the invitation and username after yielding to the hash worker.
           db.transaction(() => {
             check(
-              run(
-                "DELETE FROM invites WHERE key=? AND expires>?",
-                code,
-                Date.now(),
-              ).changes === 1,
+              first
+                ? setupOpen()
+                : run(
+                    "DELETE FROM invites WHERE key=? AND expires>?",
+                    code,
+                    Date.now(),
+                  ).changes === 1,
               "Invalid or expired invitation",
             );
             check(
@@ -443,7 +460,11 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
       key,
       now,
     );
-    check(me, "Sign in again", 401);
+    if (!me)
+      throw Object.assign(new Error("Sign in again"), {
+        status: 401,
+        setup: setupOpen(),
+      });
     const u = me.id;
     if (b.accountId !== undefined)
       check(b.accountId === u, "Sign in again", 409);
@@ -1259,6 +1280,8 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
       if (status === 500) console.error(e);
       result = JSON.stringify({
         error: e.status ? e.message : "Request failed",
+        // Tells the app to show the setup page instead of the sign-in.
+        ...(e.setup && { setup: true }),
       });
     }
     for (const cookie of cookies) headers.append("Set-Cookie", cookie);

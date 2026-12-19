@@ -267,6 +267,7 @@ async function api(action, data = {}) {
   } catch (e) {
     if (e.status === 401) {
       resetAccount();
+      setup = !!e.setup;
       auth();
     }
     throw e;
@@ -280,6 +281,7 @@ async function direct(action, data) {
   } catch (e) {
     if (e.status === 401) {
       resetAccount();
+      setup = !!e.setup;
       auth();
     }
     throw e;
@@ -318,18 +320,27 @@ async function request(action, data = {}) {
   }
   // Server errors are temporary: keep queued edits and show the cached state.
   if (r.status >= 500) throw new TypeError("Server unreachable");
-  if (!r.ok) throw Object.assign(Error(result.error), { status: r.status });
+  if (!r.ok)
+    throw Object.assign(Error(result.error), {
+      status: r.status,
+      setup: result.setup,
+    });
   return result;
 }
+// While no account exists, a server with a setup password asks for it
+// instead of an invitation and creates the first account.
+let setup = false;
 function auth(register = false) {
-  root.innerHTML = `<section class="welcome" role="main"><header>${brand}${language()}</header><form><div>${seal}<h1>${register ? L("Create your account") : L("Welcome back")}</h1>
+  register ||= setup;
+  root.innerHTML = `<section class="welcome" role="main"><header>${brand}${language()}</header><form><div>${seal}<h1>${setup ? L("Set up Pairlist") : register ? L("Create your account") : L("Welcome back")}</h1>
+ ${setup ? '<p class="intro">' + L("Create the first account. Enter the setup password you chose when deploying Pairlist, the ADMIN_TOKEN.") + "</p>" : ""}
  <label>${L("Username")}<input name="name" autocomplete="username" required autofocus></label>
  <label>${L("Password")}<input name="password" type="password" minlength="10" autocomplete="${register ? "new" : "current"}-password" required></label>
- ${register ? "<label>" + L("Invitation code") + '<input name="code" required></label>' : ""}
+ ${setup ? "<label>" + L("Setup password") + '<input name="code" type="password" autocomplete="off" required></label>' : register ? "<label>" + L("Invitation code") + '<input name="code" required></label>' : ""}
  ${!register ? btn("reset", L("Forgot password?")) : ""}
  <p class="problem" aria-live="assertive"></p>
  <button class="primary">${register ? L("Create account") : L("Sign in")}</button>
- ${btn(register ? "login" : "register", register ? L("Already registered? Sign in") : L("Have an invitation? Create account"))}
+ ${setup ? "" : btn(register ? "login" : "register", register ? L("Already registered? Sign in") : L("Have an invitation? Create account"))}
  ${native ? btn("server", L("Change server"), "server") : ""}</div></form></section>`;
   lucide.createIcons();
   $("form").onsubmit = async (e) => {
@@ -346,6 +357,7 @@ function auth(register = false) {
       problem.textContent = L(err.message);
       return;
     }
+    setup = false;
     await refresh(true);
   };
 }

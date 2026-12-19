@@ -8,6 +8,13 @@
   },
   "type": "module",
   "packageManager": "pnpm@12.29.0",
+  "cloudflare": {
+    "bindings": {
+      "ADMIN_TOKEN": {
+        "description": "Your setup password. Choose a long password and save it in your password manager. You enter it once to create the first account, and it also guards the operator commands."
+      }
+    }
+  },
   "scripts": {
     "start": "node server/index.js",
     "test": "node --test",

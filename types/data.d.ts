@@ -25,6 +25,8 @@ interface Db {
 interface AppConfig {
   secure: boolean;
   contact: string;
+  /** Lets the first account be created with this password instead of an invitation. */
+  setupPassword?: string;
 }
 
 interface App {

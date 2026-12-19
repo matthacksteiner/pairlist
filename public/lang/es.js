@@ -28,6 +28,11 @@ export default {
   "Create account": "Crear cuenta",
   "Sign in": "Iniciar sesión",
   "Already registered? Sign in": "¿Ya tienes cuenta? Inicia sesión",
+  "Set up Pairlist": "Configurar Pairlist",
+  "Create the first account. Enter the setup password you chose when deploying Pairlist, the ADMIN_TOKEN.":
+    "Crea la primera cuenta. Introduce la contraseña de configuración que elegiste al desplegar Pairlist, el ADMIN_TOKEN.",
+  "Setup password": "Contraseña de configuración",
+  "Incorrect setup password": "Contraseña de configuración incorrecta",
   "Have an invitation? Create account":
     "¿Tienes una invitación? Crea tu cuenta",
   "Change server": "Cambiar de servidor",

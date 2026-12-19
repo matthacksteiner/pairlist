@@ -144,6 +144,8 @@ For deployment and Worker settings, see the [Cloudflare quick start](../README.m
 
 ### First invitation and password recovery
 
+On a new deployment, open the app and create the first account with the `ADMIN_TOKEN` as the setup password. Once an account exists, the setup password no longer creates accounts. Invite the others from the first account under **Invite partner**, or with the command below.
+
 Export the deployed Worker's `ADMIN_TOKEN` in your shell and replace the example host with your deployment's HTTPS hostname. The examples use `curl --json`, which sends a JSON body with `POST`.
 
 ```sh
@@ -191,6 +193,8 @@ curl -sS --json '{"command":"restore","bookmark":"UNDO_BOOKMARK"}' \
 Wait for the restart and verify the data again. The reversal also returns an `undo` bookmark for the state it replaced.
 
 ### Update a Cloudflare deployment
+
+If you deployed with the button, merge the new Pairlist version from `https://github.com/matthacksteiner/pairlist` into the copy in your GitHub account and push it. Workers Builds then deploys the new version. Keep the Worker name in `wrangler.jsonc` as it is, so the deployment continues to use its existing database.
 
 If you deployed from a clone, run `git pull`, `pnpm install --frozen-lockfile` and `pnpm exec wrangler deploy` from that checkout. Keep the Worker name and account the same so the deployment continues to use its existing database. Wrangler keeps the deployed `ADMIN_TOKEN` secret.
 

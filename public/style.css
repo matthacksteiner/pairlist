@@ -847,6 +847,12 @@ main > .add:hover svg {
   margin-bottom: 1.375rem;
   font-size: clamp(2.25rem, 5vw, 2.75rem);
 }
+.welcome .intro {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
 .welcome label {
   margin-top: 1.125rem;
 }
