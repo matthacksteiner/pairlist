@@ -74,7 +74,7 @@ Created in the user's current language with `L()`, in the inbox, in this order, 
 2. **Type a whole task in one line.** Notes give the example `tomorrow 8am Buy milk p1`, what each part sets, and that `#` plus an existing project name files the task there.
 3. **Speak several tasks at once.** Only when `state.voice` is true. Notes: hold the plus button on a phone or click the microphone.
 4. **Invite someone and share a project.** Only for the first account (`state.me.id === 1`), since only it can invite. Notes say where the invitation button is.
-5. **Turn on reminders.** Due today. Notes say where to enable them. Only when the browser meets the same requirements as **Enable reminders** (`window.PushManager`, `window.Notification` and a service worker, see `public/app.js:174`), since reminders are per device. (Sol S7.)
+5. **Turn on reminders.** No due date (see the plan: a due date would sort it first). Notes say where to enable them. Only when the browser meets the same requirements as **Enable reminders** (`window.PushManager`, `window.Notification` and a service worker, see `public/app.js:174`), since reminders are per device. (Sol S7.)
 
 One parent task with the others as subtasks is not used: flat tasks are easier to complete one by one.
 
