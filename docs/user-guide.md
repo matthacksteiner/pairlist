@@ -34,6 +34,8 @@ How to use Pairlist in the browser and on Android. For running the server, see t
 
 Signup needs a one-time invitation code, valid for 24 hours. The only exception is the first account on Cloudflare: while no account exists, the app shows **Set up Pairlist** and asks for the setup password, the `ADMIN_TOKEN` chosen when deploying. Create one on the server with `node server/index.js invite` (in Docker: `docker compose exec -T app node server/index.js invite`). The first account can also create codes in the app under **Invite partner** in the account menu; other accounts cannot. The app shows the whole code with **Copy code**, and **Share** sends it to another app where the device offers that. Passwords have 10 to 200 characters.
 
+An account created in the browser starts with a few tasks in the inbox that explain the basics: completing tasks, typing a whole task in one line and, where they apply, speaking tasks, inviting someone and turning on reminders. Complete or delete them when you are done; they do not come back.
+
 There is no email-based password reset. If someone forgets their password, they select **Forgot password?** on the sign-in screen and enter a recovery code with a new password. Two ways to get such a code:
 
 - A signed-in user creates one under **Recovery code** in the account menu. It asks for the password, is valid for one year, and a new code replaces the old one. **Copy code** puts it on the clipboard; keep it in a password manager.

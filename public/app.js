@@ -27,6 +27,7 @@ import {
 } from "./extras.js";
 import { importTodoist } from "./todoist.js";
 import { canRecord, holdToSpeak, speak, voiceSettings } from "./voice.js";
+import { STARTER, takeStarter, starterTasks } from "./starter.js";
 import {
   descendants,
   offlineApi,
@@ -347,16 +348,17 @@ function auth(register = false) {
     e.preventDefault();
     const problem = e.target.querySelector(".problem");
     problem.textContent = "";
+    const fields = Object.fromEntries(new FormData(e.target));
     try {
-      await api(
-        register ? "register" : "login",
-        Object.fromEntries(new FormData(e.target)),
-      );
+      await api(register ? "register" : "login", fields);
     } catch (err) {
       // Stays until the next try, unlike a toast.
       problem.textContent = L(err.message);
       return;
     }
+    // Kept until the next state load, so a failed load or a reload still
+    // adds the starter tasks.
+    if (register) localStorage.setItem(STARTER, String(fields.name).trim());
     setup = false;
     await refresh(true);
   };
@@ -1134,7 +1136,55 @@ async function refresh(force = false, animate = false) {
     );
     if (verifyPush) void checkPush();
     openLink();
+    void seedStarter();
   } else syncStatus();
+}
+// After a registration in this browser, the inbox starts with a few tasks
+// that explain the basics.
+async function seedStarter() {
+  if (
+    !takeStarter(
+      localStorage,
+      state.me.name,
+      state.tasks.length,
+      offlineStatus().pending,
+    )
+  )
+    return;
+  const tasks = starterTasks(L, {
+    voice: !!state.voice && canRecord(),
+    first: state.me.id === 1,
+    push: !!(
+      window.PushManager &&
+      window.Notification &&
+      navigator.serviceWorker
+    ),
+  });
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  try {
+    // The inbox lists the newest first, so the first task is saved last.
+    for (const { title, notes } of tasks.reverse())
+      await api("save", {
+        title,
+        notes,
+        p: 0,
+        parent: 0,
+        section: "",
+        due: "",
+        alarm: 0,
+        priority: 4,
+        assigned: 0,
+        labels: "",
+        repeat: "",
+        interval: 1,
+        fromDone: 0,
+        until: "",
+        zone,
+      });
+  } catch {
+    // The marker is gone: missing starter tasks are better than doubled ones.
+  }
+  await refresh().catch(() => {});
 }
 // Set while a task is open, to follow changes of its subtasks.
 let redrawTask = null;
