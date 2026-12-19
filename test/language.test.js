@@ -26,7 +26,7 @@ const placeholders = (text) =>
 
 test("Every language in the list has its file, and every file is listed", () => {
   assert.deepEqual(Object.keys(languages).sort(), ["en", ...files].sort());
-  const server = readFileSync("server/index.js", "utf8");
+  const server = readFileSync("server/files.js", "utf8");
   const worker = readFileSync("public/sw.js", "utf8");
   for (const name of files) {
     assert.match(

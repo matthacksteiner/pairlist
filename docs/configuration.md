@@ -4,7 +4,7 @@ This page lists every setting and the supported ways to put Pairlist on a server
 
 ## Server settings
 
-The server reads its settings from environment variables. Invalid values stop the start with a one-line message that begins with `pairlist:`.
+The Node server reads its settings from environment variables. Invalid values stop the start with a one-line message that begins with `pairlist:`.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -70,9 +70,21 @@ Production without Docker is not a supported setup, and this repository has no s
 
 Start it with `node server/index.js` (or `pnpm start`) and set `TRUST_PROXY=1` only as described above. The server stops cleanly on `SIGTERM` and `SIGINT`, and `GET /` works as a health check.
 
+### Cloudflare Workers
+
+Deploy from a clone using the [Cloudflare quick start](../README.md#on-cloudflare-workers). The root `wrangler.jsonc` configures the Worker, static assets and a SQLite-backed Durable Object for your data.
+
+- **`ADMIN_TOKEN`** is a required Worker secret. Use a strong random value for [operator requests](operations.md#first-invitation-and-password-recovery). For the first deploy, export it in your shell and pass `--secrets-file .dev.vars.example` so Wrangler uploads it with the Worker. Set or rotate it on a deployed Worker with `pnpm exec wrangler secret put ADMIN_TOKEN` from the checkout. See [Cloudflare's secret setup](https://developers.cloudflare.com/workers/configuration/secrets/#secrets-on-deployed-workers).
+- **`CONTACT`** is an optional variable in `wrangler.jsonc` under `vars`. Use an `https:` URL or a `mailto:` address as the web push contact. If the value is blank or invalid (an invalid value is logged as a warning), Pairlist uses the HTTPS origin of the first app request, saves it in the database and keeps it, also after a restart.
+- **Workers Free and Workers Paid** both support the SQLite storage Pairlist uses. Free has a daily request cap and a smaller CPU budget for the Worker. The Durable Object has its own limits for requests, active duration and storage. Open clients use long polling, which keeps the object active. Paid raises limits and can charge for usage beyond its included amounts. See [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/).
+- **Custom domain.** Start with the `workers.dev` address Wrangler prints. To attach a hostname in an active Cloudflare zone, add it as a Custom Domain in `wrangler.jsonc` under `routes`, for example `"routes": [{ "pattern": "tasks.example.org", "custom_domain": true }]`, and redeploy. Cloudflare creates the DNS record and TLS certificate. See [Cloudflare Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
+- **Voice input.** Use a speech provider that the deployed Worker can reach over the internet. A provider reachable only on your local network works with Node running on that network.
+
+For local development, export a test `ADMIN_TOKEN` and run `pnpm run cf:dev`. You can also use a local `.dev.vars` based on [`.dev.vars.example`](../.dev.vars.example). Git ignores `.dev.vars`.
+
 ## Server commands
 
-Run these on the server. In Docker, prefix them with `docker compose exec -T app`.
+Run these on the Node server. In Docker, prefix them with `docker compose exec -T app`. On Cloudflare, use the [operator endpoint](operations.md#first-invitation-and-password-recovery).
 
 | Command | What it does |
 | --- | --- |
@@ -87,7 +99,7 @@ Sign in with the first account and open **Voice input** in the account menu (in 
 
 | Field | Meaning |
 | --- | --- |
-| **Base URL** | The API address up to and including the version, for example `https://openrouter.ai/api/v1` or `https://api.openai.com/v1`. Pairlist appends `/audio/transcriptions` and `/chat/completions`. `http:` is allowed for a service in your own network. |
+| **Base URL** | The API address up to and including the version, for example `https://openrouter.ai/api/v1` or `https://api.openai.com/v1`. Pairlist appends `/audio/transcriptions` and `/chat/completions`. On Node, `http:` is allowed for a service in your own network. On Cloudflare, use a provider reachable from the internet. |
 | **API key** | Sent as `Authorization: Bearer`. Once a key is saved, the field gives way to a line that says **Saved**, with **Replace** to enter a new key and **Remove** to delete it on save. A new address on another host deletes the saved key unless you enter one again; the line says so before you save. A local service without a key works too. |
 | **Models** | With an OpenRouter address, pick one of the pairs below or **Own models**. The two model fields show only for **Own models**, and always for any other address, since the suggestions are OpenRouter model ids. Picking a suggestion first fills them, so own models can start from one. |
 | **Transcription model** (optional) | A speech-to-text model such as `mistralai/voxtral-mini-transcribe-3-0` on OpenRouter or `whisper-1` on OpenAI. Pairlist first gets the transcript and then sends the text to the task model. |
@@ -109,4 +121,4 @@ What leaves your server: the recording or its transcript, the current date and t
 
 ## Resource needs
 
-Plan for about 1 GiB of RAM on a small server. Each sign-in hashes the password with scrypt (about 128 MiB per calculation, at most two at the same time). The database grows with attachments, which are stored inside it (up to 5 MiB each). Budget disk space for the database, every retained snapshot and one staging copy.
+Plan for about 1 GiB of RAM on a small Node server. Each sign-in hashes the password with scrypt (about 128 MiB per calculation, at most two at the same time). The database grows with attachments, which are stored inside it (up to 5 MiB each). Budget disk space for the database, every retained snapshot and one staging copy.

@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "pairlist",
+  "main": "cloudflare/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "enable_request_signal"],
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "PAIR", "class_name": "Pair" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Pair"] }],
+  "secrets": { "required": ["ADMIN_TOKEN"] },
+  "vars": { "CONTACT": "" },
+}

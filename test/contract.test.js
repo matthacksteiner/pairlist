@@ -1,0 +1,279 @@
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { setTimeout as delay } from "node:timers/promises";
+import { after, before, test } from "node:test";
+import { files } from "../server/files.js";
+import { start } from "./target.js";
+
+let target, owner;
+const password = randomUUID();
+const draft = {
+  p: 0,
+  title: "Buy bread",
+  notes: "",
+  due: "",
+  assigned: 0,
+  priority: 4,
+  alarm: 0,
+};
+
+function client(onCookie = () => {}) {
+  let cookie = "";
+  return async (action, data = {}, status = 200, options = {}) => {
+    const res = await fetch(target.url + "/api", {
+      method: "POST",
+      headers: { cookie, "x-pairlist": "1", ...options.headers },
+      body: options.body ?? JSON.stringify({ action, ...data }),
+      signal: options.signal
+        ? AbortSignal.any([options.signal, AbortSignal.timeout(10000)])
+        : AbortSignal.timeout(10000),
+    });
+    const session = res.headers.get("set-cookie");
+    if (session) {
+      onCookie(session);
+      cookie = session.split(";")[0];
+    }
+    const body = await res.json();
+    assert.equal(res.status, status, body.error);
+    return body;
+  };
+}
+
+async function register(name, call = client()) {
+  await call("register", { code: await target.invite(), name, password });
+  return call;
+}
+
+before(async () => {
+  target = await start();
+  owner = await register("owner");
+});
+after(async () => target?.stop());
+
+test("app shell and headers", async () => {
+  const font = Object.keys(files).find((path) =>
+    /^\/fonts\/.+\.\d+\.\d+\.\d+\.woff2$/.test(path),
+  );
+  assert.ok(font, "expected a versioned font path");
+  for (const path of ["/", "/app.js", "/icons-license.txt", font, "/missing"]) {
+    const res = await fetch(target.url + path, { redirect: "manual" });
+    assert.equal(res.status, path === "/missing" ? 404 : 200, path);
+    assert.equal(res.headers.get("x-content-type-options"), "nosniff", path);
+    assert.ok(res.headers.get("content-security-policy"), path);
+    assert.ok(res.headers.get("strict-transport-security"), path);
+    if (path === "/") {
+      assert.match(res.headers.get("content-type"), /^text\/html\b/);
+      assert.match(await res.text(), /<!doctype html>/i);
+    } else if (path === "/app.js") {
+      assert.equal(await res.text(), readFileSync("public/app.js", "utf8"));
+    } else if (path === "/missing") {
+      assert.match(res.headers.get("content-type"), /^application\/json\b/);
+      assert.deepEqual(await res.json(), { error: "Not found" });
+    } else {
+      await res.arrayBuffer();
+    }
+  }
+});
+
+test("register, login and session cookie", async () => {
+  let cookie;
+  const account = await register(
+    "session",
+    client((header) => (cookie = header)),
+  );
+  assert.match(cookie, /^pair=[a-f0-9]+;/);
+  for (const attribute of ["HttpOnly", "SameSite=Strict", "Secure"])
+    assert.ok(cookie.split("; ").includes(attribute), attribute);
+  const signIn = client();
+  await signIn("login", { name: "session", password: randomUUID() }, 400);
+  await signIn("state", {}, 401);
+  const { me } = await account("state");
+  assert.equal(me.name, "session");
+  await signIn("login", { name: "session", password });
+  assert.deepEqual((await signIn("state")).me, me);
+});
+
+test("tasks and conflicts", async () => {
+  const saved = await owner("save", draft);
+  const readTask = async () =>
+    (await owner("state")).tasks.find((task) => task.id === saved.id);
+  const task = await readTask();
+  assert.equal(task.title, draft.title);
+  assert.equal(task.v, saved.v);
+  assert.equal(task.done, 0);
+  const toggled = await owner("toggle", saved);
+  await owner("save", { ...task, title: "Stale edit" }, 409);
+  const completed = await readTask();
+  assert.equal(completed.done, 1);
+  assert.equal(completed.title, draft.title);
+  assert.equal(completed.v, toggled.v);
+});
+
+async function assertPending(requests, milliseconds) {
+  const pending = await Promise.race([
+    ...requests.map((request) => request.then(() => false)),
+    delay(milliseconds, true),
+  ]);
+  assert.equal(pending, true, "a wait answered before a change");
+}
+
+test("long poll wakes", async () => {
+  await register("member");
+  const secondSession = client();
+  await secondSession("login", { name: "member", password });
+  await owner("project", { name: "Shared" });
+  const project = (await owner("state")).projects.find(
+    ({ name }) => name === "Shared",
+  );
+  await owner("project", { ...project, members: ["member"] });
+  const { cursor } = await owner("wait");
+  const waiting = owner("wait", { cursor });
+  await assertPending([waiting], 200);
+  await secondSession("save", { ...draft, p: project.id });
+  // The client times out after 10 s, before the server's 25 s wait ends.
+  assert.notEqual((await waiting).cursor, cursor);
+});
+
+test(
+  "aborted waits free their slot",
+  {
+    skip:
+      process.env.PAIRLIST_TARGET === "cloudflare" &&
+      "wrangler dev does not forward client disconnects; checked on a deployed Worker",
+  },
+  async () => {
+    const { cursor } = await owner("wait");
+    const controller = new AbortController();
+    const wait = (signal) => owner("wait", { cursor }, 200, { signal });
+    const first = Array.from({ length: 12 }, () => wait(controller.signal));
+    try {
+      await assertPending(first, 1000);
+      await owner("wait", { cursor }, 429);
+    } finally {
+      controller.abort();
+      const results = await Promise.allSettled(first);
+      for (const result of results) {
+        assert.equal(result.status, "rejected");
+        assert.equal(result.reason.name, "AbortError");
+      }
+    }
+
+    const again = Array.from({ length: 12 }, () => wait());
+    await assertPending(again, 1000);
+    await owner("wait", { cursor }, 429);
+    await owner("save", draft);
+    const replies = await Promise.all(again);
+    assert.notEqual(replies[0].cursor, cursor);
+    for (const reply of replies) assert.equal(reply.cursor, replies[0].cursor);
+  },
+);
+
+test("attachments up to 5 MB", async () => {
+  const { id } = await owner("save", draft);
+  const bytes = randomBytes(5 * 1024 * 1024);
+  const options = { headers: { "x-attachment": "1" } };
+  await owner(
+    "upload",
+    { id, name: "fits.bin", data: bytes.toString("base64") },
+    200,
+    options,
+  );
+  const { files } = await owner("details", { id });
+  assert.equal(files.length, 1);
+  assert.equal(files[0].size, bytes.length);
+  const download = await owner("download", { id, item: files[0].id });
+  assert.equal(download.name, "fits.bin");
+  assert.ok(Buffer.from(download.data, "base64").equals(bytes));
+  const tooLarge = Buffer.concat([bytes, Buffer.of(0)]).toString("base64");
+  await owner("upload", { id, name: "big.bin", data: tooLarge }, 400, options);
+  assert.deepEqual((await owner("details", { id })).files, files);
+});
+
+async function importPayload() {
+  const accountId = (await owner("state")).me.id;
+  const files = [
+    ["Books", "Read a chapter"],
+    ["Travel", "Pack a bag"],
+  ].map(([name, title]) => ({
+    name: name + ".csv",
+    data: Buffer.from(
+      "TYPE,CONTENT,PRIORITY,INDENT,RESPONSIBLE,DATE\n" + `task,${title},4,1,,`,
+    ).toString("base64"),
+  }));
+  const { projects } = await owner("todoistPreview", { accountId, files });
+  const selected = projects.map(({ name, key }) => ({ name, key }));
+  assert.deepEqual(
+    selected.map(({ name }) => name),
+    ["Books", "Travel"],
+  );
+  return { accountId, files, selected };
+}
+
+test("failed import leaves nothing behind", async () => {
+  const { projects, tasks } = await owner("state");
+  const payload = await importPayload();
+  // The first project and its task are written before the second name is checked.
+  payload.selected[1].name = payload.selected[0].name;
+  const { error } = await owner("todoistImport", payload, 400);
+  assert.equal(error, "Project name taken");
+  const after = await owner("state");
+  assert.deepEqual(after.projects, projects);
+  assert.deepEqual(after.tasks, tasks);
+});
+
+test("import and undo", async () => {
+  const { projects, tasks } = await owner("state");
+  const payload = await importPayload();
+  const { batch } = await owner("todoistImport", payload);
+  const imported = await owner("state");
+  for (const [name, title] of [
+    ["Books", "Read a chapter"],
+    ["Travel", "Pack a bag"],
+  ]) {
+    const project = imported.projects.find((project) => project.name === name);
+    assert.ok(project, name);
+    assert.deepEqual(
+      imported.tasks.filter(({ p }) => p === project.id).map((t) => t.title),
+      [title],
+    );
+  }
+  await owner("todoistUndo", { batch, accountId: payload.accountId });
+  const undone = await owner("state");
+  assert.deepEqual(undone.projects, projects);
+  assert.deepEqual(undone.tasks, tasks);
+});
+
+test("body limits", async () => {
+  const pad = (payload, units) => {
+    const empty = JSON.stringify({ ...payload, pad: "" });
+    return empty.slice(0, -2) + "x".repeat(units - empty.length) + '"}';
+  };
+  const state = { action: "state" };
+  await owner("state", {}, 200, { body: pad(state, 31999) });
+  await owner("state", {}, 400, { body: pad(state, 32000) });
+  await owner("state", { pad: "ä".repeat(16000) });
+
+  const { id } = await owner("save", draft);
+  const upload = { action: "upload", id, name: "test.bin", data: "AA==" };
+  const headers = { "x-attachment": "1" };
+  await owner("upload", {}, 400, { headers, body: pad(upload, 7010000) });
+  const anonymous = client();
+  await anonymous("upload", {}, 401, { headers, body: pad(upload, 31999) });
+  await anonymous("upload", {}, 400, { headers, body: pad(upload, 32000) });
+  assert.deepEqual((await owner("details", { id })).files, []);
+});
+
+test("recovery code resets the password", async () => {
+  const name = "recovery";
+  const account = await register(name);
+  const { me } = await account("state");
+  const code = await target.recover(name);
+  const replacement = randomUUID();
+  await client()("reset", { name, code, password: replacement });
+  await account("state", {}, 401);
+  const signIn = client();
+  await signIn("login", { name, password }, 400);
+  await signIn("login", { name, password: replacement });
+  assert.deepEqual((await signIn("state")).me, me);
+});

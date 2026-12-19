@@ -5,7 +5,7 @@
 <h1 align="center">Pairlist</h1>
 
 <p align="center">
-  <strong>Shared tasks for your household, on your own server.</strong><br>
+  <strong>Shared tasks for your household, on your own server or Cloudflare Workers.</strong><br>
   Type them, speak them, share them. In the browser and on Android.<br>
   Free and open source, with every feature for everyone.
 </p>
@@ -19,11 +19,11 @@
 
 ---
 
-Pairlist is a task manager for personal tasks and shared projects. Run it on your own server to share projects with your household or a small group. The Android app also works on its own, without a server or account.
+Pairlist is a task manager for a couple, a family or flatmates. Everyone has a private inbox, and you share projects with the people they concern. Reminders reach you in the browser and on your phone, and your tasks stay on the server you choose. The Android app also works on its own, without a server or account.
 
 Pairlist is free. There is no paid plan, no locked feature and no cap on people, projects or tasks.
 
-It is deliberately small: a Node server with a single SQLite file, a web app without a build step and a native Android app. One `docker compose up` gives you all of it, with HTTPS and daily backups.
+It is deliberately small: a Node server with a single SQLite file, a web app without a build step and a native Android app. One `docker compose up` gives you all of it, with HTTPS and daily backups. If you would rather not run a server, the same app runs on Cloudflare Workers, where Cloudflare hosts the database.
 
 ## Speak your tasks
 
@@ -78,6 +78,8 @@ The [user guide](docs/user-guide.md) describes every feature.
 
 ## Quick start
 
+### On your own server with Docker
+
 You need:
 
 - A Linux server with Docker Engine and the Compose plugin, and about 1 GiB of RAM.
@@ -122,6 +124,20 @@ There is no email-based password reset. Create a recovery code in the account me
 
 Already run nginx on ports 80 and 443? Use it instead of Caddy, see [Configuration](docs/configuration.md#existing-nginx-on-the-host).
 
+### On Cloudflare Workers
+
+You need a Cloudflare account, Node 24 and pnpm. The admin token guards the operator commands; keep it in your password manager. Wrangler uploads it from your environment as a Worker secret.
+
+```sh
+git clone https://github.com/matthacksteiner/pairlist.git && cd pairlist
+pnpm install --frozen-lockfile
+pnpm exec wrangler login
+export ADMIN_TOKEN=$(openssl rand -hex 24) && echo "$ADMIN_TOKEN"
+pnpm exec wrangler deploy --secrets-file .dev.vars.example
+```
+
+Use the HTTPS URL Wrangler prints to [create your first invitation](docs/operations.md#first-invitation-and-password-recovery), then open the app to create your account. See [Cloudflare configuration](docs/configuration.md#cloudflare-workers) for plans and custom domains.
+
 ## Try it on your own computer
 
 You need Node 24 and pnpm (`corepack enable` provides it).
@@ -142,7 +158,7 @@ On first start, choose **Use on this device** to keep your tasks on your phone. 
 
 ## Updating
 
-Take a snapshot, fetch the new code and rebuild:
+On Cloudflare, follow the [update instructions](docs/operations.md#update-a-cloudflare-deployment). On Docker, take a snapshot, fetch the new code and rebuild:
 
 ```sh
 docker compose exec -T backup node ops/backup.mjs once
@@ -150,9 +166,11 @@ git pull
 docker compose up -d --build
 ```
 
-The server updates its database by itself on start. Update the server before the Android app. To go back to an older version, restore the snapshot you took before the update: an older server does not run on a newer database.
+The server updates its database by itself on start. Update the server before the Android app. To go back to an older Docker version, restore the snapshot you took before the update: an older server does not run on a newer database.
 
 ## Backups
+
+Cloudflare deployments use [point-in-time recovery](docs/operations.md#restore-cloudflare-data). The commands below apply to Docker.
 
 The `backup` service writes a verified snapshot of the whole database, attachments included, every 24 hours and keeps the newest 14. Copy them to encrypted storage off the server; the `backups` volume itself is local and unencrypted.
 
@@ -168,8 +186,8 @@ Never run `docker compose down -v`: it deletes the volumes and with them all tas
 | Document | Contents |
 | --- | --- |
 | [User guide](docs/user-guide.md) | Accounts, sharing, quick input, voice input, reminders, the Android app, Todoist import |
-| [Configuration](docs/configuration.md) | Environment variables, `.env`, voice input, nginx instead of Caddy, running without Docker |
-| [Operations](docs/operations.md) | Deploy scripts, automatic deploys, backup policy, recovery |
+| [Configuration](docs/configuration.md) | Environment variables, `.env`, voice input, nginx instead of Caddy, running without Docker, Cloudflare Workers |
+| [Operations](docs/operations.md) | Deploy scripts, automatic deploys, backup policy, recovery, operator commands on Cloudflare |
 | [Troubleshooting](docs/troubleshooting.md) | Common errors and their fixes |
 | [Android](docs/android.md) | Building, signing and testing the Android app |
 | [Architecture](docs/architecture.md) | How the code is organized |

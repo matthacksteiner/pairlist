@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 // Only wake a user's own connections and those of affected project members.
-export function setup({ db, run, one, all, check, str }) {
+export function setup({ db, run, one, all, transaction, check, str }) {
   db.exec(`
  CREATE TABLE IF NOT EXISTS recoveries(u INTEGER PRIMARY KEY,digest TEXT,expires INTEGER);
  CREATE TABLE IF NOT EXISTS operations(u INTEGER,op TEXT,result TEXT,created INTEGER,PRIMARY KEY(u,op));
@@ -37,7 +37,8 @@ export function setup({ db, run, one, all, check, str }) {
       for (const finish of listeners.get(u) || []) finish();
     }
   }
-  function wait(u, previous, res) {
+  /** @param {AbortSignal} signal */
+  function wait(u, previous, signal) {
     if (previous !== cursor(u)) return { cursor: cursor(u) };
     const group = listeners.get(u) || new Set();
     check(group.size < 12, "Try again in a minute", 429);
@@ -47,11 +48,12 @@ export function setup({ db, run, one, all, check, str }) {
       function finish() {
         group.delete(finish);
         clearTimeout(timer);
-        res.off("close", finish);
+        signal.removeEventListener("abort", finish);
         resolve({ cursor: cursor(u) });
       }
       group.add(finish);
-      res.once("close", finish);
+      if (signal.aborted) finish();
+      else signal.addEventListener("abort", finish, { once: true });
     });
   }
   // Answers every waiting request at once, so a shutdown need not wait 25 s.
@@ -183,16 +185,11 @@ export function setup({ db, run, one, all, check, str }) {
             t.section === first.section,
         );
       }
-      db.exec("BEGIN IMMEDIATE");
-      try {
+      transaction(() => {
         b.ids.forEach((id, pos) =>
           run("INSERT OR REPLACE INTO positions VALUES(?,?,?)", u, id, pos),
         );
-        db.exec("COMMIT");
-      } catch (e) {
-        db.exec("ROLLBACK");
-        throw e;
-      }
+      });
       return {};
     }
     const t = get(b.id);

@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "cloudflare/*.js",
+    "types/cloudflare.d.ts",
+    "types/data.d.ts",
+    "types/browser.d.ts"
+  ]
+}

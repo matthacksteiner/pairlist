@@ -261,15 +261,18 @@ function snapshot(all, ids) {
   );
 }
 
-export function todoist({ db, one, all, run, check, str, service }, me, b) {
+export function todoist(
+  { one, all, run, transaction, check, str, service },
+  me,
+  b,
+) {
   const u = me.id;
   check(b.accountId === u);
 
   if (b.action === "todoistUndo") {
     const batch = str(b.batch);
-    db.exec("BEGIN IMMEDIATE");
-    const notify = new Set([u]);
-    try {
+    const notify = transaction(() => {
+      const users = new Set([u]);
       const receipt = one(
         "SELECT * FROM todoistUndo WHERE batch=? AND u=? AND expires>?",
         batch,
@@ -286,17 +289,14 @@ export function todoist({ db, one, all, run, check, str, service }, me, b) {
           409,
         );
         for (const member of all("SELECT u FROM members WHERE p=?", id))
-          notify.add(member.u);
+          users.add(member.u);
         run("DELETE FROM tasks WHERE p=?", id);
         run("DELETE FROM sections WHERE p=?", id);
         run("DELETE FROM projects WHERE id=?", id);
       }
       run("DELETE FROM todoistUndo WHERE batch=?", batch);
-      db.exec("COMMIT");
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    }
+      return users;
+    });
     service.notify(...notify);
     return {};
   }
@@ -341,8 +341,7 @@ export function todoist({ db, one, all, run, check, str, service }, me, b) {
   }
   const imported = [],
     notify = new Set([u]);
-  db.exec("BEGIN IMMEDIATE");
-  try {
+  transaction(() => {
     for (const choice of b.selected) {
       const project = projects.find((p) => p.key === choice?.key);
       check(project && !existing(project), "Already imported", 409);
@@ -435,11 +434,7 @@ export function todoist({ db, one, all, run, check, str, service }, me, b) {
       JSON.stringify(ids),
       snapshot(all, ids),
     );
-    db.exec("COMMIT");
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
-  }
+  });
   service.notify(...notify);
   return { imported, batch };
 }
