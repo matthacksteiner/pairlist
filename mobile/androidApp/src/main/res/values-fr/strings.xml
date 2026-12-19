@@ -666,6 +666,9 @@
 	<string name="ui_intro_type_body">La date, l’heure et la priorité sont tirées du titre. Ajoutez <b>#</b> et le nom d’un projet pour l’y ranger.</string>
 	<string name="ui_intro_speak_title">Dictez plusieurs tâches d’un coup</string>
 	<string name="ui_intro_speak_body">Maintenez le <b>bouton plus</b> et dites tout. Vérifiez la liste, puis ajoutez tout d’un geste.</string>
+	<string name="ui_intro_speak_example_1">Appeler le dentiste</string>
+	<string name="ui_intro_speak_example_2">Arroser les plantes</string>
+	<string name="ui_intro_speak_example_3">Récupérer le colis</string>
 	<string name="ui_intro_share_title">Partagez avec les personnes concernées</string>
 	<string name="ui_intro_share_body">Votre boîte de réception n’appartient qu’à vous. Partagez un projet, et chacun de ses membres voit ses tâches et peut s’en charger.</string>
 	<string name="ui_intro_remind_title">Ne manquez aucune échéance</string>

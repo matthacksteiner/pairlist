@@ -666,6 +666,9 @@
 	<string name="ui_intro_type_body">La fecha, la hora y la prioridad salen del título. Añade <b>#</b> y el nombre de un proyecto para guardarla allí.</string>
 	<string name="ui_intro_speak_title">Di varias tareas a la vez</string>
 	<string name="ui_intro_speak_body">Mantén pulsado el <b>botón más</b> y dilo todo. Revisa la lista y añádelo todo con un toque.</string>
+	<string name="ui_intro_speak_example_1">Llamar al dentista</string>
+	<string name="ui_intro_speak_example_2">Regar las plantas</string>
+	<string name="ui_intro_speak_example_3">Recoger el paquete</string>
 	<string name="ui_intro_share_title">Comparte con quien le concierne</string>
 	<string name="ui_intro_share_body">Tu bandeja de entrada es solo tuya. Comparte un proyecto y todos sus miembros verán sus tareas y podrán encargarse de ellas.</string>
 	<string name="ui_intro_remind_title">No te pierdas ninguna tarea</string>

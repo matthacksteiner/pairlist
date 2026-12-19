@@ -638,6 +638,9 @@
 	<string name="ui_intro_type_body">Datum, tijd en prioriteit komen uit de titel. Voeg <b>#</b> en de naam van een project toe om de taak daar op te bergen.</string>
 	<string name="ui_intro_speak_title">Spreek meerdere taken tegelijk in</string>
 	<string name="ui_intro_speak_body">Houd de <b>plusknop</b> ingedrukt en zeg alles. Controleer de lijst en voeg alles met één tik toe.</string>
+	<string name="ui_intro_speak_example_1">Tandarts bellen</string>
+	<string name="ui_intro_speak_example_2">Planten water geven</string>
+	<string name="ui_intro_speak_example_3">Pakketje ophalen</string>
 	<string name="ui_intro_share_title">Deel met wie het aangaat</string>
 	<string name="ui_intro_share_body">Je inbox is alleen van jou. Deel een project, en iedereen erin ziet de taken en kan ze oppakken.</string>
 	<string name="ui_intro_remind_title">Mis geen taak die af moet</string>

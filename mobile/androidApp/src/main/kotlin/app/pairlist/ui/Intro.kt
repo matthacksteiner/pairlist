@@ -235,6 +235,8 @@ private fun Chip(icon: Int, text: String, tint: Color, color: Color, shown: Floa
 	}
 }
 
+private val spoken = listOf(R.string.ui_intro_speak_example_1, R.string.ui_intro_speak_example_2, R.string.ui_intro_speak_example_3)
+
 // A recording: the waveform moves while the voice speaks, then three tasks drop out of it one by one.
 @Composable
 private fun SpeakScene(playing: Boolean) {
@@ -273,7 +275,7 @@ private fun SpeakScene(playing: Boolean) {
 			Row(Modifier.popped(shown).graphicsLayer { transformOrigin = TransformOrigin(0f, .5f) },
 				horizontalArrangement = Arrangement.spacedBy(Tokens.s12), verticalAlignment = Alignment.CenterVertically) {
 				Box(Modifier.size(Tokens.s20).border(Tokens.ring, sceneMuted, CircleShape))
-				Box(Modifier.fillMaxWidth(listOf(.62f, .8f, .45f)[k]).height(Tokens.s10).background(sceneLine, CircleShape))
+				Text(stringResource(spoken[k]), color = Tokens.ink, style = MaterialTheme.typography.titleMedium, maxLines = 1)
 			}
 		}
 	}

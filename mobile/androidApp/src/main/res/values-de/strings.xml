@@ -638,6 +638,9 @@
 	<string name="ui_intro_type_body">Datum, Uhrzeit und Priorität kommen aus dem Titel. Mit <b>#</b> und dem Namen eines Projekts landet die Aufgabe dort.</string>
 	<string name="ui_intro_speak_title">Sprich mehrere Aufgaben auf einmal</string>
 	<string name="ui_intro_speak_body">Halte den <b>Plus-Button</b> gedrückt und sag alles. Prüf die Liste und füg alles mit einem Tipp hinzu.</string>
+	<string name="ui_intro_speak_example_1">Zahnarzt anrufen</string>
+	<string name="ui_intro_speak_example_2">Blumen gießen</string>
+	<string name="ui_intro_speak_example_3">Paket abholen</string>
 	<string name="ui_intro_share_title">Teile mit den Leuten, die es betrifft</string>
 	<string name="ui_intro_share_body">Dein Eingang gehört nur dir. Teile ein Projekt, und alle darin sehen seine Aufgaben und können sie übernehmen.</string>
 	<string name="ui_intro_remind_title">Verpass keine fällige Aufgabe</string>

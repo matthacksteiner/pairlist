@@ -666,6 +666,9 @@
 	<string name="ui_intro_type_body">Data, ora e priorità vengono dal titolo. Aggiungi <b>#</b> e il nome di un progetto per metterla lì.</string>
 	<string name="ui_intro_speak_title">Detta più attività in una volta</string>
 	<string name="ui_intro_speak_body">Tieni premuto il <b>pulsante più</b> e di’ tutto. Controlla l’elenco e aggiungi tutto con un tocco.</string>
+	<string name="ui_intro_speak_example_1">Chiamare il dentista</string>
+	<string name="ui_intro_speak_example_2">Annaffiare le piante</string>
+	<string name="ui_intro_speak_example_3">Ritirare il pacco</string>
 	<string name="ui_intro_share_title">Condividi con chi è coinvolto</string>
 	<string name="ui_intro_share_body">La tua posta in arrivo è solo tua. Condividi un progetto e tutti i membri vedono le sue attività e possono occuparsene.</string>
 	<string name="ui_intro_remind_title">Non perdere nessuna scadenza</string>

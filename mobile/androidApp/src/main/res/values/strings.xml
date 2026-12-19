@@ -638,6 +638,9 @@
 	<string name="ui_intro_type_body">Date, time and priority come out of the title. Add <b>#</b> and the name of a project to file it there.</string>
 	<string name="ui_intro_speak_title">Speak several tasks at once</string>
 	<string name="ui_intro_speak_body">Hold the <b>plus button</b> and say everything. Check the list, then add it all with one tap.</string>
+	<string name="ui_intro_speak_example_1">Call the dentist</string>
+	<string name="ui_intro_speak_example_2">Water the plants</string>
+	<string name="ui_intro_speak_example_3">Pick up the parcel</string>
 	<string name="ui_intro_share_title">Share with the people it concerns</string>
 	<string name="ui_intro_share_body">Your inbox is yours alone. Share a project, and everyone in it sees its tasks and can take them on.</string>
 	<string name="ui_intro_remind_title">Never miss a due task</string>
