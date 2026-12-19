@@ -627,4 +627,18 @@
 	</plurals>
 	<string name="ui_todoist_reads_files_on_device">Tot 5 MiB. Pairlist leest de bestanden op dit apparaat. Projecten worden pas na het voorbeeld gemaakt.</string>
 	<string name="ui_todoist_projects_stay_private">Elk geselecteerd project wordt als afzonderlijk privéproject geïmporteerd.</string>
+	<string name="ui_skip">Overslaan</string>
+	<string name="ui_start">Beginnen</string>
+	<string name="ui_show_introduction">Introductie tonen</string>
+	<string name="ui_intro_type_title">Typ zoals je praat</string>
+	<string name="ui_intro_type_example">morgen 8 uur Melk kopen p1</string>
+	<string name="ui_intro_type_body">Datum, tijd en prioriteit komen uit de titel. Voeg # en de naam van een project toe om de taak daar op te bergen.</string>
+	<string name="ui_intro_speak_title">Spreek meerdere taken tegelijk in</string>
+	<string name="ui_intro_speak_body">Houd de plusknop ingedrukt en zeg alles. Controleer de lijst en voeg alles met één tik toe.</string>
+	<string name="ui_intro_speak_local">Spraakinvoer gebruikt je eigen spraakdienst. Voeg de sleutel toe onder Bladeren → Instellingen → Spraakinvoer.</string>
+	<string name="ui_intro_share_title">Deel met wie het aangaat</string>
+	<string name="ui_intro_share_body">Je inbox is alleen van jou. Deel een project, en iedereen erin ziet de taken en kan ze oppakken.</string>
+	<string name="ui_intro_share_invite">Nodig iemand uit onder Bladeren → Instellingen → Partner uitnodigen.</string>
+	<string name="ui_intro_remind_title">Mis geen taak die af moet</string>
+	<string name="ui_intro_remind_body">Geef een taak een tijd en Pairlist herinnert je eraan, ook als de app dicht is.</string>
 </resources>

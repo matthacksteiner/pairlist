@@ -131,7 +131,9 @@ private fun PairApp(stored: Settings, model: PairModel = viewModel()) {
 					data == null -> CircularProgressIndicator()
 					else -> key(prefs.server, data.me.id) {
 						LaunchedEffect(Unit) { model.account(prefs.server, data.me.id) }
-						Routes(model, data)
+						val scope = rememberCoroutineScope()
+						if (!prefs.introDone) Intro(data, prefs.local) { scope.launch { Repo.setIntroDone(true) } }
+						else Routes(model, data)
 					}
 				}
 			}

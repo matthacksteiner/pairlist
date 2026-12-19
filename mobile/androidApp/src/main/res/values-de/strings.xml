@@ -627,4 +627,18 @@
 	</plurals>
 	<string name="ui_todoist_reads_files_on_device">Bis zu 5 MiB. Pairlist liest die Dateien auf diesem Gerät. Projekte werden erst nach der Vorschau erstellt.</string>
 	<string name="ui_todoist_projects_stay_private">Jedes ausgewählte Projekt wird einzeln als privates Projekt importiert.</string>
+	<string name="ui_skip">Überspringen</string>
+	<string name="ui_start">Los geht’s</string>
+	<string name="ui_show_introduction">Einführung zeigen</string>
+	<string name="ui_intro_type_title">Schreib, wie du sprichst</string>
+	<string name="ui_intro_type_example">morgen 8 Uhr Milch kaufen p1</string>
+	<string name="ui_intro_type_body">Datum, Uhrzeit und Priorität kommen aus dem Titel. Mit # und dem Namen eines Projekts landet die Aufgabe dort.</string>
+	<string name="ui_intro_speak_title">Sprich mehrere Aufgaben auf einmal</string>
+	<string name="ui_intro_speak_body">Halte den Plus-Button gedrückt und sag alles. Prüf die Liste und füg alles mit einem Tipp hinzu.</string>
+	<string name="ui_intro_speak_local">Die Spracheingabe nutzt deinen eigenen Sprachdienst. Trag seinen Schlüssel unter Browsen → Einstellungen → Spracheingabe ein.</string>
+	<string name="ui_intro_share_title">Teile mit den Leuten, die es betrifft</string>
+	<string name="ui_intro_share_body">Dein Eingang gehört nur dir. Teile ein Projekt, und alle darin sehen seine Aufgaben und können sie übernehmen.</string>
+	<string name="ui_intro_share_invite">Lade jemanden unter Browsen → Einstellungen → Partner einladen ein.</string>
+	<string name="ui_intro_remind_title">Verpass keine fällige Aufgabe</string>
+	<string name="ui_intro_remind_body">Gib einer Aufgabe eine Uhrzeit, und Pairlist erinnert dich, auch wenn die App geschlossen ist.</string>
 </resources>

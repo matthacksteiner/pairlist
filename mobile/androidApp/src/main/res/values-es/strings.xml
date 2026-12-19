@@ -655,4 +655,18 @@
 	</plurals>
 	<string name="ui_todoist_reads_files_on_device">Hasta 5 MiB. Pairlist lee los archivos en este dispositivo. Los proyectos se crean después de la vista previa.</string>
 	<string name="ui_todoist_projects_stay_private">Cada proyecto seleccionado se importa como un proyecto privado independiente.</string>
+	<string name="ui_skip">Omitir</string>
+	<string name="ui_start">Empezar</string>
+	<string name="ui_show_introduction">Mostrar introducción</string>
+	<string name="ui_intro_type_title">Escribe como hablas</string>
+	<string name="ui_intro_type_example">mañana 8:00 Comprar leche p1</string>
+	<string name="ui_intro_type_body">La fecha, la hora y la prioridad salen del título. Añade # y el nombre de un proyecto para guardarla allí.</string>
+	<string name="ui_intro_speak_title">Di varias tareas a la vez</string>
+	<string name="ui_intro_speak_body">Mantén pulsado el botón más y dilo todo. Revisa la lista y añádelo todo con un toque.</string>
+	<string name="ui_intro_speak_local">La entrada por voz usa tu propio servicio de voz. Añade su clave en Explorar → Ajustes → Entrada por voz.</string>
+	<string name="ui_intro_share_title">Comparte con quien le concierne</string>
+	<string name="ui_intro_share_body">Tu bandeja de entrada es solo tuya. Comparte un proyecto y todos sus miembros verán sus tareas y podrán encargarse de ellas.</string>
+	<string name="ui_intro_share_invite">Invita a alguien en Explorar → Ajustes → Invitar a tu pareja.</string>
+	<string name="ui_intro_remind_title">No te pierdas ninguna tarea</string>
+	<string name="ui_intro_remind_body">Ponle una hora a una tarea y Pairlist te lo recuerda, aunque la app esté cerrada.</string>
 </resources>

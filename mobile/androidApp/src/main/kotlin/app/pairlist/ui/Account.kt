@@ -255,6 +255,7 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 		HorizontalDivider()
 		if (!settings.local) Act(R.drawable.ic_key_round, recovery, !busy) { dialog = "recovery" }
 		Act(R.drawable.ic_list_plus, stringResource(R.string.import_from_todoist), !busy, click = onTodoist)
+		Act(R.drawable.ic_gallery_vertical, stringResource(R.string.ui_show_introduction), !busy) { perform { Repo.setIntroDone(false) } }
 		if (!settings.local && state.me.id == 1L) {
 			Act(R.drawable.ic_user_plus, invite, !busy) {
 				perform {
