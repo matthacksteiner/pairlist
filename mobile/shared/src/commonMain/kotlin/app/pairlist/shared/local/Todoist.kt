@@ -24,6 +24,8 @@ internal const val todoistFileLimit = 100
 internal const val todoistUnpackedLimit = 8 * 1024 * 1024
 private const val uploadLimit = 5 * 1024 * 1024
 private const val rowLimit = 15000
+// csv-parse checks the current field length before appending each byte.
+private const val recordLimit = 32001
 internal const val todoistFileError = "Check file names and sizes"
 
 internal data class UnzippedCsv(val name: String, val data: ByteArray, val size: Int)
@@ -95,7 +97,8 @@ private data class Timing(
 	val until: String? = null,
 )
 
-private val ordinal = Regex("""(\d(?:\.|st|nd|rd|th))\s+(?:tag|day)$""", RegexOption.IGNORE_CASE)
+private const val space = """[\u0009-\u000D\u0020\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]"""
+private val ordinal = Regex("""(\d(?:\.|st|nd|rd|th))$space+(?:tag|day)$""", RegexOption.IGNORE_CASE)
 private val year = Regex("""(?<!\d)\d{4}(?!\d)""")
 
 private fun timing(raw: String, now: LocalDateTime): Timing {
@@ -117,7 +120,6 @@ private fun timing(raw: String, now: LocalDateTime): Timing {
 
 private val projectId = Regex(""" \[([\w-]+)]$""")
 private val inbox = Regex("inbox|eingang", RegexOption.IGNORE_CASE)
-private const val space = """[\u0009-\u000D\u0020\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]"""
 private val trimSpace = Regex(space)
 private val label = Regex("""(?:^|(?<=$space))@[\p{L}\p{N}_-]+(?=$space|$)""")
 
@@ -272,12 +274,12 @@ private fun csvRows(csv: String): List<Map<String, String>> {
 					requireValid(char != '"')
 				}
 				field.append(char)
-				requireValid(recordLength + field.length <= 32000)
+				requireValid(recordLength + field.length <= recordLimit)
 				index++
 			}
 			requireValid(closed)
 			val value = field.toString()
-			requireValid(recordLength + value.encodeToByteArray().size <= 32000)
+			requireValid(recordLength + value.encodeToByteArray().size <= recordLimit)
 			recordLength += value.length
 			fields.add(value)
 			requireValid(fields.size <= (header?.size ?: 64))
@@ -430,9 +432,21 @@ internal fun todoist(env: LocalEnv, action: String, b: JsonObject): JsonObject {
 		for (section in project.sections) db.run("INSERT OR IGNORE INTO sections VALUES(?,?)", p, section)
 		val ids = mutableListOf<Long>()
 		val dates = choice?.get("dates")
+		val people = choice?.get("people")
 		for ((index, task) in project.tasks.withIndex()) {
-			// Local mode has no members or assignees. Keep the original name in the notes.
-			if (task.person >= 0) task.notes.add("Todoist · " + project.people[task.person].substringBefore(" ("))
+			val mapping = if (task.person < 0) null else when (people) {
+				is JsonArray -> people.getOrNull(task.person)
+				is JsonObject -> people[task.person.toString()]
+				is JsonPrimitive -> people.string()?.getOrNull(task.person)?.let { JsonPrimitive(it.toString()) }
+				else -> null
+			}
+			val person = if (mapping.truthy()) mapping.string() else ""
+			checkRequest(person == "" || person == "me" || person == "guest" && choice?.get("guest").truthy())
+			// A shared project imports privately. Keep a dropped partner's name in the notes.
+			val assigned = if (person == "me") localUser else 0L
+			if (task.person >= 0 && assigned == 0L) {
+				task.notes.add("Todoist · " + project.people[task.person].substringBefore(" ("))
+			}
 			val timing = task.timing
 			val chosen = when (dates) {
 				is JsonObject -> dates[index.toString()]
@@ -455,7 +469,7 @@ internal fun todoist(env: LocalEnv, action: String, b: JsonObject): JsonObject {
 			val id = db.run(
 				"INSERT INTO tasks(title,notes,p,u,due,alarm,sent,priority,assigned,parent,section,labels,repeat,interval,fromDone,until,anchor,zone) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
 				task.title, notes, p, localUser, due, if (past && repeat.isEmpty()) 0L else alarm, past,
-				task.priority, 0, task.parent?.let(ids::get) ?: 0L, task.section, task.labels, repeat,
+				task.priority, assigned, task.parent?.let(ids::get) ?: 0L, task.section, task.labels, repeat,
 				timing.interval ?: 1, timing.fromDone == true, if (repeat.isNotEmpty()) timing.until.orEmpty() else "",
 				due.takeLast(2).toIntOrNull() ?: 1, zone,
 			).lastInsertRowid

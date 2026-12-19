@@ -233,5 +233,37 @@
       "status": 400,
       "message": "Invalid Todoist export"
     }
+  },
+  {
+    "name": "Todoist ZIP decodes unflagged Latin-1 names, skips metadata and permits trailing bytes",
+    "function": "parseExport",
+    "args": [
+      [
+        {
+          "name": "Backup.zip",
+          "data": "UEsDBBQAAAAIAB0lk13bMnc2KgAAACoAAAAIAAAAQ2Fm6S5jc3YLiQxw1XH29wtx9QvRCQjy9A/yDInU8fRzAfK5ShKLs3UCEpOzdUx0DAFQSwMEFAAAAGMAHSWTXYMW3IwDAAAAAQAAABQAAABfX01BQ09TWC9zaWRlY2FyLmNzdqsAAFBLAQIUAxQAAAAIAB0lk13bMnc2KgAAACoAAAAIAAAAAAAAAAAAAACAAQAAAABDYWbpLmNzdlBLAQIUAxQAAABjAB0lk12DFtyMAwAAAAEAAAAUAAAAAAAAAAAAAACAAVAAAABfX01BQ09TWC9zaWRlY2FyLmNzdlBLBQYAAAAAAgACAHgAAACFAAAAAABhZnRlciBlbmQ="
+        }
+      ]
+    ],
+    "result": [
+      {
+        "name": "Café",
+        "key": "c588adb7b8f31fa1b39e80c01720258fc93970403009fa050db3393a8336a105",
+        "tasks": [
+          {
+            "title": "Pack",
+            "priority": 4,
+            "labels": "",
+            "notes": [],
+            "section": "",
+            "person": -1,
+            "due": ""
+          }
+        ],
+        "sections": [],
+        "people": [],
+        "comments": []
+      }
+    ]
   }
 ]

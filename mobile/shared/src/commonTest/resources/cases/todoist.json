@@ -532,8 +532,8 @@
               },
               {
                 "title": "Bring cake",
-                "assigned": 0,
-                "notes": "Todoist · Sam"
+                "assigned": "$me",
+                "notes": ""
               }
             ]
           }
@@ -544,6 +544,66 @@
         "data": {
           "accountId": "$me",
           "batch": "$imported.batch"
+        }
+      }
+    ],
+    "state": {
+      "projects": [],
+      "tasks": []
+    }
+  },
+  {
+    "name": "Todoist parses an ordinal with a nonbreaking space and refuses an unknown assignee mapping",
+    "steps": [
+      {
+        "action": "todoistPreview",
+        "data": {
+          "accountId": "$me",
+          "files": [
+            {
+              "name": "Import [people].csv",
+              "data": "VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxSRVNQT05TSUJMRSxEQVRFCnRhc2ssQnJpbmcgdGVhLDQsMSxQYXQsZXZlcnkgM3JkwqBkYXk="
+            }
+          ]
+        },
+        "as": "preview",
+        "reply": {
+          "projects": [
+            {
+              "tasks": [
+                {
+                  "title": "Bring tea",
+                  "repeat": "monthly",
+                  "next": "$any"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "action": "todoistImport",
+        "data": {
+          "accountId": "$me",
+          "files": [
+            {
+              "name": "Import [people].csv",
+              "data": "VFlQRSxDT05URU5ULFBSSU9SSVRZLElOREVOVCxSRVNQT05TSUJMRSxEQVRFCnRhc2ssQnJpbmcgdGVhLDQsMSxQYXQsZXZlcnkgM3JkwqBkYXk="
+            }
+          ],
+          "selected": [
+            {
+              "key": "$preview.projects.0.key",
+              "name": "Lists",
+              "people": [
+                "elsewhere"
+              ]
+            }
+          ]
+        },
+        "status": 400,
+        "reply": {
+          "error": "Invalid request"
         }
       }
     ],
