@@ -18,7 +18,7 @@ import kotlin.time.Clock
 
 class PairModel(app: Application) : AndroidViewModel(app) {
 	var ready by mutableStateOf(false)
-	var startupError by mutableStateOf(false)
+	var startupError by mutableStateOf<String?>(null)
 	var today by mutableStateOf(java.time.LocalDate.now().toKotlinLocalDate())
 	var date by mutableStateOf(today)
 	var view by mutableStateOf<View>(View.Inbox)
@@ -51,14 +51,14 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 	}
 
 	fun start() = viewModelScope.launch {
-		startupError = false
+		startupError = null
 		try {
 			Repo.init(getApplication())
 			ready = true
 		} catch (e: CancellationException) {
 			throw e
-		} catch (_: Exception) {
-			startupError = true
+		} catch (e: Exception) {
+			startupError = e.message ?: "Request failed"
 		}
 	}
 

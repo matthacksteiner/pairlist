@@ -4,11 +4,13 @@ import app.pairlist.shared.ApiError
 import app.pairlist.shared.local.localDatabase
 import app.pairlist.shared.local.localSchema
 import app.pairlist.shared.local.migrateLocal
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.io.RandomAccessFile
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -19,9 +21,19 @@ import kotlin.test.assertTrue
 class LocalFileTest {
 	@get:Rule val folder = TemporaryFolder()
 
+	private fun importLocal(input: InputStream, dir: File) = runBlocking {
+		val staging = stageLocalImport(dir) { input }
+		try {
+			replaceLocal(staging, dir, ::jdbcDb)
+		} finally {
+			staging.deleteRecursively()
+		}
+	}
+
 	@Test fun `export and import round trip`() {
 		val source = folder.newFile()
 		val dir = folder.newFolder()
+		File(dir, ".import-interrupted").apply { mkdir(); resolve(localDatabase).writeText("Partial copy") }
 		val destination = File(dir, localDatabase)
 		val bytes = byteArrayOf(0, -1, 42)
 		jdbcDb(destination).use { db ->
@@ -36,7 +48,7 @@ class LocalFileTest {
 			assertTrue(File(source.path + "-wal").length() > 0)
 
 			val exported = ByteArrayOutputStream().also { exportLocal(db, source, it) }.toByteArray()
-			exported.inputStream().use { importLocal(it, dir, ::jdbcDb) }
+			exported.inputStream().use { importLocal(it, dir) }
 		}
 
 		jdbcDb(destination).use { db ->
@@ -57,7 +69,7 @@ class LocalFileTest {
 		}
 		val dir = folder.newFolder()
 
-		source.inputStream().use { importLocal(it, dir, ::jdbcDb) }
+		source.inputStream().use { importLocal(it, dir) }
 
 		jdbcDb(File(dir, localDatabase)).use { db ->
 			assertEquals(localSchema.toLong(), db.one("PRAGMA user_version")?.get("user_version"))
@@ -79,7 +91,7 @@ class LocalFileTest {
 		}
 		val original = destination.readBytes()
 
-		val failure = assertFailsWith<ApiError> { source.inputStream().use { importLocal(it, dir, ::jdbcDb) } }
+		val failure = assertFailsWith<ApiError> { source.inputStream().use { importLocal(it, dir) } }
 
 		assertEquals(409, failure.status)
 		assertEquals("This data comes from a newer version of Pairlist", failure.message)
@@ -101,7 +113,7 @@ class LocalFileTest {
 		}
 
 		for (bytes in listOf("not SQLite".encodeToByteArray(), unrelated.readBytes(), incomplete.readBytes(), server.readBytes())) {
-			val failure = assertFailsWith<ApiError> { bytes.inputStream().use { importLocal(it, dir, ::jdbcDb) } }
+			val failure = assertFailsWith<ApiError> { bytes.inputStream().use { importLocal(it, dir) } }
 			assertEquals(400, failure.status)
 			assertEquals("This is not a Pairlist export", failure.message)
 		}

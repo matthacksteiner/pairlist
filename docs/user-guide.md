@@ -119,7 +119,7 @@ When Android backup is enabled on your phone, Android can back up the local Pair
 
 To save a copy yourself, open **Browse → Settings → Export data** and choose where Android should save the `pairlist-YYYY-MM-DD.pairlist` file. It contains your local data, including attachments. Keep the file somewhere private.
 
-To restore a file, choose **Use on this device**, then open **Browse → Settings → Import data**. Pick the file and confirm that you want to replace the current local data. If the file needs a newer version of Pairlist, update the app before trying again.
+To restore a file, choose **Use on this device**, then open **Browse → Settings → Import data**. Pick the file and confirm that you want to replace the current local data. If the file needs a newer version of Pairlist, update the app before trying again. If Pairlist cannot open your local database, it shows the error and keeps the database file. Choose **Import data** beneath the error to restore a saved export.
 
 ### Using the app with a server
 

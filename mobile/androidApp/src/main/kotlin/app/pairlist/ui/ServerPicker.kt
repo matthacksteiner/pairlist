@@ -1,6 +1,9 @@
 package app.pairlist.ui
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +24,7 @@ import app.pairlist.Repo
 import app.pairlist.shared.normalizeServer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 @Composable
 internal fun Welcome(title: String, content: @Composable ColumnScope.() -> Unit) {
@@ -60,14 +64,32 @@ internal fun AccentButton(label: String, enabled: Boolean = true, onClick: () ->
 }
 
 @Composable
-fun ServerPicker() {
+fun ServerPicker(initialError: String = "", onReady: () -> Unit = {}) {
 	var connecting by rememberSaveable { mutableStateOf(false) }
 	var input by rememberSaveable { mutableStateOf("") }
 	var invalid by rememberSaveable { mutableStateOf(false) }
 	var busy by remember { mutableStateOf(false) }
-	var error by rememberSaveable { mutableStateOf("") }
+	var error by rememberSaveable { mutableStateOf(initialError) }
+	var selectedImport by rememberSaveable { mutableStateOf<Uri?>(null) }
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
+	val pickImport = rememberLauncherForActivityResult(OpenDocument()) { selectedImport = it }
+	fun useLocal(import: Uri? = null) {
+		busy = true
+		scope.launch {
+			try {
+				if (import != null) Repo.importData(context, recover = true) {
+					context.contentResolver.openInputStream(import) ?: throw IOException("File unavailable")
+				}
+				Repo.startLocal()
+				onReady()
+			} catch (e: CancellationException) {
+				throw e
+			} catch (e: Exception) {
+				error = errorText(context, e.message ?: "Request failed")
+			} finally { busy = false }
+		}
+	}
 	BackHandler(connecting || busy) { if (!busy) connecting = false }
 	Welcome(stringResource(if (connecting) R.string.ui_your_pairlist_server else R.string.ui_welcome_to_pairlist)) {
 		if (connecting) {
@@ -84,6 +106,7 @@ fun ServerPicker() {
 					scope.launch {
 						try {
 							Repo.changeServer(server)
+							onReady()
 						} catch (e: CancellationException) {
 							throw e
 						} catch (_: Exception) {
@@ -95,26 +118,26 @@ fun ServerPicker() {
 			TextButton({ connecting = false }, Modifier.offset(x = -Tokens.s12), enabled = !busy) { Text(stringResource(R.string.back)) }
 		} else {
 			Column(verticalArrangement = Arrangement.spacedBy(Tokens.s6)) {
-				AccentButton(stringResource(R.string.ui_use_on_this_device), !busy) {
-					error = ""
-					busy = true
-					scope.launch {
-						try {
-							Repo.startLocal()
-						} catch (e: CancellationException) {
-							throw e
-						} catch (e: Exception) {
-							error = errorText(context, e.message ?: "Request failed")
-						} finally { busy = false }
-					}
-				}
+				AccentButton(stringResource(R.string.ui_use_on_this_device), !busy) { useLocal() }
 				Text(stringResource(R.string.ui_local_tasks_stay_on_phone), color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
 			}
-			if (error.isNotEmpty()) Text(error, color = Tokens.danger)
+			if (error.isNotEmpty()) {
+				Text(error, color = Tokens.danger)
+				TextButton({ pickImport.launch(arrayOf("*/*")) }, enabled = !busy) {
+					Text(stringResource(R.string.ui_import_data))
+				}
+			}
 			OutlinedButton({ connecting = true }, Modifier.fillMaxWidth().heightIn(min = Tokens.s50), enabled = !busy,
 				shape = RoundedCornerShape(Tokens.controlRadius)) {
 				Text(stringResource(R.string.ui_connect_to_a_server), style = MaterialTheme.typography.titleMedium)
 			}
+		}
+	}
+	selectedImport?.let { uri ->
+		ConfirmEdit(stringResource(R.string.ui_confirm_import_data), stringResource(R.string.ui_import_data),
+			{ selectedImport = null }) {
+			selectedImport = null
+			useLocal(uri)
 		}
 	}
 }

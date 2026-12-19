@@ -55,6 +55,7 @@ private fun ApiError.expired() = status == 401
 
 object Repo {
 	private val mutex = Mutex()
+	private val importLock = Mutex()
 	// Settings are written outside the main mutex; this lock only keeps prefs.value in DataStore order.
 	private val settingsLock = Mutex()
 	private lateinit var store: Store
@@ -109,27 +110,47 @@ object Repo {
 		output().use { exportLocal(db, context.getDatabasePath(localDatabase), it) }
 	}
 
-	suspend fun importData(context: Context, input: () -> InputStream) = locked {
-		if (!prefs.value.local) throw ApiError(400, "Request failed")
+	suspend fun importData(context: Context, recover: Boolean = false, input: () -> InputStream) {
 		val file = context.getDatabasePath(localDatabase)
-		withContext(NonCancellable) {
-			input().use { stream ->
-				importLocal(stream, checkNotNull(file.parentFile), ::openAndroidDb) {
-					val db = deviceDb(context)
-					checkpointLocal(db)
-					// The imported address may belong to another service.
-					writeVoiceKey(context, null)
+		val dir = checkNotNull(file.parentFile)
+		importData(dir, input, recover) { staging ->
+			replaceLocal(staging, dir, ::openAndroidDb) {
+				localDb?.let { db ->
+					if (!recover) checkpointLocal(db)
 					db.close()
 					localDb = null
-					for (suffix in listOf("-wal", "-shm", "-journal")) {
-						Files.deleteIfExists(File(file.path + suffix).toPath())
-					}
-					store.forget(localOrigin, localUser)
 				}
-				// A request started before the replacement must not edit the imported data.
-				generation++
-				record = null
-				refreshLocked()
+				// The imported address may belong to another service.
+				writeVoiceKey(context, null)
+				for (suffix in listOf("-wal", "-shm", "-journal")) {
+					Files.deleteIfExists(File(file.path + suffix).toPath())
+				}
+				store.forget(localOrigin, localUser)
+			}
+		}
+	}
+
+	internal suspend fun importData(
+		dir: File, input: () -> InputStream, recover: Boolean = false, replace: suspend (File) -> Unit,
+	) {
+		val expected = generation
+		if (!prefs.value.local && !(recover && origin.isEmpty())) throw ApiError(400, "Request failed")
+		withContext(Dispatchers.IO) {
+			importLock.withLock {
+				val staging = stageLocalImport(dir, input)
+				try {
+					locked(expected, wasLocal = true) {
+						withContext(NonCancellable) {
+							replace(staging)
+							// Queued callers may still refer to task IDs from the previous database.
+							generation++
+							record = null
+							if (prefs.value.local && token != null) refreshLocked()
+						}
+					}
+				} finally {
+					staging.deleteRecursively()
+				}
 			}
 		}
 	}
@@ -194,11 +215,18 @@ object Repo {
 	}
 	suspend fun setSeenIds(value: Set<String>) = setting { it[seenKey] = value }
 
-	private suspend fun <T> locked(block: suspend () -> T): T {
-		val expected = generation
+	private fun checkGeneration(expected: Long, wasLocal: Boolean) {
+		if (expected == generation) return
+		if (wasLocal || prefs.value.local) throw ApiError(409, "Request failed")
+		unauthorized()
+	}
+
+	private suspend fun <T> locked(
+		expected: Long = generation, wasLocal: Boolean = prefs.value.local, block: suspend () -> T,
+	): T {
 		return withContext(Dispatchers.IO) {
 			mutex.withLock {
-				if (expected != generation) unauthorized()
+				checkGeneration(expected, wasLocal)
 				try {
 					block()
 				} catch (e: ApiError) {
@@ -227,8 +255,21 @@ object Repo {
 	}
 
 	suspend fun startLocal() = locked {
-		if (!prefs.value.local || token == null) switchOrigin(localOrigin)
-		refreshLocked()
+		if (prefs.value.local && token != null) {
+			refreshLocked()
+		} else {
+			val previous = origin
+			val fresh = json.decodeFromJsonElement<State>(request(localOrigin, CookieJar({ "local" }, {}), "state", empty))
+			withContext(NonCancellable) {
+				switchOrigin(localOrigin)
+				try {
+					refreshLocked(fresh)
+				} catch (e: Exception) {
+					switchOrigin(previous)
+					throw e
+				}
+			}
+		}
 		Unit
 	}
 
@@ -296,9 +337,10 @@ object Repo {
 	// Encoding and parsing up to 8 MiB runs on IO for both backends.
 	private suspend fun unlocked(action: String, data: JsonObject): JsonElement {
 		val expected = generation
+		val wasLocal = prefs.value.local
 		return withContext(Dispatchers.IO) {
 			val perform: suspend () -> JsonElement = mutex.withLock {
-				if (expected != generation) unauthorized()
+				checkGeneration(expected, wasLocal)
 				val cookie = token ?: unauthorized()
 				val env = localEnvironment
 				if (prefs.value.local) {
@@ -312,10 +354,10 @@ object Repo {
 			val result = try {
 				perform()
 			} catch (e: ApiError) {
-				if (e.expired()) mutex.withLock { if (generation == expected) detach() }
+				if (e.expired()) mutex.withLock { if (generation == expected && !wasLocal) detach() }
 				throw e
 			}
-			if (expected != generation) unauthorized()
+			checkGeneration(expected, wasLocal)
 			result
 		}
 	}
@@ -332,9 +374,9 @@ object Repo {
 
 	suspend fun refresh(): State? = locked { if (token == null) null else refreshLocked() }
 
-	private suspend fun refreshLocked(): State? {
+	private suspend fun refreshLocked(fetched: State? = null): State? {
 		var fresh = try {
-			fetch()
+			fetched ?: fetch()
 		} catch (e: Exception) {
 			return disconnected(e)
 		}

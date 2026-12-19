@@ -13,6 +13,8 @@ import org.junit.rules.TemporaryFolder
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.Base64
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.*
 
 class RepoTest {
@@ -328,6 +330,80 @@ class RepoTest {
 		assertEquals(1L, reply.getValue("id").jsonPrimitive.long)
 		assertEquals("Local task", Repo.state.value?.tasks?.single()?.title)
 		assertEquals(Status(signedIn = true), Repo.status.value)
+	}
+
+	@Test fun `failed local startup keeps the mode picker and can be retried`() = runBlocking {
+		store.preferences.edit { it.clear() }
+		var broken = true
+		useLocalRequest { _, _, _ -> if (broken) throw IOException("Database unavailable") }
+
+		assertFailsWith<IOException> { Repo.startLocal() }
+		assertEquals("", Repo.settings.value.server)
+		assertFalse(Repo.status.value.signedIn)
+
+		broken = false
+		Repo.startLocal()
+		assertTrue(Repo.settings.value.local)
+		assertEquals(1L, Repo.state.value?.me?.id)
+	}
+
+	@Test fun `a local backup can be restored from the mode picker`() = runBlocking {
+		store.preferences.edit { it.clear() }
+		val tasks = mutableMapOf<Long, Task>()
+		useLocalRequest(tasks)
+		val task = Task(42, "From backup", v = 1)
+
+		Repo.importData(folder.root, input = { byteArrayOf(1).inputStream() }, recover = true) {
+			tasks[task.id] = task
+		}
+
+		Repo.startLocal()
+		assertEquals(listOf(task), Repo.state.value?.tasks)
+	}
+
+	@Test fun `a slow import source leaves the local write mutex free`() = runBlocking {
+		useLocalRequest()
+		Repo.startLocal()
+		val reading = CompletableDeferred<Unit>()
+		val resume = CountDownLatch(1)
+		val importing = async {
+			Repo.importData(folder.root, input = {
+				reading.complete(Unit)
+				check(resume.await(5, TimeUnit.SECONDS))
+				byteArrayOf(1).inputStream()
+			}) { }
+		}
+		try {
+			reading.await()
+			withTimeout(2_000) { Repo.write("save", taskPayload(Task(0, "During copy"))) }
+		} finally {
+			resume.countDown()
+		}
+		importing.await()
+		assertEquals("During copy", Repo.state.value?.tasks?.single()?.title)
+	}
+
+	@Test fun `a refresh queued during local replacement gets a neutral error`() = runBlocking {
+		useLocalRequest()
+		Repo.startLocal()
+		val replacing = CompletableDeferred<Unit>()
+		val resume = CompletableDeferred<Unit>()
+		val importing = async {
+			Repo.importData(folder.root, input = { byteArrayOf(1).inputStream() }) {
+				replacing.complete(Unit)
+				resume.await()
+			}
+		}
+		replacing.await()
+		val refreshing = async(start = CoroutineStart.UNDISPATCHED) {
+			assertFailsWith<ApiError> { Repo.refresh() }
+		}
+		resume.complete(Unit)
+		importing.await()
+		val failure = refreshing.await()
+		assertEquals(409, failure.status)
+		assertEquals("Request failed", failure.message)
+		assertTrue(Repo.status.value.signedIn)
 	}
 
 	@Test fun `starting local keeps an existing database`() = runBlocking {

@@ -111,10 +111,14 @@ private fun PairApp(stored: Settings, model: PairModel = viewModel()) {
 		Surface(Modifier.fillMaxSize()) {
 			val data = snapshot
 			// The signed-in screens place themselves, so the bottom bar can reach the screen's edge.
-			val inApp = model.ready && !model.startupError && prefs.server.isNotEmpty() && status.signedIn && data != null
+			val startupError = model.startupError
+			val inApp = model.ready && startupError == null && prefs.server.isNotEmpty() && status.signedIn && data != null
 			Box(if (inApp) Modifier else Modifier.safeDrawingPadding(), contentAlignment = Alignment.Center) {
 				when {
-					model.startupError -> PairButton({ model.start() }) { Text(stringResource(R.string.sync)) }
+					startupError != null && prefs.local -> ServerPicker(
+						initialError = errorText(LocalContext.current, startupError), onReady = { model.start() },
+					)
+					startupError != null -> PairButton({ model.start() }) { Text(stringResource(R.string.sync)) }
 					!model.ready -> CircularProgressIndicator()
 					prefs.server.isEmpty() -> ServerPicker()
 					!status.signedIn -> Auth()

@@ -2,13 +2,17 @@ package app.pairlist.shared.local
 
 import android.content.Context
 import android.database.Cursor
+import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteCursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteProgram
 import java.io.File
 
+// Let SQLite report corruption while keeping the database and recovery files.
+private val preserveCorruptDatabase = DatabaseErrorHandler { }
+
 fun openAndroidDb(context: Context, name: String = localDatabase): AndroidDb {
-	val database = context.openOrCreateDatabase(name, Context.MODE_ENABLE_WRITE_AHEAD_LOGGING, null)
+	val database = context.openOrCreateDatabase(name, Context.MODE_ENABLE_WRITE_AHEAD_LOGGING, null, preserveCorruptDatabase)
 	try {
 		database.setForeignKeyConstraintsEnabled(true)
 		return AndroidDb(database).also(::migrateLocal)
@@ -21,6 +25,7 @@ fun openAndroidDb(context: Context, name: String = localDatabase): AndroidDb {
 // Imports validate the staged file before running the local migration.
 fun openAndroidDb(file: File): AndroidDb = AndroidDb(SQLiteDatabase.openDatabase(
 	file.absolutePath, null, SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+	preserveCorruptDatabase,
 ))
 
 class AndroidDb internal constructor(private val database: SQLiteDatabase) : Db, AutoCloseable {
