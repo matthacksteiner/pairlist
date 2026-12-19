@@ -30,7 +30,12 @@ fun PairTheme(appearance: String, id: String, content: @Composable () -> Unit) {
 			isAppearanceLightNavigationBars = !dark
 		}
 	}
-	val theme = theme(id)
+	PairTheme(dark, theme(id), content)
+}
+
+// One theme as it is, for screens with their own colors such as the first start.
+@Composable
+internal fun PairTheme(dark: Boolean, theme: Theme, content: @Composable () -> Unit) {
 	CompositionLocalProvider(LocalDark provides dark, LocalTheme provides theme) {
 		val base = if (dark) darkColorScheme() else lightColorScheme()
 		val colors = with(Tokens) {

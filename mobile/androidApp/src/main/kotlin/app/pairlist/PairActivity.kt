@@ -108,23 +108,39 @@ private fun PairApp(stored: Settings, model: PairModel = viewModel()) {
 			if (status.signedIn) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { model.watch() }
 		}
 	}
+	val data = snapshot
+	val startupError = model.startupError
+	val inApp = model.ready && startupError == null && prefs.server.isNotEmpty() && status.signedIn && data != null
+	// Choosing a mode, signing in and the introduction stand on the yellow stage, and move from one to the next like cards.
+	// A fresh install with a server sees the features before signing in; in local mode they follow once the phone is set up.
+	val step = when {
+		startupError != null && prefs.local -> Step.Error
+		startupError != null || !model.ready -> null
+		prefs.server.isEmpty() -> Step.Mode
+		!status.signedIn && !prefs.introDone -> Step.Intro
+		!status.signedIn -> Step.Auth
+		!prefs.introDone -> Step.Intro
+		else -> null
+	}
+	if (inApp && data != null) LaunchedEffect(prefs.server, data.me.id) { model.account(prefs.server, data.me.id) }
 	PairTheme(look.appearance, look.theme) {
-		Surface(Modifier.fillMaxSize()) {
-			val data = snapshot
+		if (step != null) Stage {
+			Surface(Modifier.fillMaxSize()) {
+				Toss(step, Modifier.safeDrawingPadding(), back = { from, to -> to.ordinal < from.ordinal }) { shown ->
+					when (shown) {
+						Step.Error -> ServerPicker(initialError = errorText(LocalContext.current, startupError.orEmpty()), onReady = { model.start() })
+						Step.Mode -> ServerPicker()
+						Step.Intro -> Intro(prefs.local && status.signedIn) { scope.launch { Repo.setIntroDone(true) } }
+						Step.Auth -> Auth()
+					}
+				}
+			}
+		} else Surface(Modifier.fillMaxSize()) {
 			// The signed-in screens place themselves, so the bottom bar can reach the screen's edge.
-			val startupError = model.startupError
-			val inApp = model.ready && startupError == null && prefs.server.isNotEmpty() && status.signedIn && data != null
 			Box(if (inApp) Modifier else Modifier.safeDrawingPadding(), contentAlignment = Alignment.Center) {
 				when {
-					startupError != null && prefs.local -> ServerPicker(
-						initialError = errorText(LocalContext.current, startupError), onReady = { model.start() },
-					)
 					startupError != null -> PairButton({ model.start() }) { Text(stringResource(R.string.sync)) }
 					!model.ready -> CircularProgressIndicator()
-					prefs.server.isEmpty() -> ServerPicker()
-					// A fresh install with a server sees the features before signing in. In local mode they follow below.
-					!status.signedIn && !prefs.introDone -> Intro(false) { scope.launch { Repo.setIntroDone(true) } }
-					!status.signedIn -> Auth()
 					data == null && status.offline -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
 						Text(stringResource(R.string.error_server_unreachable))
 						var picking by rememberSaveable { mutableStateOf(false) }
@@ -132,17 +148,15 @@ private fun PairApp(stored: Settings, model: PairModel = viewModel()) {
 						if (picking) ChangeServerDialog(prefs.server, status.pending) { picking = false }
 					}
 					data == null -> CircularProgressIndicator()
-					else -> key(prefs.server, data.me.id) {
-						LaunchedEffect(Unit) { model.account(prefs.server, data.me.id) }
-						// After choosing this phone on a fresh install, and again from the account.
-						if (!prefs.introDone) Intro(prefs.local) { scope.launch { Repo.setIntroDone(true) } }
-						else Routes(model, data)
-					}
+					else -> key(prefs.server, data.me.id) { Routes(model, data) }
 				}
 			}
 		}
 	}
 }
+
+// The screens on the yellow stage, in the order a first start passes them.
+private enum class Step { Error, Mode, Intro, Auth }
 
 @Composable
 private fun Routes(model: PairModel, state: State) {

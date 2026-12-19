@@ -1,6 +1,8 @@
 package app.pairlist.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -27,17 +29,17 @@ fun Auth() {
 	var register by remember { mutableStateOf(false) }
 	var reset by remember { mutableStateOf(false) }
 	val scope = rememberCoroutineScope()
-	Welcome(stringResource(if (register) R.string.create_your_account else R.string.welcome_back)) {
-		key(register) {
-			Credentials(if (register) "register" else "login")
-		}
-		// Moved by the inner edge of the buttons, so their text starts where the fields do.
-		Column(Modifier.offset(x = -Tokens.s12)) {
-			if (!register) TextButton({ reset = true }) { Text(stringResource(R.string.forgot_password)) }
-			TextButton({ register = !register }) {
-				Text(stringResource(if (register) R.string.already_registered_sign_in else R.string.have_an_invitation_create_account))
+	Welcome {
+		Toss(register, back = { from, to -> from && !to }) { creating ->
+			Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.s12)) {
+				StageTitle(stringResource(if (creating) R.string.create_your_account else R.string.welcome_back))
+				Credentials(if (creating) "register" else "login")
+				if (!creating) StageLink(stringResource(R.string.forgot_password)) { reset = true }
+				StageLink(stringResource(if (creating) R.string.already_registered_sign_in else R.string.have_an_invitation_create_account)) {
+					register = !register
+				}
+				StageLink(stringResource(R.string.change_server)) { scope.launch { Repo.changeServer("") } }
 			}
-			TextButton({ scope.launch { Repo.changeServer("") } }) { Text(stringResource(R.string.change_server)) }
 		}
 	}
 	if (reset) FullScreenForm(stringResource(R.string.reset_password), { reset = false }) { Credentials("reset") }
@@ -74,18 +76,18 @@ private fun Credentials(action: String) {
 			} finally { busy = false }
 		}
 	}
-	PairField(name, { name = it }, Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
+	PairField(name, { name = it }, Modifier.fillMaxWidth().background(paper, RoundedCornerShape(Tokens.fieldRadius)).semantics { contentType = ContentType.Username },
 		singleLine = true, label = { Text(stringResource(R.string.username)) },
 		keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None,
 			imeAction = ImeAction.Next))
-	PairField(password, { password = it }, Modifier.fillMaxWidth().semantics {
+	PairField(password, { password = it }, Modifier.fillMaxWidth().background(paper, RoundedCornerShape(Tokens.fieldRadius)).semantics {
 		contentType = if (action == "login") ContentType.Password else ContentType.NewPassword
 	}, singleLine = true, visualTransformation = PasswordVisualTransformation(),
 		keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None,
 			keyboardType = KeyboardType.Password, imeAction = if (action == "login") ImeAction.Done else ImeAction.Next),
 		keyboardActions = KeyboardActions(onDone = { submit() }),
 		label = { Text(stringResource(if (action == "reset") R.string.new_password else R.string.password)) })
-	if (action != "login") PairField(code, { code = it }, Modifier.fillMaxWidth(), singleLine = true,
+	if (action != "login") PairField(code, { code = it }, Modifier.fillMaxWidth().background(paper, RoundedCornerShape(Tokens.fieldRadius)), singleLine = true,
 		keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None,
 			imeAction = ImeAction.Done),
 		keyboardActions = KeyboardActions(onDone = { submit() }),

@@ -76,6 +76,11 @@ object Tokens {
 	// Six choices and half of the next one, so it shows that the list scrolls.
 	val suggestions = 298.dp
 	val quickLabel = 128.dp
+	// The first start: the drawn brand mark, and the height of the scene above each page of the introduction.
+	val stageMark = 96.dp
+	val stageArt = 224.dp
+	// The page dot of the introduction that is open stretches to this width.
+	val stageDot = 24.dp
 	val s1 = 1.dp
 	// The ring of the check circle.
 	val ring = 1.5.dp
