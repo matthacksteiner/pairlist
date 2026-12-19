@@ -651,6 +651,8 @@
 	<string name="ui_no_server_yet">Nog geen server? Pairlist draait op je eigen hardware of gratis bij Cloudflare.</string>
 	<string name="ui_how_to_set_up_server">Zo zet je er een op</string>
 	<string name="ui_skip_use_on_phone">Overslaan, alleen op deze telefoon gebruiken</string>
+	<string name="ui_intro_speak_note">Spraakinvoer heeft een spraakdienst nodig: die op je server, of je eigen sleutel onder <b>Bladeren → Instellingen → Spraakinvoer</b>.</string>
+	<string name="ui_intro_share_note">Delen vereist een server. Je kiest er zo meteen een of koppelt hem later.</string>
 	<string name="ui_intro_speak_note_local">Spraakinvoer gebruikt je eigen spraakdienst. Voeg de sleutel toe onder <b>Bladeren → Instellingen → Spraakinvoer</b>.</string>
 	<string name="ui_intro_speak_note_server">Werkt als er op je server een spraakdienst is ingesteld.</string>
 	<string name="ui_intro_share_note_local">Om te delen verbind je later een server onder <b>Bladeren → Instellingen → Verbinden met een server</b>.</string>

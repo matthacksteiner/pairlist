@@ -679,6 +679,8 @@
 	<string name="ui_no_server_yet">Non hai ancora un server? Pairlist gira sul tuo hardware o gratis su Cloudflare.</string>
 	<string name="ui_how_to_set_up_server">Come configurarne uno</string>
 	<string name="ui_skip_use_on_phone">Salta, usa solo su questo telefono</string>
+	<string name="ui_intro_speak_note">L’input vocale richiede un servizio vocale: quello del tuo server o la tua chiave in <b>Sfoglia → Impostazioni → Input vocale</b>.</string>
+	<string name="ui_intro_share_note">La condivisione richiede un server. Puoi sceglierne uno subito dopo o collegarlo più tardi.</string>
 	<string name="ui_intro_speak_note_local">L’input vocale usa il tuo servizio vocale. Aggiungi la sua chiave in <b>Sfoglia → Impostazioni → Input vocale</b>.</string>
 	<string name="ui_intro_speak_note_server">Funziona quando sul tuo server è configurato un servizio vocale.</string>
 	<string name="ui_intro_share_note_local">Per condividere, collega più tardi un server in <b>Sfoglia → Impostazioni → Connetti a un server</b>.</string>

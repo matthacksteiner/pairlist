@@ -651,6 +651,8 @@
 	<string name="ui_no_server_yet">No server yet? Run Pairlist on your own hardware, or for free on Cloudflare.</string>
 	<string name="ui_how_to_set_up_server">How to set one up</string>
 	<string name="ui_skip_use_on_phone">Skip, use only on this phone</string>
+	<string name="ui_intro_speak_note">Voice input needs a speech service: the one on your server, or your own key under <b>Browse → Settings → Voice input</b>.</string>
+	<string name="ui_intro_share_note">Sharing needs a server. You can choose one next or connect it later.</string>
 	<string name="ui_intro_speak_note_local">Voice input uses your own speech service. Add its key under <b>Browse → Settings → Voice input</b>.</string>
 	<string name="ui_intro_speak_note_server">Works when a speech service is set up on your server.</string>
 	<string name="ui_intro_share_note_local">To share, connect a server later under <b>Browse → Settings → Connect to a server</b>.</string>

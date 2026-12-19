@@ -679,6 +679,8 @@
 	<string name="ui_no_server_yet">¿Aún no tienes servidor? Pairlist funciona en tu propio hardware o gratis en Cloudflare.</string>
 	<string name="ui_how_to_set_up_server">Cómo configurarlo</string>
 	<string name="ui_skip_use_on_phone">Omitir, usar solo en este teléfono</string>
+	<string name="ui_intro_speak_note">La entrada por voz necesita un servicio de voz: el de tu servidor o tu propia clave en <b>Explorar → Ajustes → Entrada por voz</b>.</string>
+	<string name="ui_intro_share_note">Compartir necesita un servidor. Puedes elegir uno a continuación o conectarlo más tarde.</string>
 	<string name="ui_intro_speak_note_local">La entrada por voz usa tu propio servicio de voz. Añade su clave en <b>Explorar → Ajustes → Entrada por voz</b>.</string>
 	<string name="ui_intro_speak_note_server">Funciona cuando tu servidor tiene configurado un servicio de voz.</string>
 	<string name="ui_intro_share_note_local">Para compartir, conecta más tarde un servidor en <b>Explorar → Ajustes → Conectar a un servidor</b>.</string>

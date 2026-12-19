@@ -112,10 +112,11 @@ private fun PairApp(stored: Settings, model: PairModel = viewModel()) {
 	val startupError = model.startupError
 	val inApp = model.ready && startupError == null && prefs.server.isNotEmpty() && status.signedIn && data != null
 	// Choosing a mode, signing in and the introduction stand on the yellow stage, and move from one to the next like cards.
-	// A fresh install with a server sees the features before signing in; in local mode they follow once the phone is set up.
+	// A fresh install sees the features first, then chooses this phone or a server.
 	val step = when {
 		startupError != null && prefs.local -> Step.Error
 		startupError != null || !model.ready -> null
+		prefs.server.isEmpty() && !prefs.introDone -> Step.Intro
 		prefs.server.isEmpty() -> Step.Mode
 		!status.signedIn && !prefs.introDone -> Step.Intro
 		!status.signedIn -> Step.Auth
@@ -130,7 +131,7 @@ private fun PairApp(stored: Settings, model: PairModel = viewModel()) {
 					when (shown) {
 						Step.Error -> ServerPicker(initialError = errorText(LocalContext.current, startupError.orEmpty()), onReady = { model.start() })
 						Step.Mode -> ServerPicker()
-						Step.Intro -> Intro(prefs.local && status.signedIn) { scope.launch { Repo.setIntroDone(true) } }
+						Step.Intro -> Intro(if (prefs.server.isEmpty()) null else prefs.local && status.signedIn) { scope.launch { Repo.setIntroDone(true) } }
 						Step.Auth -> Auth()
 					}
 				}
@@ -156,7 +157,7 @@ private fun PairApp(stored: Settings, model: PairModel = viewModel()) {
 }
 
 // The screens on the yellow stage, in the order a first start passes them.
-private enum class Step { Error, Mode, Intro, Auth }
+private enum class Step { Error, Intro, Mode, Auth }
 
 @Composable
 private fun Routes(model: PairModel, state: State) {

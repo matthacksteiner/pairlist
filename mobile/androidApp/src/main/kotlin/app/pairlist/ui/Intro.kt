@@ -44,11 +44,11 @@ import kotlinx.datetime.toKotlinLocalDateTime
 
 enum class IntroPage { Type, Speak, Share, Remind }
 
-// Shown on the first start after choosing this phone or a server, before signing in, and again from the account.
-// The notes say what the chosen mode needs for voice input and sharing. Skip, Back on the first page and Start end it.
+// Shown on the first start before choosing this phone or a server, and again from the account.
+// The notes say what voice input and sharing need: in the chosen mode, or in both while local is null. Skip, Back on the first page and Start end it.
 // Each page plays a short scene on a white card once it has settled; while swiping, the card and the drawing trail the text.
 @Composable
-fun Intro(local: Boolean, onDone: () -> Unit) {
+fun Intro(local: Boolean?, onDone: () -> Unit) {
 	val pages = IntroPage.entries
 	val pager = rememberPagerState { pages.size }
 	val scope = rememberCoroutineScope()
@@ -93,7 +93,7 @@ private fun Progress(pager: PagerState, count: Int) {
 }
 
 @Composable
-private fun Page(page: IntroPage, local: Boolean, pager: PagerState, index: Int) {
+private fun Page(page: IntroPage, local: Boolean?, pager: PagerState, index: Int) {
 	// How far this page is from the middle, -1 to 1 while swiping.
 	val offset = (pager.currentPage - index) + pager.currentPageOffsetFraction
 	val playing = pager.settledPage == index
@@ -126,8 +126,16 @@ private fun Page(page: IntroPage, local: Boolean, pager: PagerState, index: Int)
 	Spacer(Modifier.height(Tokens.s12))
 	Emphasized(body, Modifier.fillMaxWidth(), play = playing)
 	val note = when (page) {
-		IntroPage.Speak -> if (local) R.string.ui_intro_speak_note_local else R.string.ui_intro_speak_note_server
-		IntroPage.Share -> if (local) R.string.ui_intro_share_note_local else R.string.ui_intro_share_note_server
+		IntroPage.Speak -> when (local) {
+			null -> R.string.ui_intro_speak_note
+			true -> R.string.ui_intro_speak_note_local
+			false -> R.string.ui_intro_speak_note_server
+		}
+		IntroPage.Share -> when (local) {
+			null -> R.string.ui_intro_share_note
+			true -> R.string.ui_intro_share_note_local
+			false -> R.string.ui_intro_share_note_server
+		}
 		else -> null
 	}
 	if (note != null) {

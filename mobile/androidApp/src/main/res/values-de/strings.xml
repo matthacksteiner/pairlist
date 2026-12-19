@@ -651,6 +651,8 @@
 	<string name="ui_no_server_yet">Noch keinen Server? Pairlist läuft auf eigener Hardware oder kostenlos bei Cloudflare.</string>
 	<string name="ui_how_to_set_up_server">So richtest du einen ein</string>
 	<string name="ui_skip_use_on_phone">Überspringen, nur auf diesem Handy nutzen</string>
+	<string name="ui_intro_speak_note">Die Spracheingabe braucht einen Sprachdienst: den auf deinem Server oder deinen eigenen Schlüssel unter <b>Browsen → Einstellungen → Spracheingabe</b>.</string>
+	<string name="ui_intro_share_note">Teilen braucht einen Server. Du kannst gleich einen wählen oder ihn später verbinden.</string>
 	<string name="ui_intro_speak_note_local">Die Spracheingabe nutzt deinen eigenen Sprachdienst. Trag seinen Schlüssel unter <b>Browsen → Einstellungen → Spracheingabe</b> ein.</string>
 	<string name="ui_intro_speak_note_server">Funktioniert, wenn auf deinem Server ein Sprachdienst eingerichtet ist.</string>
 	<string name="ui_intro_share_note_local">Zum Teilen verbindest du später einen Server unter <b>Browsen → Einstellungen → Mit Server verbinden</b>.</string>
