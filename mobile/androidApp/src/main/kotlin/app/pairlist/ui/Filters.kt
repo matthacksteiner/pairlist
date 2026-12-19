@@ -16,7 +16,7 @@ import kotlinx.serialization.json.*
 import app.pairlist.R
 
 @Composable
-internal fun Filters(model: PairModel, state: State) {
+internal fun Filters(model: PairModel, state: State, local: Boolean) {
 	val f = model.filter
 	val tags = remember(state) { state.tasks.flatMap { it.labels.split(" ") }.filter { it.isNotBlank() }.distinct().sorted() }
 	LaunchedEffect(state.projects, tags, f) {
@@ -31,7 +31,7 @@ internal fun Filters(model: PairModel, state: State) {
 			state.projects.map { it.id to it.name }, stringResource(R.string.project)) { model.filter = f.copy(scope = it) }
 		Pick(f.priority, listOf(null to stringResource(R.string.any_priority)) + (1..4).map { it to "P$it" },
 			stringResource(R.string.priority)) { model.filter = f.copy(priority = it) }
-		Pick(f.person, listOf("" to stringResource(R.string.anyone), "me" to stringResource(R.string.assigned_to_me),
+		if (!local) Pick(f.person, listOf("" to stringResource(R.string.anyone), "me" to stringResource(R.string.assigned_to_me),
 			"other" to stringResource(R.string.other_person), "none" to stringResource(R.string.unassigned)),
 			stringResource(R.string.assigned_to)) { model.filter = f.copy(person = it) }
 		Pick(f.tag, listOf("" to stringResource(R.string.all_labels)) + tags.map { it to it },

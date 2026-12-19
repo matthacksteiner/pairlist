@@ -223,7 +223,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 				contentPadding = PaddingValues(bottom = Tokens.s64 + Tokens.s36)) {
 				when (view) {
 					View.Calendar -> item { Calendar(model, state) }
-					View.Filters -> item { Filters(model, state) }
+					View.Filters -> item { Filters(model, state, settings.local) }
 					View.Activity -> if (events != null) report(events, model, state, status.offline, open) { run { events.load(older = true) } }
 					else -> Unit
 				}

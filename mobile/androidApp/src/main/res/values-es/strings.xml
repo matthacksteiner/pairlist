@@ -653,4 +653,6 @@
 		<item quantity="many">Tu tarea vence dentro de %d días</item>
 		<item quantity="other">Tu tarea vence dentro de %d días</item>
 	</plurals>
+	<string name="ui_todoist_reads_files_on_device">Hasta 5 MiB. Pairlist lee los archivos en este dispositivo. Los proyectos se crean después de la vista previa.</string>
+	<string name="ui_todoist_projects_stay_private">Cada proyecto seleccionado se importa como un proyecto privado independiente.</string>
 </resources>

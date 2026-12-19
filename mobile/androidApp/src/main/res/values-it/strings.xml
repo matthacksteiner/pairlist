@@ -653,4 +653,6 @@
 		<item quantity="many">L’attività scade tra %d giorni</item>
 		<item quantity="other">L’attività scade tra %d giorni</item>
 	</plurals>
+	<string name="ui_todoist_reads_files_on_device">Fino a 5 MiB. Pairlist legge i file su questo dispositivo. I progetti vengono creati dopo l’anteprima.</string>
+	<string name="ui_todoist_projects_stay_private">Ogni progetto selezionato viene importato come progetto privato separato.</string>
 </resources>

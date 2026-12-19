@@ -625,4 +625,6 @@
 		<item quantity="one">Fälligkeit deiner Aufgabe: in %d Tag</item>
 		<item quantity="other">Fälligkeit deiner Aufgabe: in %d Tagen</item>
 	</plurals>
+	<string name="ui_todoist_reads_files_on_device">Bis zu 5 MiB. Pairlist liest die Dateien auf diesem Gerät. Projekte werden erst nach der Vorschau erstellt.</string>
+	<string name="ui_todoist_projects_stay_private">Jedes ausgewählte Projekt wird einzeln als privates Projekt importiert.</string>
 </resources>

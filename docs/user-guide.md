@@ -111,7 +111,7 @@ The native app needs Android 8 or later. On first start, choose **Use on this de
 
 **Use on this device** opens your inbox without an account. Tasks, projects, reminders, comments and attachments are stored on your phone. Repeating tasks, calendars, filters, activity, widgets and the Todoist import work in this mode too. Opening the local database removes activity older than 180 days.
 
-Sharing, task assignment, invitations, sync between devices and Live notifications require a server. To switch, open **Browse → Settings → Connect to a server**. Your local tasks stay on your phone when you connect. To return to them, choose **Use on this device** from **Change server**.
+Sharing, task assignment, the **Assigned to** filter, invitations, sync between devices and Live notifications require a server. To switch, open **Browse → Settings → Connect to a server**. Your local tasks stay on your phone when you connect. To return to them, choose **Use on this device** from **Change server**.
 
 ### Backing up and restoring local data
 
@@ -141,6 +141,6 @@ While open, the app waits for server changes using long polling. Pull down at th
 
 Open your account menu and select **Import from Todoist**. Choose a Todoist backup ZIP or one or more UTF-8 project CSVs. With a server connection, preview sends the files to your own Pairlist server without saving the archive or creating projects. In local mode, the app reads the files on your device. The limits per import are 5 MiB of input files, 100 CSVs, 8 MiB for CSV files after unpacking and 15,000 rows.
 
-- Select projects, review dates and rename any conflicting projects. Each selection creates a new private project, including a nonempty Todoist Inbox. In local mode, projects stay private and original assignee names are kept in task notes. With a server connection, use **Project & sharing** to add an existing Pairlist user and map assignees to yourself or that person. Unmapped names stay in notes. You can add more members afterwards with **Share**.
+- Select projects, review dates and rename any conflicting projects. Each selection creates a new private project, including a nonempty Todoist Inbox. On Android in local mode, you can rename projects in the preview. Projects stay private and original assignee names are kept in task notes. With a server connection, use **Project & sharing** to add an existing Pairlist user and map assignees to yourself or that person. Unmapped names stay in notes. You can add more members afterwards with **Share**.
 - Sections, nested tasks, descriptions, priorities and inline labels are supported. Recognized dates are filled in. Check the suggested next occurrence of each supported recurrence. A time of day becomes a reminder, except a passed one on a single task. Todoist reminders, unresolved schedules and task comments stay in notes. Project comments appear in project settings, up to 50,000 characters per project. Attachment files are not copied.
 - The import is atomic. Pairlist detects repeats by Todoist project ID in backup filenames or by project name and CSV contents. The confirmation dialog lets you undo the entire batch for 15 minutes while the projects remain unchanged.

@@ -625,4 +625,6 @@
 		<item quantity="one">De deadline van je taak is over %d dag</item>
 		<item quantity="other">De deadline van je taak is over %d dagen</item>
 	</plurals>
+	<string name="ui_todoist_reads_files_on_device">Tot 5 MiB. Pairlist leest de bestanden op dit apparaat. Projecten worden pas na het voorbeeld gemaakt.</string>
+	<string name="ui_todoist_projects_stay_private">Elk geselecteerd project wordt als afzonderlijk privéproject geïmporteerd.</string>
 </resources>

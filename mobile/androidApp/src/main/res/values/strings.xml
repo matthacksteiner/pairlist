@@ -625,4 +625,6 @@
 		<item quantity="one">Your task is due in %d day</item>
 		<item quantity="other">Your task is due in %d days</item>
 	</plurals>
+	<string name="ui_todoist_reads_files_on_device">Up to 5 MiB. Pairlist reads files on this device. Projects are created only after preview.</string>
+	<string name="ui_todoist_projects_stay_private">Each selected project is imported as a separate private project.</string>
 </resources>

@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.pairlist.R
@@ -47,11 +48,13 @@ class ImportRow(val source: JsonObject) {
 	var expanded by mutableStateOf(false)
 	var name by mutableStateOf(source.field("name"))
 	var guest by mutableStateOf("")
-	fun choice() = buildJsonObject {
+	fun choice(local: Boolean) = buildJsonObject {
 		put("key", source.getValue("key"))
 		put("name", name.trim())
-		put("guest", guest.trim())
-		put("people", buildJsonArray { for (person in assigned) add(person) })
+		if (!local) {
+			put("guest", guest.trim())
+			put("people", buildJsonArray { for (person in assigned) add(person) })
+		}
 		put("dates", buildJsonObject { for ((index, day) in dates) put(index.toString(), day) })
 	}
 }
@@ -92,7 +95,7 @@ class TodoistState : ViewModel() {
 
 
 @Composable
-private fun ImportProject(row: ImportRow, busy: Boolean) {
+private fun ImportProject(row: ImportRow, busy: Boolean, local: Boolean) {
 	val enabled = row.selected && !busy
 	HorizontalDivider()
 	Row(verticalAlignment = Alignment.CenterVertically) {
@@ -109,12 +112,14 @@ private fun ImportProject(row: ImportRow, busy: Boolean) {
 		Text(stringResource(R.string.error_already_imported))
 		return
 	}
-	TextButton({ row.sharing = !row.sharing }, enabled = enabled) {
+	if (!local) TextButton({ row.sharing = !row.sharing }, enabled = enabled) {
 		Text(stringResource(R.string.project_sharing) + " · " + row.guest.ifBlank { stringResource(R.string.text_private) })
 	}
-	if (row.sharing && enabled) {
-		PairField(row.name, { row.name = it.take(100) }, Modifier.fillMaxWidth(),
+	if (local || row.sharing && enabled) {
+		PairField(row.name, { row.name = it.take(100) }, Modifier.fillMaxWidth(), enabled = enabled,
 			singleLine = true, label = { Text(stringResource(R.string.new_project_name)) })
+	}
+	if (!local && row.sharing && enabled) {
 		PairField(row.guest, { name ->
 			row.guest = name.take(32)
 			if (row.guest.isBlank()) row.assigned.indices.forEach { if (row.assigned[it] == "guest") row.assigned[it] = "" }
@@ -142,6 +147,8 @@ fun Todoist(state: State, onClose: () -> Unit, message: (String) -> Unit, model:
 	var result by model::result
 	var cannotUndo by model::cannotUndo
 	val busy = model.busy
+	val settings by Repo.settings.collectAsStateWithLifecycle()
+	val local = settings.local
 	val onCloseNow by rememberUpdatedState(onClose)
 	LaunchedEffect(model.finished) { if (model.finished) onCloseNow() }
 	LaunchedEffect(model.error) { if (model.error.isNotEmpty()) { message(model.error); model.error = "" } }
@@ -188,12 +195,12 @@ fun Todoist(state: State, onClose: () -> Unit, message: (String) -> Unit, model:
 	}
 	val projects = rows.orEmpty()
 	val selected = projects.filter { it.selected }
-	val shared = selected.filter { it.guest.isNotBlank() }
+	val shared = if (local) emptyList() else selected.filter { it.guest.isNotBlank() }
 	fun startImport() {
 		confirm = ""
 		val data = files ?: return
 		perform {
-			result = Repo.online("todoistImport", payload(data, JsonArray(selected.map { it.choice() }))).jsonObject
+			result = Repo.online("todoistImport", payload(data, JsonArray(selected.map { it.choice(local) }))).jsonObject
 			files = null
 			rows = null
 			Repo.refresh()
@@ -217,12 +224,14 @@ fun Todoist(state: State, onClose: () -> Unit, message: (String) -> Unit, model:
 			OutlinedButton({ confirm = "undo" }, enabled = !busy && !cannotUndo, shape = RoundedCornerShape(Tokens.controlRadius)) { Text(undo) }
 		} else if (rows == null) {
 			Text(stringResource(R.string.choose_a_todoist_backup_zip_or_export_individual_projec))
-			Text(stringResource(R.string.up_to_5_mib_pairlist_reads_files_on_your_server_project))
+			Text(stringResource(if (local) R.string.ui_todoist_reads_files_on_device
+				else R.string.up_to_5_mib_pairlist_reads_files_on_your_server_project))
 			PairButton({ picker.launch(arrayOf("*/*")) }, enabled = !busy) { Text(stringResource(R.string.choose_files)) }
 		} else {
 			LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
 				item {
-					Text(stringResource(R.string.each_selected_project_is_created_separately_and_stays_p))
+					Text(stringResource(if (local) R.string.ui_todoist_projects_stay_private
+						else R.string.each_selected_project_is_created_separately_and_stays_p))
 					Text(stringResource(R.string.unresolved_dates_times_reminders_and_task_comments_are_),
 						style = MaterialTheme.typography.bodySmall)
 					val pick = projects.any { !it.duplicate && !it.selected }
@@ -231,7 +240,7 @@ fun Todoist(state: State, onClose: () -> Unit, message: (String) -> Unit, model:
 					}, enabled = !busy) { Text(if (pick) stringResource(R.string.select_all) else stringResource(R.string.deselect_all)) }
 				}
 				for (row in projects) {
-					item { Column { ImportProject(row, busy) } }
+					item { Column { ImportProject(row, busy, local) } }
 					if (row.expanded && row.selected) itemsIndexed(row.tasks) { index, element ->
 						val task = element.jsonObject
 						Column {
@@ -260,7 +269,7 @@ fun Todoist(state: State, onClose: () -> Unit, message: (String) -> Unit, model:
 				selected.all { it.name.isNotBlank() }) { Text("$import (${selected.size})") }
 		}
 	}
-	if (confirm == "share") ConfirmEdit(stringResource(R.string.share_these_projects) + "\n" +
+	if (!local && confirm == "share") ConfirmEdit(stringResource(R.string.share_these_projects) + "\n" +
 		shared.joinToString("\n") { it.name + " → " + it.guest }, import, { confirm = "" }, ::startImport)
 	if (confirm == "undo" && complete != null) ConfirmEdit(stringResource(R.string.remove_all_projects_from_this_import), undo, { confirm = "" }) {
 		confirm = ""

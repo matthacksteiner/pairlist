@@ -653,4 +653,6 @@
 		<item quantity="many">Votre tâche arrive à échéance dans %d jours</item>
 		<item quantity="other">Votre tâche arrive à échéance dans %d jours</item>
 	</plurals>
+	<string name="ui_todoist_reads_files_on_device">Jusqu’à 5 Mio. Pairlist lit les fichiers sur cet appareil. Les projets sont créés après l’aperçu.</string>
+	<string name="ui_todoist_projects_stay_private">Chaque projet sélectionné est importé comme projet privé distinct.</string>
 </resources>
