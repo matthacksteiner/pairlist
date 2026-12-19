@@ -1,6 +1,7 @@
 package app.pairlist.shared.local
 
 import app.pairlist.shared.ApiError
+import io.ktor.client.HttpClient
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -10,20 +11,34 @@ import kotlinx.serialization.json.doubleOrNull
 // Port of server/index.js. The JS is the source of truth.
 const val localUser = 1L
 
-data class LocalEnv(val db: Db, val now: () -> Long)
+data class VoiceAccess(val readKey: () -> String?, val writeKey: (String?) -> Unit, val http: HttpClient)
+
+data class LocalEnv(val db: Db, val now: () -> Long, val voice: VoiceAccess? = null)
+
+// Snapshot the project and service settings in the caller's lock, then do HTTP outside it.
+fun prepareLocalVoice(env: LocalEnv, body: JsonObject): suspend () -> JsonObject {
+	checkAccount(body)
+	return env.db.transaction { prepareVoiceRequest(env, body) }
+}
+
+private fun checkAccount(body: JsonObject) {
+	if ("accountId" in body) checkRequest(body["accountId"].integer() == localUser, "Sign in again", 409)
+}
 
 suspend fun localCall(env: LocalEnv, action: String, body: JsonObject): JsonElement {
 	when (action) {
 		"state", "save", "delete", "toggle", "section", "project", "moveProject", "favoriteProject", "deleteProject", "order",
 		"details", "comment", "upload", "download", "removeFile", "removeComment",
 		"activity", "projectActivity", "widget", "alarms", "read", "theme",
-		"todoistPreview", "todoistImport", "todoistUndo" -> Unit
+		"todoistPreview", "todoistImport", "todoistUndo", "voice", "voiceSettings" -> Unit
 		else -> throw ApiError(400, "Request failed")
 	}
-	if ("accountId" in body) checkRequest(body["accountId"].integer() == localUser, "Sign in again", 409)
+	if (action == "voice") return prepareLocalVoice(env, body)()
+	checkAccount(body)
+	if (action == "voiceSettings") return voiceSettings(env, body)
 	return env.db.transaction {
 		when (action) {
-			"state" -> state(env.db)
+			"state" -> state(env.db, voiceReady(env))
 			"save", "delete", "toggle" -> mutateTask(env, action, body)
 			"order" -> order(env.db, body)
 			"details", "comment", "upload", "download", "removeFile", "removeComment" -> handleDetails(env, action, body)

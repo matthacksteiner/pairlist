@@ -363,9 +363,9 @@ private fun SavedKey(mode: KeyMode, moved: Boolean, enabled: Boolean, change: (K
 internal fun isOpenRouter(url: String) = runCatching { java.net.URI(url.trim()).host?.lowercase() }.getOrNull()
 	?.let { it == "openrouter.ai" || it.endsWith(".openrouter.ai") } == true
 
-// The speech service of the server: where it is, what it may use. The key is never sent back, only whether one is saved.
+// Set the speech service and its models. The reply indicates whether a key is saved.
 @Composable
-internal fun VoiceSettings(dismiss: () -> Unit) {
+internal fun VoiceSettings(local: Boolean, dismiss: () -> Unit) {
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
 	var loaded by remember { mutableStateOf(false) }
@@ -436,7 +436,7 @@ internal fun VoiceSettings(dismiss: () -> Unit) {
 		}
 	}
 	FullScreenForm(stringResource(R.string.ui_voice_input), dismiss, stringResource(R.string.save), enabled, ::save, !busy) {
-		Text(stringResource(R.string.ui_a_service_with_an_openai),
+		Text(stringResource(if (local) R.string.ui_voice_local_service else R.string.ui_a_service_with_an_openai),
 			color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
 		PairField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = enabled, title = stringResource(R.string.ui_base_url),
 			placeholder = { Text("https://openrouter.ai/api/v1") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))

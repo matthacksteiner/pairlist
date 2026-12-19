@@ -35,3 +35,6 @@ For a function that throws, use `"error": { "status": number, "message": string 
 | `nextOccurrence` | `server/recurrence.js`, called with a task object and the current epoch milliseconds.                                         |
 | `shifted`        | `server/recurrence.js`, called with an object containing `due`, `alarm` and `zone`, followed by the old and new parent dates. |
 | `parseExport`    | `server/todoist.js`, called with an array of files containing a `name` and base64 `data`.                                     |
+| `voicePrompt`    | `server/voice.js`, called with the voice context of the recording.                                                              |
+| `readReply`      | `server/voice.js`, called with the task model's response text.                                                                  |
+| `taskLines`      | `server/voice.js`, called with the parsed task array and the voice context.                                                     |

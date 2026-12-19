@@ -263,6 +263,8 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 					dialog = "invite"
 				}
 			}
+		}
+		if (settings.local || state.me.id == 1L) {
 			Act(R.drawable.ic_mic, stringResource(R.string.ui_voice_input), !busy) { dialog = "voice" }
 		}
 		HorizontalDivider()
@@ -299,7 +301,7 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 		}
 	}
 	if (dialog == "server") ChangeServerDialog(settings.server, status.pending, ::dismiss)
-	else if (!settings.local && dialog == "voice") VoiceSettings(::dismiss)
+	else if (dialog == "voice") VoiceSettings(settings.local, ::dismiss)
 	else if (!settings.local && dialog.isNotBlank()) {
 		fun create() = perform {
 			error = ""

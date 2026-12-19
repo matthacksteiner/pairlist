@@ -447,6 +447,7 @@
 	<string name="ui_new_key">Clave nueva</string>
 	<string name="ui_replace">Reemplazar</string>
 	<string name="ui_a_service_with_an_openai">Un servicio con una API compatible con OpenAI reconoce la voz y la convierte en tareas. El ajuste vale para todas las cuentas de este servidor.</string>
+	<string name="ui_voice_local_service">Configura un servicio de voz compatible con OpenAI con tu propia clave de API. Pairlist envía las grabaciones directamente a ese servicio.</string>
 	<string name="ui_base_url">URL base</string>
 	<string name="ui_api_key">Clave de API</string>
 	<string name="ui_new_api_key">Clave de API nueva</string>

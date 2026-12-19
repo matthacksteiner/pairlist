@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -101,6 +102,9 @@ class CasesTest(private val name: String, private val file: String, private val 
 		val args = entry.getValue("args").jsonArray
 		return when (function) {
 			"parseExport" -> parseExport(args[0].jsonArray)
+			"voicePrompt" -> JsonPrimitive(voicePrompt(json.decodeFromJsonElement(args[0])))
+			"readReply" -> readReply(args[0].jsonPrimitive.content) ?: JsonNull
+			"taskLines" -> JsonArray(taskLines(args[0].jsonArray, json.decodeFromJsonElement(args[1])).map(::JsonPrimitive))
 			"nextOccurrence" -> {
 				val task = args[0].jsonObject.mapValues { (_, value) ->
 					val field = value.jsonPrimitive

@@ -7,10 +7,12 @@ import app.pairlist.shared.*
 import app.pairlist.shared.Record
 import app.pairlist.shared.local.AndroidDb
 import app.pairlist.shared.local.LocalEnv
+import app.pairlist.shared.local.VoiceAccess
 import app.pairlist.shared.local.localCall
 import app.pairlist.shared.local.localDatabase
 import app.pairlist.shared.local.localUser
 import app.pairlist.shared.local.openAndroidDb
+import app.pairlist.shared.local.prepareLocalVoice
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -58,6 +60,7 @@ object Repo {
 	private lateinit var store: Store
 	private lateinit var request: Request
 	private var initialized = false
+	private var localEnvironment: (() -> LocalEnv)? = null
 	// Opened on the first local request. Access stays under mutex, including transfers.
 	private var localDb: AndroidDb? = null
 	private val current = MutableStateFlow<State?>(null)
@@ -79,11 +82,13 @@ object Repo {
 			if (initialized) return@withLock
 			val app = context.applicationContext
 			migrateFromWebView(app)
-			restore(Store(app.filesDir, app.preferences)) { server, jar, action, body ->
-				if (server == localOrigin) {
-					val db = deviceDb(app)
-					localCall(LocalEnv(db, System::currentTimeMillis), action, body)
-				} else Api(server, jar, client).call(action, body)
+			val env = {
+				LocalEnv(deviceDb(app), System::currentTimeMillis,
+					VoiceAccess({ readVoiceKey(app) }, { writeVoiceKey(app, it) }, client))
+			}
+			restore(Store(app.filesDir, app.preferences), env) { server, jar, action, body ->
+				if (server == localOrigin) localCall(env(), action, body)
+				else Api(server, jar, client).call(action, body)
 			}
 			if (prefs.value.local && token != null) refreshLocked()
 			initialized = true
@@ -112,6 +117,8 @@ object Repo {
 				importLocal(stream, checkNotNull(file.parentFile), ::openAndroidDb) {
 					val db = deviceDb(context)
 					checkpointLocal(db)
+					// The imported address may belong to another service.
+					writeVoiceKey(context, null)
 					db.close()
 					localDb = null
 					for (suffix in listOf("-wal", "-shm", "-journal")) {
@@ -127,15 +134,16 @@ object Repo {
 		}
 	}
 
-	internal suspend fun start(storage: Store, send: Request) = mutex.withLock { restore(storage, send) }
+	internal suspend fun start(storage: Store, send: Request) = mutex.withLock { restore(storage, null, send) }
 
-	private suspend fun restore(storage: Store, send: Request) {
+	private suspend fun restore(storage: Store, env: (() -> LocalEnv)?, send: Request) {
 		val saved = storage.read()
 		val server = saved[serverKey].orEmpty()
 		val cookie = saved[cookieKey(server)]
 		val snapshot = if (cookie == null) null else saved[accountKey(server)]?.let { storage.load(server, it) }
 		store = storage
 		request = send
+		localEnvironment = env
 		prefs.value = saved.settings()
 		token = cookie
 		generation++
@@ -289,13 +297,20 @@ object Repo {
 	private suspend fun unlocked(action: String, data: JsonObject): JsonElement {
 		val expected = generation
 		return withContext(Dispatchers.IO) {
-			val (server, cookie) = mutex.withLock {
+			val perform: suspend () -> JsonElement = mutex.withLock {
 				if (expected != generation) unauthorized()
-				if (prefs.value.local) return@withContext send(action, data)
-				origin to (token ?: unauthorized())
+				val cookie = token ?: unauthorized()
+				val env = localEnvironment
+				if (prefs.value.local) {
+					if (action != "voice" || env == null) return@withContext send(action, data)
+					prepareLocalVoice(env(), data)
+				} else {
+					val server = origin
+					suspend { request(server, CookieJar({ cookie }, {}), action, data) }
+				}
 			}
 			val result = try {
-				request(server, CookieJar({ cookie }, {}), action, data)
+				perform()
 			} catch (e: ApiError) {
 				if (e.expired()) mutex.withLock { if (generation == expected) detach() }
 				throw e

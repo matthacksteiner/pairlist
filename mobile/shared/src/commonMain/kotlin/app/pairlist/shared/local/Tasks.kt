@@ -78,7 +78,7 @@ internal fun JsonElement?.truthy(): Boolean = when (this) {
 	else -> true
 }
 
-internal fun state(db: Db): JsonObject = buildJsonObject {
+internal fun state(db: Db, voice: Boolean): JsonObject = buildJsonObject {
 	put("me", checkNotNull(db.one("SELECT id,name,theme FROM users WHERE id=?", localUser)).toJsonObject())
 	put("pushEnabled", false)
 	put("notices", JsonArray(emptyList()))
@@ -88,7 +88,7 @@ internal fun state(db: Db): JsonObject = buildJsonObject {
 	put("sections", rowsJson(db.all("SELECT * FROM sections WHERE p IN (SELECT id FROM projects)")))
 	put("tasks", rowsJson(tasks(db)))
 	put("history", rowsJson(activity(db)))
-	put("voice", false)
+	put("voice", voice)
 }
 
 // The receipt is saved in the caller's transaction, together with the task and history.
@@ -343,6 +343,10 @@ private fun tasks(db: Db): List<Row> = db.all(
 	 FROM tasks t LEFT JOIN positions r ON r.task=t.id AND r.u=?
 	 WHERE $visible ORDER BY t.id DESC""".trimIndent(),
 	localUser, localUser,
+)
+
+internal fun voiceLabels(db: Db): List<Row> = db.all(
+	"SELECT t.labels FROM tasks t WHERE $visible ORDER BY t.id DESC", localUser,
 )
 
 internal fun record(env: LocalEnv, t: Row, action: String) {

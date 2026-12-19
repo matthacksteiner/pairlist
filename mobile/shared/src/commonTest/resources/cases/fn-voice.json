@@ -1,0 +1,213 @@
+[
+  {
+    "name": "voice prompt in German with a known transcript",
+    "function": "voicePrompt",
+    "args": [
+      {
+        "now": "2026-12-18T14:05",
+        "lang": "de",
+        "projects": [
+          {
+            "name": "Home",
+            "sections": [
+              "Kitchen"
+            ],
+            "people": [
+              "one",
+              "two"
+            ]
+          },
+          {
+            "name": "Work",
+            "sections": [],
+            "people": []
+          }
+        ],
+        "labels": [
+          "errand"
+        ],
+        "spoken": false
+      }
+    ],
+    "result": "You turn a spoken note into tasks for a task list. Answer with one JSON object and nothing else:\n{\"tasks\": [{\"title\": \"\", \"when\": \"\", \"project\": \"\", \"section\": \"\", \"person\": \"\", \"priority\": 4, \"labels\": []}]}\n\nRules:\n- One task for each thing to do, in the order spoken. If there is nothing to do, \"tasks\" is [].\n- \"title\": short, in the language spoken, without the date, time, repetition, project or person.\n- \"when\": only the date, time and repetition that was said, in the language spoken, written like one of these: \"tomorrow 9am\", \"morgen um 9 Uhr\", \"Friday\", \"next Monday at 14:30\", \"24.12.\", \"in 3 days\", \"in zwei Wochen\", \"every Monday\", \"jeden 15. im Monat\", \"every weekday at 7:30\", \"alle 2 Wochen\". Empty if none was said.\n- When the speaker corrects themselves, keep only the correction. Leave out filler words such as \"ähm\" or \"um\".\n- Write numbers in \"when\" as digits: \"um 9 Uhr\", not \"um neun\".\n- \"project\", \"section\" and \"person\": only a name from the lists below, written exactly as listed, otherwise \"\". A section belongs to its project.\n- \"priority\": 1 for urgent, 2 for important, 3 for a little important, otherwise 4.\n- \"labels\": only names from the list below, otherwise [].\n\nNow: Friday, 2026-12-18, 14:05. App language: German.\nOpen project: \"Inbox\"\nProjects with their sections and people: [{\"name\":\"Home\",\"sections\":[\"Kitchen\"],\"people\":[\"one\",\"two\"]},{\"name\":\"Work\",\"sections\":[],\"people\":[]}]\nLabels: [\"errand\"]"
+  },
+  {
+    "name": "voice prompt in English for direct audio",
+    "function": "voicePrompt",
+    "args": [
+      {
+        "now": "2026-12-18T14:05",
+        "lang": "en",
+        "projects": [
+          {
+            "name": "Home",
+            "sections": [
+              "Kitchen"
+            ],
+            "people": [
+              "one",
+              "two"
+            ]
+          },
+          {
+            "name": "Work",
+            "sections": [],
+            "people": []
+          }
+        ],
+        "labels": [
+          "errand"
+        ],
+        "spoken": true,
+        "current": {
+          "name": "Home",
+          "sections": [
+            "Kitchen"
+          ],
+          "people": [
+            "one",
+            "two"
+          ]
+        }
+      }
+    ],
+    "result": "You turn a spoken note into tasks for a task list. Answer with one JSON object and nothing else:\n{\"transcript\": \"\", \"tasks\": [{\"title\": \"\", \"when\": \"\", \"project\": \"\", \"section\": \"\", \"person\": \"\", \"priority\": 4, \"labels\": []}]}\n\nRules:\n- One task for each thing to do, in the order spoken. If there is nothing to do, \"tasks\" is [].\n- \"transcript\": what was said, word for word, in the language spoken.\n- \"title\": short, in the language spoken, without the date, time, repetition, project or person.\n- \"when\": only the date, time and repetition that was said, in the language spoken, written like one of these: \"tomorrow 9am\", \"morgen um 9 Uhr\", \"Friday\", \"next Monday at 14:30\", \"24.12.\", \"in 3 days\", \"in zwei Wochen\", \"every Monday\", \"jeden 15. im Monat\", \"every weekday at 7:30\", \"alle 2 Wochen\". Empty if none was said.\n- When the speaker corrects themselves, keep only the correction. Leave out filler words such as \"ähm\" or \"um\".\n- Write numbers in \"when\" as digits: \"um 9 Uhr\", not \"um neun\".\n- \"project\", \"section\" and \"person\": only a name from the lists below, written exactly as listed, otherwise \"\". A section belongs to its project.\n- \"priority\": 1 for urgent, 2 for important, 3 for a little important, otherwise 4.\n- \"labels\": only names from the list below, otherwise [].\n\nNow: Friday, 2026-12-18, 14:05. App language: English.\nOpen project: \"Home\"\nProjects with their sections and people: [{\"name\":\"Home\",\"sections\":[\"Kitchen\"],\"people\":[\"one\",\"two\"]},{\"name\":\"Work\",\"sections\":[],\"people\":[]}]\nLabels: [\"errand\"]"
+  },
+  {
+    "name": "voice reply inside a code fence",
+    "function": "readReply",
+    "args": [
+      "```json\n{\"tasks\":[]}\n```"
+    ],
+    "result": {
+      "tasks": []
+    }
+  },
+  {
+    "name": "voice reply without JSON",
+    "function": "readReply",
+    "args": [
+      "Sorry, I cannot help."
+    ],
+    "result": null
+  },
+  {
+    "name": "voice reply with a malformed task list",
+    "function": "readReply",
+    "args": [
+      "{\"tasks\": \"none\"}"
+    ],
+    "result": null
+  },
+  {
+    "name": "voice task lines use only known names",
+    "function": "taskLines",
+    "args": [
+      [
+        {
+          "title": "Wasserkocher entkalken",
+          "when": "morgen um 9 Uhr",
+          "project": "home",
+          "section": "kitchen",
+          "person": "TWO",
+          "priority": 2,
+          "labels": [
+            "errand",
+            "@errand",
+            "unknown"
+          ]
+        },
+        {
+          "title": "Report #1 @draft",
+          "project": "Garden",
+          "person": "two"
+        },
+        {
+          "title": "  ",
+          "when": "today"
+        },
+        "not a task"
+      ],
+      {
+        "now": "2026-12-18T14:05",
+        "lang": "de",
+        "projects": [
+          {
+            "name": "Home",
+            "sections": [
+              "Kitchen"
+            ],
+            "people": [
+              "one",
+              "two"
+            ]
+          },
+          {
+            "name": "Work",
+            "sections": [],
+            "people": []
+          }
+        ],
+        "labels": [
+          "errand"
+        ],
+        "spoken": false
+      }
+    ],
+    "result": [
+      "Wasserkocher entkalken morgen um 9 Uhr p2 #Home /Kitchen +two @errand",
+      "Report 1 draft"
+    ]
+  },
+  {
+    "name": "voice task lines use the open project for an implicit section",
+    "function": "taskLines",
+    "args": [
+      [
+        {
+          "title": "Spülen",
+          "section": "Kitchen",
+          "person": "one"
+        }
+      ],
+      {
+        "now": "2026-12-18T14:05",
+        "lang": "en",
+        "projects": [
+          {
+            "name": "Home",
+            "sections": [
+              "Kitchen"
+            ],
+            "people": [
+              "one",
+              "two"
+            ]
+          },
+          {
+            "name": "Work",
+            "sections": [],
+            "people": []
+          }
+        ],
+        "labels": [
+          "errand"
+        ],
+        "spoken": true,
+        "current": {
+          "name": "Home",
+          "sections": [
+            "Kitchen"
+          ],
+          "people": [
+            "one",
+            "two"
+          ]
+        }
+      }
+    ],
+    "result": [
+      "Spülen /Kitchen +one"
+    ]
+  }
+]

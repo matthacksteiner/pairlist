@@ -9,6 +9,7 @@ import test from "node:test";
 import { Temporal } from "@js-temporal/polyfill";
 import { nextOccurrence, shifted } from "../server/recurrence.js";
 import { parseExport } from "../server/todoist.js";
+import { readReply, taskLines, voicePrompt } from "../server/voice.js";
 
 const casesDir = new URL(
   "../mobile/shared/src/commonTest/resources/cases/",
@@ -18,6 +19,9 @@ const functions = new Map([
   ["nextOccurrence", nextOccurrence],
   ["shifted", shifted],
   ["parseExport", parseExport],
+  ["voicePrompt", voicePrompt],
+  ["readReply", readReply],
+  ["taskLines", taskLines],
 ]);
 const anyValue = Symbol("$any");
 

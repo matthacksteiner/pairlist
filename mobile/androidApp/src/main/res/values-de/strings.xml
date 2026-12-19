@@ -447,6 +447,7 @@
 	<string name="ui_new_key">Neuer Schlüssel</string>
 	<string name="ui_replace">Ersetzen</string>
 	<string name="ui_a_service_with_an_openai">Ein Dienst mit OpenAI-kompatibler Schnittstelle erkennt die Sprache und macht daraus Aufgaben. Die Einstellung gilt für alle Konten auf diesem Server.</string>
+	<string name="ui_voice_local_service">Richte einen OpenAI-kompatiblen Sprachdienst mit deinem eigenen API-Schlüssel ein. Pairlist sendet Aufnahmen direkt an diesen Dienst.</string>
 	<string name="ui_base_url">Basis-URL</string>
 	<string name="ui_api_key">API-Schlüssel</string>
 	<string name="ui_new_api_key">Neuer API-Schlüssel</string>

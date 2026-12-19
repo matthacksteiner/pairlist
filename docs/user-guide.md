@@ -7,7 +7,7 @@ How to use Pairlist in the browser and on Android. For running the server, see t
 **Tasks and projects**
 
 - Recurring tasks anchored to the original day across daylight saving changes, with quick input in English plus the interface language (German, French, Spanish, Italian or Dutch).
-- Voice input: speak several tasks at once, review them and add them all, once the first account has set up a speech service.
+- Voice input: speak several tasks at once, review them and add them all, after setting up a speech service.
 - Subtasks to any depth, completed, repeated and deleted together with their parent.
 - Subprojects over four levels: fold them, search and manage them on the **Projects** page, and drag them into another place or another project.
 - Comments and file attachments on shared tasks (up to 5 MiB each, stored in SQLite).
@@ -83,7 +83,9 @@ Speak freely, for example "call the dentist tomorrow at 9, pay the rent on Frida
 - **Review tasks** shows one line per task, written as [quick input](#quick-input) with the recognized parts highlighted. Change a line by typing, remove one with the cross, and see what was understood under **Transcript**. **Add 3 tasks** adds them all. Nothing is saved before that. If nothing to do was heard, for example only a date, the review says so and shows the transcript; try again with what is to be done.
 - Tasks go into the open project unless you name another one. Names of projects, sections, people and labels count only if they already exist. People can be assigned in shared projects.
 
-The button appears only once the first account has set up a speech service under **Voice input** in the account menu (see [configuration.md](configuration.md#voice-input)). The recording is sent through your Pairlist server to that service, so it needs a connection.
+In local mode on Android, open **Browse → Settings → Voice input**. Enter the HTTPS address of an OpenAI-compatible speech service, your API key and a task model. Add a transcription model if the task model needs text input. The microphone appears when the address, key and task model are saved. Pairlist sends recordings directly to that service over the network. The key is stored on the device. Enter it again after restoring or importing local data.
+
+When you use a Pairlist server, the first account configures the speech service under **Voice input** in the account menu. Your Pairlist server forwards recordings to the service. See [server configuration](configuration.md#voice-input).
 
 ## Recurring tasks and subtasks
 
