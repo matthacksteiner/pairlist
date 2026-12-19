@@ -107,21 +107,21 @@ On each device open your account and select **Enable reminders**, then allow not
 
 ## Android app
 
-The native app needs Android 8 or later. On first start, a short introduction shows the main features: typing a whole task in one line, speaking tasks, sharing (with a server) and reminders. Swipe through it or tap **Skip**, then choose **Use on this device** or **Connect to a server**. To see it again, open **Browse**, tap **Settings** (with a server, your username) and choose **Show introduction**. Download the app from the [releases page](https://github.com/matthacksteiner/pairlist/releases), or build it yourself as described in [android.md](android.md).
+The native app needs Android 8 or later. On first start, the app asks how you want to use Pairlist: **Only on this phone** or **With my server**. With a server, enter its address; **Skip, use only on this phone** starts without one, and **How to set one up** opens the ways to run a server. A short introduction then shows the main features: typing a whole task in one line, speaking tasks, sharing and reminders. Swipe through it or tap **Skip**. With a server, you sign in or create your account after it. To see it again, open **Browse**, tap **Settings** (with a server, your username) and choose **Show introduction**. Download the app from the [releases page](https://github.com/matthacksteiner/pairlist/releases), or build it yourself as described in [android.md](android.md).
 
 ### Using the app without a server
 
-**Use on this device** opens your inbox without an account. Tasks, projects, reminders, comments and attachments are stored on your phone. Repeating tasks, calendars, filters, activity, widgets and the Todoist import work in this mode too. Opening the local database removes activity older than 180 days.
+**Only on this phone** opens your inbox without an account. Tasks, projects, reminders, comments and attachments are stored on your phone. Repeating tasks, calendars, filters, activity, widgets and the Todoist import work in this mode too. Opening the local database removes activity older than 180 days.
 
-Sharing, task assignment, the **Assigned to** filter, invitations, sync between devices and Live notifications require a server. To switch, open **Browse → Settings → Connect to a server**. Your local tasks stay on your phone when you connect. To return to them, choose **Use on this device** from **Change server**.
+Sharing, task assignment, the **Assigned to** filter, invitations, sync between devices and Live notifications require a server. To switch, open **Browse → Settings → Connect to a server**. Your local tasks stay on your phone when you connect. To return to them, choose **Only on this phone** from **Change server**.
 
 ### Backing up and restoring local data
 
-When Android backup is enabled on your phone, Android can back up the local Pairlist database to your Google account and include it in a device transfer. After restoring to a new phone, choose **Use on this device** to open the restored tasks. The automatic cloud backup has a 25 MiB limit. Pairlist shows a reminder in Settings when your database exceeds that limit.
+When Android backup is enabled on your phone, Android can back up the local Pairlist database to your Google account and include it in a device transfer. After restoring to a new phone, choose **Only on this phone** to open the restored tasks. The automatic cloud backup has a 25 MiB limit. Pairlist shows a reminder in Settings when your database exceeds that limit.
 
 To save a copy yourself, open **Browse → Settings → Export data** and choose where Android should save the `pairlist-YYYY-MM-DD.pairlist` file. It contains your local data, including attachments. Keep the file somewhere private.
 
-To restore a file, choose **Use on this device**, then open **Browse → Settings → Import data**. Pick the file and confirm that you want to replace the current local data. If the file needs a newer version of Pairlist, update the app before trying again. If Pairlist cannot open your local database, it shows the error and keeps the database file. Choose **Import data** beneath the error to restore a saved export.
+To restore a file, choose **Only on this phone**, then open **Browse → Settings → Import data**. Pick the file and confirm that you want to replace the current local data. If the file needs a newer version of Pairlist, update the app before trying again. If Pairlist cannot open your local database, it shows the error and keeps the database file. Choose **Import data** beneath the error to restore a saved export.
 
 ### Using the app with a server
 

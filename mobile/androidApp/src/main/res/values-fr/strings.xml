@@ -26,7 +26,7 @@
 	<string name="change_server">Changer de serveur</string>
 	<string name="inbox">Boîte de réception</string>
 	<string name="ui_welcome_to_pairlist">Bienvenue dans Pairlist</string>
-	<string name="ui_use_on_this_device">Utiliser sur cet appareil</string>
+	<string name="ui_use_on_this_device">Seulement sur ce téléphone</string>
 	<string name="ui_local_tasks_stay_on_phone">Sans compte. Vos tâches restent sur ce téléphone.</string>
 	<string name="ui_connect_to_a_server">Se connecter à un serveur</string>
 	<string name="ui_export_data">Exporter les données</string>
@@ -663,10 +663,18 @@
 	<string name="ui_intro_type_body">La date, l’heure et la priorité sont tirées du titre. Ajoutez # et le nom d’un projet pour l’y ranger.</string>
 	<string name="ui_intro_speak_title">Dictez plusieurs tâches d’un coup</string>
 	<string name="ui_intro_speak_body">Maintenez le bouton plus et dites tout. Vérifiez la liste, puis ajoutez tout d’un geste.</string>
-	<string name="ui_intro_speak_note">La saisie vocale a besoin d’un service vocal : celui de votre serveur, ou votre propre clé sous Paramètres → Saisie vocale.</string>
 	<string name="ui_intro_share_title">Partagez avec les personnes concernées</string>
 	<string name="ui_intro_share_body">Votre boîte de réception n’appartient qu’à vous. Partagez un projet, et chacun de ses membres voit ses tâches et peut s’en charger.</string>
-	<string name="ui_intro_share_note">Le partage nécessite un serveur. Le premier compte qui s’y trouve invite les autres.</string>
 	<string name="ui_intro_remind_title">Ne manquez aucune échéance</string>
 	<string name="ui_intro_remind_body">Donnez une heure à une tâche et Pairlist vous la rappelle, même quand l’app est fermée.</string>
+	<string name="ui_how_to_use">Comment voulez-vous utiliser Pairlist ?</string>
+	<string name="ui_with_my_server">Avec mon serveur</string>
+	<string name="ui_server_syncs">Partagez vos tâches et synchronisez-les sur tous vos appareils.</string>
+	<string name="ui_no_server_yet">Pas encore de serveur ? Pairlist tourne sur votre propre matériel ou gratuitement chez Cloudflare.</string>
+	<string name="ui_how_to_set_up_server">Comment en installer un</string>
+	<string name="ui_skip_use_on_phone">Passer, utiliser seulement sur ce téléphone</string>
+	<string name="ui_intro_speak_note_local">La saisie vocale utilise votre propre service vocal. Ajoutez sa clé sous Parcourir → Paramètres → Saisie vocale.</string>
+	<string name="ui_intro_speak_note_server">Fonctionne quand un service vocal est configuré sur votre serveur.</string>
+	<string name="ui_intro_share_note_local">Pour partager, connectez plus tard un serveur sous Parcourir → Paramètres → Se connecter à un serveur.</string>
+	<string name="ui_intro_share_note_server">Le premier compte de votre serveur invite les autres.</string>
 </resources>

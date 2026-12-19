@@ -26,7 +26,7 @@
 	<string name="change_server">Server wechseln</string>
 	<string name="inbox">Eingang</string>
 	<string name="ui_welcome_to_pairlist">Willkommen bei Pairlist</string>
-	<string name="ui_use_on_this_device">Auf diesem Gerät starten</string>
+	<string name="ui_use_on_this_device">Nur auf diesem Handy</string>
 	<string name="ui_local_tasks_stay_on_phone">Kein Konto. Deine Aufgaben bleiben auf diesem Handy.</string>
 	<string name="ui_connect_to_a_server">Mit Server verbinden</string>
 	<string name="ui_export_data">Daten exportieren</string>
@@ -635,10 +635,18 @@
 	<string name="ui_intro_type_body">Datum, Uhrzeit und Priorität kommen aus dem Titel. Mit # und dem Namen eines Projekts landet die Aufgabe dort.</string>
 	<string name="ui_intro_speak_title">Sprich mehrere Aufgaben auf einmal</string>
 	<string name="ui_intro_speak_body">Halte den Plus-Button gedrückt und sag alles. Prüf die Liste und füg alles mit einem Tipp hinzu.</string>
-	<string name="ui_intro_speak_note">Die Spracheingabe braucht einen Sprachdienst: den auf deinem Server oder deinen eigenen Schlüssel unter Einstellungen → Spracheingabe.</string>
 	<string name="ui_intro_share_title">Teile mit den Leuten, die es betrifft</string>
 	<string name="ui_intro_share_body">Dein Eingang gehört nur dir. Teile ein Projekt, und alle darin sehen seine Aufgaben und können sie übernehmen.</string>
-	<string name="ui_intro_share_note">Teilen braucht einen Server. Das erste Konto darauf lädt die anderen ein.</string>
 	<string name="ui_intro_remind_title">Verpass keine fällige Aufgabe</string>
 	<string name="ui_intro_remind_body">Gib einer Aufgabe eine Uhrzeit, und Pairlist erinnert dich, auch wenn die App geschlossen ist.</string>
+	<string name="ui_how_to_use">Wie willst du Pairlist nutzen?</string>
+	<string name="ui_with_my_server">Mit meinem Server</string>
+	<string name="ui_server_syncs">Aufgaben teilen und auf allen Geräten synchron halten.</string>
+	<string name="ui_no_server_yet">Noch keinen Server? Pairlist läuft auf eigener Hardware oder kostenlos bei Cloudflare.</string>
+	<string name="ui_how_to_set_up_server">So richtest du einen ein</string>
+	<string name="ui_skip_use_on_phone">Überspringen, nur auf diesem Handy nutzen</string>
+	<string name="ui_intro_speak_note_local">Die Spracheingabe nutzt deinen eigenen Sprachdienst. Trag seinen Schlüssel unter Browsen → Einstellungen → Spracheingabe ein.</string>
+	<string name="ui_intro_speak_note_server">Funktioniert, wenn auf deinem Server ein Sprachdienst eingerichtet ist.</string>
+	<string name="ui_intro_share_note_local">Zum Teilen verbindest du später einen Server unter Browsen → Einstellungen → Mit Server verbinden.</string>
+	<string name="ui_intro_share_note_server">Das erste Konto auf deinem Server lädt die anderen ein.</string>
 </resources>

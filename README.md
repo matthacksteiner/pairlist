@@ -174,7 +174,7 @@ pnpm dev
 
 The app needs Android 8 or later. Download the APK from the [releases page](https://github.com/matthacksteiner/pairlist/releases) and install it, or build it yourself as described in [docs/android.md](docs/android.md). For automatic updates, add the repository's address to an app that installs from GitHub releases, such as Obtainium.
 
-On first start, choose **Use on this device** to keep your tasks on your phone. Choose **Connect to a server** to use an account and sync across devices.
+On first start, choose **Only on this phone** to keep your tasks on your phone. Choose **With my server** to use an account and sync across devices. A short introduction then shows the main features.
 
 ## Updating
 

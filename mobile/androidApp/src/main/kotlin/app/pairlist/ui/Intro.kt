@@ -25,10 +25,10 @@ import kotlinx.datetime.toKotlinLocalDateTime
 
 enum class IntroPage { Type, Speak, Share, Remind }
 
-// Shown on the first start before choosing between this device and a server, so it explains every feature and
-// says which ones need a server or a speech service. Again from the account. Skip, Back on the first page and Start end it.
+// Shown on the first start after choosing this phone or a server, before signing in, and again from the account.
+// The notes say what the chosen mode needs for voice input and sharing. Skip, Back on the first page and Start end it.
 @Composable
-fun Intro(onDone: () -> Unit) {
+fun Intro(local: Boolean, onDone: () -> Unit) {
 	val pages = IntroPage.entries
 	val pager = rememberPagerState { pages.size }
 	val scope = rememberCoroutineScope()
@@ -42,7 +42,7 @@ fun Intro(onDone: () -> Unit) {
 			Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
 				Column(Modifier.widthIn(max = Tokens.maxFormWidth).fillMaxWidth().verticalScroll(rememberScrollState())
 					.padding(Tokens.s24), verticalArrangement = Arrangement.spacedBy(Tokens.s16)) {
-					Page(pages[index])
+					Page(pages[index], local)
 				}
 			}
 		}
@@ -59,7 +59,7 @@ fun Intro(onDone: () -> Unit) {
 }
 
 @Composable
-private fun Page(page: IntroPage) {
+private fun Page(page: IntroPage, local: Boolean) {
 	val (icon, title, body) = when (page) {
 		IntroPage.Type -> Triple(R.drawable.ic_pencil, R.string.ui_intro_type_title, R.string.ui_intro_type_body)
 		IntroPage.Speak -> Triple(R.drawable.ic_mic, R.string.ui_intro_speak_title, R.string.ui_intro_speak_body)
@@ -71,8 +71,8 @@ private fun Page(page: IntroPage) {
 	if (page == IntroPage.Type) TypeExample()
 	Text(stringResource(body), style = MaterialTheme.typography.bodyLarge)
 	when (page) {
-		IntroPage.Speak -> Text(stringResource(R.string.ui_intro_speak_note), color = Tokens.muted)
-		IntroPage.Share -> Text(stringResource(R.string.ui_intro_share_note), color = Tokens.muted)
+		IntroPage.Speak -> Text(stringResource(if (local) R.string.ui_intro_speak_note_local else R.string.ui_intro_speak_note_server), color = Tokens.muted)
+		IntroPage.Share -> Text(stringResource(if (local) R.string.ui_intro_share_note_local else R.string.ui_intro_share_note_server), color = Tokens.muted)
 		IntroPage.Remind -> EnableReminders()
 		IntroPage.Type -> Unit
 	}

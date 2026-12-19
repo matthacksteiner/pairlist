@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.*
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -63,6 +64,9 @@ internal fun AccentButton(label: String, enabled: Boolean = true, onClick: () ->
 	}
 }
 
+// The ways to run a server, in the project's README.
+private const val SETUP_GUIDE = "https://github.com/matthacksteiner/pairlist#three-ways-to-run-it"
+
 @Composable
 fun ServerPicker(initialError: String = "", onReady: () -> Unit = {}) {
 	var connecting by rememberSaveable { mutableStateOf(false) }
@@ -74,6 +78,7 @@ fun ServerPicker(initialError: String = "", onReady: () -> Unit = {}) {
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
 	val pickImport = rememberLauncherForActivityResult(OpenDocument()) { selectedImport = it }
+	val links = LocalUriHandler.current
 	fun useLocal(import: Uri? = null) {
 		busy = true
 		scope.launch {
@@ -91,7 +96,7 @@ fun ServerPicker(initialError: String = "", onReady: () -> Unit = {}) {
 		}
 	}
 	BackHandler(connecting || busy) { if (!busy) connecting = false }
-	Welcome(stringResource(if (connecting) R.string.ui_your_pairlist_server else R.string.ui_welcome_to_pairlist)) {
+	Welcome(stringResource(if (connecting) R.string.ui_your_pairlist_server else R.string.ui_how_to_use)) {
 		if (connecting) {
 			Text(stringResource(R.string.ui_only_connect_to_your_own_trusted_server))
 			PairField(input, { input = it; invalid = false }, Modifier.fillMaxWidth(), singleLine = true,
@@ -115,6 +120,10 @@ fun ServerPicker(initialError: String = "", onReady: () -> Unit = {}) {
 					}
 				}
 			}
+			TextButton({ useLocal() }, Modifier.offset(x = -Tokens.s12), enabled = !busy) { Text(stringResource(R.string.ui_skip_use_on_phone)) }
+			// For people who found the app before the project: where a server comes from.
+			Text(stringResource(R.string.ui_no_server_yet), Modifier.padding(top = Tokens.s16), color = Tokens.muted)
+			TextButton({ links.openUri(SETUP_GUIDE) }, Modifier.offset(x = -Tokens.s12)) { Text(stringResource(R.string.ui_how_to_set_up_server)) }
 			TextButton({ connecting = false }, Modifier.offset(x = -Tokens.s12), enabled = !busy) { Text(stringResource(R.string.back)) }
 		} else {
 			Column(verticalArrangement = Arrangement.spacedBy(Tokens.s6)) {
@@ -127,9 +136,12 @@ fun ServerPicker(initialError: String = "", onReady: () -> Unit = {}) {
 					Text(stringResource(R.string.ui_import_data))
 				}
 			}
-			OutlinedButton({ connecting = true }, Modifier.fillMaxWidth().heightIn(min = Tokens.s50), enabled = !busy,
-				shape = RoundedCornerShape(Tokens.controlRadius)) {
-				Text(stringResource(R.string.ui_connect_to_a_server), style = MaterialTheme.typography.titleMedium)
+			Column(verticalArrangement = Arrangement.spacedBy(Tokens.s6)) {
+				OutlinedButton({ connecting = true }, Modifier.fillMaxWidth().heightIn(min = Tokens.s50), enabled = !busy,
+					shape = RoundedCornerShape(Tokens.controlRadius)) {
+					Text(stringResource(R.string.ui_with_my_server), style = MaterialTheme.typography.titleMedium)
+				}
+				Text(stringResource(R.string.ui_server_syncs), color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
 			}
 		}
 	}

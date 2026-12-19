@@ -1,6 +1,6 @@
 # Pairlist for Android
 
-The native app targets Android 16 (API 36) and supports Android 8 (API 26) and later. Choose **Use on this device** on first start to run it without an account. Choose **Connect to a server** to use a Pairlist server (HTTPS only, plus `http://127.0.0.1:3847` for local development). See the [README](../README.md) for running the server and [the user guide](user-guide.md#android-app) for using the app.
+The native app targets Android 16 (API 36) and supports Android 8 (API 26) and later. Choose **Only on this phone** on first start to run it without an account. Choose **With my server** to use a Pairlist server (HTTPS only, plus `http://127.0.0.1:3847` for local development). See the [README](../README.md) for running the server and [the user guide](user-guide.md#android-app) for using the app.
 
 Signed release APKs are on the [releases page](https://github.com/matthacksteiner/pairlist/releases), named `Pairlist-<build>.apk`. Each one updates the previous in place. An app that installs from GitHub releases, such as Obtainium, can keep it up to date. To build the APK yourself, follow the steps below: the dev variant for a quick try, a signed release for everyday use. Its build number and name come from Git (see [Signing](#signing)). A release you sign yourself has a different certificate than the downloads, so it cannot update them in place.
 

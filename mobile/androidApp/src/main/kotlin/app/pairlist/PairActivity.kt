@@ -121,9 +121,9 @@ private fun PairApp(stored: Settings, model: PairModel = viewModel()) {
 					)
 					startupError != null -> PairButton({ model.start() }) { Text(stringResource(R.string.sync)) }
 					!model.ready -> CircularProgressIndicator()
-					// A fresh install explains the features first, then asks for this device or a server.
-					prefs.server.isEmpty() && !prefs.introDone -> Intro { scope.launch { Repo.setIntroDone(true) } }
 					prefs.server.isEmpty() -> ServerPicker()
+					// A fresh install with a server sees the features before signing in. In local mode they follow below.
+					!status.signedIn && !prefs.introDone -> Intro(false) { scope.launch { Repo.setIntroDone(true) } }
 					!status.signedIn -> Auth()
 					data == null && status.offline -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
 						Text(stringResource(R.string.error_server_unreachable))
@@ -134,8 +134,8 @@ private fun PairApp(stored: Settings, model: PairModel = viewModel()) {
 					data == null -> CircularProgressIndicator()
 					else -> key(prefs.server, data.me.id) {
 						LaunchedEffect(Unit) { model.account(prefs.server, data.me.id) }
-						// Opened again from the account.
-						if (!prefs.introDone) Intro { scope.launch { Repo.setIntroDone(true) } }
+						// After choosing this phone on a fresh install, and again from the account.
+						if (!prefs.introDone) Intro(prefs.local) { scope.launch { Repo.setIntroDone(true) } }
 						else Routes(model, data)
 					}
 				}
