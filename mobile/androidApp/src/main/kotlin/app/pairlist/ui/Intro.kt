@@ -193,6 +193,7 @@ private fun alarmTime(parsed: app.pairlist.shared.Parsed): String {
 }
 
 // The example types itself, each part the input recognizes gets a marker as soon as it is typed, and its chip pops up below.
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TypeScene(playing: Boolean) {
 	val (text, parsed) = example()
@@ -221,7 +222,9 @@ private fun TypeScene(playing: Boolean) {
 					CornerRadius(radius))
 			}
 		}, color = Tokens.ink, style = MaterialTheme.typography.titleMedium, onTextLayout = { layout = it })
-		Row(horizontalArrangement = Arrangement.spacedBy(Tokens.s16), verticalAlignment = Alignment.CenterVertically) {
+		// On narrow phones and with large text the chips go on to a second line instead of breaking inside a word.
+		FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s16), verticalArrangement = Arrangement.spacedBy(Tokens.s8),
+			itemVerticalAlignment = Alignment.CenterVertically) {
 			Chip(R.drawable.ic_calendar, stringResource(R.string.tomorrow), sceneDate, sceneDate, pop(dated))
 			Chip(R.drawable.ic_alarm_clock, alarmTime(parsed), Tokens.ink, Tokens.ink, pop(timed))
 			parsed.priority?.let { Chip(R.drawable.ic_flag, "P$it", sceneUrgent, Tokens.ink, pop(urgent)) }
@@ -239,7 +242,7 @@ private fun TypeScene(playing: Boolean) {
 private fun Chip(icon: Int, text: String, tint: Color, color: Color, shown: Float) {
 	Row(Modifier.popped(shown), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) {
 		Icon(painterResource(icon), null, Modifier.size(Tokens.s20), tint = tint)
-		Text(text, color = color, style = MaterialTheme.typography.titleMedium)
+		Text(text, color = color, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false)
 	}
 }
 
@@ -290,6 +293,7 @@ private fun SpeakScene(playing: Boolean) {
 }
 
 // Handing a task over: a pointer picks Sam, the choice lights up, and Sam's face lands on the task.
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ShareScene(playing: Boolean) {
 	val (_, parsed) = example()
@@ -307,7 +311,8 @@ private fun ShareScene(playing: Boolean) {
 				Face("S", personB, Tokens.s32, Modifier.popped(pop(progress >= .75f)))
 			}
 			HorizontalDivider(color = sceneLine)
-			Row(horizontalArrangement = Arrangement.spacedBy(Tokens.s8)) {
+			// Side by side when both fit, otherwise one below the other.
+			FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s8), verticalArrangement = Arrangement.spacedBy(Tokens.s8)) {
 				Person("Alex", personA, false, Modifier.weight(1f))
 				Person("Sam", personB, chosen, Modifier.weight(1f))
 			}
@@ -338,7 +343,7 @@ private fun Person(name: String, color: Color, chosen: Boolean, modifier: Modifi
 		if (lit > 0f) drawCircle(sceneMark, size.width * lit.coerceAtMost(1.2f), Offset(size.width * .8f, size.height / 2))
 	}.padding(Tokens.s6), horizontalArrangement = Arrangement.spacedBy(Tokens.s8), verticalAlignment = Alignment.CenterVertically) {
 		Face(name.take(1), color, Tokens.s32)
-		Text(name, Modifier.weight(1f), color = Tokens.ink, style = MaterialTheme.typography.titleMedium)
+		Text(name, Modifier.weight(1f), color = Tokens.ink, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false)
 		Icon(painterResource(R.drawable.ic_check), null, Modifier.size(Tokens.s18).popped(lit), tint = Tokens.ink)
 		Spacer(Modifier.width(Tokens.s4))
 	}
@@ -365,6 +370,7 @@ private fun Pointer(modifier: Modifier) {
 }
 
 // The reminder for the example: the bell rings, a finger taps Complete, the task is struck through and done.
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RemindScene(playing: Boolean) {
 	val (_, parsed) = example()
@@ -398,13 +404,13 @@ private fun RemindScene(playing: Boolean) {
 			}, color = Tokens.ink, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
 		}
 		HorizontalDivider(color = sceneLine)
-		Row(horizontalArrangement = Arrangement.spacedBy(Tokens.s8)) {
+		FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s8), verticalArrangement = Arrangement.spacedBy(Tokens.s4)) {
 			val lit = pop(tapped)
 			Text(stringResource(R.string.complete), Modifier.clip(CircleShape).drawBehind {
 				if (lit > 0f) drawRoundRect(sceneMark, alpha = lit.coerceIn(0f, 1f), cornerRadius = CornerRadius(size.height / 2))
-			}.padding(horizontal = Tokens.s12, vertical = Tokens.s6), color = Tokens.ink, style = MaterialTheme.typography.titleMedium)
+			}.padding(horizontal = Tokens.s12, vertical = Tokens.s6), color = Tokens.ink, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false)
 			Text(stringResource(R.string.snooze), Modifier.padding(horizontal = Tokens.s12, vertical = Tokens.s6), color = Tokens.ink,
-				style = MaterialTheme.typography.titleMedium)
+				style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false)
 		}
 	}
 }
