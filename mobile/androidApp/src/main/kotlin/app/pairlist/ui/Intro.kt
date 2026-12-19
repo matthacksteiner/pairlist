@@ -17,7 +17,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import app.pairlist.R
-import app.pairlist.shared.State
 import app.pairlist.shared.parseTask
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -26,19 +25,11 @@ import kotlinx.datetime.toKotlinLocalDateTime
 
 enum class IntroPage { Type, Speak, Share, Remind }
 
-// Voice input is offered where it can work: with the server's speech service, or with an own key on the device.
-// Sharing needs a server.
-fun introPages(local: Boolean, voice: Boolean): List<IntroPage> = buildList {
-	add(IntroPage.Type)
-	if (local || voice) add(IntroPage.Speak)
-	if (!local) add(IntroPage.Share)
-	add(IntroPage.Remind)
-}
-
-// Shown once after the first start, and again from the account. Skip, Back on the first page and Start all end it.
+// Shown on the first start before choosing between this device and a server, so it explains every feature and
+// says which ones need a server or a speech service. Again from the account. Skip, Back on the first page and Start end it.
 @Composable
-fun Intro(state: State, local: Boolean, onDone: () -> Unit) {
-	val pages = remember(local, state.voice) { introPages(local, state.voice) }
+fun Intro(onDone: () -> Unit) {
+	val pages = IntroPage.entries
 	val pager = rememberPagerState { pages.size }
 	val scope = rememberCoroutineScope()
 	val last = pager.currentPage == pages.lastIndex
@@ -51,7 +42,7 @@ fun Intro(state: State, local: Boolean, onDone: () -> Unit) {
 			Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
 				Column(Modifier.widthIn(max = Tokens.maxFormWidth).fillMaxWidth().verticalScroll(rememberScrollState())
 					.padding(Tokens.s24), verticalArrangement = Arrangement.spacedBy(Tokens.s16)) {
-					Page(pages[index], state, local)
+					Page(pages[index])
 				}
 			}
 		}
@@ -68,7 +59,7 @@ fun Intro(state: State, local: Boolean, onDone: () -> Unit) {
 }
 
 @Composable
-private fun Page(page: IntroPage, state: State, local: Boolean) {
+private fun Page(page: IntroPage) {
 	val (icon, title, body) = when (page) {
 		IntroPage.Type -> Triple(R.drawable.ic_pencil, R.string.ui_intro_type_title, R.string.ui_intro_type_body)
 		IntroPage.Speak -> Triple(R.drawable.ic_mic, R.string.ui_intro_speak_title, R.string.ui_intro_speak_body)
@@ -80,8 +71,8 @@ private fun Page(page: IntroPage, state: State, local: Boolean) {
 	if (page == IntroPage.Type) TypeExample()
 	Text(stringResource(body), style = MaterialTheme.typography.bodyLarge)
 	when (page) {
-		IntroPage.Speak -> if (local) Text(stringResource(R.string.ui_intro_speak_local), color = Tokens.muted)
-		IntroPage.Share -> if (state.me.id == 1L) Text(stringResource(R.string.ui_intro_share_invite), color = Tokens.muted)
+		IntroPage.Speak -> Text(stringResource(R.string.ui_intro_speak_note), color = Tokens.muted)
+		IntroPage.Share -> Text(stringResource(R.string.ui_intro_share_note), color = Tokens.muted)
 		IntroPage.Remind -> EnableReminders()
 		IntroPage.Type -> Unit
 	}

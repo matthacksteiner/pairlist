@@ -635,10 +635,10 @@
 	<string name="ui_intro_type_body">Datum, Uhrzeit und Priorität kommen aus dem Titel. Mit # und dem Namen eines Projekts landet die Aufgabe dort.</string>
 	<string name="ui_intro_speak_title">Sprich mehrere Aufgaben auf einmal</string>
 	<string name="ui_intro_speak_body">Halte den Plus-Button gedrückt und sag alles. Prüf die Liste und füg alles mit einem Tipp hinzu.</string>
-	<string name="ui_intro_speak_local">Die Spracheingabe nutzt deinen eigenen Sprachdienst. Trag seinen Schlüssel unter Browsen → Einstellungen → Spracheingabe ein.</string>
+	<string name="ui_intro_speak_note">Die Spracheingabe braucht einen Sprachdienst: den auf deinem Server oder deinen eigenen Schlüssel unter Einstellungen → Spracheingabe.</string>
 	<string name="ui_intro_share_title">Teile mit den Leuten, die es betrifft</string>
 	<string name="ui_intro_share_body">Dein Eingang gehört nur dir. Teile ein Projekt, und alle darin sehen seine Aufgaben und können sie übernehmen.</string>
-	<string name="ui_intro_share_invite">Um jemanden einzuladen, öffne Browsen, tipp auf deinen Namen und wähl Partner einladen.</string>
+	<string name="ui_intro_share_note">Teilen braucht einen Server. Das erste Konto darauf lädt die anderen ein.</string>
 	<string name="ui_intro_remind_title">Verpass keine fällige Aufgabe</string>
 	<string name="ui_intro_remind_body">Gib einer Aufgabe eine Uhrzeit, und Pairlist erinnert dich, auch wenn die App geschlossen ist.</string>
 </resources>

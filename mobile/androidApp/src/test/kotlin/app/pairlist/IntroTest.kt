@@ -2,8 +2,6 @@ package app.pairlist
 
 import app.pairlist.shared.localOrigin
 import app.pairlist.shared.parseTask
-import app.pairlist.ui.IntroPage.*
-import app.pairlist.ui.introPages
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlinx.datetime.LocalDateTime
@@ -18,12 +16,6 @@ class IntroTest {
 		assertTrue(introDefault("https://tasks.example.org"))
 		assertTrue(introDefault(localOrigin))
 		assertFalse(introDefault(""))
-	}
-
-	@Test fun pages() {
-		assertEquals(listOf(Type, Speak, Remind), introPages(local = true, voice = false))
-		assertEquals(listOf(Type, Share, Remind), introPages(local = false, voice = false))
-		assertEquals(listOf(Type, Speak, Share, Remind), introPages(local = false, voice = true))
 	}
 
 	// The example on the first page must read as tomorrow at 8 with priority 1 in its own language.

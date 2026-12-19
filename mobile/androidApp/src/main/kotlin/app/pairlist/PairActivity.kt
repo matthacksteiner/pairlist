@@ -89,6 +89,7 @@ private fun PairApp(stored: Settings, model: PairModel = viewModel()) {
 	val status by Repo.status.collectAsStateWithLifecycle()
 	val snapshot by Repo.state.collectAsStateWithLifecycle()
 	val owner = LocalLifecycleOwner.current
+	val scope = rememberCoroutineScope()
 	if (model.ready) {
 		LaunchedEffect(Unit) {
 			if (prefs.language.isNotBlank() && AppCompatDelegate.getApplicationLocales().isEmpty)
@@ -120,6 +121,8 @@ private fun PairApp(stored: Settings, model: PairModel = viewModel()) {
 					)
 					startupError != null -> PairButton({ model.start() }) { Text(stringResource(R.string.sync)) }
 					!model.ready -> CircularProgressIndicator()
+					// A fresh install explains the features first, then asks for this device or a server.
+					prefs.server.isEmpty() && !prefs.introDone -> Intro { scope.launch { Repo.setIntroDone(true) } }
 					prefs.server.isEmpty() -> ServerPicker()
 					!status.signedIn -> Auth()
 					data == null && status.offline -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -131,8 +134,8 @@ private fun PairApp(stored: Settings, model: PairModel = viewModel()) {
 					data == null -> CircularProgressIndicator()
 					else -> key(prefs.server, data.me.id) {
 						LaunchedEffect(Unit) { model.account(prefs.server, data.me.id) }
-						val scope = rememberCoroutineScope()
-						if (!prefs.introDone) Intro(data, prefs.local) { scope.launch { Repo.setIntroDone(true) } }
+						// Opened again from the account.
+						if (!prefs.introDone) Intro { scope.launch { Repo.setIntroDone(true) } }
 						else Routes(model, data)
 					}
 				}

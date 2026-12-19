@@ -663,10 +663,10 @@
 	<string name="ui_intro_type_body">La date, l’heure et la priorité sont tirées du titre. Ajoutez # et le nom d’un projet pour l’y ranger.</string>
 	<string name="ui_intro_speak_title">Dictez plusieurs tâches d’un coup</string>
 	<string name="ui_intro_speak_body">Maintenez le bouton plus et dites tout. Vérifiez la liste, puis ajoutez tout d’un geste.</string>
-	<string name="ui_intro_speak_local">La saisie vocale utilise votre propre service vocal. Ajoutez sa clé sous Parcourir → Paramètres → Saisie vocale.</string>
+	<string name="ui_intro_speak_note">La saisie vocale a besoin d’un service vocal : celui de votre serveur, ou votre propre clé sous Paramètres → Saisie vocale.</string>
 	<string name="ui_intro_share_title">Partagez avec les personnes concernées</string>
 	<string name="ui_intro_share_body">Votre boîte de réception n’appartient qu’à vous. Partagez un projet, et chacun de ses membres voit ses tâches et peut s’en charger.</string>
-	<string name="ui_intro_share_invite">Pour inviter quelqu’un, ouvrez Parcourir, touchez votre nom et choisissez Inviter votre partenaire.</string>
+	<string name="ui_intro_share_note">Le partage nécessite un serveur. Le premier compte qui s’y trouve invite les autres.</string>
 	<string name="ui_intro_remind_title">Ne manquez aucune échéance</string>
 	<string name="ui_intro_remind_body">Donnez une heure à une tâche et Pairlist vous la rappelle, même quand l’app est fermée.</string>
 </resources>
