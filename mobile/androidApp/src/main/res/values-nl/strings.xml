@@ -632,9 +632,9 @@
 	<string name="ui_show_introduction">Introductie tonen</string>
 	<string name="ui_intro_type_title">Typ zoals je praat</string>
 	<string name="ui_intro_type_example">morgen 8 uur Melk kopen p1</string>
-	<string name="ui_intro_type_body">Datum, tijd en prioriteit komen uit de titel. Voeg # en de naam van een project toe om de taak daar op te bergen.</string>
+	<string name="ui_intro_type_body">Datum, tijd en prioriteit komen uit de titel. Voeg <b>#</b> en de naam van een project toe om de taak daar op te bergen.</string>
 	<string name="ui_intro_speak_title">Spreek meerdere taken tegelijk in</string>
-	<string name="ui_intro_speak_body">Houd de plusknop ingedrukt en zeg alles. Controleer de lijst en voeg alles met één tik toe.</string>
+	<string name="ui_intro_speak_body">Houd de <b>plusknop</b> ingedrukt en zeg alles. Controleer de lijst en voeg alles met één tik toe.</string>
 	<string name="ui_intro_share_title">Deel met wie het aangaat</string>
 	<string name="ui_intro_share_body">Je inbox is alleen van jou. Deel een project, en iedereen erin ziet de taken en kan ze oppakken.</string>
 	<string name="ui_intro_remind_title">Mis geen taak die af moet</string>
@@ -645,8 +645,8 @@
 	<string name="ui_no_server_yet">Nog geen server? Pairlist draait op je eigen hardware of gratis bij Cloudflare.</string>
 	<string name="ui_how_to_set_up_server">Zo zet je er een op</string>
 	<string name="ui_skip_use_on_phone">Overslaan, alleen op deze telefoon gebruiken</string>
-	<string name="ui_intro_speak_note_local">Spraakinvoer gebruikt je eigen spraakdienst. Voeg de sleutel toe onder Bladeren → Instellingen → Spraakinvoer.</string>
+	<string name="ui_intro_speak_note_local">Spraakinvoer gebruikt je eigen spraakdienst. Voeg de sleutel toe onder <b>Bladeren → Instellingen → Spraakinvoer</b>.</string>
 	<string name="ui_intro_speak_note_server">Werkt als er op je server een spraakdienst is ingesteld.</string>
-	<string name="ui_intro_share_note_local">Om te delen verbind je later een server onder Bladeren → Instellingen → Verbinden met een server.</string>
+	<string name="ui_intro_share_note_local">Om te delen verbind je later een server onder <b>Bladeren → Instellingen → Verbinden met een server</b>.</string>
 	<string name="ui_intro_share_note_server">Het eerste account op je server nodigt de anderen uit.</string>
 </resources>

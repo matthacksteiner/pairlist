@@ -111,7 +111,7 @@ private fun Choice(title: String, text: String, tilt: Float, order: Int, enabled
 	}.graphicsLayer {
 		scaleX = 1f - .03f * sink
 		scaleY = 1f - .03f * sink
-	}, tilt, order, sink) {
+	}, tilt, order, sink, land = true) {
 		Row(Modifier.padding(Tokens.s20), horizontalArrangement = Arrangement.spacedBy(Tokens.s16), verticalAlignment = Alignment.CenterVertically) {
 			Box(Modifier.size(Tokens.s48).background(Tokens.ink, RoundedCornerShape(Tokens.surfaceRadius)), contentAlignment = Alignment.Center) { glyph() }
 			Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.s2)) {

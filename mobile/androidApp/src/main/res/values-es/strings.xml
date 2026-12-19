@@ -660,9 +660,9 @@
 	<string name="ui_show_introduction">Mostrar introducción</string>
 	<string name="ui_intro_type_title">Escribe como hablas</string>
 	<string name="ui_intro_type_example">mañana 8:00 Comprar leche p1</string>
-	<string name="ui_intro_type_body">La fecha, la hora y la prioridad salen del título. Añade # y el nombre de un proyecto para guardarla allí.</string>
+	<string name="ui_intro_type_body">La fecha, la hora y la prioridad salen del título. Añade <b>#</b> y el nombre de un proyecto para guardarla allí.</string>
 	<string name="ui_intro_speak_title">Di varias tareas a la vez</string>
-	<string name="ui_intro_speak_body">Mantén pulsado el botón más y dilo todo. Revisa la lista y añádelo todo con un toque.</string>
+	<string name="ui_intro_speak_body">Mantén pulsado el <b>botón más</b> y dilo todo. Revisa la lista y añádelo todo con un toque.</string>
 	<string name="ui_intro_share_title">Comparte con quien le concierne</string>
 	<string name="ui_intro_share_body">Tu bandeja de entrada es solo tuya. Comparte un proyecto y todos sus miembros verán sus tareas y podrán encargarse de ellas.</string>
 	<string name="ui_intro_remind_title">No te pierdas ninguna tarea</string>
@@ -673,8 +673,8 @@
 	<string name="ui_no_server_yet">¿Aún no tienes servidor? Pairlist funciona en tu propio hardware o gratis en Cloudflare.</string>
 	<string name="ui_how_to_set_up_server">Cómo configurarlo</string>
 	<string name="ui_skip_use_on_phone">Omitir, usar solo en este teléfono</string>
-	<string name="ui_intro_speak_note_local">La entrada por voz usa tu propio servicio de voz. Añade su clave en Explorar → Ajustes → Entrada por voz.</string>
+	<string name="ui_intro_speak_note_local">La entrada por voz usa tu propio servicio de voz. Añade su clave en <b>Explorar → Ajustes → Entrada por voz</b>.</string>
 	<string name="ui_intro_speak_note_server">Funciona cuando tu servidor tiene configurado un servicio de voz.</string>
-	<string name="ui_intro_share_note_local">Para compartir, conecta más tarde un servidor en Explorar → Ajustes → Conectar a un servidor.</string>
+	<string name="ui_intro_share_note_local">Para compartir, conecta más tarde un servidor en <b>Explorar → Ajustes → Conectar a un servidor</b>.</string>
 	<string name="ui_intro_share_note_server">La primera cuenta de tu servidor invita a las demás.</string>
 </resources>

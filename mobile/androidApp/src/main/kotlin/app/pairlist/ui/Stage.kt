@@ -1,6 +1,10 @@
 package app.pairlist.ui
 
 import android.app.Activity
+import android.os.Build
+import android.text.Spanned
+import android.text.style.StyleSpan
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -17,7 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
@@ -32,7 +39,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -40,6 +52,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 // The first start, sign-in and the introduction stand on the brand yellow with navy ink, whatever theme is chosen.
 private val yellow = Color(0xfffff46b)
@@ -118,11 +131,12 @@ internal val sceneDone = Color(0xff237147)
 internal val personA = Color(0xffffda79)
 internal val personB = Color(0xff82afff)
 
-// The drawing around the pictures, on an 800 × 700 grid: rays, a heart, a plus, a looping arrow and a sparkle on a blob.
+// The drawing around the pictures, on an 800 × 700 grid: rays, two waves, a plus, a looping arrow and a sparkle on a blob.
 private const val blob = "M64 372C35 209 193 30 398 36C605 42 774 98 785 324C797 550 626 668 388 650C210 636 97 559 64 372Z"
 private val strokes = listOf(
 	"M61 132l-43-13m66-13L52 64m60 29-8-44",
-	"M631 95c-75-45-24-89-3-39 6-68 80-43 3 39Z",
+	"M584 78q16-22 32 0t32 0 32 0",
+	"M600 112q16-22 32 0t32 0",
 	"M738 136l30-37m-15 58 45-16",
 	"M54 615v29m-13-15h26",
 	"M183 626c56 77 163 66 158 23-5-40-71 33 32 38 48 2 86-19 118-54m-43 12 46-16-9 43",
@@ -204,13 +218,19 @@ internal fun Wordmark() {
 
 // A white card that drops in with a spring and settles at a slight angle.
 @Composable
-internal fun PaperCard(modifier: Modifier = Modifier, tilt: Float = 0f, order: Int = 0, lift: Float = 0f,
+internal fun PaperCard(modifier: Modifier = Modifier, tilt: Float = 0f, order: Int = 0, lift: Float = 0f, land: Boolean = false,
 	content: @Composable BoxScope.() -> Unit) {
 	val move = moving()
+	val buzz = rememberBuzz()
 	val shown = remember { Animatable(if (move) 0f else 1f) }
 	LaunchedEffect(Unit) {
 		if (!move) return@LaunchedEffect
 		delay(200L + order * 90L)
+		// [land]: a light tick as the card first touches down, while the spring still sways it.
+		if (land) launch {
+			delay(240)
+			buzz(Buzz.Tick)
+		}
 		shown.animateTo(1f, spring(dampingRatio = .55f, stiffness = Spring.StiffnessLow))
 	}
 	val drop = with(LocalDensity.current) { Tokens.s48.toPx() }
@@ -252,6 +272,96 @@ internal fun <S> Toss(target: S, modifier: Modifier = Modifier, back: (from: S, 
 			transformOrigin = TransformOrigin(.5f, 1f)
 		}, contentAlignment = Alignment.Center) { content(state) }
 	}
+}
+
+// Light touches that go with the scenes, through the system's touch feedback, so they follow its vibration setting.
+// Without motion the scenes stand still, and so do these.
+internal enum class Buzz { Tick, Tap, Confirm }
+
+@Composable
+internal fun rememberBuzz(): (Buzz) -> Unit {
+	val view = LocalView.current
+	val move = moving()
+	return remember(view, move) {
+		{ kind ->
+			if (move) view.performHapticFeedback(when (kind) {
+				Buzz.Tick -> HapticFeedbackConstants.CLOCK_TICK
+				Buzz.Tap -> HapticFeedbackConstants.KEYBOARD_TAP
+				Buzz.Confirm -> if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY
+			})
+		}
+	}
+}
+
+// One touch each time [on] turns true.
+@Composable
+internal fun BuzzWhen(on: Boolean, kind: Buzz = Buzz.Tick) {
+	val buzz = rememberBuzz()
+	LaunchedEffect(on) { if (on) buzz(kind) }
+}
+
+// A text from the resources with its <b> parts set apart, as on the website: a lone sign such as # as a navy chip with
+// yellow type, words under a white marker that is drawn in once [play] turns true.
+@Composable
+internal fun Emphasized(id: Int, modifier: Modifier = Modifier, color: Color = Tokens.ink,
+	style: TextStyle = MaterialTheme.typography.bodyLarge, play: Boolean = true) {
+	val resources = LocalContext.current.resources
+	val configuration = LocalConfiguration.current
+	val raw = remember(id, configuration) { resources.getText(id) }
+	// The plain text and where its parts stand in it. A lone sign gets a thin space on each side, so its chip clears the words.
+	val (plain, parts) = remember(raw) {
+		val spans = (raw as? Spanned)?.getSpans(0, raw.length, StyleSpan::class.java)
+			?.map { raw.getSpanStart(it) until raw.getSpanEnd(it) }?.sortedBy { it.first }.orEmpty()
+		val out = StringBuilder()
+		val found = mutableListOf<Pair<IntRange, Boolean>>()
+		var at = 0
+		for (span in spans) {
+			out.append(raw, at, span.first)
+			val part = raw.subSequence(span.first, span.last + 1).toString()
+			val lone = part.trim().let { it.length == 1 && !it[0].isLetterOrDigit() }
+			if (lone) out.append('\u2009')
+			found += (out.length until out.length + part.length) to lone
+			out.append(part)
+			if (lone) out.append('\u2009')
+			at = span.last + 1
+		}
+		out.append(raw, at, raw.length)
+		out.toString() to found
+	}
+	val ink = Tokens.ink
+	val text = buildAnnotatedString {
+		append(plain)
+		for ((part, lone) in parts) addStyle(if (lone) SpanStyle(color = sceneMark, fontWeight = FontWeight.Bold)
+			else SpanStyle(color = ink, fontWeight = FontWeight.SemiBold), part.first, part.last + 1)
+	}
+	val move = moving()
+	val drawn = remember { Animatable(if (move) 0f else 1f) }
+	LaunchedEffect(play) {
+		if (!move || !play) return@LaunchedEffect
+		drawn.snapTo(0f)
+		delay(500)
+		drawn.animateTo(1f, tween(600, easing = CubicBezierEasing(.3f, .7f, .3f, 1f)))
+	}
+	var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+	val (pad, chip, radius) = with(LocalDensity.current) { Triple(Tokens.s2.toPx(), Tokens.s4.toPx(), Tokens.s6.toPx()) }
+	Text(text, modifier.drawBehind {
+		val result = layout ?: return@drawBehind
+		for ((part, lone) in parts) {
+			// One rectangle a line, over the visible letters of the part on it.
+			part.filter { !plain[it].isWhitespace() }.groupBy { result.getLineForOffset(it) }.values.forEach { line ->
+				val box = line.map { result.getBoundingBox(it) }
+					.reduce { a, b -> Rect(minOf(a.left, b.left), minOf(a.top, b.top), maxOf(a.right, b.right), maxOf(a.bottom, b.bottom)) }
+				if (lone) {
+					// The chip pops up as the markers start.
+					val scale = (drawn.value * 2.5f).coerceAtMost(1f)
+					scale(scale, box.center) {
+						drawRoundRect(ink, Offset(box.left - chip, box.top), Size(box.width + 2 * chip, box.height), CornerRadius(radius))
+					}
+				} else drawRoundRect(paper, Offset(box.left - pad, box.top), Size((box.width + 2 * pad) * drawn.value, box.height),
+					CornerRadius(radius))
+			}
+		}
+	}, color = color, style = style, onTextLayout = { layout = it })
 }
 
 // A finger on a card or button: it sinks a little while held.

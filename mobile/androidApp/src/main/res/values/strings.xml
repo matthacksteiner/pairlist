@@ -632,9 +632,9 @@
 	<string name="ui_show_introduction">Show introduction</string>
 	<string name="ui_intro_type_title">Type it the way you say it</string>
 	<string name="ui_intro_type_example">tomorrow 8am Buy milk p1</string>
-	<string name="ui_intro_type_body">Date, time and priority come out of the title. Add # and the name of a project to file it there.</string>
+	<string name="ui_intro_type_body">Date, time and priority come out of the title. Add <b>#</b> and the name of a project to file it there.</string>
 	<string name="ui_intro_speak_title">Speak several tasks at once</string>
-	<string name="ui_intro_speak_body">Hold the plus button and say everything. Check the list, then add it all with one tap.</string>
+	<string name="ui_intro_speak_body">Hold the <b>plus button</b> and say everything. Check the list, then add it all with one tap.</string>
 	<string name="ui_intro_share_title">Share with the people it concerns</string>
 	<string name="ui_intro_share_body">Your inbox is yours alone. Share a project, and everyone in it sees its tasks and can take them on.</string>
 	<string name="ui_intro_remind_title">Never miss a due task</string>
@@ -645,8 +645,8 @@
 	<string name="ui_no_server_yet">No server yet? Run Pairlist on your own hardware, or for free on Cloudflare.</string>
 	<string name="ui_how_to_set_up_server">How to set one up</string>
 	<string name="ui_skip_use_on_phone">Skip, use only on this phone</string>
-	<string name="ui_intro_speak_note_local">Voice input uses your own speech service. Add its key under Browse → Settings → Voice input.</string>
+	<string name="ui_intro_speak_note_local">Voice input uses your own speech service. Add its key under <b>Browse → Settings → Voice input</b>.</string>
 	<string name="ui_intro_speak_note_server">Works when a speech service is set up on your server.</string>
-	<string name="ui_intro_share_note_local">To share, connect a server later under Browse → Settings → Connect to a server.</string>
+	<string name="ui_intro_share_note_local">To share, connect a server later under <b>Browse → Settings → Connect to a server</b>.</string>
 	<string name="ui_intro_share_note_server">The first account on your server invites the others.</string>
 </resources>

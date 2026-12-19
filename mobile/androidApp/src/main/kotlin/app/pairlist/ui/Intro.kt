@@ -31,7 +31,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import app.pairlist.R
 import app.pairlist.shared.parseTask
@@ -123,9 +122,9 @@ private fun Page(page: IntroPage, local: Boolean, pager: PagerState, index: Int)
 		}
 	}
 	Spacer(Modifier.height(Tokens.s16))
-	Text(stringResource(title), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium)
+	Text(stringResource(title), Modifier.fillMaxWidth(), style = MaterialTheme.typography.headlineMedium)
 	Spacer(Modifier.height(Tokens.s12))
-	Text(stringResource(body), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
+	Emphasized(body, Modifier.fillMaxWidth(), play = playing)
 	val note = when (page) {
 		IntroPage.Speak -> if (local) R.string.ui_intro_speak_note_local else R.string.ui_intro_speak_note_server
 		IntroPage.Share -> if (local) R.string.ui_intro_share_note_local else R.string.ui_intro_share_note_server
@@ -133,11 +132,11 @@ private fun Page(page: IntroPage, local: Boolean, pager: PagerState, index: Int)
 	}
 	if (note != null) {
 		Spacer(Modifier.height(Tokens.s12))
-		Text(stringResource(note), Modifier.fillMaxWidth(), color = Tokens.muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+		Emphasized(note, Modifier.fillMaxWidth(), Tokens.muted, MaterialTheme.typography.bodyMedium, playing)
 	}
 	if (page == IntroPage.Remind) {
 		Spacer(Modifier.height(Tokens.s8))
-		EnableReminders()
+		Box(Modifier.fillMaxWidth()) { EnableReminders() }
 	}
 }
 
@@ -198,6 +197,10 @@ private fun TypeScene(playing: Boolean) {
 	val dated = dates.any { it.end <= shown }
 	val timed = dates.isNotEmpty() && dates.all { it.end <= shown }
 	val urgent = marks.any { it.kind != "when" && it.end <= shown }
+	BuzzWhen(playing && dated)
+	BuzzWhen(playing && timed)
+	BuzzWhen(playing && urgent)
+	BuzzWhen(playing && progress >= 1f, Buzz.Tap)
 	var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
 	val radius = with(LocalDensity.current) { Tokens.s6.toPx() }
 	val pad = with(LocalDensity.current) { Tokens.s2.toPx() }
@@ -265,6 +268,7 @@ private fun SpeakScene(playing: Boolean) {
 			}
 		}
 		for (k in 0..2) {
+			BuzzWhen(playing && progress >= .66f + k * .08f)
 			val shown = pop(progress >= .66f + k * .08f)
 			Row(Modifier.popped(shown).graphicsLayer { transformOrigin = TransformOrigin(0f, .5f) },
 				horizontalArrangement = Arrangement.spacedBy(Tokens.s12), verticalAlignment = Alignment.CenterVertically) {
@@ -282,6 +286,8 @@ private fun ShareScene(playing: Boolean) {
 	val progress = played(playing, 2600)
 	val travel = progress.between(.1f, .5f)
 	val chosen = progress >= .55f
+	BuzzWhen(playing && chosen, Buzz.Tap)
+	BuzzWhen(playing && progress >= .75f)
 	val density = LocalDensity.current
 	Box {
 		Column(verticalArrangement = Arrangement.spacedBy(Tokens.s12)) {
@@ -356,6 +362,9 @@ private fun RemindScene(playing: Boolean) {
 	val tapped = progress >= .55f
 	val strike = progress.between(.62f, .8f)
 	val done = progress >= .82f
+	for (swing in listOf(.022f, .067f, .112f)) BuzzWhen(playing && progress >= swing)
+	BuzzWhen(playing && tapped, Buzz.Tap)
+	BuzzWhen(playing && done, Buzz.Confirm)
 	val ring = if (progress > 0f && progress < .45f) sin(progress * 70f) * 18f * (1f - progress / .45f) else 0f
 	val ink = Tokens.ink
 	Column(verticalArrangement = Arrangement.spacedBy(Tokens.s10)) {
