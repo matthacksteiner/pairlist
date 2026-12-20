@@ -10,6 +10,9 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,7 +20,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -33,6 +41,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -85,7 +97,20 @@ internal fun DateChoices(task: Task, set: (String) -> Unit, change: (Task.() -> 
 	if (picking) DuePicker(task, { picking = false }, change)
 }
 
-// An existing task as a sheet from below. Every change is written at once; title and description open the full editor.
+// The name as typed into the sheet. It wraps on screen but stays one line: a single line break typed at the cursor ends
+// the editing (the second value), a pasted one becomes a space.
+internal fun typedName(before: TextFieldValue, next: TextFieldValue): kotlin.Pair<TextFieldValue, Boolean> {
+	if ('\n' !in next.text) return next.copy(text = next.text.take(300)) to false
+	val at = next.selection.end - 1
+	if (next.text.length == before.text.length + 1 && at >= 0 && next.text[at] == '\n' && next.text.removeRange(at, at + 1) == before.text)
+		return before to true
+	val text = next.text.replace(Regex(" *\n+ *"), " ")
+	val shift = next.text.length - text.length
+	return TextFieldValue(text.take(300), TextRange((next.selection.end - shift).coerceIn(0, minOf(text.length, 300)))) to false
+}
+
+// An existing task as a sheet from below. Every change is written at once: title and description when their field is left
+// or the sheet closes, the rest when it is picked.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, onClose: () -> Unit, edit: (Task) -> Unit, addSubtask: (Task) -> Unit,
@@ -103,7 +128,8 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 	val settings by Repo.settings.collectAsStateWithLifecycle()
 	val locale = LocalConfiguration.current.locales[0]
 	val scope = rememberCoroutineScope()
-	val focus = LocalFocusManager.current
+	// The sheet is its own window with its own focus, known once its content is composed.
+	var focus by remember { mutableStateOf<FocusManager?>(null) }
 	val haptics = LocalHapticFeedback.current
 	val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 	// "" is the task itself. The others slide over it.
@@ -123,7 +149,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 	// Completing this task closes the sheet, then the screen behind says it.
 	if (!closing) CompletedMessage(model, host, notify)
 	fun show(next: String) {
-		focus.clearFocus()
+		focus?.clearFocus()
 		page = next
 	}
 	fun back() { page = if (page == "move") "menu" else "" }
@@ -157,6 +183,71 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 	val ground = if (dark) Tokens.surface else Tokens.bg
 	val card = if (dark) Tokens.ink.copy(alpha = .05f).compositeOver(Tokens.surface) else Tokens.surface
 	val raised = Tokens.ink.copy(alpha = .08f).compositeOver(card)
+
+	// Title and description are typed right here. [seen] is what a field last took over from the task, [sent] what it last
+	// showed of it or wrote, so only a field the user changed is written. While a field has focus, a change from elsewhere waits.
+	var name by remember { mutableStateOf(TextFieldValue(task.title, TextRange(task.title.length))) }
+	var about by remember { mutableStateOf(task.notes) }
+	var seenTitle by remember { mutableStateOf(task.title) }
+	var seenNotes by remember { mutableStateOf(task.notes) }
+	var sentTitle by remember { mutableStateOf(task.title) }
+	var sentNotes by remember { mutableStateOf(task.notes) }
+	var naming by remember { mutableStateOf(false) }
+	var describing by remember { mutableStateOf(false) }
+	// The description chip asks for the field, which only exists once it is composed.
+	var asked by remember { mutableStateOf(false) }
+	val notesFocus = remember { FocusRequester() }
+	LaunchedEffect(task.title, naming) {
+		if (naming || task.title == seenTitle) return@LaunchedEffect
+		name = TextFieldValue(task.title, TextRange(task.title.length))
+		seenTitle = task.title
+		sentTitle = task.title
+	}
+	LaunchedEffect(task.notes, describing) {
+		if (describing || task.notes == seenNotes) return@LaunchedEffect
+		about = task.notes
+		seenNotes = task.notes
+		sentNotes = task.notes
+	}
+	LaunchedEffect(asked) { if (asked) notesFocus.requestFocus() }
+	val enterName = stringResource(R.string.enter_a_task_name)
+	// Writes the fields the user changed. An emptied title goes back to the last one.
+	// The last write of these fields, which the full editor waits for.
+	val writing = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
+	fun commit() {
+		if (found == null) return
+		val title = name.text.trim()
+		if (title.isEmpty()) {
+			name = TextFieldValue(sentTitle, TextRange(sentTitle.length))
+			notify(enterName)
+		}
+		val retitled = title.takeIf { it.isNotEmpty() && it != sentTitle }
+		val notes = about.takeIf { it != sentNotes }
+		if (retitled == null && notes == null) return
+		val before = sentTitle to sentNotes
+		if (retitled != null) sentTitle = retitled
+		if (notes != null) sentNotes = notes
+		writing[0] = model.change(notify) {
+			try { changeTask(id) { copy(title = retitled ?: this.title, notes = notes ?: this.notes) } }
+			catch (e: Exception) {
+				// Not written, so leaving the field or closing the sheet tries again.
+				if (e !is kotlinx.coroutines.CancellationException) {
+					if (retitled != null && sentTitle == retitled) sentTitle = before.first
+					if (notes != null && sentNotes == notes) sentNotes = before.second
+				}
+				throw e
+			}
+		}
+	}
+	// Closing the sheet with a field still focused keeps what was typed.
+	val latest by rememberUpdatedState(::commit)
+	DisposableEffect(Unit) { onDispose { latest() } }
+	// The full editor reads the task when it opens, so a change typed here is written first.
+	fun editSaved() {
+		commit()
+		val pending = writing[0]?.takeIf { it.isActive }
+		if (pending == null) leave { edit(task) } else scope.launch { pending.join(); leave { edit(task) } }
+	}
 
 	@Composable fun check() {
 		val checked = task.done != 0
@@ -195,8 +286,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 			val part = Modifier.clip(RoundedCornerShape(Tokens.s4)).background(card)
 			Row(part.fillMaxWidth().padding(start = Tokens.s8)) {
 				Box(Modifier.padding(top = Tokens.s4)) { check() }
-				Column(Modifier.weight(1f).clickable(onClickLabel = stringResource(R.string.edit_task)) { leave { edit(task) } }
-					.padding(start = Tokens.s8, end = Tokens.s16, top = Tokens.s14, bottom = Tokens.s14)) {
+				Column(Modifier.weight(1f).padding(start = Tokens.s8, end = Tokens.s16, top = Tokens.s14, bottom = Tokens.s14)) {
 					state.tasks.find { it.id == task.parent }?.let { parent ->
 						Row(Modifier.padding(bottom = Tokens.s4).clip(RoundedCornerShape(Tokens.s8)).clickable(role = Role.Button) { open(parent) }
 							.heightIn(min = Tokens.s32).padding(end = Tokens.s8), Arrangement.spacedBy(Tokens.s4), Alignment.CenterVertically) {
@@ -204,8 +294,30 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 							Text(parent.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
 						}
 					}
-					Text(task.title, style = MaterialTheme.typography.titleLarge, textDecoration = if (task.done != 0) TextDecoration.LineThrough else null)
-					if (task.notes.isNotEmpty()) Text(task.notes, Modifier.padding(top = Tokens.s6), color = Tokens.muted, style = MaterialTheme.typography.bodyMedium)
+					val big = MaterialTheme.typography.titleLarge
+					BasicTextField(name, { next ->
+						val (typed, finished) = typedName(name, next)
+						name = typed
+						if (finished) focus?.clearFocus()
+					}, Modifier.fillMaxWidth().onFocusChanged {
+						if (naming && !it.isFocused) commit()
+						naming = it.isFocused
+					}, textStyle = big.copy(color = Tokens.ink, textDecoration = if (task.done != 0) TextDecoration.LineThrough else null),
+						keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+						keyboardActions = KeyboardActions(onDone = { focus?.clearFocus() }), cursorBrush = SolidColor(Tokens.ink))
+					if (about.isNotEmpty() || describing || asked) {
+						val small = MaterialTheme.typography.bodyMedium
+						BasicTextField(about, { about = it.take(4000) }, Modifier.padding(top = Tokens.s6).fillMaxWidth().focusRequester(notesFocus).onFocusChanged {
+							if (it.isFocused) asked = false
+							if (describing && !it.isFocused) commit()
+							describing = it.isFocused
+						}, textStyle = small.copy(color = Tokens.muted), cursorBrush = SolidColor(Tokens.ink)) { field ->
+							Box {
+								if (about.isEmpty()) Text(stringResource(R.string.description), color = Tokens.muted, style = small)
+								field()
+							}
+						}
+					}
 				}
 			}
 			if (task.due.isNotEmpty()) Entry(R.drawable.ic_calendar, shortDate(task.due, today), part,
@@ -215,9 +327,9 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 			if (alarm != null) Entry(R.drawable.ic_alarm_clock, (if (alarm.toLocalDate().toString() == task.due) "" else shortDate(alarm.toLocalDate().toString(), today) + " ") + time(alarm),
 				part) { show("alarm") }
 			place?.let { Entry(R.drawable.ic_map_pin, placeText(it), part) { show("alarm") } }
-			if (task.labels.isNotBlank()) Entry(R.drawable.ic_tag, task.labels, part) { leave { edit(task) } }
+			if (task.labels.isNotBlank()) Entry(R.drawable.ic_tag, task.labels, part) { editSaved() }
 			Row(part.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Tokens.s12, vertical = Tokens.s10), Arrangement.spacedBy(Tokens.s6)) {
-				if (task.notes.isEmpty()) chip(R.drawable.ic_align_left, stringResource(R.string.description)) { leave { edit(task) } }
+				if (about.isEmpty() && !describing && !asked) chip(R.drawable.ic_align_left, stringResource(R.string.description)) { asked = true }
 				if (task.due.isEmpty()) chip(R.drawable.ic_calendar, stringResource(R.string.date)) { show("date") }
 				if (task.priority == 4) chip(R.drawable.ic_flag, stringResource(R.string.priority)) { show("priority") }
 				if (alarm == null && place == null && task.done == 0) chip(R.drawable.ic_alarm_clock, stringResource(R.string.reminder)) { show("alarm") }
@@ -246,7 +358,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 
 	@Composable fun line() = HorizontalDivider(Modifier.padding(vertical = Tokens.s8), color = if (dark) Tokens.field else Tokens.line)
 	@Composable fun menu() {
-		Entry(R.drawable.ic_pencil, stringResource(R.string.edit_task)) { leave { edit(task) } }
+		Entry(R.drawable.ic_pencil, stringResource(R.string.edit_task)) { editSaved() }
 		val duplicated = stringResource(R.string.ui_task_duplicated)
 		Entry(R.drawable.ic_copy_plus, stringResource(R.string.ui_duplicate_task)) {
 			leave { model.change(message) { duplicate(id); message(duplicated) } }
@@ -331,6 +443,8 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 		contentColor = Tokens.ink, dragHandle = {
 			Box(Modifier.padding(vertical = Tokens.s10).size(Tokens.s24, Tokens.s4).background(Tokens.field, CircleShape))
 		}) {
+		val inner = LocalFocusManager.current
+		SideEffect { focus = inner }
 		BackHandler(page.isNotEmpty()) { back() }
 		Box {
 			val tall = Modifier.heightIn(min = (LocalConfiguration.current.screenHeightDp * sheetShare).dp)
