@@ -229,6 +229,12 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		}
 	}
 
+	// The finger lifts off the plus button that started the recording. After a short hold the recording stays open
+	// and ends with its buttons; after a longer one, letting go sends it.
+	fun letGoVoice() {
+		if (voice == "recording" && android.os.SystemClock.elapsedRealtime() - voiceStart >= 1_000) sendVoice()
+	}
+
 	// How loud the recording has been since the last call, from 0 to 1. Drives the level on the recording screen.
 	fun voiceLevel() = try { (recorder?.maxAmplitude ?: 0) / 32767f } catch (_: RuntimeException) { 0f }
 

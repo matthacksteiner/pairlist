@@ -37,6 +37,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.isOutOfBounds
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -149,7 +154,9 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 		else if (model.animate) tween<IntOffset>(Tokens.normal, easing = Tokens.ease) else null
 	Scaffold(contentWindowInsets = WindowInsets.safeDrawing, snackbarHost = { SnackbarHost(host) }, floatingActionButton = {
 		if (view != View.Search && view != View.Activity && view != View.Projects)
-			AddButton(state.voice, model.voice.isNotEmpty(), { open(model.newTask()) }) { model.voiceOrigin = it; model.voiceNext = true; open(model.newTask()) }
+			AddButton(state.voice, model.voice.isNotEmpty(), { open(model.newTask()) }, model::letGoVoice, model::cancelVoice) {
+				model.voiceOrigin = it; model.voiceNext = true; open(model.newTask())
+			}
 	}, bottomBar = {
 		// The keyboard takes the bar's place, like it takes the screen's.
 		if (!ime) NavigationBar {
@@ -337,13 +344,16 @@ private fun flat(node: Node, depth: Int, folded: Set<Long>): List<Pair<Task, Int
 // The plus button. Holding it starts voice input, once the server has a speech service: it gives way under the finger,
 // turns into a microphone when the hold counts, and the recording screen grows out of it.
 @Composable
-private fun AddButton(voice: Boolean, listening: Boolean, add: () -> Unit, speak: (Offset) -> Unit) {
+// Holding starts voice input with [speak]. Letting go of that hold calls [letGo], sliding the finger off the button [slideOff].
+private fun AddButton(voice: Boolean, listening: Boolean, add: () -> Unit, letGo: () -> Unit, slideOff: () -> Unit, speak: (Offset) -> Unit) {
 	val haptics = LocalHapticFeedback.current
 	val shape = RoundedCornerShape(Tokens.surfaceRadius)
 	val press = remember { MutableInteractionSource() }
 	val pressed by press.collectIsPressedAsState()
 	var held by remember { mutableStateOf(false) }
 	LaunchedEffect(pressed) { if (!pressed) held = false }
+	// Set when a hold started voice input and read when the finger lifts, apart from [held], which the icon follows a frame later.
+	var holding by remember { mutableStateOf(false) }
 	val context = LocalContext.current
 	val timeout = LocalViewConfiguration.current.longPressTimeoutMillis.toInt()
 	// While the finger stays down the ticks grow stronger until the hold counts. Letting go first stops them.
@@ -354,11 +364,14 @@ private fun AddButton(voice: Boolean, listening: Boolean, add: () -> Unit, speak
 		try {
 			press.interactions.collect { interaction ->
 				if (interaction is PressInteraction.Press) {
+					holding = false
 					ramp?.cancel()
 					ramp = launch { delay(rampStart.toLong()); startRamp(context, timeout - rampStart) }
 				} else if (interaction is PressInteraction.Release || interaction is PressInteraction.Cancel) {
 					ramp?.cancel()
 					stopRamp(context)
+					if (holding && interaction is PressInteraction.Release) letGo()
+					holding = false
 				}
 			}
 		} finally { stopRamp(context) }
@@ -369,9 +382,21 @@ private fun AddButton(voice: Boolean, listening: Boolean, add: () -> Unit, speak
 	Surface(Modifier.size(Tokens.s60).graphicsLayer { scaleX = scale; scaleY = scale }
 		// On the screen, as the recording screen is a window of its own. The window's place plus the middle in it.
 		.onGloballyPositioned { at -> middle = IntArray(2).also(view::getLocationOnScreen).let { Offset(it[0].toFloat(), it[1].toFloat()) } + at.boundsInWindow().center }
-		.clip(shape).combinedClickable(press, ripple(), role = Role.Button, onClick = { haptics.performHapticFeedback(HapticFeedbackType.VirtualKey); add() },
+		.clip(shape)
+		// After the long press the click follows the finger anywhere until it lifts, so leaving the button is watched here.
+		.pointerInput(voice) {
+			if (!voice) return@pointerInput
+			awaitEachGesture {
+				awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+				do {
+					val event = awaitPointerEvent(PointerEventPass.Initial)
+					if (holding && event.changes.any { it.pressed && it.isOutOfBounds(size, Size.Zero) }) { holding = false; slideOff() }
+				} while (event.changes.any { it.pressed })
+			}
+		}
+		.combinedClickable(press, ripple(), role = Role.Button, onClick = { haptics.performHapticFeedback(HapticFeedbackType.VirtualKey); add() },
 			onLongClickLabel = if (voice) stringResource(R.string.speak_tasks) else null,
-			onLongClick = if (voice) ({ held = true; stopRamp(context); haptics.performHapticFeedback(HapticFeedbackType.LongPress); speak(middle) }) else null,
+			onLongClick = if (voice) ({ held = true; holding = true; stopRamp(context); haptics.performHapticFeedback(HapticFeedbackType.LongPress); speak(middle) }) else null,
 			// The click above comes after the ramp has stopped; the built-in one could come while it still plays.
 			hapticFeedbackEnabled = false),
 		shape = shape, color = Tokens.accent, contentColor = Tokens.onAccent, shadowElevation = 6.dp) {
