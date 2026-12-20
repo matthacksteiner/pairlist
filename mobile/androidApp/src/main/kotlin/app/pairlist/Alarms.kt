@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import app.pairlist.shared.Reminder as Item
+import app.pairlist.shared.Task
 import app.pairlist.shared.reminders
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -35,6 +36,12 @@ internal fun openApp(context: Context): PendingIntent = PendingIntent.getActivit
 
 /** Alarm ids arrive as Long (this app) or Int (old Java app). */
 internal fun extraId(value: Any?): Long = (value as? Number)?.toLong() ?: 0L
+
+// Some phones ring an exact alarm early: a OnePlus moves it about a minute ahead. A reminder that close counts as due.
+private const val earlyMargin = 5 * 60_000L
+
+internal fun ringsNow(task: Task, me: Long, now: Long) =
+	task.done == 0 && task.assigned in setOf(0L, me) && task.alarm in 1..now + earlyMargin
 
 private const val alarmAction = "app.pairlist.ALARM"
 private val alarmIds = stringSetPreferencesKey("alarmIds")
@@ -124,9 +131,7 @@ class Reminder : BroadcastReceiver() {
 					if (legacyTitle != null) remindByTitle(context, id, legacyTitle)
 					return@launch
 				}
-				if (task.done == 0 && task.assigned in setOf(0L, state.me.id) && task.alarm in 1..System.currentTimeMillis()) {
-					remind(context, state, task)
-				}
+				if (ringsNow(task, state.me.id, System.currentTimeMillis())) remind(context, state, task)
 				// It rang, so a restart does not count it as missed.
 				planMutex.withLock { context.preferences.edit { saved -> saved[alarmIds]?.let { saved[alarmIds] = it - id.toString() } } }
 			} finally {
