@@ -146,12 +146,12 @@ internal fun remind(context: Context, state: State, task: Task, place: String? =
 	}
 }
 
-internal fun tellAssigned(context: Context, state: State, notice: Notice): Boolean {
+internal fun tellNotice(context: Context, state: State, notice: Notice): Boolean {
 	val words = ContextCompat.getContextForLanguage(context)
 	val p = state.tasks.find { it.id == notice.task }?.p
 	val channel = NotificationChannel("shared", words.getString(R.string.sharing), NotificationManager.IMPORTANCE_DEFAULT)
 		.apply { description = words.getString(R.string.sharing_description) }
-	return post(context, channel, -notice.id, words.getString(R.string.assigned_in, notice.actor, state.projects.find { it.id == p }?.name.orEmpty()),
+	return post(context, channel, -notice.id, words.getString(if (notice.kind == "done") R.string.completed_in else R.string.assigned_in, notice.actor, state.projects.find { it.id == p }?.name.orEmpty()),
 		notice.title, Notification.BigTextStyle(), openTask(context, notice.task))
 }
 

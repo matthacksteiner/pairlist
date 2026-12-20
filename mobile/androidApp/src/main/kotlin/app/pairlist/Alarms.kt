@@ -107,7 +107,7 @@ internal suspend fun replan(context: Context, restarted: Boolean = false) = plan
 	val shown = mutableSetOf<String>()
 	for (notice in unseenNotices(prefs.server, next, prefs.seenIds)) {
 		if (Repo.state.value !== state) break
-		if (tellAssigned(context, state, state.notices.first { it.id == -notice.id })) shown.add("notice:${prefs.server}:${notice.id}")
+		if (tellNotice(context, state, state.notices.first { it.id == -notice.id })) shown.add("notice:${prefs.server}:${notice.id}")
 	}
 	val seen = markShown(prefs.server, next, prefs.seenIds, shown)
 	if (seen != prefs.seenIds) Repo.setSeenIds(seen)

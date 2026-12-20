@@ -129,7 +129,8 @@
 	<string name="notifications">Meldingen</string>
 	<string name="mark_as_read">Markeren als gelezen</string>
 	<string name="assigned_by">Toegewezen door</string>
-	<string name="no_new_assignments">Geen nieuwe toewijzingen</string>
+	<string name="completed_by">Voltooid door</string>
+	<string name="no_new_notifications">Geen nieuwe meldingen</string>
 	<string name="choose_a_future_reminder">Kies een herinnering in de toekomst</string>
 	<string name="error_choose_a_due_date_for_repetition">Kies een deadline om de taak te herhalen</string>
 	<string name="error_try_again_in_a_minute">Probeer het over een minuut opnieuw</string>
@@ -312,8 +313,9 @@
 	<string name="schedule">Plannen</string>
 	<string name="snooze">Uitstellen</string>
 	<string name="sharing">Delen</string>
-	<string name="sharing_description">Taken die iemand aan jou toewijst</string>
+	<string name="sharing_description">Taken die iemand aan jou toewijst of voor jou voltooit</string>
 	<string name="assigned_in">%1$s heeft een taak toegewezen in %2$s</string>
+	<string name="completed_in">%1$s heeft een taak voltooid in %2$s</string>
 	<!-- Overrides the library string the bottom sheet’s scrim reads out. -->
 	<string name="close_sheet">Sluiten</string>
 	<string name="ui_live_notifications_hint">Meldt direct wanneer iemand je een taak toewijst. Anders kan dat 15 minuten of langer duren. Herinneringen op een vast tijdstip hebben dit niet nodig. In ruil blijft er één melding zichtbaar en loopt de batterij sneller leeg.</string>

@@ -1542,14 +1542,14 @@ async function act(action, button) {
               "task:" + n.task,
               esc(n.title) +
                 "<small>" +
-                L("Assigned by") +
+                (n.kind === "done" ? L("Completed by") : L("Assigned by")) +
                 " " +
                 esc(n.actor) +
                 "</small>",
-              "user",
+              n.kind === "done" ? "check" : "user",
             ),
           )
-          .join("") || L("No new assignments"),
+          .join("") || L("No new notifications"),
         null,
         state.notices.length
           ? btn("read:" + state.notices[0].id, L("Mark as read"), "check")

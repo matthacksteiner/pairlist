@@ -67,6 +67,7 @@ The input understands English plus the interface language: German, French, Spani
 **Together**
 - Shared projects with any number of members. Everyone can add, edit and complete tasks.
 - Assign a task to one person or leave it for everyone.
+- A notification when someone assigns you a task, or completes one you created or were assigned.
 - Comments and file attachments on shared tasks.
 
 **Organised**

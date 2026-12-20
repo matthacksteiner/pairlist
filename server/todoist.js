@@ -398,10 +398,11 @@ export function todoist(
         const notes = t.notes.join("\n\n");
         check(notes.length <= 4000, "Notes exceed 4000 characters");
         const id = run(
-          "INSERT INTO tasks(title,notes,p,u,due,alarm,sent,priority,assigned,parent,section,labels,repeat,interval,fromDone,until,anchor,zone) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "INSERT INTO tasks(title,notes,p,u,creator,due,alarm,sent,priority,assigned,parent,section,labels,repeat,interval,fromDone,until,anchor,zone) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
           t.title,
           notes,
           p,
+          u,
           u,
           due,
           past && !repeat ? 0 : alarm,

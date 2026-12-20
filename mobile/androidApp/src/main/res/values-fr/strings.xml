@@ -129,7 +129,8 @@
 	<string name="notifications">Notifications</string>
 	<string name="mark_as_read">Marquer comme lu</string>
 	<string name="assigned_by">Assignée par</string>
-	<string name="no_new_assignments">Aucune nouvelle assignation</string>
+	<string name="completed_by">Terminée par</string>
+	<string name="no_new_notifications">Aucune nouvelle notification</string>
 	<string name="choose_a_future_reminder">Choisissez un rappel à venir</string>
 	<string name="error_choose_a_due_date_for_repetition">Choisissez une échéance pour la répétition</string>
 	<string name="error_try_again_in_a_minute">Réessayez dans une minute</string>
@@ -312,8 +313,9 @@
 	<string name="schedule">Planifier</string>
 	<string name="snooze">Reporter</string>
 	<string name="sharing">Partage de projets</string>
-	<string name="sharing_description">Les tâches qu’une personne vous assigne</string>
+	<string name="sharing_description">Les tâches qu’une personne vous assigne ou termine pour vous</string>
 	<string name="assigned_in">%1$s a assigné une tâche dans %2$s</string>
+	<string name="completed_in">%1$s a terminé une tâche dans %2$s</string>
 	<!-- Remplace le texte de la bibliothèque que lit le voile de la feuille inférieure. -->
 	<string name="close_sheet">Fermer</string>
 	<string name="ui_live_notifications_hint">Vous prévient aussitôt qu’une personne vous assigne une tâche. Sinon, cela peut prendre 15 minutes ou plus. Les rappels à heure fixe n’en ont pas besoin. En contrepartie, une notification reste visible et la batterie se vide plus vite.</string>

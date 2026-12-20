@@ -151,7 +151,8 @@ export default {
   Notifications: "Notifications",
   "Mark as read": "Marquer comme lu",
   "Assigned by": "Assignée par",
-  "No new assignments": "Aucune nouvelle assignation",
+  "Completed by": "Terminée par",
+  "No new notifications": "Aucune nouvelle notification",
   "Choose a future reminder": "Choisissez un rappel à venir",
   "Choose a due date for repetition":
     "Choisissez une échéance pour la répétition",

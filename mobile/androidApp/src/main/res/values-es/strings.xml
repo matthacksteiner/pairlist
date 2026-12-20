@@ -129,7 +129,8 @@
 	<string name="notifications">Notificaciones</string>
 	<string name="mark_as_read">Marcar como leído</string>
 	<string name="assigned_by">Asignada por</string>
-	<string name="no_new_assignments">No hay asignaciones nuevas</string>
+	<string name="completed_by">Completada por</string>
+	<string name="no_new_notifications">No hay notificaciones nuevas</string>
 	<string name="choose_a_future_reminder">Elige un recordatorio futuro</string>
 	<string name="error_choose_a_due_date_for_repetition">Elige una fecha de vencimiento para la repetición</string>
 	<string name="error_try_again_in_a_minute">Inténtalo de nuevo en un minuto</string>
@@ -312,8 +313,9 @@
 	<string name="schedule">Programar</string>
 	<string name="snooze">Posponer</string>
 	<string name="sharing">Uso compartido</string>
-	<string name="sharing_description">Tareas que alguien te asigna</string>
+	<string name="sharing_description">Tareas que alguien te asigna o completa por ti</string>
 	<string name="assigned_in">%1$s ha asignado una tarea en %2$s</string>
+	<string name="completed_in">%1$s ha completado una tarea en %2$s</string>
 	<!-- Overrides the library string the bottom sheet's scrim reads out. -->
 	<string name="close_sheet">Cerrar</string>
 	<string name="ui_live_notifications_hint">Te avisa al instante cuando alguien te asigna una tarea. Si no, puede tardar 15 minutos o más. Los recordatorios con hora no lo necesitan. A cambio, queda visible una notificación y la batería se gasta más rápido.</string>

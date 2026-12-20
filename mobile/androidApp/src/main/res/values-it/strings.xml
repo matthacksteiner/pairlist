@@ -129,7 +129,8 @@
 	<string name="notifications">Notifiche</string>
 	<string name="mark_as_read">Segna come letta</string>
 	<string name="assigned_by">Assegnata da</string>
-	<string name="no_new_assignments">Nessuna nuova assegnazione</string>
+	<string name="completed_by">Completata da</string>
+	<string name="no_new_notifications">Nessuna nuova notifica</string>
 	<string name="choose_a_future_reminder">Scegli un promemoria futuro</string>
 	<string name="error_choose_a_due_date_for_repetition">Scegli una scadenza per la ripetizione</string>
 	<string name="error_try_again_in_a_minute">Riprova tra un minuto</string>
@@ -312,8 +313,9 @@
 	<string name="schedule">Pianifica</string>
 	<string name="snooze">Posticipa</string>
 	<string name="sharing">Condivisione</string>
-	<string name="sharing_description">Attività che qualcuno ti assegna</string>
+	<string name="sharing_description">Attività che qualcuno ti assegna o completa per te</string>
 	<string name="assigned_in">%1$s ha assegnato un’attività in %2$s</string>
+	<string name="completed_in">%1$s ha completato un’attività in %2$s</string>
 	<!-- Overrides the library string the bottom sheet's scrim reads out. -->
 	<string name="close_sheet">Chiudi</string>
 	<string name="ui_live_notifications_hint">Ti avvisa subito quando qualcuno ti assegna un’attività. Altrimenti possono volerci 15 minuti o più. I promemoria con orario non ne hanno bisogno. In cambio resta visibile una notifica e la batteria si scarica più in fretta.</string>

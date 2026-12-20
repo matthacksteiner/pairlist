@@ -80,6 +80,10 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
     const undated = !one(
       "SELECT name FROM pragma_table_info('tasks') WHERE name='doneAt'",
     );
+    // Tasks created before this column existed get their creator from the history.
+    const uncredited = !one(
+      "SELECT name FROM pragma_table_info('tasks') WHERE name='creator'",
+    );
     // Finished occurrences from before this column existed are marked below.
     const unmarked = !one(
       "SELECT name FROM pragma_table_info('tasks') WHERE name='past'",
@@ -101,6 +105,8 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
       doneAt: "INTEGER DEFAULT 0",
       // 1 for the copy that a repeating task leaves behind for each finished date
       past: "INTEGER DEFAULT 0",
+      // Who created the task; `u` is whoever saved it last. 0 if unknown.
+      creator: "INTEGER DEFAULT 0",
     })) {
       if (
         !one(
@@ -114,9 +120,25 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
     db.exec(
       "CREATE TABLE IF NOT EXISTS sections(p INTEGER,name TEXT COLLATE NOCASE,UNIQUE(p,name))",
     );
+    // A notice tells someone that another person assigned them a task or
+    // completed one they created or were assigned.
     db.exec(
-      "CREATE TABLE IF NOT EXISTS notices(id INTEGER PRIMARY KEY AUTOINCREMENT,task INTEGER UNIQUE,u INTEGER,actor TEXT)",
+      "CREATE TABLE IF NOT EXISTS notices(id INTEGER PRIMARY KEY AUTOINCREMENT,task INTEGER,u INTEGER,actor TEXT,kind TEXT DEFAULT 'assigned',UNIQUE(task,u,kind))",
     );
+    // It used to know only assignments, one per task.
+    if (
+      !one("SELECT name FROM pragma_table_info('notices') WHERE name='kind'")
+    ) {
+      // Renaming checks the triggers, and this one names the old table.
+      db.exec(`DROP TRIGGER IF EXISTS remove_notice;
+CREATE TABLE notices_new(id INTEGER PRIMARY KEY AUTOINCREMENT,task INTEGER,u INTEGER,actor TEXT,kind TEXT DEFAULT 'assigned',UNIQUE(task,u,kind));
+INSERT INTO notices_new(id,task,u,actor) SELECT id,task,u,actor FROM notices;
+-- A placeholder carries the highest id ever used over, so no id comes back.
+INSERT INTO notices_new(id) SELECT seq FROM sqlite_sequence WHERE name='notices' AND seq>(SELECT coalesce(max(id),0) FROM notices_new);
+DELETE FROM notices_new WHERE task IS NULL;
+DROP TABLE notices;
+ALTER TABLE notices_new RENAME TO notices;`);
+    }
     if (!one("SELECT name FROM pragma_table_info('users') WHERE name='logN'"))
       db.exec("ALTER TABLE users ADD COLUMN logN INTEGER DEFAULT 14");
     // Empty until the account picks a theme on one of its devices.
@@ -157,6 +179,10 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
     if (undated)
       run(
         "UPDATE tasks SET doneAt=COALESCE((SELECT max(created) FROM history WHERE task=tasks.id AND action='complete'),0) WHERE done=1",
+      );
+    if (uncredited)
+      run(
+        "UPDATE tasks SET creator=COALESCE((SELECT u FROM history WHERE task=tasks.id AND action='create' ORDER BY id LIMIT 1),0)",
       );
     // Such a copy stands next to its repeating task. Unlike any other task the
     // history knows neither its creation nor its completion.
@@ -284,7 +310,7 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
     run("DELETE FROM invites WHERE expires<=?", now);
     run("DELETE FROM devices WHERE s NOT IN (SELECT key FROM sessions)");
     run(
-      "DELETE FROM notices WHERE NOT EXISTS (SELECT 1 FROM tasks WHERE tasks.id=notices.task AND tasks.assigned=notices.u)",
+      "DELETE FROM notices WHERE NOT EXISTS (SELECT 1 FROM tasks WHERE tasks.id=notices.task AND (notices.kind='done' AND tasks.done=1 OR notices.kind='assigned' AND tasks.assigned=notices.u))",
     );
   }
   cleanup(Date.now());
@@ -626,7 +652,7 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
     /** @returns {Notice[]} */
     const notices = () =>
       all(
-        "SELECT n.id,n.task,n.actor,t.title FROM notices n JOIN tasks t ON n.task=t.id JOIN projects p ON t.p=p.id WHERE n.u=? AND t.assigned=n.u AND t.done=0 AND (p.owner=n.u OR EXISTS(SELECT 1 FROM members m WHERE m.p=p.id AND m.u=n.u)) ORDER BY n.id DESC",
+        "SELECT n.id,n.task,n.actor,n.kind,t.title FROM notices n JOIN tasks t ON n.task=t.id JOIN projects p ON t.p=p.id WHERE n.u=? AND (n.kind='done' AND t.done=1 OR n.kind='assigned' AND t.assigned=n.u AND t.done=0) AND (p.owner=n.u OR EXISTS(SELECT 1 FROM members m WHERE m.p=p.id AND m.u=n.u)) ORDER BY n.id DESC",
         u,
       );
     if (a === "read") {
@@ -937,6 +963,36 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
       });
       for (const send of later) send();
       return result;
+      // Tells whoever created the task or has it assigned that someone else
+      // completed it. `id` is the completed task, for a repeating one its copy.
+      /** @param {Task} task @param {number} id */
+      function completed(task, id) {
+        if (!task.p) return;
+        const p = project(task.p);
+        const people = [p.owner, ...p.members.map((x) => x.id)];
+        const creator = task.creator || task.u;
+        const users = [...new Set([creator, task.assigned])].filter(
+          (x) => x !== u && people.includes(x),
+        );
+        for (const x of users)
+          run(
+            "INSERT OR REPLACE INTO notices(task,u,actor,kind) VALUES(?,?,?,'done')",
+            id,
+            x,
+            me.name,
+          );
+        if (users.length)
+          later.push(() =>
+            sendPush(users, {
+              title: task.title,
+              id: "done-" + id,
+              task: id,
+              actor: me.name,
+              project: p.name,
+              kind: "done",
+            }),
+          );
+      }
       // Every task below this one, on all levels.
       /** @returns {Task[]} */
       function descendants(id) {
@@ -979,8 +1035,8 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
           a === "toggle" && t?.repeat && !t.done && nextOccurrence(t, now);
         // After its last day a repeating task is completed like any other.
         if (next && (!t.until || next.due <= t.until)) {
-          run(
-            "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,done,sent,doneAt,past) SELECT title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,1,1,?,1 FROM tasks WHERE id=?",
+          const copy = run(
+            "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,creator,done,sent,doneAt,past) SELECT title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,creator,1,1,?,1 FROM tasks WHERE id=?",
             now,
             t.id,
           );
@@ -991,6 +1047,7 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
             t.id,
           );
           service.record(me, t, "repeat");
+          completed(t, copy.lastInsertRowid);
           // The subtasks are open again for the next date and move along with
           // it. Those that repeat themselves keep their own rhythm.
           const again = descendants(t.id).filter(
@@ -1031,7 +1088,10 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
               x.id,
             );
             service.record(me, x, t.done ? "reopen" : "complete");
+            if (t.done)
+              run("DELETE FROM notices WHERE task=? AND kind='done'", x.id);
           }
+          if (!t.done) for (const x of [t, ...along]) completed(x, x.id);
           return { id: t.id, v: t.v + 1, below: along.map((x) => x.id) };
         } else {
           check(a === "save");
@@ -1154,8 +1214,9 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
             );
           else
             run(
-              "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,repeat,zone,anchor,interval,fromDone,until,parent,section,labels,place) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+              "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,repeat,zone,anchor,interval,fromDone,until,parent,section,labels,place,creator) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
               ...args,
+              u,
             );
           const taskId =
             t?.id ??
@@ -1163,7 +1224,7 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
               one("SELECT last_insert_rowid() AS id")
             ).id;
           if (t?.assigned !== b.assigned) {
-            run("DELETE FROM notices WHERE task=?", taskId);
+            run("DELETE FROM notices WHERE task=? AND kind='assigned'", taskId);
             if (b.assigned && b.assigned !== u && !t?.done) {
               run(
                 "INSERT INTO notices(task,u,actor) VALUES(?,?,?)",

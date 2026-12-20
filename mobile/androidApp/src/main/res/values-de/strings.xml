@@ -129,7 +129,8 @@
 	<string name="notifications">Benachrichtigungen</string>
 	<string name="mark_as_read">Als gelesen markieren</string>
 	<string name="assigned_by">Zugewiesen von</string>
-	<string name="no_new_assignments">Keine neuen Zuweisungen</string>
+	<string name="completed_by">Erledigt von</string>
+	<string name="no_new_notifications">Keine neuen Benachrichtigungen</string>
 	<string name="choose_a_future_reminder">Wähle eine zukünftige Erinnerung</string>
 	<string name="error_choose_a_due_date_for_repetition">Wähle ein Fälligkeitsdatum für die Wiederholung</string>
 	<string name="error_try_again_in_a_minute">Versuche es in einer Minute erneut</string>
@@ -312,8 +313,9 @@
 	<string name="schedule">Planen</string>
 	<string name="snooze">Schlummern</string>
 	<string name="sharing">Projekt-Sharing</string>
-	<string name="sharing_description">Aufgaben, die dir jemand zuweist</string>
+	<string name="sharing_description">Aufgaben, die dir jemand zuweist oder für dich erledigt</string>
 	<string name="assigned_in">%1$s hat in %2$s eine Aufgabe zugewiesen</string>
+	<string name="completed_in">%1$s hat in %2$s eine Aufgabe erledigt</string>
 	<!-- Overrides the library string the bottom sheet's scrim reads out. -->
 	<string name="close_sheet">Schließen</string>
 	<string name="ui_live_notifications_hint">Meldet sofort, wenn dir jemand eine Aufgabe zuweist. Sonst kann das 15 Minuten oder länger dauern. Erinnerungen mit Uhrzeit brauchen das nicht. Dafür bleibt eine Benachrichtigung sichtbar, und der Akku hält kürzer.</string>

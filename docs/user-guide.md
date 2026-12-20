@@ -50,6 +50,7 @@ Every project has one owner and any number of members. Create a project with **N
 - Every member can add, edit, complete, move and delete tasks, comment, attach files and add sections.
 - Only the owner renames the project, deletes it and changes the members. **Manage** revokes access when you remove a name. A removed member loses access at once. A task they have open closes on their next sync, and tasks assigned to them become unassigned.
 - Assign a task to the owner or any member. **Both** (with two people) or **Everyone** (with more) means nobody in particular.
+- **Notifications** (the bell) lists tasks someone else assigned to you and tasks someone else completed that you created or that are assigned to you. Each also arrives as a notification on devices with reminders enabled. Reopening the task removes its completion notice, and **Mark as read** clears the list. Subtasks completed along with their parent count as completed too.
 - The inbox is private. Moving a task into your inbox removes it from the shared list.
 
 An Android app from before members shows only the first member and can change the members only of a project with at most one; update it to manage more.
@@ -97,7 +98,7 @@ Completing a recurring task keeps the finished date in the history and calculate
 
 ## Reminders in the browser
 
-A due date controls Today and Upcoming. Set **Remind at** separately for a one-time notification. Everyone in a shared project receives its unassigned reminders. Assigned reminders go to the assignee, and a task assigned to someone else shows up in their notifications. Reminder timestamps follow the device time zone. Due dates are calendar dates.
+A due date controls Today and Upcoming. Set **Remind at** separately for a one-time notification. Everyone in a shared project receives its unassigned reminders. Assigned reminders go to the assignee. Assignments and completions by others arrive as notifications too (see [Sharing and projects](#sharing-and-projects)). Reminder timestamps follow the device time zone. Due dates are calendar dates.
 
 On each device open your account and select **Enable reminders**, then allow notifications.
 

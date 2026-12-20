@@ -129,7 +129,8 @@
 	<string name="notifications">Notifications</string>
 	<string name="mark_as_read">Mark as read</string>
 	<string name="assigned_by">Assigned by</string>
-	<string name="no_new_assignments">No new assignments</string>
+	<string name="completed_by">Completed by</string>
+	<string name="no_new_notifications">No new notifications</string>
 	<string name="choose_a_future_reminder">Choose a future reminder</string>
 	<string name="error_choose_a_due_date_for_repetition">Choose a due date for repetition</string>
 	<string name="error_try_again_in_a_minute">Try again in a minute</string>
@@ -312,8 +313,9 @@
 	<string name="schedule">Schedule</string>
 	<string name="snooze">Snooze</string>
 	<string name="sharing">Sharing</string>
-	<string name="sharing_description">Tasks someone assigns to you</string>
+	<string name="sharing_description">Tasks others assign to you or complete for you</string>
 	<string name="assigned_in">%1$s assigned a task in %2$s</string>
+	<string name="completed_in">%1$s completed a task in %2$s</string>
 	<!-- Overrides the library string the bottom sheet's scrim reads out. -->
 	<string name="close_sheet">Close</string>
 	<string name="ui_live_notifications_hint">Tells you at once when someone assigns you a task. Otherwise that can take 15 minutes or longer. Timed reminders do not need this. In return, one notification stays visible and the battery drains faster.</string>

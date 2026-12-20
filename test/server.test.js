@@ -23,7 +23,7 @@ test("private inbox, partner editing, conflicts and revocation", async (t) => {
     scryptSync(legacy, "test-salt", 64),
   );
   db.exec(
-    "INSERT INTO sessions VALUES('expired',0,1);INSERT INTO invites VALUES('expired',1);INSERT INTO devices VALUES('obsolete',0,'{}','expired');INSERT INTO notices(task,u,actor) VALUES(99,0,'old')",
+    "INSERT INTO sessions VALUES('expired',0,1);INSERT INTO invites VALUES('expired',1);INSERT INTO devices VALUES('obsolete',0,'{}','expired');DROP TABLE notices;CREATE TABLE notices(id INTEGER PRIMARY KEY AUTOINCREMENT,task INTEGER UNIQUE,u INTEGER,actor TEXT);INSERT INTO notices(id,task,u,actor) VALUES(50,98,0,'read');DELETE FROM notices;INSERT INTO notices(id,task,u,actor) VALUES(10,99,0,'old')",
   );
   const server = spawn(process.execPath, ["server/index.js"], {
     env,
@@ -100,6 +100,15 @@ test("private inbox, partner editing, conflicts and revocation", async (t) => {
   }
   for (const table of ["sessions", "devices", "notices"])
     assert.equal(db.prepare("SELECT count(*) n FROM " + table).get().n, 0);
+  // The notices of an older version learn their kind and keep the trigger.
+  assert.ok(
+    db
+      .prepare("SELECT 1 FROM pragma_table_info('notices') WHERE name='kind'")
+      .get(),
+  );
+  assert.ok(
+    db.prepare("SELECT 1 FROM sqlite_master WHERE name='remove_notice'").get(),
+  );
   assert.equal(db.prepare("SELECT count(*) n FROM invites").get().n, 1);
   await client()("login", { name: "legacy", password: legacy });
   assert.equal(db.prepare("SELECT logN FROM users WHERE id=0").get().logN, 17);
@@ -254,6 +263,8 @@ test("private inbox, partner editing, conflicts and revocation", async (t) => {
   const first = (await b("state")).notices;
   assert.equal(first.length, 1);
   assert.equal(first[0].actor, "one");
+  // Ids of notices read before the upgrade are not given out again.
+  assert.ok(first[0].id > 50);
   assert.equal((await a("state")).notices.length, 0);
   assert.equal((await b("mobile")).filter((x) => x.notice).length, 1);
   await b("read", { id: first[0].id });

@@ -143,6 +143,80 @@ test("long poll wakes", async () => {
   assert.notEqual((await waiting).cursor, cursor);
 });
 
+test("completing someone else's task tells its creator and assignee", async () => {
+  const creator = await register("creator");
+  const assignee = await register("assignee");
+  const helper = await register("helper");
+  await creator("project", { name: "Errands" });
+  const project = (await creator("state")).projects.find(
+    ({ name }) => name === "Errands",
+  );
+  await creator("project", { ...project, members: ["assignee", "helper"] });
+  const assigneeId = (await assignee("state")).me.id;
+  const done = async (call) =>
+    (await call("state")).notices
+      .filter((n) => n.kind === "done")
+      .map(({ task, actor, title }) => ({ task, actor, title }));
+  const task = await creator("save", {
+    ...draft,
+    p: project.id,
+    title: "Post",
+    assigned: assigneeId,
+  });
+  // Whoever saves it last is not its creator.
+  const edited = await helper("save", {
+    ...draft,
+    ...task,
+    p: project.id,
+    title: "Post",
+    assigned: assigneeId,
+  });
+  const toggled = await helper("toggle", edited);
+  const notice = { task: task.id, actor: "helper", title: "Post" };
+  assert.deepEqual(await done(creator), [notice]);
+  assert.deepEqual(await done(assignee), [notice]);
+  assert.deepEqual(await done(helper), []);
+  assert.equal((await creator("mobile")).filter((x) => x.notice).length, 1);
+
+  // Reopening takes the notices back.
+  await helper("toggle", { id: task.id, v: toggled.v });
+  assert.deepEqual(await done(creator), []);
+  assert.deepEqual(await done(assignee), []);
+
+  // Subtasks completed along with their parent count as well.
+  const parent = await creator("save", { ...draft, p: project.id });
+  const sub = await assignee("save", {
+    ...draft,
+    p: project.id,
+    parent: parent.id,
+    title: "Stamps",
+  });
+  await creator("toggle", parent);
+  assert.deepEqual(await done(assignee), [
+    { task: sub.id, actor: "creator", title: "Stamps" },
+  ]);
+
+  // Nobody hears about their own completion.
+  await creator("toggle", await creator("save", { ...draft, p: project.id }));
+  assert.deepEqual(await done(creator), []);
+
+  // A repeating task points to the copy it leaves for the finished date.
+  const daily = await creator("save", {
+    ...draft,
+    p: project.id,
+    title: "Water",
+    due: "2031-02-01",
+    repeat: "daily",
+    zone: "UTC",
+  });
+  await assignee("toggle", daily);
+  const [{ task: copy }] = await done(creator);
+  const left = (await creator("state")).tasks.find((x) => x.id === copy);
+  assert.equal(left.done, 1);
+  assert.equal(left.title, "Water");
+  assert.notEqual(copy, daily.id);
+});
+
 test(
   "aborted waits free their slot",
   {

@@ -7,6 +7,7 @@ const texts = {
     today: "Today",
     tomorrow: "Tomorrow",
     assigned: "{actor} assigned a task in {project}",
+    done: "{actor} completed a task in {project}",
     enable: "Please re-enable notifications in Pairlist.",
   },
   de: {
@@ -14,6 +15,7 @@ const texts = {
     today: "Heute",
     tomorrow: "Morgen",
     assigned: "{actor} hat in {project} eine Aufgabe zugewiesen",
+    done: "{actor} hat in {project} eine Aufgabe erledigt",
     enable: "Bitte aktiviere Benachrichtigungen in Pairlist erneut.",
   },
   fr: {
@@ -21,6 +23,7 @@ const texts = {
     today: "Aujourd’hui",
     tomorrow: "Demain",
     assigned: "{actor} a attribué une tâche dans {project}",
+    done: "{actor} a terminé une tâche dans {project}",
     enable: "Veuillez réactiver les notifications dans Pairlist.",
   },
   es: {
@@ -28,6 +31,7 @@ const texts = {
     today: "Hoy",
     tomorrow: "Mañana",
     assigned: "{actor} ha asignado una tarea en {project}",
+    done: "{actor} ha completado una tarea en {project}",
     enable: "Vuelve a activar las notificaciones en Pairlist.",
   },
   it: {
@@ -35,6 +39,7 @@ const texts = {
     today: "Oggi",
     tomorrow: "Domani",
     assigned: "{actor} ha assegnato un’attività in {project}",
+    done: "{actor} ha completato un’attività in {project}",
     enable: "Riattiva le notifiche in Pairlist.",
   },
   nl: {
@@ -42,6 +47,7 @@ const texts = {
     today: "Vandaag",
     tomorrow: "Morgen",
     assigned: "{actor} heeft een taak toegewezen in {project}",
+    done: "{actor} heeft een taak voltooid in {project}",
     enable: "Schakel meldingen in Pairlist opnieuw in.",
   },
 };
@@ -79,11 +85,12 @@ self.dueText = (due, alarm, now = new Date()) => {
     : name;
 };
 self.onpush = (e) => {
-  const { title, id, task, actor, project, due, alarm } = e.data.json();
+  const { title, id, task, actor, project, due, alarm, kind } = e.data.json();
   const [heading, body] = actor
     ? [
-        text().assigned.replace(/\{(actor|project)\}/g, (_, name) =>
-          name === "actor" ? actor : project,
+        text()[kind === "done" ? "done" : "assigned"].replace(
+          /\{(actor|project)\}/g,
+          (_, name) => (name === "actor" ? actor : project),
         ),
         title,
       ]

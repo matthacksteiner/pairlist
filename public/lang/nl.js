@@ -147,7 +147,8 @@ export default {
   Notifications: "Meldingen",
   "Mark as read": "Markeren als gelezen",
   "Assigned by": "Toegewezen door",
-  "No new assignments": "Geen nieuwe toewijzingen",
+  "Completed by": "Voltooid door",
+  "No new notifications": "Geen nieuwe meldingen",
   "Choose a future reminder": "Kies een herinnering in de toekomst",
   "Choose a due date for repetition":
     "Kies een deadline om de taak te herhalen",

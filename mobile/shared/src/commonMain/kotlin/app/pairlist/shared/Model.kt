@@ -18,7 +18,8 @@ val json = Json {
 data class Me(val id: Long, val name: String, val theme: String? = null)
 
 @Serializable
-data class Notice(val id: Long, val task: Long, val actor: String = "", val title: String = "")
+// kind is "assigned" or "done": someone assigned me the task, or completed it while it was mine.
+data class Notice(val id: Long, val task: Long, val actor: String = "", val title: String = "", val kind: String = "assigned")
 
 @Serializable
 data class Project(

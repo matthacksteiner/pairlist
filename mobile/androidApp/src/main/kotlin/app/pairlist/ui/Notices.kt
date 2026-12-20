@@ -29,13 +29,13 @@ internal fun Notices(state: State, close: () -> Unit, open: (Task) -> Unit, mess
 			}
 		}
 	}) {
-		if (state.notices.isEmpty()) Text(stringResource(R.string.no_new_assignments), color = Tokens.muted)
+		if (state.notices.isEmpty()) Text(stringResource(R.string.no_new_notifications), color = Tokens.muted)
 		else Column {
 			for (n in state.notices) {
 				val task = state.tasks.find { it.id == n.task }
 				Column(Modifier.fillMaxWidth().clickable(enabled = task != null) { close(); task?.let(open) }.padding(vertical = Tokens.s10)) {
 					Text(n.title)
-					Text(stringResource(R.string.assigned_by) + " " + n.actor, color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
+					Text(stringResource(if (n.kind == "done") R.string.completed_by else R.string.assigned_by) + " " + n.actor, color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
 				}
 			}
 		}

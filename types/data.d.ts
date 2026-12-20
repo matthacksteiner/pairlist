@@ -80,6 +80,8 @@ interface Task {
   doneAt?: number;
   /** 1 for the finished copy a repeating task leaves behind. */
   past?: number;
+  /** Who created it, 0 if unknown. */
+  creator?: number;
   pos?: number | null;
   commentCount?: number;
   fileCount?: number;
@@ -113,11 +115,12 @@ interface Section {
   name: string;
 }
 
-/** A task someone else assigned to me. */
+/** A task someone else assigned to me, or completed while it is mine. */
 interface Notice {
   id: number;
   task: number;
   actor: string;
+  kind: "assigned" | "done";
   title: string;
 }
 
