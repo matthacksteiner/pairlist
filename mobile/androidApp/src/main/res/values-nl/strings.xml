@@ -662,4 +662,5 @@
 	<string name="ui_intro_speak_note_server">Werkt zodra het eerste account op je server een spraakdienst heeft ingesteld.</string>
 	<string name="ui_intro_share_note_local">Om te delen verbind je later een server onder <b>Bladeren → Instellingen → Verbinden met een server</b>.</string>
 	<string name="ui_intro_share_note_server">Het eerste account op je server nodigt de anderen uit.</string>
+	<string name="share_open_first">Open eerst Pairlist en deel daarna opnieuw.</string>
 </resources>

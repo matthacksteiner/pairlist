@@ -317,7 +317,9 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		}
 	}
 
+	// Every model records to the same file. One that never recorded leaves it alone, so closing the share sheet keeps the app's recording.
 	override fun onCleared() {
+		if (voice.isEmpty()) return
 		release()
 		voiceFile.delete()
 	}

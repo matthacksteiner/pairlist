@@ -662,4 +662,5 @@
 	<string name="ui_intro_speak_note_server">Works once the first account on your server has set up a speech service.</string>
 	<string name="ui_intro_share_note_local">To share, connect a server later under <b>Browse → Settings → Connect to a server</b>.</string>
 	<string name="ui_intro_share_note_server">The first account on your server invites the others.</string>
+	<string name="share_open_first">Open Pairlist first, then share again.</string>
 </resources>

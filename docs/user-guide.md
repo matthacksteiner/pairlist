@@ -110,6 +110,8 @@ On each device open your account and select **Enable reminders**, then allow not
 
 The native app needs Android 8 or later. On first start, a short introduction shows the main features: typing a whole task in one line, speaking tasks, sharing and reminders. Swipe through it or tap **Skip**. Then the app asks how you want to use Pairlist: **Only on this phone** or **With my server**. With a server, enter its address; **Skip, use only on this phone** starts without one, and **How to set one up** opens the ways to run a server. With a server, you then sign in or create your account. To see it again, open **Browse**, tap **Settings** (with a server, your username) and choose **Show introduction**. Download the app from the [releases page](https://github.com/matthacksteiner/pairlist/releases), or build it yourself as described in [android.md](android.md).
 
+Share a link or text from another app and choose **Pairlist**: the new-task sheet opens over that app with the text filled in. A page title becomes the task name and the link its description. **Use exact title** starts ticked, so words in the shared text do not set a date, project or labels; untick it to read them. The task goes to the Inbox unless you pick another project before saving. Saving or closing the sheet takes you back to the app you shared from.
+
 ### Using the app without a server
 
 **Only on this phone** opens your inbox without an account. Tasks, projects, reminders, comments and attachments are stored on your phone. Repeating tasks, calendars, filters, activity, widgets and the Todoist import work in this mode too. Opening the local database removes activity older than 180 days.

@@ -690,4 +690,5 @@
 	<string name="ui_intro_speak_note_server">Funciona cuando la primera cuenta de tu servidor ha configurado un servicio de voz.</string>
 	<string name="ui_intro_share_note_local">Para compartir, conecta más tarde un servidor en <b>Explorar → Ajustes → Conectar a un servidor</b>.</string>
 	<string name="ui_intro_share_note_server">La primera cuenta de tu servidor invita a las demás.</string>
+	<string name="share_open_first">Abre primero Pairlist y vuelve a compartir.</string>
 </resources>

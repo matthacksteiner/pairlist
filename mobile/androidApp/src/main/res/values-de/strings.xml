@@ -662,4 +662,5 @@
 	<string name="ui_intro_speak_note_server">Funktioniert, sobald das erste Konto auf deinem Server einen Sprachdienst eingerichtet hat.</string>
 	<string name="ui_intro_share_note_local">Zum Teilen verbindest du später einen Server unter <b>Browsen → Einstellungen → Mit Server verbinden</b>.</string>
 	<string name="ui_intro_share_note_server">Das erste Konto auf deinem Server lädt die anderen ein.</string>
+	<string name="share_open_first">Öffne zuerst Pairlist und teile dann erneut.</string>
 </resources>

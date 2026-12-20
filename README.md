@@ -78,7 +78,7 @@ The input understands English plus the interface language: German, French, Spani
 **Always with you**
 - Reminders by web push, and on Android by alarm, even when you arrive at or leave a place.
 - Works offline in the browser and on Android, and syncs when you are back.
-- An Android app with home-screen widgets, built from this repository.
+- An Android app with home-screen widgets, built from this repository. Share a link or text from any app to add it as a task.
 
 **Yours**
 - Seven colour themes, each in light and dark.

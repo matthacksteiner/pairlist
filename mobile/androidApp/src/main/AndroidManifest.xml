@@ -102,6 +102,13 @@
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_add" />
     </receiver>
     <activity android:name=".ScheduleTask" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="" android:theme="@style/Theme.Pairlist.Sheet" />
+    <activity android:name=".ShareTask" android:exported="true" android:excludeFromRecents="true" android:taskAffinity="" android:label="@string/app_name" android:theme="@style/Theme.Pairlist.Sheet">
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="text/plain" />
+      </intent-filter>
+    </activity>
     <receiver android:name=".Reminder" android:exported="false" />
     <receiver android:name=".ReminderAction" android:exported="false" />
     <receiver android:name=".PlaceReminder" android:exported="false" />

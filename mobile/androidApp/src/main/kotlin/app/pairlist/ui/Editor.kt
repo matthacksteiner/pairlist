@@ -212,13 +212,14 @@ private fun PastedImages(model: PairModel, busy: Boolean, paste: () -> Unit) {
 
 @Composable
 // Editing an existing task takes the full screen, a new one (also a subtask) the quick-add sheet. Both share this state.
-fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: () -> Unit, onOpen: (Task) -> Unit, message: (String) -> Unit) =
+fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: () -> Unit, onOpen: (Task) -> Unit, message: (String) -> Unit,
+	exact: Boolean = false) =
 	key(state.me.id, task?.id, initial.parent) {
 		val context = LocalContext.current
 		val original = rememberSaveable(saver = taskSaver) { task ?: initial }
 		var defaults by rememberSaveable(stateSaver = taskSaver) { mutableStateOf(original) }
 		var draft by rememberSaveable(stateSaver = taskSaver) { mutableStateOf(original) }
-		var literal by rememberSaveable { mutableStateOf(task != null) }
+		var literal by rememberSaveable { mutableStateOf(task != null || exact) }
 		val busy = model.saving
 		var confirm by remember { mutableStateOf("") }
 		// The sheet is its own window, so its messages show above it instead of in the screen behind.
