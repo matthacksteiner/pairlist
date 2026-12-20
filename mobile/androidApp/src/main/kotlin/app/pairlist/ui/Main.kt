@@ -107,7 +107,13 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	val drag = remember { Drag() }
 	val reorder = reorderer(drag, model, message)
 	// A dropped task shows in its new place at once, like the web, until the server answer replaces it.
-	val shown = remember(state, drag.optimistic, drag.sections, drag.parents) { drag.preview(state) }
+	val dropped = remember(state, drag.optimistic, drag.sections, drag.parents) { drag.preview(state) }
+	// A task being ticked off stays open in the list until the tick has played, then leaves.
+	val ticking = model.ticking.toList()
+	val shown = remember(dropped, ticking) {
+		if (ticking.isEmpty()) dropped
+		else dropped.copy(tasks = dropped.tasks.map { if (it.id in ticking && it.done != 0) it.copy(done = 0, doneAt = 0) else it })
+	}
 	val settings by Repo.settings.collectAsStateWithLifecycle()
 	val withDone = settings.showsDone(view)
 	val tasks = remember(shown, view, model.today, model.date, model.filter, model.query, withDone) {
@@ -152,6 +158,8 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	// Rows make room while dragging; otherwise only the user's own changes animate.
 	val move = if (drag.source != null) (if (animated) tween<IntOffset>(Tokens.shift, easing = Tokens.ease) else null)
 		else if (model.animate) tween<IntOffset>(Tokens.normal, easing = Tokens.ease) else null
+	// A task the user just completed fades out of the list while the others close up, and fades back in when it is reopened.
+	val rowFade = if (drag.source == null && model.animate) tween<Float>(Tokens.normal, easing = Tokens.ease) else null
 	Scaffold(contentWindowInsets = WindowInsets.safeDrawing, snackbarHost = { SnackbarHost(host) }, floatingActionButton = {
 		if (view != View.Search && view != View.Activity && view != View.Projects)
 			AddButton(state.voice, model.voice.isNotEmpty(), { open(model.newTask()) }, model::letGoVoice, model::cancelVoice) {
@@ -244,7 +252,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 						val task = entry.task
 						item(key = keyOf(entry)) {
 							val lifted = drag.source?.id == task?.id && task != null
-							val placed = Modifier.animateItem(fadeInSpec = null, placementSpec = if (lifted) null else move, fadeOutSpec = null)
+							val placed = Modifier.animateItem(fadeInSpec = if (task == null) null else rowFade, placementSpec = if (lifted) null else move, fadeOutSpec = if (task == null) null else rowFade)
 							if (task == null && days) DayHeader(entry.section, model.today.toJavaLocalDate(), placed)
 							else if (task == null) SectionHeader(entry.section, divider, placed, { open(model.newTask(entry.section)) }, { section = entry.section })
 							else TaskRow(placed.graphicsLayer { alpha = drag.alpha(task.id) }
@@ -263,7 +271,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 							// Completed elsewhere while a task is held, it still stands among the frozen entries.
 							if (drag.active && entries.any { it.task?.id == task.id }) continue
 							item(key = task.id) {
-								TaskRow(Modifier.animateItem(fadeInSpec = null, placementSpec = move, fadeOutSpec = null), task, depth, state, model, open, message,
+								TaskRow(Modifier.animateItem(fadeInSpec = rowFade, placementSpec = move, fadeOutSpec = rowFade), task, depth, state, model, open, message,
 									count = counts[task.id].orEmpty(), folded = task.id in folded, fold = fold(task.id))
 							}
 						}

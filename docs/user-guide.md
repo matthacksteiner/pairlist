@@ -16,6 +16,7 @@ How to use Pairlist in the browser and on Android. For running the server, see t
 
 **Views and interface**
 
+- Tap a task's circle to complete it. The circle fills and the title is struck through, then the task leaves the list. A message at the bottom says **Completed**, and its **Undo** brings the task back. In the browser the message stays while the pointer or the keyboard focus is on it. Recurring tasks say their next date instead; in the browser that message offers **Undo** as well.
 - Calendar view, filters, favourite projects, drag-to-reorder and an activity report, grouped by day with filters for project, person, kind and date.
 - A project menu behind the three dots at the top of an open project: edit, favourite, add a section, share, copy the link, show its completed tasks or its activity, delete. The Inbox and Today have one for their completed tasks and activity, in Today those of the day. In the browser the same dots (or a right click) also sit next to each project in the sidebar, where they add a project above or below.
 - A menu on every task with date, priority, reminder, move, duplicate, copy and delete: right-click it, use its three dots or press `.`. On selected tasks it changes all of them. On Android a tap opens the task as a sheet from below, with the menu behind its three dots. Moving a task to another project asks nothing first; the message that follows offers **Undo**.
