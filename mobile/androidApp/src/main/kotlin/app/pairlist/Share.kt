@@ -84,6 +84,9 @@ fun shared(subject: String?, text: String?): Shared? {
 		else -> body.substringBefore('\n') to body.substringAfter('\n', "").trim()
 	}
 	val whole = raw.replace(Regex("""\s+"""), " ")
-	if (whole.length <= 300) return Shared(whole, rest.take(4000))
-	return Shared(whole.take(300), (if (rest.isEmpty()) whole else whole + "\n\n" + rest).take(4000))
+	if (whole.length <= 300) return Shared(whole, rest.cut(4000))
+	return Shared(whole.cut(300), (if (rest.isEmpty()) whole else whole + "\n\n" + rest).cut(4000))
 }
+
+// Cut to a length without splitting an emoji or another character that takes two units.
+private fun String.cut(max: Int) = if (length > max && this[max - 1].isHighSurrogate()) take(max - 1) else take(max)

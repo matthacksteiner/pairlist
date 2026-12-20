@@ -35,6 +35,11 @@ class ShareTest {
 		assertEquals(4000, shared("t", "n".repeat(5000))!!.notes.length)
 	}
 
+	@Test fun cuttingKeepsEmojiWhole() {
+		val title = "w".repeat(299) + "😀" + "w"
+		assertEquals("w".repeat(299), shared(title, null)!!.title)
+	}
+
 	@Test fun nothingUsableIsNull() {
 		assertNull(shared(null, null))
 		assertNull(shared(" ", "\n "))
