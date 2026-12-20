@@ -188,7 +188,7 @@ private suspend fun forgetSnoozed(context: Context, id: Long) = context.preferen
 	it[snoozedKey] = it[snoozedKey].orEmpty().filter { text -> Snoozed.parse(text)?.id != id }.toSet()
 }
 
-private fun ring(context: Context, item: Snoozed) = context.getSystemService(AlarmManager::class.java).ring(item.at, PendingIntent.getBroadcast(
+private fun ring(context: Context, item: Snoozed) = context.getSystemService(AlarmManager::class.java).ring(context, item.at, PendingIntent.getBroadcast(
 	context, item.id.toInt(), Intent(context, Reminder::class.java).setAction(snoozedAction).putExtra("id", item.id),
 	PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
 ))

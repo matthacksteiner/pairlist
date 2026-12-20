@@ -59,10 +59,11 @@ private fun legacyIds(context: Context): Set<String> {
 	return (0 until array.length()).mapNotNull { array.optJSONObject(it)?.optLong("id")?.toString() }.toSet()
 }
 
-internal fun AlarmManager.ring(at: Long, pi: PendingIntent) {
+// Phones may shift or batch exact alarms by minutes; an alarm clock rings on time. Android then shows the alarm icon.
+internal fun AlarmManager.ring(context: Context, at: Long, pi: PendingIntent) {
 	if (Build.VERSION.SDK_INT < 31 || canScheduleExactAlarms()) {
 		try {
-			setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+			setAlarmClock(AlarmManager.AlarmClockInfo(at, openApp(context)), pi)
 			return
 		} catch (_: SecurityException) {
 			// Permission may be revoked after the check.
@@ -90,7 +91,7 @@ internal suspend fun replan(context: Context, restarted: Boolean = false) = plan
 	// Keep every request code recoverable even on a process kill mid-update.
 	context.preferences.edit { it[alarmIds] = previous + ids }
 	for (item in plan.cancel) if (item.id !in waiting) manager.cancel(alarm(context, item.id))
-	for (item in plan.schedule) manager.ring(item.alarm, alarm(context, item.id))
+	for (item in plan.schedule) manager.ring(context, item.alarm, alarm(context, item.id))
 	context.preferences.edit { it[alarmIds] = ids }
 	watchPlaces(context, state)
 	// The old app's task list has been consumed; drop it so it cannot be replanned later.
