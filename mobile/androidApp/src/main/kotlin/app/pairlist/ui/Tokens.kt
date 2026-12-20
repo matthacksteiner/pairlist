@@ -53,6 +53,8 @@ object Tokens {
 	const val shrink = 240
 	// Longest an own change keeps lists animating if its refresh never lands.
 	const val ownTimeout = slow * 20L
+	// How long a save may be on its way before the list says it is pending.
+	const val syncLate = 1000L
 	val gapNone = 0.dp
 	val textBody = 16.sp
 	val maxFormWidth = 440.dp

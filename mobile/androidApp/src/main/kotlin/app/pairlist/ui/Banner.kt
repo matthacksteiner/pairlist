@@ -16,9 +16,23 @@ import app.pairlist.shared.State
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
+// Offline and conflicts show at once. Online, every save is pending while its request is on its way, so that only shows
+// once it has waited a while; otherwise the line would flash and push the list down with each tap.
+internal fun showsBanner(status: Status, waited: Boolean) =
+	status.offline || status.conflict != null || status.pending > 0 && waited
+
 @Composable
 internal fun Banner(status: Status, message: (String) -> Unit) {
-	if (!status.offline && status.pending == 0 && status.conflict == null) return
+	val sending = status.pending > 0
+	var waited by remember { mutableStateOf(false) }
+	LaunchedEffect(sending) {
+		waited = false
+		if (sending) {
+			delay(Tokens.syncLate)
+			waited = true
+		}
+	}
+	if (!showsBanner(status, waited)) return
 	var confirm by remember { mutableStateOf(false) }
 	val run = actionRunner(message)
 	val reason = status.conflict?.let { stringResource(R.string.review_conflict) + " · " + errorText(LocalContext.current, it) }
