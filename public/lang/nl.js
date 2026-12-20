@@ -216,6 +216,9 @@ export default {
   "Keyboard shortcuts": "Sneltoetsen",
   "Import from Todoist": "Importeren uit Todoist",
   "Voice input": "Spraakinvoer",
+  "Set up on this server": "Ingesteld op deze server",
+  "Not set up yet. The first account on this server can turn it on.":
+    "Nog niet ingesteld. Het eerste account op deze server kan het aanzetten.",
   "Discard the conflicting local edit and dependent edits, then load the server version?":
     "De conflicterende lokale wijziging en alles wat ervan afhangt verwerpen en de serverversie laden?",
   "Reset password": "Wachtwoord opnieuw instellen",

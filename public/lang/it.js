@@ -215,6 +215,9 @@ export default {
   "Keyboard shortcuts": "Scorciatoie da tastiera",
   "Import from Todoist": "Importa da Todoist",
   "Voice input": "Input vocale",
+  "Set up on this server": "Configurato su questo server",
+  "Not set up yet. The first account on this server can turn it on.":
+    "Non ancora configurato. Il primo account di questo server può attivarlo.",
   "Discard the conflicting local edit and dependent edits, then load the server version?":
     "Scartare la modifica locale in conflitto e quelle che ne dipendono, poi caricare la versione del server?",
   "Reset password": "Reimposta la password",

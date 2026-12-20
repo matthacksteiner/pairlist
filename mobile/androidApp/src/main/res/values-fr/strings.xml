@@ -428,6 +428,8 @@
 	<string name="ui_task_added_but_not_all_images">Tâche ajoutée, mais pas toutes les images.</string>
 	<string name="ui_open">Ouvrir</string>
 	<string name="ui_voice_input_is_not_set_up">La saisie vocale n’est pas configurée</string>
+	<string name="ui_voice_set_up_on_server">Configurée sur ce serveur</string>
+	<string name="ui_voice_first_account_sets_up">Pas encore configurée. Le premier compte de ce serveur peut l’activer.</string>
 	<string name="ui_recording_failed">Échec de l’enregistrement</string>
 	<string name="ui_no_task_heard">Aucune tâche détectée. Réessayez.</string>
 	<string name="ui_voice_example_1">« Appeler le dentiste demain à 9 h, acheter du lait et du pain, et faire la déclaration d’impôts avant jeudi, c’est urgent. »</string>
@@ -680,10 +682,10 @@
 	<string name="ui_no_server_yet">Pas encore de serveur ? Pairlist tourne sur votre propre matériel ou gratuitement chez Cloudflare.</string>
 	<string name="ui_how_to_set_up_server">Comment en installer un</string>
 	<string name="ui_skip_use_on_phone">Passer, utiliser seulement sur ce téléphone</string>
-	<string name="ui_intro_speak_note">La saisie vocale a besoin d’un service vocal : celui de votre serveur, ou votre propre clé sous <b>Parcourir → Paramètres → Saisie vocale</b>.</string>
+	<string name="ui_intro_speak_note">La saisie vocale a besoin d’un service vocal. Avec un serveur, le premier compte le configure pour tout le monde. Sur ce téléphone seul, ajoutez votre propre clé sous <b>Parcourir → Paramètres → Saisie vocale</b>.</string>
 	<string name="ui_intro_share_note">Le partage nécessite un serveur. Vous pouvez en choisir un juste après ou le connecter plus tard.</string>
 	<string name="ui_intro_speak_note_local">La saisie vocale utilise votre propre service vocal. Ajoutez sa clé sous <b>Parcourir → Paramètres → Saisie vocale</b>.</string>
-	<string name="ui_intro_speak_note_server">Fonctionne quand un service vocal est configuré sur votre serveur.</string>
+	<string name="ui_intro_speak_note_server">Fonctionne dès que le premier compte de votre serveur a configuré un service vocal.</string>
 	<string name="ui_intro_share_note_local">Pour partager, connectez plus tard un serveur sous <b>Parcourir → Paramètres → Se connecter à un serveur</b>.</string>
 	<string name="ui_intro_share_note_server">Le premier compte de votre serveur invite les autres.</string>
 </resources>

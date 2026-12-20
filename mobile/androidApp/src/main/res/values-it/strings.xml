@@ -428,6 +428,8 @@
 	<string name="ui_task_added_but_not_all_images">Attività aggiunta, ma non tutte le immagini.</string>
 	<string name="ui_open">Apri</string>
 	<string name="ui_voice_input_is_not_set_up">L’input vocale non è configurato</string>
+	<string name="ui_voice_set_up_on_server">Configurato su questo server</string>
+	<string name="ui_voice_first_account_sets_up">Non ancora configurato. Il primo account di questo server può attivarlo.</string>
 	<string name="ui_recording_failed">Registrazione non riuscita</string>
 	<string name="ui_no_task_heard">Nessuna attività riconosciuta. Riprova.</string>
 	<string name="ui_voice_example_1">«Domani alle 9 chiamare il dentista, comprare latte e pane e presentare la dichiarazione dei redditi entro giovedì, è urgente.»</string>
@@ -680,10 +682,10 @@
 	<string name="ui_no_server_yet">Non hai ancora un server? Pairlist gira sul tuo hardware o gratis su Cloudflare.</string>
 	<string name="ui_how_to_set_up_server">Come configurarne uno</string>
 	<string name="ui_skip_use_on_phone">Salta, usa solo su questo telefono</string>
-	<string name="ui_intro_speak_note">L’input vocale richiede un servizio vocale: quello del tuo server o la tua chiave in <b>Sfoglia → Impostazioni → Input vocale</b>.</string>
+	<string name="ui_intro_speak_note">L’input vocale richiede un servizio vocale. Con un server, il primo account lo configura per tutti. Solo su questo telefono, aggiungi la tua chiave in <b>Sfoglia → Impostazioni → Input vocale</b>.</string>
 	<string name="ui_intro_share_note">La condivisione richiede un server. Puoi sceglierne uno subito dopo o collegarlo più tardi.</string>
 	<string name="ui_intro_speak_note_local">L’input vocale usa il tuo servizio vocale. Aggiungi la sua chiave in <b>Sfoglia → Impostazioni → Input vocale</b>.</string>
-	<string name="ui_intro_speak_note_server">Funziona quando sul tuo server è configurato un servizio vocale.</string>
+	<string name="ui_intro_speak_note_server">Funziona quando il primo account del tuo server ha configurato un servizio vocale.</string>
 	<string name="ui_intro_share_note_local">Per condividere, collega più tardi un server in <b>Sfoglia → Impostazioni → Connetti a un server</b>.</string>
 	<string name="ui_intro_share_note_server">Il primo account del tuo server invita gli altri.</string>
 </resources>

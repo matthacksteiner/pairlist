@@ -428,6 +428,8 @@
 	<string name="ui_task_added_but_not_all_images">Task added, but not all images.</string>
 	<string name="ui_open">Open</string>
 	<string name="ui_voice_input_is_not_set_up">Voice input is not set up</string>
+	<string name="ui_voice_set_up_on_server">Set up on this server</string>
+	<string name="ui_voice_first_account_sets_up">Not set up yet. The first account on this server can turn it on.</string>
 	<string name="ui_recording_failed">Recording failed</string>
 	<string name="ui_no_task_heard">No task heard. Try again.</string>
 	<string name="ui_voice_example_1">“Call the dentist tomorrow at 9, buy milk and bread, and file the taxes by Thursday, that one is urgent.”</string>
@@ -652,10 +654,10 @@
 	<string name="ui_no_server_yet">No server yet? Run Pairlist on your own hardware, or for free on Cloudflare.</string>
 	<string name="ui_how_to_set_up_server">How to set one up</string>
 	<string name="ui_skip_use_on_phone">Skip, use only on this phone</string>
-	<string name="ui_intro_speak_note">Voice input needs a speech service: the one on your server, or your own key under <b>Browse → Settings → Voice input</b>.</string>
+	<string name="ui_intro_speak_note">Voice input needs a speech service. With a server, the first account sets it up for everyone. On this phone alone, add your own key under <b>Browse → Settings → Voice input</b>.</string>
 	<string name="ui_intro_share_note">Sharing needs a server. You can choose one next or connect it later.</string>
 	<string name="ui_intro_speak_note_local">Voice input uses your own speech service. Add its key under <b>Browse → Settings → Voice input</b>.</string>
-	<string name="ui_intro_speak_note_server">Works when a speech service is set up on your server.</string>
+	<string name="ui_intro_speak_note_server">Works once the first account on your server has set up a speech service.</string>
 	<string name="ui_intro_share_note_local">To share, connect a server later under <b>Browse → Settings → Connect to a server</b>.</string>
 	<string name="ui_intro_share_note_server">The first account on your server invites the others.</string>
 </resources>

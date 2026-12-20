@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -66,6 +67,18 @@ private fun Act(icon: Int, name: String, enabled: Boolean = true, color: Color =
 		verticalAlignment = Alignment.CenterVertically) {
 		Icon(painterResource(icon), null, Modifier.size(Tokens.s22), tint = color)
 		Text(name, Modifier.padding(start = Tokens.s16), color = color)
+	}
+
+// What an account sees that cannot change a setting: its name and its state, read together.
+@Composable
+private fun Status(icon: Int, name: String, state: String) =
+	Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = Tokens.s48).padding(vertical = Tokens.s6),
+		verticalAlignment = Alignment.CenterVertically) {
+		Icon(painterResource(icon), null, Modifier.size(Tokens.s22), tint = Tokens.ink)
+		Column(Modifier.padding(start = Tokens.s16)) {
+			Text(name, color = Tokens.ink)
+			Text(state, color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
+		}
 	}
 
 // A setting: its name on the left and the choice on the right, which opens the others.
@@ -269,6 +282,10 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 		}
 		if (settings.local || state.me.id == 1L) {
 			Act(R.drawable.ic_mic, stringResource(R.string.ui_voice_input), !busy) { dialog = "voice" }
+		} else {
+			// The first account sets up the speech service for everyone on the server.
+			Status(R.drawable.ic_mic, stringResource(R.string.ui_voice_input),
+				stringResource(if (state.voice) R.string.ui_voice_set_up_on_server else R.string.ui_voice_first_account_sets_up))
 		}
 		HorizontalDivider()
 		if (settings.local) {

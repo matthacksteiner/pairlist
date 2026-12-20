@@ -87,7 +87,7 @@ Speak freely, for example "call the dentist tomorrow at 9, pay the rent on Frida
 
 In local mode on Android, open **Browse → Settings → Voice input**. Enter the HTTPS address of an OpenAI-compatible speech service, your API key and a task model. Add a transcription model if the task model needs text input. The microphone appears when the address, key and task model are saved. Pairlist sends recordings directly to that service over the network. The key is stored on the device. Enter it again after restoring or importing local data.
 
-When you use a Pairlist server, the first account configures the speech service under **Voice input** in the account menu. Your Pairlist server forwards recordings to the service. See [server configuration](configuration.md#voice-input).
+When you use a Pairlist server, the first account configures the speech service under **Voice input** in the account menu. Your Pairlist server forwards recordings to the service. Other accounts see **Voice input** in their settings as a status line. It says whether the server has it set up, but they cannot change it. See [server configuration](configuration.md#voice-input).
 
 ## Recurring tasks and subtasks
 

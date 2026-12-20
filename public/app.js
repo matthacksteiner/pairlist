@@ -1342,7 +1342,14 @@ function account() {
       (state.me.id === 1
         ? btn("invite", L("Invite partner"), "user-plus") +
           btn("voiceSettings", L("Voice input"), "mic")
-        : "") +
+        : // The first account sets up the speech service for everyone on the server.
+          `<p class="voice-status">${icon("mic")}<span>${L("Voice input")}<small>${
+            state.voice
+              ? L("Set up on this server")
+              : L(
+                  "Not set up yet. The first account on this server can turn it on.",
+                )
+          }</small></span></p>`) +
       (native ? btn("server", L("Change server"), "server") : "") +
       btn("logout", L("Sign out"), "log-out"),
   );

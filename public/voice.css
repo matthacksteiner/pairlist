@@ -208,3 +208,14 @@ footer .voice-start:not([hidden]) + .primary {
 .voice-key [hidden] {
   display: none;
 }
+/* In the account of a member: whether the server has voice input, without a way to change it */
+.voice-status {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.875rem;
+}
+.voice-status span {
+  display: grid;
+  gap: 0.125rem;
+}
