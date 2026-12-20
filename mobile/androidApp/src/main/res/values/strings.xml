@@ -86,6 +86,7 @@
 	<string name="delete_task_permanently">Delete task permanently?</string>
 	<string name="delete_project_permanently">Delete project permanently?</string>
 	<string name="enable_reminders">Enable reminders</string>
+	<string name="allow_exact_reminders">Allow on-time reminders</string>
 	<string name="invite_partner">Invite partner</string>
 	<string name="sign_out">Sign out</string>
 	<string name="share_this_one_use_code_privately_it_expires_in_24_hour">Share this one-use code privately. It expires in 24 hours. Once they register, share a project with their username.</string>

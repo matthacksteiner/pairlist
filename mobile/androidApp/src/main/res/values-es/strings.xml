@@ -86,6 +86,7 @@
 	<string name="delete_task_permanently">¿Eliminar la tarea definitivamente?</string>
 	<string name="delete_project_permanently">¿Eliminar el proyecto definitivamente?</string>
 	<string name="enable_reminders">Activar recordatorios</string>
+	<string name="allow_exact_reminders">Permitir recordatorios puntuales</string>
 	<string name="invite_partner">Invitar a tu pareja</string>
 	<string name="sign_out">Cerrar sesión</string>
 	<string name="share_this_one_use_code_privately_it_expires_in_24_hour">Comparte este código de un solo uso en privado. Caduca en 24 horas. Cuando se registre, comparte un proyecto con su nombre de usuario.</string>

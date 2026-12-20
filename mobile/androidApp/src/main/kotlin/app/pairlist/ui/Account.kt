@@ -93,8 +93,9 @@ internal fun EnableReminders(row: Boolean = false) {
 	val context = LocalContext.current
 	val enabled = stringResource(R.string.reminders_enabled)
 	val denied = stringResource(R.string.ui_allow_notifications_in_settings)
+	fun needsAlarms() = Build.VERSION.SDK_INT >= 31 && context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == false
 	fun exact() {
-		if (Build.VERSION.SDK_INT >= 31 && context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == false) {
+		if (needsAlarms()) {
 			val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName))
 			try {
 				context.startActivity(intent)
@@ -107,17 +108,18 @@ internal fun EnableReminders(row: Boolean = false) {
 		if (it) exact() else Toast.makeText(context, denied, Toast.LENGTH_SHORT).show()
 	}
 	// Only while something is missing; it is checked again when the user comes back from the system settings.
-	fun missing() = context.needsNotifications() ||
-		(Build.VERSION.SDK_INT >= 31 && context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == false)
-	var shown by remember { mutableStateOf(missing()) }
+	var notifications by remember { mutableStateOf(context.needsNotifications()) }
+	var alarms by remember { mutableStateOf(needsAlarms()) }
 	LifecycleResumeEffect(Unit) {
-		shown = missing()
+		notifications = context.needsNotifications()
+		alarms = needsAlarms()
 		onPauseOrDispose {}
 	}
-	if (!shown) return
-	val name = stringResource(R.string.enable_reminders)
+	if (!notifications && !alarms) return
+	// Notifications arrive, only not on time: name what is left.
+	val name = stringResource(if (notifications) R.string.enable_reminders else R.string.allow_exact_reminders)
 	val click = {
-		if (Build.VERSION.SDK_INT >= 33 && context.needsNotifications()) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+		if (Build.VERSION.SDK_INT >= 33 && notifications) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
 		else exact()
 	}
 	// The button text lines up with the text around it.

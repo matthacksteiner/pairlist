@@ -86,6 +86,7 @@
 	<string name="delete_task_permanently">Eliminare definitivamente l’attività?</string>
 	<string name="delete_project_permanently">Eliminare definitivamente il progetto?</string>
 	<string name="enable_reminders">Attiva i promemoria</string>
+	<string name="allow_exact_reminders">Consenti promemoria puntuali</string>
 	<string name="invite_partner">Invita il partner</string>
 	<string name="sign_out">Esci</string>
 	<string name="share_this_one_use_code_privately_it_expires_in_24_hour">Condividi questo codice monouso in privato. Scade tra 24 ore. Dopo la registrazione, potrai condividere un progetto usando il suo nome utente.</string>

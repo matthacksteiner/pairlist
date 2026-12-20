@@ -86,6 +86,7 @@
 	<string name="delete_task_permanently">Aufgabe endgültig löschen?</string>
 	<string name="delete_project_permanently">Projekt endgültig löschen?</string>
 	<string name="enable_reminders">Benachrichtigungen aktivieren</string>
+	<string name="allow_exact_reminders">Pünktliche Erinnerungen erlauben</string>
 	<string name="invite_partner">Partner einladen</string>
 	<string name="sign_out">Abmelden</string>
 	<string name="share_this_one_use_code_privately_it_expires_in_24_hour">Teile den Einmalcode privat. Er gilt 24 Stunden. Nach der Registrierung kannst du Projekte über den Benutzernamen teilen.</string>
