@@ -170,6 +170,13 @@ dialog:has(.compose) {
   gap: 0.375rem;
   margin-top: 0.75rem;
 }
+/* People to share a project with, offered below the field */
+.member-suggestions {
+  margin-top: 0;
+}
+.member-suggestions:empty {
+  display: none;
+}
 .chip {
   gap: 0.375rem;
   padding: 0.375rem 0.625rem;

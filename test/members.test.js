@@ -219,3 +219,32 @@ INSERT INTO projects(name,owner,partner) VALUES('Shared',1,2),('Private',1,NULL)
     [["Shared", [{ id: 2, name: "anna" }]]],
   );
 });
+
+test("the share field offers people from the other projects", async () => {
+  globalThis.localStorage ??= { getItem: () => null, setItem() {} };
+  globalThis.document ??= { documentElement: {} };
+  const { memberSuggestions, pickMember } = await import("../public/extras.js");
+  const projects = [
+    {
+      owner: 1,
+      creator: "me",
+      members: [
+        { id: 2, name: "Karin" },
+        { id: 3, name: "anna" },
+      ],
+    },
+    { owner: 4, creator: "Markus", members: [{ id: 1, name: "me" }] },
+    // Saved before projects had members.
+    { owner: 1, creator: "me", partner: 5, guest: "Arin" },
+  ];
+  const offer = (typed) => memberSuggestions(projects, 1, typed);
+  assert.deepEqual(offer(""), ["anna", "Arin", "Karin", "Markus"]);
+  assert.deepEqual(offer("ar"), ["Arin", "Karin", "Markus"]);
+  assert.deepEqual(offer("KAR"), ["Karin"]);
+  assert.deepEqual(offer("karin"), []);
+  assert.deepEqual(offer("Karin, an"), ["anna"]);
+  assert.deepEqual(offer("me"), []);
+  assert.equal(pickMember("Karin, an", "anna"), "Karin, anna");
+  assert.equal(pickMember("kar", "Karin"), "Karin");
+  assert.equal(pickMember(" ,kar", "Karin"), "Karin");
+});

@@ -46,6 +46,23 @@ fun Project.people(): List<Member> =
 
 val Project.shared: Boolean get() = people().size > 1
 
+/**
+ * The people from the user's projects to offer for the name being typed in a comma-separated list:
+ * not the user, not a name already in the list. Names starting with what is typed come first.
+ */
+fun memberSuggestions(projects: List<Project>, me: Long, typed: String): List<String> {
+	val parts = typed.split(",")
+	val query = parts.last().trim().lowercase()
+	val listed = parts.dropLast(1).map { it.trim().lowercase() }.toSet()
+	return projects.flatMap { it.people() }.filter { it.id != me && it.name.isNotBlank() }
+		.associateBy { it.name.lowercase() }.filterKeys { it !in listed && it != query && query in it }
+		.entries.sortedWith(compareBy({ !it.key.startsWith(query) }, { it.key })).map { it.value.name }
+}
+
+/** The list with the name being typed replaced by [name]. */
+fun pickMember(typed: String, name: String): String =
+	(typed.split(",").dropLast(1).map { it.trim() }.filter { it.isNotEmpty() } + name).joinToString(", ")
+
 @Serializable
 data class Section(val p: Long, val name: String)
 

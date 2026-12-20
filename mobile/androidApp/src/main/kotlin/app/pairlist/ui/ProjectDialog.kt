@@ -15,6 +15,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.res.*
 import app.pairlist.*
 import app.pairlist.R
@@ -32,7 +34,7 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 	var name by rememberSaveable { mutableStateOf(project?.name.orEmpty()) }
 	// The members as the dialog found them, and as typed: names separated by commas.
 	val before = rememberSaveable { project?.people().orEmpty().drop(1).joinToString(", ") { it.name } }
-	var members by rememberSaveable { mutableStateOf(before) }
+	var members by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(before, TextRange(before.length))) }
 	var notes by rememberSaveable { mutableStateOf(false) }
 	var confirm by rememberSaveable { mutableStateOf("") }
 	var busy by remember { mutableStateOf(false) }
@@ -46,8 +48,8 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 	var parent by rememberSaveable { mutableLongStateOf(above) }
 	fun names(text: String) = text.split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
 	fun missing(from: List<String>, names: List<String>) = names.filter { name -> from.none { it.equals(name, ignoreCase = true) } }
-	val added = missing(names(before), names(members))
-	val removed = missing(names(members), names(before))
+	val added = missing(names(before), names(members.text))
+	val removed = missing(names(members.text), names(before))
 	val changed = canShare && (added.isNotEmpty() || removed.isNotEmpty())
 	fun save(delete: Boolean = false) {
 		if (busy) return
@@ -64,8 +66,8 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 						// Sent only when changed, so renaming keeps whoever joined meanwhile. A server from before
 						// members reads the one partner from "guest" instead and needs it on every save.
 						if (project != null) {
-							if (changed) put("members", buildJsonArray { names(members).forEach { add(it) } }) else put("members", JsonNull)
-							put("guest", (if (changed) names(members) else names(before)).firstOrNull().orEmpty())
+							if (changed) put("members", buildJsonArray { names(members.text).forEach { add(it) } }) else put("members", JsonNull)
+							put("guest", (if (changed) names(members.text) else names(before)).firstOrNull().orEmpty())
 						}
 					}
 				})
@@ -108,6 +110,13 @@ internal fun ProjectDialog(project: Project?, close: () -> Unit, share: Boolean,
 		if (canShare) {
 			PairField(members, { members = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true, title = stringResource(R.string.share_with),
 				placeholder = { Text(stringResource(R.string.usernames_separated_by_commas)) })
+				// People from the other projects. Tapping one keeps the keyboard up for the next name.
+				FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) {
+					for (person in memberSuggestions(projects, snapshot?.me?.id ?: 0, members.text)) SuggestionChip({
+						val text = pickMember(members.text, person)
+						members = TextFieldValue(text, TextRange(text.length))
+					}, { Text(person) })
+				}
 			Text(stringResource(R.string.they_can_edit_all_tasks_remove_a_name), color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
 		}
 		if (error.isNotEmpty()) Text(error, color = Tokens.danger)

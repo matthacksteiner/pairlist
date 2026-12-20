@@ -94,12 +94,18 @@ internal fun PairField(value: String, onValueChange: (String) -> Unit, modifier:
 @Composable
 internal fun PairField(value: TextFieldValue, onValueChange: (TextFieldValue) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
 	label: (@Composable () -> Unit)? = null, placeholder: (@Composable () -> Unit)? = null, singleLine: Boolean = false,
-	visualTransformation: VisualTransformation = VisualTransformation.None, keyboardOptions: KeyboardOptions = KeyboardOptions.Default) {
+	visualTransformation: VisualTransformation = VisualTransformation.None, keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+	title: String? = null) {
 	val interaction = remember { MutableInteractionSource() }
-	BasicTextField(value, onValueChange, modifier.defaultMinSize(TextFieldDefaults.MinWidth, Tokens.fieldHeight), enabled, textStyle = fieldStyle(enabled),
-		keyboardOptions = keyboardOptions, singleLine = singleLine, maxLines = if (singleLine) 1 else Int.MAX_VALUE, visualTransformation = visualTransformation,
-		interactionSource = interaction, cursorBrush = SolidColor(Tokens.ink)) {
+	@Composable fun field(at: Modifier) = BasicTextField(value, onValueChange, at.defaultMinSize(TextFieldDefaults.MinWidth, Tokens.fieldHeight), enabled,
+		textStyle = fieldStyle(enabled), keyboardOptions = keyboardOptions, singleLine = singleLine, maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+		visualTransformation = visualTransformation, interactionSource = interaction, cursorBrush = SolidColor(Tokens.ink)) {
 		FieldLook(value.text, it, enabled, singleLine, visualTransformation, interaction, false, label, placeholder, null, null)
+	}
+	if (title == null) field(modifier)
+	else Column(modifier) {
+		Text(title, Modifier.padding(bottom = Tokens.s6).clearAndSetSemantics {}, color = Tokens.muted, style = MaterialTheme.typography.labelLarge)
+		field(Modifier.fillMaxWidth().semantics { contentDescription = title })
 	}
 }
 

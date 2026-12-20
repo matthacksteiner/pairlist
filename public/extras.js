@@ -213,6 +213,39 @@ export function projectPeople(p) {
   return [{ id: p.owner, name: p.creator }, ...members];
 }
 export const isShared = (p) => projectPeople(p).length > 1;
+// The people from the user's projects to offer for the name being typed in a
+// comma-separated list: not the user, not a name already in the list.
+// Names starting with what is typed come first.
+/** @type {(projects: Project[], me: number, typed: string) => string[]} */
+export function memberSuggestions(projects, me, typed) {
+  const parts = typed.split(","),
+    query = parts.pop().trim().toLowerCase(),
+    listed = new Set(parts.map((x) => x.trim().toLowerCase()));
+  const known = new Map(
+    projects
+      .flatMap(projectPeople)
+      .filter((x) => x.id !== me && x.name)
+      .map((x) => [x.name.toLowerCase(), x.name]),
+  );
+  return [...known]
+    .filter(([key]) => !listed.has(key) && key !== query && key.includes(query))
+    .sort(
+      ([a], [b]) =>
+        +!a.startsWith(query) - +!b.startsWith(query) || a.localeCompare(b),
+    )
+    .map(([, name]) => name);
+}
+// The list with the name being typed replaced by `name`.
+/** @type {(typed: string, name: string) => string} */
+export const pickMember = (typed, name) =>
+  [
+    ...typed
+      .split(",")
+      .slice(0, -1)
+      .map((x) => x.trim())
+      .filter(Boolean),
+    name,
+  ].join(", ");
 export function reportFilters(state) {
   const people = new Map();
   for (const x of state.projects)

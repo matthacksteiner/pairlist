@@ -30,4 +30,22 @@ class ProjectsTest {
 		assertEquals(listOf(5L to 0L, 1L to 0L, 2L to 1L, 3L to 2L, 4L to 1L), moveProject(projects, 5, 0, 1).places())
 		assertEquals(listOf(1L to 0L, 2L to 1L, 3L to 2L, 5L to 1L, 4L to 1L), moveProject(projects, 5, 1, 4).places())
 	}
+
+	@Test fun theShareFieldOffersPeopleFromTheOtherProjects() {
+		val known = listOf(
+			Project(1, "A", owner = 1, creator = "me", members = listOf(Member(2, "Karin"), Member(3, "anna"))),
+			Project(2, "B", owner = 4, creator = "Markus", members = listOf(Member(1, "me"))),
+			// Saved before projects had members.
+			Project(3, "C", owner = 1, creator = "me", partner = 5, guest = "Arin"),
+		)
+		fun offer(typed: String) = memberSuggestions(known, 1, typed)
+		assertEquals(listOf("anna", "Arin", "Karin", "Markus"), offer(""))
+		assertEquals(listOf("Arin", "Karin", "Markus"), offer("ar"))
+		assertEquals(listOf("Karin"), offer("KAR"))
+		assertEquals(emptyList(), offer("karin"))
+		assertEquals(listOf("anna"), offer("Karin, an"))
+		assertEquals(emptyList(), offer("me"))
+		assertEquals("Karin, anna", pickMember("Karin, an", "anna"))
+		assertEquals("Karin", pickMember(" ,kar", "Karin"))
+	}
 }

@@ -24,6 +24,8 @@ import {
   attach,
   projectPeople,
   isShared,
+  memberSuggestions,
+  pickMember,
 } from "./extras.js";
 import { importTodoist } from "./todoist.js";
 import { canRecord, holdToSpeak, speak, voiceSettings } from "./voice.js";
@@ -1228,7 +1230,7 @@ function project(p = {}, spot = {}) {
     `<label>${L("Project name")}<input name="name" required maxlength="100" value="${esc(p.name)}" ${own ? "autofocus" : "readonly"}></label>
  <label>${L("Parent project")}<select name="parent">${opt(0, L("No parent"), parent) + parents.map((x) => opt(x.p.id, "\u2003".repeat(x.depth) + x.p.name, parent)).join("")}</select></label>
  ${p.importNotes ? '<details class="import-notes"><summary>' + L("Todoist project comments") + "</summary><p>" + esc(p.importNotes) + "</p></details>" : ""}
- ${p.id && own ? "<label>" + L("Share with") + '<input name="members" autocomplete="off" placeholder="' + L("Usernames, separated by commas") + '"  value="' + esc(before.join(", ")) + '"></label><small>' + L("They can edit all tasks. Remove a name to revoke access.") + "</small>" : ""}`,
+ ${p.id && own ? "<label>" + L("Share with") + '<input name="members" autocomplete="off" placeholder="' + L("Usernames, separated by commas") + '"  value="' + esc(before.join(", ")) + '"></label><div class="chips member-suggestions" role="group" aria-label="' + L("Suggestions") + '"></div><small>' + L("They can edit all tasks. Remove a name to revoke access.") + "</small>" : ""}`,
     async ({ members, ...data }) => {
       const to = +data.parent,
         moved = to !== parent;
@@ -1293,6 +1295,30 @@ function project(p = {}, spot = {}) {
       ? btn("removeProject:" + p.id, L("Delete"), "trash-2", "danger")
       : "",
   );
+  const members = /** @type {HTMLInputElement | null} */ (
+      modal.querySelector('[name="members"]')
+    ),
+    offered = /** @type {HTMLElement} */ (
+      modal.querySelector(".member-suggestions")
+    );
+  if (!members) return;
+  // People from the other projects, as buttons below the field.
+  const offer = () => {
+    const names = memberSuggestions(state.projects, state.me.id, members.value);
+    offered.innerHTML = names
+      .map((x) => `<button type="button" class="chip">${esc(x)}</button>`)
+      .join("");
+    for (const [i, el] of [...offered.children].entries())
+      /** @type {HTMLElement} */ (el).onclick = () => {
+        members.value = pickMember(members.value, names[i]);
+        members.focus();
+        offer();
+      };
+  };
+  // Keep the focus, and with it the keyboard, in the field.
+  offered.onpointerdown = offered.onmousedown = (e) => e.preventDefault();
+  members.oninput = offer;
+  offer();
 }
 const opt = (n, s, v) =>
   `<option value="${esc(n)}" ${n === v ? "selected" : ""}>${esc(s)}</option>`;
