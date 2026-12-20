@@ -46,6 +46,8 @@ object Tokens {
 	const val shift = 200
 	const val normal = 300
 	const val slow = 450
+	// Completing a task: the circle swells and fills, a ring goes out from it, and then the row leaves. The same as on the web.
+	const val tick = 400
 	// A screen growing out of the button that opened it, and shrinking back into it.
 	val emphasized = CubicBezierEasing(.2f, 0f, 0f, 1f)
 	val accelerate = CubicBezierEasing(.3f, 0f, .8f, .15f)

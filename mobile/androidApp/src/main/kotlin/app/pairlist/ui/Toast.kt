@@ -41,13 +41,15 @@ internal fun deleteQuestion(state: State, task: Task): String {
 	return stringResource(R.string.ui_delete_task_with, count)
 }
 
-// Says that subtasks were completed along with their task, and offers to undo it.
+// Confirms a completion, names the subtasks that went along and offers to undo it.
+// A new message replaces the one on screen.
 @Composable
 internal fun CompletedMessage(model: PairModel, host: SnackbarHostState, message: (String) -> Unit) {
 	val completed = model.completed
 	val scope = rememberCoroutineScope()
-	val count = subtaskCount(completed?.second ?: 0)
-	val text = stringResource(R.string.ui_completed_with, count)
+	val below = completed?.second ?: 0
+	val count = subtaskCount(below)
+	val text = if (below > 0) stringResource(R.string.ui_completed_with, count) else stringResource(R.string.completed)
 	val action = stringResource(R.string.undo)
 	LaunchedEffect(completed) {
 		val (id) = completed ?: return@LaunchedEffect

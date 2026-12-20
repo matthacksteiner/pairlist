@@ -22,7 +22,12 @@ import app.pairlist.shared.*
 import app.pairlist.shared.State
 import kotlinx.coroutines.*
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
@@ -69,6 +74,27 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 	// The fill animates only for the user's own tap, a remote change just appears.
 	val animated by animateColorAsState(target, tween(Tokens.fast, easing = Tokens.ease))
 	val circle = if (pending) animated else target
+	// Completing by tap: the circle swells as it fills, a ring goes out from it and thins away,
+	// and the tick appears from its start while the circle settles. Timed like .ticking in style.css.
+	val ticking = t.id in model.ticking
+	// They rest at the start, so the first frame of a tick already shows it, even before the effect runs.
+	val swell = remember { Animatable(1f) }
+	val burst = remember { Animatable(0f) }
+	val drawn = remember { Animatable(0f) }
+	LaunchedEffect(ticking) {
+		if (!ticking) {
+			burst.snapTo(0f)
+			drawn.snapTo(0f)
+			return@LaunchedEffect
+		}
+		launch {
+			swell.animateTo(1.2f, tween(140, easing = Tokens.ease))
+			swell.animateTo(1f, tween(Tokens.tick - 140, easing = Tokens.ease))
+		}
+		launch { delay(80); burst.animateTo(1f, tween(Tokens.normal, easing = Tokens.ease)) }
+		launch { delay(120); drawn.animateTo(1f, tween(250, easing = Tokens.ease)) }
+	}
+	val ringColor = if (LocalDark.current) Tokens.accent else Tokens.ink
 	// Flat rows, the divider starts below the circle and follows the indentation.
 	// The circle sits on the first line of the title, 8 dp before it.
 	val indent = Tokens.indent * depth.coerceAtMost(5)
@@ -84,16 +110,41 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 			haptics.performHapticFeedback(if (t.done == 0) HapticFeedbackType.Confirm else HapticFeedbackType.ToggleOff)
 			model.toggle(t, context, message)
 		}, Modifier.padding(top = (Tokens.s12 + firstLine - Tokens.s24).coerceAtLeast(Tokens.gapNone)), enabled = !pending) {
-			Box(Modifier.size(Tokens.s20).background(circle, CircleShape)
+			Box(Modifier.size(Tokens.s20).drawBehind {
+				// Within the 40 dp of the button: 20 dp grow to 38 dp.
+				val p = burst.value
+				if (!ticking || p == 0f || p == 1f) return@drawBehind
+				val stroke = (Tokens.s4 - Tokens.s2 * p).toPx()
+				drawCircle(ringColor.copy(alpha = 0.6f * (1 - p)), size.minDimension / 2 * (1 + 0.9f * p) - stroke / 2,
+					style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+			}.graphicsLayer { if (ticking) { scaleX = swell.value; scaleY = swell.value } }
+				.background(circle, CircleShape)
 				.border(Tokens.ring, if (checked) Tokens.accent else color, CircleShape), contentAlignment = Alignment.Center) {
 				Icon(painterResource(if (checked) R.drawable.ic_check else R.drawable.ic_circle),
 					stringResource(if (checked) R.string.reopen else R.string.complete),
-					Modifier.size(Tokens.s12), tint = if (checked) Tokens.onAccent else circle)
+					Modifier.size(Tokens.s12).drawWithContent {
+						if (!ticking) drawContent()
+						else clipRect(right = size.width * drawn.value) { this@drawWithContent.drawContent() }
+					}, tint = if (checked) Tokens.onAccent else circle)
 			}
 		}
 		// The touch area of the check reaches 6 dp under the title, so the text keeps 8 dp to the circle.
 		Column(Modifier.weight(1f).offset(x = -Tokens.s6).padding(vertical = Tokens.s12)) {
-			Text(t.title, color = if (t.done != 0) Tokens.muted else Tokens.ink, textDecoration = if (checked) TextDecoration.LineThrough else null)
+			// Just ticked, the line runs through the title from its start, on every line at once.
+			var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+			val muted = Tokens.muted
+			val em = with(LocalDensity.current) { LocalTextStyle.current.fontSize.toPx() }
+			Text(t.title, Modifier.drawWithContent {
+				drawContent()
+				val lines = layout ?: return@drawWithContent
+				if (!ticking) return@drawWithContent
+				for (i in 0 until lines.lineCount) {
+					val left = lines.getLineLeft(i)
+					val y = lines.getLineBaseline(i) - em * 0.3f
+					drawLine(muted, Offset(left, y), Offset(left + (lines.getLineRight(i) - left) * drawn.value, y), Tokens.s1.toPx())
+				}
+			}, color = if (t.done != 0 || ticking) Tokens.muted else Tokens.ink,
+				textDecoration = if (checked && !ticking) TextDecoration.LineThrough else null, onTextLayout = { layout = it })
 			FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6), verticalArrangement = Arrangement.spacedBy(Tokens.s2)) {
 				@Composable fun meta(icon: Int, text: String = "", tint: androidx.compose.ui.graphics.Color = Tokens.muted) {
 					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s4)) {

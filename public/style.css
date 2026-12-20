@@ -130,7 +130,8 @@ svg {
 .late {
   color: var(--danger);
 }
-[hidden] {
+/* The toast leaves with a transition, which !important would cut off. */
+[hidden]:not([role="alert"]) {
   display: none !important;
 }
 :focus-visible {
@@ -591,10 +592,27 @@ h2.day {
 h2.day:first-child {
   margin-top: 0;
 }
-.done .body > span,
-.ticked .body > span {
+.done .body > span {
   text-decoration: line-through;
   color: var(--muted);
+}
+/* Just ticked, a drawn line instead of the text decoration, so that while
+   ticking it can run through the title from its start. */
+.ticked .body > span {
+  color: var(--muted);
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 100%
+    0.0625rem;
+  box-decoration-break: clone;
+}
+.ticking .body > span {
+  background-size: 0 0.0625rem;
+  animation: strike 250ms 100ms var(--ease) forwards;
+  transition: color 250ms 100ms;
+}
+@keyframes strike {
+  to {
+    background-size: 100% 0.0625rem;
+  }
 }
 
 /* The round check: instant accent fill, pop, tick drawn in */
@@ -655,15 +673,48 @@ h2.day:first-child {
 :is(.done, .ticked) .check path {
   stroke-dashoffset: 0;
 }
-.ticked .check {
-  animation: pop 300ms var(--ease);
+/* Completing: the circle swells as it fills, a ring goes out from it and
+   thins away, and the tick draws in while the circle settles. */
+.check::after {
+  content: "";
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  border: 0.125rem solid var(--accent);
+  opacity: 0;
+  pointer-events: none;
 }
-.ticked .check path {
-  transition: stroke-dashoffset 250ms 50ms ease-out;
+[data-theme="light"] .check::after {
+  border-color: var(--ink);
+}
+/* Only the row that was tapped plays it; a redraw shows it settled. */
+.ticking .check {
+  animation: pop 400ms var(--ease);
+}
+.ticking .check::after {
+  /* Over before the row leaves at 400ms. */
+  animation: ring 300ms 80ms var(--ease);
+}
+.ticking .check path {
+  transition: stroke-dashoffset 250ms 120ms var(--ease);
 }
 @keyframes pop {
-  50% {
-    scale: 1.15;
+  35% {
+    scale: 1.2;
+  }
+}
+@keyframes ring {
+  from {
+    opacity: 0.6;
+    scale: 1;
+    border-width: 0.25rem;
+  }
+  to {
+    opacity: 0;
+    scale: 1.9;
+    border-width: 0.0625rem;
   }
 }
 
@@ -1075,7 +1126,24 @@ footer:empty {
   opacity: 1;
   transition:
     opacity 200ms var(--ease),
-    translate 200ms var(--ease);
+    translate 250ms var(--ease),
+    display 200ms allow-discrete;
+}
+/* It sinks away faster than it came. */
+[role="alert"][hidden] {
+  display: none;
+  opacity: 0;
+  translate: -50% 0.5rem;
+  transition-duration: 150ms;
+}
+/* A message that replaces the one on screen nods once. */
+[role="alert"].again {
+  animation: again 250ms var(--ease);
+}
+@keyframes again {
+  from {
+    translate: -50% 0.25rem;
+  }
 }
 [role="alert"]:has(button):not([hidden]) {
   display: flex;
@@ -1083,8 +1151,9 @@ footer:empty {
 }
 [role="alert"] button {
   flex: none;
-  margin: -0.5rem -0.75rem -0.5rem 0.5rem;
-  padding: 0.5rem 0.75rem;
+  /* Fills the toast's height, so it is a full touch target. */
+  margin: -0.75rem -0.75rem -0.75rem 0.5rem;
+  padding: 0.75rem;
   color: inherit;
   font-weight: 700;
   text-decoration: underline;
@@ -1313,6 +1382,14 @@ main > article {
   ::backdrop {
     animation: none !important;
     transition: none !important;
+  }
+  /* Messages still fade, without moving. */
+  [role="alert"],
+  [role="alert"][hidden] {
+    translate: -50% 0;
+    transition:
+      opacity 200ms,
+      display 200ms allow-discrete !important;
   }
 }
 /* Separate rule: browsers without view transitions drop it as a whole. */

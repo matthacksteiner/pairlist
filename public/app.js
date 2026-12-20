@@ -214,8 +214,15 @@ modal.onclose = () => document.body.append(toast);
 // one that undoes this step.
 let offered;
 function message(s, open, back) {
+  // A new message replaces the one on screen, which nods to show it.
+  const shown = !toast.hidden;
   (modal.open ? modal : document.body).append(toast);
   toast.hidden = false;
+  toast.classList.remove("again");
+  if (shown) {
+    void toast.offsetWidth;
+    toast.classList.add("again");
+  }
   toast.textContent = s;
   if (open)
     toast.insertAdjacentHTML(
@@ -228,9 +235,28 @@ function message(s, open, back) {
       "beforeend",
       `<button type="button" data-a="undo">${L("Undo")}</button>`,
     );
-  clearTimeout(timer);
-  timer = setTimeout(() => (toast.hidden = true), 4500);
+  // A button gets more time, so there is time to reach it.
+  toastTime = open || back ? 7000 : 4500;
+  hideToastLater();
 }
+let toastTime = 4500;
+function hideToastLater() {
+  clearTimeout(timer);
+  timer = setTimeout(() => (toast.hidden = true), toastTime);
+}
+// The message stays while the pointer or the focus is on it.
+const holdToast = () => clearTimeout(timer);
+/** @param {Event} e */
+const releaseToast = (e) => {
+  const next = /** @type {FocusEvent} */ (e).relatedTarget;
+  if (toast.matches(":hover") || (next instanceof Node && toast.contains(next)))
+    return;
+  if (!toast.hidden) hideToastLater();
+};
+toast.addEventListener("pointerenter", holdToast);
+toast.addEventListener("focusin", holdToast);
+toast.addEventListener("pointerleave", releaseToast);
+toast.addEventListener("focusout", releaseToast);
 window.onunhandledrejection = (e) =>
   message(
     e.reason?.name === "QuotaExceededError"
@@ -1635,19 +1661,21 @@ async function act(action, button) {
         inside = modal.contains(row),
         before = t && withSubtasks(t),
         known = new Set(state.tasks.map((x) => x.id)),
+        ticked = row && !t?.done,
         tick =
-          row &&
-          !t?.done &&
-          !matchMedia("(prefers-reduced-motion: reduce)").matches,
+          ticked && !matchMedia("(prefers-reduced-motion: reduce)").matches,
         started = Date.now();
       if (button) button.disabled = true;
-      if (tick) row.classList.add("ticked");
+      // With reduced motion it still fills at once, only without moving.
+      // A redrawn row shows it ticked, without playing it again.
+      if (ticked) row.classList.add("ticked");
+      if (tick) row.classList.add("ticking");
       try {
         let result;
         try {
           result = await api("toggle", { id, v: t?.v });
         } catch (err) {
-          row?.classList.remove("ticked");
+          row?.classList.remove("ticked", "ticking");
           if (button) button.disabled = false;
           // The row may have been redrawn meanwhile; redraw it unticked.
           toggling.delete(id);
@@ -1660,12 +1688,14 @@ async function act(action, button) {
         };
         if (before) undos.push(back);
         if (modal.open && !inside) modal.close();
-        if (result.next) message(L("Next") + " · " + formatDate(result.next));
-        else if (before && !t.done) tookAlong(result.below, back);
         if (tick)
           await new Promise((done) =>
-            setTimeout(done, 300 - (Date.now() - started)),
+            setTimeout(done, 400 - (Date.now() - started)),
           );
+        // The message comes up as the row leaves, with the way back.
+        if (result.next)
+          message(L("Next") + " · " + formatDate(result.next), 0, back);
+        else if (before && !t.done) completed(result.below, back);
         toggling.set(id, false);
         await refresh(false, !!row && !inside);
       } finally {
@@ -3231,14 +3261,16 @@ async function untoggle([before, ...subtasks], known) {
   if (copy) await api("delete", { id: copy.id, v: copy.v });
   return now.id;
 }
-// Says so when subtasks were completed along, and offers to undo that.
-function tookAlong(below, back) {
-  if (below?.length)
-    message(
-      L("Completed with {subtasks}", { subtasks: subtaskCount(below) }),
-      0,
-      back,
-    );
+// Confirms a completion, names the subtasks that went along and offers to
+// undo it.
+function completed(below, back) {
+  message(
+    below?.length
+      ? L("Completed with {subtasks}", { subtasks: subtaskCount(below) })
+      : L("Completed"),
+    0,
+    back,
+  );
 }
 async function undo(last = undos.at(-1)) {
   const at = undos.indexOf(last);
@@ -3612,7 +3644,7 @@ async function completeAll(tasks) {
     selected.clear();
     if (state) await refresh(true, true);
   }
-  tookAlong(along, back);
+  if (steps.length) completed(along, back);
 }
 async function removeAll(tasks) {
   if (tasks.length === 1)

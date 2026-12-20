@@ -373,7 +373,10 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 	}
 
 	// A task just completed and the number of subtasks it took along, for the message that offers to undo it. Consumed once.
+	// Recurring tasks get no such message: reopening would not bring back their previous date.
 	var completed by mutableStateOf<Pair<Long, Int>?>(null)
+	// Tasks being ticked off. The write marks them done at once, but the list keeps showing them open until the tick has played.
+	val ticking = mutableStateListOf<Long>()
 
 	fun toggle(task: Task, context: android.content.Context, message: (String) -> Unit) {
 		if (task.id in toggling) return
@@ -383,6 +386,12 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		val animated = animationsOn(getApplication())
 		val tick = task.done == 0 && animated
 		if (animated) own()
+		if (tick) {
+			ticking.add(task.id)
+			viewModelScope.launch {
+				try { delay(Tokens.tick.toLong()) } finally { ticking.remove(task.id) }
+			}
+		}
 		viewModelScope.launch {
 			try {
 				val (server, me) = session ?: return@launch
@@ -392,9 +401,10 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 					message(context.getString(R.string.next) + " · " + date)
 				}
 				val below = result["below"]?.jsonArray.orEmpty().size
-				if (task.done == 0 && "next" !in result && below > 0) completed = result.getValue("id").jsonPrimitive.long to below
-				// The request is already on its way. Only the list redraw waits out the tick.
-				if (tick) delay(Tokens.normal - (System.currentTimeMillis() - started))
+				// The request is already on its way. Only the message and the refresh wait out the tick.
+				if (tick) delay(Tokens.tick - (System.currentTimeMillis() - started))
+				// The message comes up as the row leaves, with the way back.
+				if (task.done == 0 && "next" !in result) completed = result.getValue("id").jsonPrimitive.long to below
 				if (!Repo.status.value.offline) Repo.refresh()
 			} catch (e: CancellationException) { throw e }
 			catch (e: Exception) { message(errorText(context, e.message ?: "Request failed")) }
