@@ -146,7 +146,6 @@ export default {
   "No date": "Sans date",
   Reminder: "Rappel",
   Assign: "Assigner",
-  More: "Plus",
   Every: "Intervalle",
   Notifications: "Notifications",
   "Mark as read": "Marquer comme lu",

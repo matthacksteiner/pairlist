@@ -264,7 +264,7 @@ private fun VoiceReview(model: PairModel, state: State, initial: Task, busy: Boo
 					drawRect(line, Offset(Tokens.s20.toPx(), size.height - Tokens.s1.toPx()), Size(size.width, Tokens.s1.toPx()))
 				}.padding(start = Tokens.s8, end = Tokens.s8), verticalAlignment = Alignment.CenterVertically) {
 					Box(Modifier.size(Tokens.s48), contentAlignment = Alignment.Center) {
-						Box(Modifier.size(Tokens.s20).border(Tokens.ring, priorityColor(parsed.priority ?: 4), CircleShape))
+						Box(Modifier.size(Tokens.s20).border(priorityRing(parsed.priority ?: 4), priorityColor(parsed.priority ?: 4), CircleShape))
 					}
 					BasicTextField(text, { model.voiceLines[i] = it.take(300); problem = "" }, Modifier.weight(1f).padding(vertical = Tokens.s14),
 						enabled = !busy, textStyle = MaterialTheme.typography.bodyLarge.copy(color = Tokens.ink), maxLines = 4,

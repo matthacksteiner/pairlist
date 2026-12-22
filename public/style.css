@@ -636,7 +636,7 @@ h2.day:first-child {
   width: 1.25rem;
   height: 1.25rem;
   border-radius: 50%;
-  border: 0.09375rem solid var(--check);
+  border: var(--ring, 0.09375rem) solid var(--rim, var(--check));
   transition:
     background 0.2s,
     border-color 0.2s;
@@ -735,31 +735,43 @@ em.late {
   color: var(--danger);
   font-weight: 600;
 }
+/* The ring of the check circle gets thicker with the priority. Android has the
+   same widths in Tokens.kt. */
 .pr1 {
   --priority: var(--danger);
+  --rim: var(--priority);
+  --ring: 0.3125rem;
 }
 .pr2 {
   --priority: var(--p2);
+  --rim: var(--priority);
+  --ring: 0.1875rem;
 }
 .pr3 {
   --priority: var(--p3);
+  --rim: var(--priority);
+  --ring: 0.09375rem;
 }
 .pr4 {
   --priority: var(--muted);
+  --rim: var(--check);
+  --ring: 0.09375rem;
 }
-.flag {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
+/* The bars of a choice: three filled for p1, none for p4 */
+.lucide-chart-no-axes-column-increasing {
+  stroke-width: 4;
+}
+:is(.pr1, .pr2, .pr3, .pr4) > .lucide-chart-no-axes-column-increasing {
+  color: var(--priority);
+}
+.pr2 > .lucide-chart-no-axes-column-increasing :nth-child(3),
+.pr3 > .lucide-chart-no-axes-column-increasing :nth-child(n + 2),
+.pr4 > .lucide-chart-no-axes-column-increasing path {
+  opacity: 0.3;
+}
+.rank {
   font-weight: 600;
-  color: var(--muted);
-}
-.flag::before {
-  content: "";
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--priority);
+  color: var(--priority);
 }
 .inline {
   margin-top: 0.5rem;

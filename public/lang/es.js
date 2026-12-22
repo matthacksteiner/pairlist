@@ -143,7 +143,6 @@ export default {
   "No date": "Sin fecha",
   Reminder: "Recordatorio",
   Assign: "Asignar",
-  More: "Más",
   Every: "Cada",
   Notifications: "Notificaciones",
   "Mark as read": "Marcar como leído",

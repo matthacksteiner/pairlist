@@ -76,7 +76,6 @@ object Tokens {
 	val formWidth = 560.dp
 	val fieldPadding = 12.dp
 	val fieldHeight = 44.dp
-	val chipHeight = 34.dp
 	// Six choices and half of the next one, so it shows that the list scrolls.
 	val suggestions = 298.dp
 	val quickLabel = 128.dp
@@ -87,8 +86,10 @@ object Tokens {
 	// The page dot of the introduction that is open stretches to this width.
 	val stageDot = 24.dp
 	val s1 = 1.dp
-	// The ring of the check circle.
+	// The ring of the check circle. It gets thicker with priority 2 and 1, the same as on the web.
 	val ring = 1.5.dp
+	val ringMedium = 3.dp
+	val ringHigh = 5.dp
 	val s2 = 2.dp
 	val s4 = 4.dp
 	val s6 = 6.dp

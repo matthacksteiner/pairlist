@@ -227,7 +227,7 @@ private fun TypeScene(playing: Boolean) {
 			itemVerticalAlignment = Alignment.CenterVertically) {
 			Chip(R.drawable.ic_calendar, stringResource(R.string.tomorrow), sceneDate, sceneDate, pop(dated))
 			Chip(R.drawable.ic_alarm_clock, alarmTime(parsed), Tokens.ink, Tokens.ink, pop(timed))
-			parsed.priority?.let { Chip(R.drawable.ic_flag, "P$it", sceneUrgent, Tokens.ink, pop(urgent)) }
+			parsed.priority?.let { Chip(priorityIcon(it), "p$it", sceneUrgent, Tokens.ink, pop(urgent)) }
 		}
 		HorizontalDivider(color = sceneLine)
 		Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

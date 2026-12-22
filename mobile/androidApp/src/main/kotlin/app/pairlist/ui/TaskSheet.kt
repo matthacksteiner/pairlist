@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -174,7 +175,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 	val today = LocalDate.now()
 	val project = state.projects.find { it.id == task.p }
 	val inbox = stringResource(R.string.inbox)
-	val priorities = listOf(R.string.urgent, R.string.high, R.string.medium, R.string.normal).mapIndexed { i, name -> "P${i + 1} · " + stringResource(name) }
+	val priorities = listOf(R.string.urgent, R.string.high, R.string.medium, R.string.normal).mapIndexed { i, name -> "p${i + 1} · " + stringResource(name) }
 	val people = project?.takeIf { it.shared }?.people().orEmpty().map { it.id to it.name }
 	val alarm = if (task.alarm == 0L) null else Instant.ofEpochMilli(task.alarm).atZone(ZoneId.systemDefault())
 	val place = placeOf(task)
@@ -182,7 +183,6 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 	val dark = LocalDark.current
 	val ground = if (dark) Tokens.surface else Tokens.bg
 	val card = if (dark) Tokens.ink.copy(alpha = .05f).compositeOver(Tokens.surface) else Tokens.surface
-	val raised = Tokens.ink.copy(alpha = .08f).compositeOver(card)
 
 	// Title and description are typed right here. [seen] is what a field last took over from the task, [sent] what it last
 	// showed of it or wrote, so only a field the user changed is written. While a field has focus, a change from elsewhere waits.
@@ -256,18 +256,12 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 			if (checked) model.toggle(task, context, notify) else leave { model.toggle(task, context, message) }
 		}, enabled = task.id !in model.toggling) {
 			Box(Modifier.size(Tokens.s26).background(if (checked) Tokens.accent else Color.Transparent, CircleShape)
-				.border(Tokens.s2, if (checked) Tokens.accent else priorityColor(task.priority), CircleShape), contentAlignment = Alignment.Center) {
+				.border(if (checked) Tokens.ring else priorityRing(task.priority), if (checked) Tokens.accent else priorityColor(task.priority), CircleShape), contentAlignment = Alignment.Center) {
 				Icon(painterResource(R.drawable.ic_check), stringResource(if (checked) R.string.reopen else R.string.complete),
 					Modifier.size(Tokens.s18), tint = if (checked) Tokens.onAccent else Color.Transparent)
 			}
 		}
 	}
-	@Composable fun chip(icon: Int, name: String, click: () -> Unit) =
-		Row(Modifier.clip(RoundedCornerShape(Tokens.controlRadius)).background(raised).clickable(role = Role.Button, onClick = click)
-			.heightIn(min = Tokens.chipHeight).padding(horizontal = Tokens.s10), Arrangement.spacedBy(Tokens.s6), Alignment.CenterVertically) {
-			Icon(painterResource(icon), null, Modifier.size(Tokens.s16), tint = Tokens.muted)
-			Text(name, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
-		}
 	@Composable fun details() {
 		Row(Modifier.fillMaxWidth().padding(start = Tokens.s8, end = Tokens.s8, bottom = Tokens.s4), verticalAlignment = Alignment.CenterVertically) {
 			Box(Modifier.weight(1f)) {
@@ -320,20 +314,22 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 					}
 				}
 			}
-			if (task.due.isNotEmpty()) Entry(R.drawable.ic_calendar, shortDate(task.due, today), part,
-				if (task.done == 0 && task.due < today.toString()) Tokens.danger else Tokens.ink, value = if (task.repeat.isEmpty()) "" else repeatText(task)) { show("date") }
-			people.find { it.first == task.assigned }?.let { (_, name) -> Entry(R.drawable.ic_user, name, part) { show("assign") } }
-			if (task.priority < 4) Entry(R.drawable.ic_flag, priorities[task.priority - 1], part, priorityColor(task.priority)) { show("priority") }
-			if (alarm != null) Entry(R.drawable.ic_alarm_clock, (if (alarm.toLocalDate().toString() == task.due) "" else shortDate(alarm.toLocalDate().toString(), today) + " ") + time(alarm),
-				part) { show("alarm") }
-			place?.let { Entry(R.drawable.ic_map_pin, placeText(it), part) { show("alarm") } }
-			if (task.labels.isNotBlank()) Entry(R.drawable.ic_tag, task.labels, part) { editSaved() }
-			Row(part.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Tokens.s12, vertical = Tokens.s10), Arrangement.spacedBy(Tokens.s6)) {
-				if (about.isEmpty() && !describing && !asked) chip(R.drawable.ic_align_left, stringResource(R.string.description)) { asked = true }
-				if (task.due.isEmpty()) chip(R.drawable.ic_calendar, stringResource(R.string.date)) { show("date") }
-				if (task.priority == 4) chip(R.drawable.ic_flag, stringResource(R.string.priority)) { show("priority") }
-				if (alarm == null && place == null && task.done == 0) chip(R.drawable.ic_alarm_clock, stringResource(R.string.reminder)) { show("alarm") }
-				if (people.isNotEmpty() && task.assigned == 0L) chip(R.drawable.ic_user, stringResource(R.string.assign)) { show("assign") }
+			// The fields in one line of text. Each keeps its place, set or not.
+			FlowRow(part.fillMaxWidth().padding(horizontal = Tokens.s12, vertical = Tokens.s4)) {
+				val tone = (if (task.done == 0) dueTone(task, ZonedDateTime.now()) else null).color()
+				Field(if (task.due.isEmpty()) stringResource(R.string.date) else listOf(shortDate(task.due, today), if (task.repeat.isEmpty()) "" else repeatText(task))
+					.filter(String::isNotEmpty).joinToString(" · "), stringResource(R.string.date), task.due.isNotEmpty(), card, tone.takeIf { it.isSpecified } ?: Tokens.ink) { show("date") }
+				Field(if (task.priority < 4) "p${task.priority}" else stringResource(R.string.priority), stringResource(R.string.priority), task.priority < 4, card,
+					priorityColor(task.priority)) { show("priority") }
+				Field(task.labels.ifBlank { "@ " + stringResource(R.string.labels) }, stringResource(R.string.labels), task.labels.isNotBlank(), card, label = true) { editSaved() }
+				if (alarm != null) Field("!" + (if (alarm.toLocalDate().toString() == task.due) "" else shortDate(alarm.toLocalDate().toString(), today) + " ") + time(alarm),
+					stringResource(R.string.reminder), true, card) { show("alarm") }
+				place?.let { Field("!" + placeText(it), stringResource(R.string.reminder), true, card) { show("alarm") } }
+				if (alarm == null && place == null && task.done == 0) Field("! " + stringResource(R.string.reminder), stringResource(R.string.reminder), false, card) { show("alarm") }
+				if (people.isNotEmpty()) people.find { it.first == task.assigned }.let { who ->
+					Field(if (who == null) "+ " + stringResource(R.string.assign) else "+" + who.second, stringResource(R.string.assign), who != null, card) { show("assign") }
+				}
+				if (about.isEmpty() && !describing && !asked) Field(stringResource(R.string.description), stringResource(R.string.description), false, card) { asked = true }
 			}
 		}
 		val subtasks = remember(state.tasks, task.id) { sorted(state.tasks.filter { it.parent == task.id }, true) }
@@ -478,7 +474,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 							"menu" -> menu()
 							"date" -> dates()
 							"priority" -> priorities.forEachIndexed { i, name ->
-								Entry(R.drawable.ic_flag, name, tint = priorityColor(i + 1), chosen = task.priority == i + 1) { change { copy(priority = i + 1) } }
+								Entry(priorityIcon(i + 1), name, tint = if (i == 3) Tokens.muted else priorityColor(i + 1), chosen = task.priority == i + 1) { change { copy(priority = i + 1) } }
 							}
 							"alarm" -> alarms()
 							"assign" -> (listOf(0L to if (people.size > 2) stringResource(R.string.ui_everyone_short) else stringResource(R.string.both)) + people).forEach { (who, name) ->

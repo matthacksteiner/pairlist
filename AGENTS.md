@@ -33,14 +33,15 @@ The code stays plain JavaScript with no build step. TypeScript only checks it: `
 
 Web and Android share one set of sizes. `test/scale.test.js` checks the CSS side.
 
-- `1rem` is 16px. Lengths are whole steps of 2px, `0.125rem` on the web and even `Tokens.sN` in `Tokens.kt`. Only hairlines (`0.0625rem`, `Tokens.s1`) and the ring of the check circle (`0.09375rem`, `Tokens.ring`) are thinner.
+- `1rem` is 16px. Lengths are whole steps of 2px, `0.125rem` on the web and even `Tokens.sN` in `Tokens.kt`. The only exceptions are hairlines (`0.0625rem`, `Tokens.s1`) and the ring of the check circle: `0.09375rem`, with priority 2 `0.1875rem` and with priority 1 `0.3125rem` (`Tokens.ring`, `ringMedium`, `ringHigh`).
 - Padding, margins and gaps take 2 to 24px in steps of 2, then 32 and 40.
 - Text comes in these steps, each with its line height: 12/16, 14/20, 16/24, 18/24, 26/30 and 36/44. 11px is for badges only. Form fields should be 16px, so phones do not zoom into them.
-- A task title is 16/24 at weight 450. Its circle is 20px with a 1.5px ring, sits on the first line and keeps 8px to the title. A one-line row is 40px high, 44px on touch screens and 48dp on Android, and subtasks move in by 26px per level.
-- Headings: the page title is 36/44 at weight 700, day and section headings are 18/24 at weight 600.
+- A task title is 16/24 at weight 450. Its circle is 20px with a ring of 1.5px (3px with priority 2, 5px with priority 1), sits on the first line and keeps 8px to the title. A one-line row is 40px high, 44px on touch screens and 48dp on Android, and subtasks move in by 26px per level.
+- Headings: the page title is 36/44 at weight 700, day and section headings are 18/24 at weight 600. The title in the quick-add sheet is 18/24 at weight 600 as well, its description and the values of the fields are 16/24.
 - Radii come from `--radius-s/m/l/xl` (8, 10, 14, 16px) and `Tokens.controlRadius`, `surfaceRadius` and `sheetRadius` (10, 14, 16dp). Controls take 10, surfaces 14, sheets and dialogs 16. Use the variable or token, not a new number.
 - Icons are 12, 14, 16, 20, 24 or 28px.
-- Touch targets are at least 44px: `--tap` and `2.75rem` on coarse pointers, `Tokens.fieldHeight` and `navItemHeight` on Android. Grow the hit area with padding or negative margins, not by making the icon bigger.
+- Touch targets are at least 44px: `--tap` and `2.75rem` on coarse pointers, `Tokens.fieldHeight` and `navItemHeight` on Android. Grow the hit area with padding or negative margins, not by making the icon bigger. The icons of the quick-add row are 24px, in a target 44px wide on the web and 48dp on Android.
+- The fields of a task are written the way they are typed, `#Home`, `p2`, `@phone`, `!08:00`, `+Anna`, and marked like the words recognized in the title. A field with a sign gets no icon next to it, except while it is empty in the quick-add row on phones. The priority shows as `p1` to `p4` and as the ring of the check circle. Where it is chosen, its icon is three bars, filled by priority: three for `p1`, none for `p4`.
 - The subtask indent is 26px in three places that must agree: `--indent` on `[data-depth]` in `style.css`, the `1.625` factor in `public/extras.js` and `Tokens.indent`.
 - A size that exists on both sides has the same value on both. When you change one, change its twin in the same commit.
 - When you add a size, pick it from these steps rather than tuning a value by eye. Keep `test/scale.test.js` passing; if a new step is really needed, add it to the test and to this list together.

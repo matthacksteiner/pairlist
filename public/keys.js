@@ -69,7 +69,7 @@ export const groups = [
       ["", "!", "Reminder"],
       ["", "p1|p2|p3|p4", "Priority"],
       ["", "ArrowDown", "Description"],
-      ["", "shift+ArrowDown", "More"],
+      ["", "shift+ArrowDown", "Labels"],
     ],
   ],
   [

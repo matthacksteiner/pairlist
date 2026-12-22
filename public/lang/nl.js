@@ -142,7 +142,6 @@ export default {
   "No date": "Geen datum",
   Reminder: "Herinnering",
   Assign: "Toewijzen",
-  More: "Meer",
   Every: "Elke",
   Notifications: "Meldingen",
   "Mark as read": "Markeren als gelezen",

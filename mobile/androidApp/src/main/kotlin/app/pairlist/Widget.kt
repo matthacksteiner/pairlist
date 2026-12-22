@@ -35,6 +35,7 @@ import app.pairlist.ui.Theme
 import app.pairlist.ui.Tokens
 import app.pairlist.ui.datePattern
 import app.pairlist.ui.formatDate
+import app.pairlist.ui.priorityCircle
 import app.pairlist.ui.theme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -232,7 +233,7 @@ private fun TaskLine(context: Context, colors: WidgetColors, task: Task, server:
 	val toggle = actionRunCallback<ToggleTask>(actionParametersOf(idParam to task.id, versionParam to task.v, serverParam to server, meParam to me))
 	Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 		Box(GlanceModifier.size(40.dp).clickable(toggle), contentAlignment = Alignment.Center) {
-			Image(ImageProvider(R.drawable.ic_circle), context.getString(R.string.complete), GlanceModifier.size(20.dp), colorFilter = ColorFilter.tint(tint))
+			Image(ImageProvider(priorityCircle(task.priority)), context.getString(R.string.complete), GlanceModifier.size(20.dp), colorFilter = ColorFilter.tint(tint))
 		}
 		Column(GlanceModifier.defaultWeight().padding(vertical = Tokens.s6).clickable(openApp(context, Launch.OpenTask(task.id)))) {
 			Text(task.title, style = TextStyle(color = colors.ink, fontSize = 16.sp), maxLines = 1)

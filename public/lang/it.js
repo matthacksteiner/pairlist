@@ -143,7 +143,6 @@ export default {
   "No date": "Nessuna data",
   Reminder: "Promemoria",
   Assign: "Assegna",
-  More: "Altro",
   Every: "Ogni",
   Notifications: "Notifiche",
   "Mark as read": "Segna come letta",

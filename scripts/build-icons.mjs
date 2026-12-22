@@ -11,11 +11,11 @@ const names = `
   inbox calendar-check calendar-days calendar-range star sliders-horizontal
   search circle-check circle history hash users circle-user-round menu plus bell
   server list-plus x trash-2 key-round user-plus log-out check
-  calendar repeat user align-left message-circle paperclip flag alarm-clock
+  calendar repeat user align-left message-circle paperclip alarm-clock
   ellipsis arrow-left arrow-up tag gallery-vertical
   keyboard chevron-down arrow-down-up arrow-down pencil star-off link
   sun sofa ban arrow-right arrow-up-right copy-plus copy chevron-right map-pin
-  mic square share-2
+  mic square share-2 chart-no-axes-column-increasing
 `.trim().split(/\s+/);
 const exportsList = names.map(name =>
   name.split("-").map(part => part[0].toUpperCase() + part.slice(1)).join("")

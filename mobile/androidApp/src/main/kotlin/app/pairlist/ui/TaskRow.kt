@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import java.time.*
 import java.time.format.*
@@ -56,6 +57,28 @@ internal fun priorityColor(priority: Int) = when (priority) {
 	2 -> Tokens.p2
 	3 -> Tokens.p3
 	else -> Tokens.check
+}
+
+// The check circle shows the priority twice: by its color and by how thick its ring is.
+internal fun priorityRing(priority: Int) = when (priority) {
+	1 -> Tokens.ringHigh
+	2 -> Tokens.ringMedium
+	else -> Tokens.ring
+}
+
+// The same circle as an image, for the widget.
+internal fun priorityCircle(priority: Int) = when (priority) {
+	1 -> R.drawable.ic_ring_high
+	2 -> R.drawable.ic_ring_medium
+	else -> R.drawable.ic_circle
+}
+
+// Three bars wherever a priority is chosen. As many are filled as it is urgent.
+internal fun priorityIcon(priority: Int) = when (priority) {
+	1 -> R.drawable.ic_priority_high
+	2 -> R.drawable.ic_priority_medium
+	3 -> R.drawable.ic_priority_low
+	else -> R.drawable.ic_priority_none
 }
 
 // [nested] is a subtask listed in its open parent: the project is clear there.
@@ -119,7 +142,7 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 					style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
 			}.graphicsLayer { if (ticking) { scaleX = swell.value; scaleY = swell.value } }
 				.background(circle, CircleShape)
-				.border(Tokens.ring, if (checked) Tokens.accent else color, CircleShape), contentAlignment = Alignment.Center) {
+				.border(if (checked) Tokens.ring else priorityRing(t.priority), if (checked) Tokens.accent else color, CircleShape), contentAlignment = Alignment.Center) {
 				Icon(painterResource(if (checked) R.drawable.ic_check else R.drawable.ic_circle),
 					stringResource(if (checked) R.string.reopen else R.string.complete),
 					Modifier.size(Tokens.s12).drawWithContent {
@@ -146,6 +169,9 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 			}, color = if (t.done != 0 || ticking) Tokens.muted else Tokens.ink,
 				textDecoration = if (checked && !ticking) TextDecoration.LineThrough else null, onTextLayout = { layout = it })
 			FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6), verticalArrangement = Arrangement.spacedBy(Tokens.s2)) {
+				// What has a sign in the title shows it here too, "p2" or "@phone", and needs no icon.
+				@Composable fun sign(text: String, tint: androidx.compose.ui.graphics.Color = Tokens.muted, weight: FontWeight? = null) =
+					Text(text, color = tint, fontWeight = weight, style = MaterialTheme.typography.bodySmall)
 				@Composable fun meta(icon: Int, text: String = "", tint: androidx.compose.ui.graphics.Color = Tokens.muted) {
 					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s4)) {
 						Icon(painterResource(icon), null, Modifier.size(Tokens.s14), tint = tint)
@@ -154,17 +180,17 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 				}
 				if (t.done != 0 && t.doneAt > 0) meta(R.drawable.ic_check, stringResource(R.string.completed) + " " +
 					mediumDate(Instant.ofEpochMilli(t.doneAt).atZone(ZoneId.systemDefault()).toLocalDate().toString()))
-				if (t.priority < 4) meta(R.drawable.ic_flag, "P${t.priority}", color)
+				if (t.priority < 4) sign("p${t.priority}", color, FontWeight.SemiBold)
 				val locale = LocalConfiguration.current.locales[0]
 				if (t.due.isNotEmpty()) {
 					val due = shortDate(t.due, model.today.toJavaLocalDate())
 					// A completed task's date is past, so it gets no tone.
 					val tone = (if (t.done == 0) dueTone(t, ZonedDateTime.now()).color() else Color.Unspecified)
-					meta(R.drawable.ic_calendar, due, if (tone.isSpecified) tone else Tokens.muted)
+					sign(due, if (tone.isSpecified) tone else Tokens.muted)
 				}
 				if (t.alarm > 0) {
 					val whenDue = Instant.ofEpochMilli(t.alarm).atZone(ZoneId.systemDefault())
-					meta(R.drawable.ic_bell, whenDue.format((if (whenDue.toLocalDate().toString() == t.due)
+					sign("!" + whenDue.format((if (whenDue.toLocalDate().toString() == t.due)
 						DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT) else DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)).withLocale(locale)))
 				}
 				placeOf(t)?.let { meta(R.drawable.ic_map_pin, it.name.substringBefore(",")) }
@@ -174,12 +200,12 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 				// A subtask below its parent shares its project, which the parent already names.
 				if (nested || depth > 0) Unit
 				else if (project != null && model.view != View.ProjectView(t.p))
-					meta(R.drawable.ic_hash, project.name + if (t.section.isEmpty()) "" else " /${t.section}")
+					sign("#" + project.name + if (t.section.isEmpty()) "" else " /${t.section}")
 				// Below the open tasks it stands outside its section.
 				else if (t.done != 0 && depth == 0 && t.section.isNotEmpty()) meta(R.drawable.ic_gallery_vertical, t.section)
 				if (t.commentCount > 0) meta(R.drawable.ic_message_circle, t.commentCount.toString())
 				if (t.fileCount > 0) meta(R.drawable.ic_paperclip, t.fileCount.toString())
-				if (t.labels.isNotBlank()) meta(R.drawable.ic_tag, t.labels)
+				if (t.labels.isNotBlank()) sign(t.labels)
 			}
 		}
 		if (fold != null) {

@@ -9,8 +9,9 @@ const sheets = readdirSync(dir)
   .filter((name) => name.endsWith(".css"))
   .map((name) => [name, readFileSync(new URL(name, dir), "utf8")]);
 
-// A hairline (1px) and the 1.5px ring of the check are the only exceptions.
-const thin = new Set([0.0625, 0.09375]);
+// A hairline (1px) and the ring of the check (1.5, 3 and 5px, by priority) are
+// the only exceptions.
+const thin = new Set([0.0625, 0.09375, 0.1875, 0.3125]);
 const steps = [0.6875, 0.75, 0.875, 1, 1.125, 1.625, 2.25, 2.75];
 
 test("every length sits on the 2px grid", () => {

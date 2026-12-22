@@ -145,7 +145,6 @@ export default {
   "No date": "Kein Datum",
   Reminder: "Erinnerung",
   Assign: "Zuweisen",
-  More: "Mehr",
   Every: "Alle",
   Notifications: "Benachrichtigungen",
   "Mark as read": "Als gelesen markieren",

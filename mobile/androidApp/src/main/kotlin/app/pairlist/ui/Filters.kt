@@ -29,7 +29,7 @@ internal fun Filters(model: PairModel, state: State, local: Boolean) {
 	FlowRow(Modifier.padding(horizontal = Tokens.s20), horizontalArrangement = Arrangement.spacedBy(Tokens.s8)) {
 		Pick(f.scope, listOf(null to stringResource(R.string.all_projects), 0L to stringResource(R.string.inbox)) +
 			state.projects.map { it.id to it.name }, stringResource(R.string.project)) { model.filter = f.copy(scope = it) }
-		Pick(f.priority, listOf(null to stringResource(R.string.any_priority)) + (1..4).map { it to "P$it" },
+		Pick(f.priority, listOf(null to stringResource(R.string.any_priority)) + (1..4).map { it to "p$it" },
 			stringResource(R.string.priority)) { model.filter = f.copy(priority = it) }
 		if (!local) Pick(f.person, listOf("" to stringResource(R.string.anyone), "me" to stringResource(R.string.assigned_to_me),
 			"other" to stringResource(R.string.other_person), "none" to stringResource(R.string.unassigned)),

@@ -340,7 +340,8 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		// The button types the symbol, and the choices appear above the sheet. A second tap takes it back.
 		fun choose(symbol: String) {
 			ranking = false
-			val open = choosing == symbol
+			// Without any label yet nothing shows, but the symbol alone is taken back all the same.
+			val open = choosing == symbol || (query.isEmpty() && token?.groupValues?.get(1) == symbol)
 			var text = field.text
 			if (open) text = text.removeRange(before.length - query.length - 1, before.length)
 			text = text.trim().replace(Regex("""\s+"""), " ")
@@ -356,7 +357,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		}
 		@Composable fun choices(modifier: Modifier) {
 			if (ranking) Suggestions(stringResource(R.string.priority), listOf(R.string.urgent, R.string.high, R.string.medium, R.string.normal).mapIndexed { i, name ->
-				Option("P${i + 1} · " + stringResource(name), R.drawable.ic_flag, id = i + 1L, tint = priorityColor(i + 1), chosen = draft.priority == i + 1)
+				Option("p${i + 1} · " + stringResource(name), priorityIcon(i + 1), id = i + 1L, tint = if (i == 3) Tokens.muted else priorityColor(i + 1), chosen = draft.priority == i + 1)
 			}, modifier) {
 				ranking = false
 				update(draft.copy(priority = it.id.toInt()))
@@ -364,7 +365,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			else if (options.isNotEmpty()) Suggestions(heading, options, modifier, ::pick)
 		}
 		// A symbol without a choice is left over from the buttons.
-		val name = (parsed?.title?.replace(Regex("""(?:^|\s)[#/]$"""), "") ?: draft.title).trim()
+		val name = (parsed?.title?.replace(Regex("""(?:^|\s)[#/@]$"""), "") ?: draft.title).trim()
 		val invalid = stringResource(R.string.check_date_time_or_interval)
 		// The partner may revoke the project while this is open; the draft stays and asks for a new choice.
 		val gone = draft.p != 0L && state.projects.none { it.id == draft.p }
@@ -503,19 +504,19 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 						Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState())
 							.padding(start = Tokens.s16, end = Tokens.s16, top = Tokens.s8, bottom = Tokens.s8)) {
 							Bare(field, ::type, if (original.parent != 0L) stringResource(R.string.ui_subtask)
-								else stringResource(R.string.tomorrow_8am_make_tea), MaterialTheme.typography.bodyLarge, Tokens.ink,
+								else stringResource(R.string.tomorrow_8am_make_tea), MaterialTheme.typography.titleLarge, Tokens.ink,
 								Modifier.focusRequester(focus), marks) { submit() }
-							val small = MaterialTheme.typography.bodyMedium
+							val body = MaterialTheme.typography.bodyLarge
 							LaunchedEffect(notes) { snapshotFlow { notes.text.toString() }.collect { draft = draft.copy(notes = it) } }
 							BasicTextField(notes, Modifier.fillMaxWidth().pastesImages(::paste), inputTransformation = InputTransformation.maxLength(4000),
-								lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4), textStyle = small.copy(color = Tokens.muted),
+								lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4), textStyle = body.copy(color = Tokens.muted),
 								cursorBrush = SolidColor(Tokens.ink), decorator = {
-									Hinted(notes.text.isEmpty(), stringResource(R.string.description), small, it)
+									Hinted(notes.text.isEmpty(), stringResource(R.string.description), body, it)
 								})
 							hints()
 							PastedImages(model, busy) { clipboardImage(context)?.let(::paste) }
 							if (draft.alarm != 0L || draft.place.isNotEmpty()) EnableReminders()
-							Chips(state, draft, original.parent, true, ranking, { ranking = it }, ::update, where = {
+							Chips(state, draft, original.parent, true, ranking, { ranking = it }, ::update, choosing == "@", { choose("@") }, where = {
 								if (subtask) return@Chips
 								val place = if (gone) stringResource(R.string.ui_choose_project) else projects.first { it.first == draft.p }.second
 								QuickIcon(if (draft.p == 0L) R.drawable.ic_inbox else R.drawable.ic_hash, if (draft.p == 0L) "" else place,

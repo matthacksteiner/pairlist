@@ -113,6 +113,8 @@ const $ = (s) => document.querySelector(s),
   modal = $("dialog"),
   toast = $("[role=alert]");
 const icon = (name) => '<i data-lucide="' + name + '"></i>';
+// Three bars for the priority. In a choice as many are filled as it is urgent.
+const bars = "chart-no-axes-column-increasing";
 // `label` is HTML. Its tags become spaces in the name for screen readers, so
 // "Title<small>Assigned by Anna</small>" does not read as "TitleAssigned".
 const btn = (a, label, i = "", c = "") =>
@@ -1986,16 +1988,16 @@ function renderRows(items) {
  ${children.length ? `<button type="button" class="fold" data-a="fold:${t.id}" aria-expanded="${!folded.has(t.id)}" aria-label="${L("Subtasks")} (${count}): ${esc(t.title)}">${count}${icon("chevron-down")}</button>` : ""}
  <button class="body" data-a="task:${t.id}"><span>${esc(t.title)}</span><small>
  ${t.done && t.doneAt ? "<span>" + icon("check") + L("Completed {date}", { date: mediumDate(day(new Date(t.doneAt))) }) + "</span>" : ""}
- ${t.priority < 4 ? '<b class="flag">P' + t.priority + "</b>" : ""}
- ${date ? '<em class="' + (t.done ? "" : dueTone(t.due, t.alarm ? local(new Date(t.alarm)).slice(0, 16) : "", local(new Date()).slice(0, 16))) + '">' + icon("calendar") + date + "</em>" : ""}
- ${reminder ? "<span>" + icon("bell") + reminder + "</span>" : ""}
+ ${t.priority < 4 ? '<b class="rank">p' + t.priority + "</b>" : ""}
+ ${date ? '<em class="' + (t.done ? "" : dueTone(t.due, t.alarm ? local(new Date(t.alarm)).slice(0, 16) : "", local(new Date()).slice(0, 16))) + '">' + date + "</em>" : ""}
+ ${reminder ? "<span>!" + reminder + "</span>" : ""}
  ${spot ? "<span>" + icon("map-pin") + esc(spot.name.split(",")[0]) + "</span>" : ""}
  ${t.repeat ? "<span>" + icon("repeat") + repeatText(t) + "</span>" : ""}
   ${t.notes ? icon("align-left") : ""}
  ${count && !children.length ? "<span>" + icon("list-plus") + count + "</span>" : ""}
  ${view !== t.p && t.p && !depth ? "<span>#" + esc(title(t.p)) + (t.section ? " /" + esc(t.section) : "") + "</span>" : t.done && !depth && t.section ? "<span>/" + esc(t.section) + "</span>" : ""}
  ${t.commentCount ? "<span>" + icon("message-circle") + t.commentCount + "</span>" : ""}${t.fileCount ? "<span>" + icon("paperclip") + t.fileCount + "</span>" : ""}
- ${t.labels ? "<span>" + icon("tag") + esc(t.labels) + "</span>" : ""}</small></button>${t.assigned ? (t.assigned === state.me.id ? avatar(state.me.name, "me", "small") : avatar(owner, "partner", "small")) : ""}</section>${below}`;
+ ${t.labels ? "<span>" + esc(t.labels) + "</span>" : ""}</small></button>${t.assigned ? (t.assigned === state.me.id ? avatar(state.me.name, "me", "small") : avatar(owner, "partner", "small")) : ""}</section>${below}`;
   }
   // Completed tasks of a project, the inbox or Today follow below all open ones.
   // A completed subtask stays with its open parent.
@@ -2261,12 +2263,14 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
   );
   let parsed;
   // Only title and description are always visible. Every other field sits
-  // behind a chip and opens on demand, so a quick task stays one line. An
-  // open task lists the same fields by name in a column of their own.
+  // behind a chip and opens on demand, so a quick task stays one line. The
+  // chips read as they are typed: the sign of the field, then its value.
   // The date and the priority open a popup instead, see when.js.
   const popups = { due: "dialog", priority: "menu" };
+  /** @type {Record<string, string>} */
+  const signs = { alarm: "!", assigned: "+", labels: "@" };
   const chip = (name, i, label) =>
-    `<button type="button" class="chip" data-panel="${name}" aria-expanded="false" ${popups[name] ? `aria-haspopup="${popups[name]}"` : `aria-controls="panel-${name}"`} aria-label="${label}">${icon(i)}${t.id ? `<b>${label}</b>` : ""}<span></span>${t.id ? icon("plus") : ""}</button>`;
+    `<button type="button" class="chip" data-panel="${name}" aria-expanded="false" ${popups[name] ? `aria-haspopup="${popups[name]}"` : `aria-controls="panel-${name}"`} aria-label="${label}">${icon(i)}${signs[name] ? `<b aria-hidden="true">${signs[name]}</b>` : ""}<span></span></button>`;
   // What the popups set and the title can change.
   const hidden = Object.entries({
     due,
@@ -2285,12 +2289,18 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
  <small>${L("Add new places in the Android app. It also sends the reminder.")}</small></div>`,
     assigned: `<div class="panel" id="panel-assigned" hidden><select name="assigned" aria-label="${L("Assigned to")}"></select></div>`,
   };
-  const labelsField = `<input name="labels" maxlength="500" placeholder="@…" aria-label="${L("Labels")}" value="${esc(t.labels)}">`,
+  const labelsField = `<input name="labels" maxlength="500" placeholder="${t.id ? L("Labels") : "@…"}" aria-label="${L("Labels")}" value="${esc(t.labels)}">`,
     parentField = t.id
       ? `<select name="parent" aria-label="${L("Parent task")}"></select>`
       : `<input type="hidden" name="parent">`,
-    where = `<div class="where">${icon("hash")}<select name="p" aria-label="${L("Project")}">${opt(0, L("Inbox"), p) + state.projects.map((x) => opt(x.id, x.name, p)).join("")}</select>
- <input name="section" list="sections" maxlength="80" aria-label="${L("Section")}" placeholder="/${L("Section")}" value="${esc(t.section)}"><datalist id="sections"></datalist></div>`,
+    // In an open task project, section and labels are edited right in place.
+    token = (sign, field, c = "") =>
+      `<label class="token ${c}"><b aria-hidden="true">${sign}</b>${field}</label>`,
+    projectField = `<select name="p" aria-label="${L("Project")}">${opt(0, L("Inbox"), p) + state.projects.map((x) => opt(x.id, x.name, p)).join("")}</select>`,
+    sectionField = `<input name="section" list="sections" maxlength="80" aria-label="${L("Section")}" placeholder="${t.id ? "" : "/"}${L("Section")}" value="${esc(t.section)}">`,
+    sectionList = `<datalist id="sections"></datalist>`,
+    where = `<div class="where">${icon("hash")}${projectField}
+ ${sectionField}${sectionList}</div>`,
     // With a mouse the title is ready to edit. On a phone that would open
     // the keyboard over the task.
     ready = !t.id || matchMedia("(pointer: fine)").matches;
@@ -2302,16 +2312,27 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
  <label class="literal" hidden><input type="checkbox" id="literal" ${t.id ? "checked" : ""}>${L("Use exact title")}</label>
  <div class="held" hidden></div>${hidden}`;
   const reminders = btn("notify", L("Enable reminders"), "bell", "inline");
+  // "phone, @home" becomes "@phone @home".
+  /** @param {string} text */
+  const labelled = (text) =>
+    [
+      ...new Set(
+        text
+          .split(/[\s,]+/)
+          .filter(Boolean)
+          .map((s) => "@" + s.replace(/^@+/, "")),
+      ),
+    ].join(" ");
   const fresh = () => `${basics}
  <div class="chips">
  ${chip("due", "calendar", L("Due date"))}
- ${chip("priority", "flag", L("Priority"))}
+ ${chip("priority", bars, L("Priority"))}
  ${chip("alarm", "alarm-clock", L("Remind at"))}
  ${chip("assigned", "user", L("Assigned to"))}
- ${chip("more", "ellipsis", L("More"))}
+ ${chip("labels", "tag", L("Labels"))}
  </div>
  ${Object.values(panels).join("")}
- <div class="panel more" id="panel-more" hidden>
+ <div class="panel labelling" id="panel-labels" hidden>
  <label>${L("Labels")}${labelsField}</label>
  <small class="syntax">${
    // The examples must stay in a language the title is read in, see input.js.
@@ -2321,11 +2342,9 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
  }</small>
  </div>
  ${parentField}${reminders}`;
-  // An open task: what it is on the left, its fields on the right.
+  // An open task: what it is, its fields in one line of text, its subtasks.
   const prop = (name, i, label, panel = panels[name] || "") =>
-    `<div class="prop">${chip(name, i, label)}${panel}</div>`;
-  const extra = (name, field) =>
-    `<div class="panel" id="panel-${name}" hidden>${field}</div>`;
+    chip(name, i, label) + panel;
   const parent = byId(t.parent);
   const opened = () => `
  <div class="about ${t.done ? "done" : ""}">
@@ -2333,13 +2352,14 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
  <div>${parent ? `<button type="button" class="up" data-leave="task:${parent.id}" title="${L("Parent task")}">${icon("arrow-up")}<span>${esc(parent.title)}</span></button>` : ""}${basics}</div>
  </div>
  <div class="props">
- <div class="prop home"><strong>${L("Project")}</strong>${where}</div>
- ${prop("assigned", "user", L("Assigned to"))}
+ ${token("#", projectField)}
+ ${token("/", sectionField)}${sectionList}
  ${prop("due", "calendar", L("Date"))}
- ${prop("priority", "flag", L("Priority"))}
+ ${prop("priority", bars, L("Priority"))}
+ ${token("@", labelsField, "labels")}
  ${prop("alarm", "alarm-clock", L("Reminder"), panels.alarm + reminders)}
- ${prop("labels", "tag", L("Labels"), extra("labels", labelsField))}
- ${prop("parent", "list-plus", L("Parent task"), extra("parent", parentField))}
+ ${prop("assigned", "user", L("Assigned to"))}
+ ${prop("parent", "arrow-up", L("Parent task"), `<div class="panel" id="panel-parent" hidden>${parentField}</div>`)}
  </div>
  <div class="inner">
  <section class="subtasks"><h3 hidden>${L("Subtasks")} <small></small></h3>
@@ -2380,14 +2400,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
             : 0;
       if (alarm && alarm !== t.alarm && alarm <= Date.now())
         throw Error(L("Choose a future reminder"));
-      const labels = [
-        ...new Set(
-          d.labels
-            .split(/[\s,]+/)
-            .filter(Boolean)
-            .map((s) => "@" + s.replace(/^@+/, "")),
-        ),
-      ].join(" ");
+      const labels = labelled(d.labels);
       const before = t.id && fields(t);
       // Checked before the task is created, so nothing gets lost on the way.
       if (held.length && offlineStatus().offline)
@@ -2515,7 +2528,8 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     ]),
   );
   function toggle(name, open) {
-    if (!chips[name]) name = "labels";
+    // An open task has its labels in place.
+    if (!chips[name]) return f.labels.focus();
     for (const [key, el] of Object.entries(chips)) {
       const show = key === name && (open ?? el.ariaExpanded !== "true");
       if (popups[key]) continue;
@@ -2572,8 +2586,8 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       L("Priority"),
       ["Urgent", "High", "Medium", "Normal"].map((name, i) => ({
         name: L(name),
-        detail: "P" + (i + 1),
-        icon: "flag",
+        detail: "p" + (i + 1),
+        icon: bars,
         tone: "pr" + (i + 1),
         on: +f.priority.value === i + 1,
         run() {
@@ -2746,8 +2760,8 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     const el = chips[name];
     if (!el) return;
     el.classList.toggle("set", !!value);
-    el.querySelector("span").textContent = value || (t.id ? "" : empty);
-    if (t.id) el.ariaLabel = empty + (value ? ": " + value : "");
+    el.querySelector("span").textContent = value || empty;
+    if (empty) el.ariaLabel = empty + (value ? ": " + value : "");
   }
   function update() {
     const due = f.due.value,
@@ -2768,9 +2782,9 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     const tone = dueTone(due, alarm, local(new Date()).slice(0, 16));
     for (const x of ["late", "today", "tomorrow", "week"])
       chips.due.classList.toggle(x, x === tone);
-    show("priority", (t.id || priority < 4) && "P" + priority, L("Priority"));
-    for (let i = 1; i < 5; i++)
-      chips.priority.classList.toggle("pr" + i, i === priority);
+    show("priority", priority < 4 && "p" + priority, L("Priority"));
+    // The ring of the check circle shows it too.
+    for (let i = 1; i < 5; i++) form.classList.toggle("pr" + i, i === priority);
     const when =
       alarm &&
       (alarm.slice(0, 10) === due ? "" : shortDate(alarm.slice(0, 10)) + " ") +
@@ -2781,17 +2795,15 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     show(
       "assigned",
       +f.assigned.value && f.assigned.selectedOptions[0]?.textContent,
-      L(t.id ? "Assigned to" : "Assign"),
+      L("Assign"),
     );
-    const labels = f.labels.value.trim();
-    show("labels", labels, L("Labels"));
     if (t.id)
       show(
         "parent",
         +f.parent.value && f.parent.selectedOptions[0]?.textContent,
         L("Parent task"),
       );
-    show("more", labels, "");
+    show("labels", f.labels.value.trim(), L("Labels"));
     form.classList.toggle("untitled", !f.title.value.trim());
     form.querySelector('[data-a="notify"]').hidden = !(
       alarm &&
@@ -2852,6 +2864,10 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
   };
   f.place.onchange = f.assigned.onchange = update;
   f.labels.oninput = update;
+  f.labels.onchange = () => {
+    f.labels.value = labelled(f.labels.value);
+    update();
+  };
   f.parent.onchange = () => {
     parentChanged();
     update();
@@ -2870,7 +2886,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       step = { "mod+ArrowDown": 1, "mod+ArrowUp": -1 }[press];
     then = "";
     if (inTitle && press === "ArrowDown") f.notes.focus();
-    else if (inTitle && press === "shift+ArrowDown") toggle("more", true);
+    else if (inTitle && press === "shift+ArrowDown") toggle("labels", true);
     else if (press === "mod+Enter") {
       if (chain) then = "above";
       form.requestSubmit();
@@ -2964,9 +2980,9 @@ function subtasks(t, form, people) {
           own = x.assigned === state.me.id,
           name = projectPeople(project).find((y) => y.id === x.assigned)?.name;
         const about = [
-          x.priority < 4 && `<b class="flag">P${x.priority}</b>`,
+          x.priority < 4 && `<b class="rank">p${x.priority}</b>`,
           x.due &&
-            `<em class="${x.done ? "" : dueTone(x.due, x.alarm ? local(new Date(x.alarm)).slice(0, 16) : "", local(new Date()).slice(0, 16))}">${icon("calendar")}${rowDate(x.due)}</em>`,
+            `<em class="${x.done ? "" : dueTone(x.due, x.alarm ? local(new Date(x.alarm)).slice(0, 16) : "", local(new Date()).slice(0, 16))}">${rowDate(x.due)}</em>`,
           x.repeat && `<span>${icon("repeat")}${repeatText(x)}</span>`,
           below && `<span>${icon("list-plus")}${below}</span>`,
           x.commentCount &&
@@ -3143,7 +3159,7 @@ function selectionBar() {
   return `<div class="bulk" role="toolbar" aria-label="${L("Selection")}" hidden><strong></strong>${
     tool("complete", L("Complete"), "check") +
     tool("date", L("Date"), "calendar") +
-    tool("priority", L("Priority"), "flag") +
+    tool("priority", L("Priority"), bars) +
     tool("labels", L("Labels"), "tag") +
     tool("move", L("Move"), "hash") +
     tool("remove", L("Delete"), "trash-2") +
@@ -3342,7 +3358,7 @@ function choose(title, options) {
       found
         .map(
           (x, i) =>
-            `<div role="option" id="choice-${i}" data-depth="${(!q && x.depth) || 0}">${x.icon ? icon(x.icon) : ""}<span>${esc(x.name)}</span>${x.on ? icon("check") : ""}${x.keys ? "<small>" + keysHtml(x.keys) + "</small>" : ""}</div>`,
+            `<div role="option" id="choice-${i}" class="${x.tone || ""}" data-depth="${(!q && x.depth) || 0}">${x.icon ? icon(x.icon) : ""}<span>${esc(x.name)}</span>${x.on ? icon("check") : ""}${x.keys ? "<small>" + keysHtml(x.keys) + "</small>" : ""}</div>`,
         )
         .join("") || `<p>${L("Nothing found")}</p>`;
     lucide.createIcons();
@@ -3456,8 +3472,9 @@ const setPriority = (priority) => edit(targets(), () => ({ priority }));
 function choosePriority(tasks) {
   choose(L("Priority"), () =>
     ["Urgent", "High", "Medium", "Normal"].map((name, i) => ({
-      name: "P" + (i + 1) + " · " + L(name),
-      icon: "flag",
+      name: "p" + (i + 1) + " · " + L(name),
+      icon: bars,
+      tone: "pr" + (i + 1),
       keys: String(i + 1),
       on: tasks.every((t) => t.priority === i + 1),
       run: () => edit(tasks, () => ({ priority: i + 1 })),
@@ -3929,8 +3946,8 @@ function taskMenu(t, row, at) {
           command: "priority",
           run: () => choosePriority(tasks),
           choices: ["Urgent", "High", "Medium", "Normal"].map((name, i) => ({
-            name: "P" + (i + 1) + " · " + L(name),
-            icon: `<span class="flagged pr${i + 1}">${icon("flag")}</span>`,
+            name: "p" + (i + 1) + " · " + L(name),
+            icon: `<span class="ranked pr${i + 1}">${icon(bars)}</span>`,
             command: "p" + (i + 1),
             checked: tasks.every((x) => x.priority === i + 1),
             run: () => edit(tasks, () => ({ priority: i + 1 })),

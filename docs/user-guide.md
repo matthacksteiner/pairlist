@@ -76,7 +76,9 @@ Type a date, a project or a priority into the task title and Pairlist sets them 
 
 Recognized parts are highlighted while you type. After `#`, `/` and `@` a list of projects, sections or labels appears. Tap an entry or choose it with the arrow keys and Enter. `#Inbox` (or the inbox name of the interface language) puts the task into the inbox.
 
-Recognition is rule-based. Dates such as 31.12.2027 and 2027-12-31 work as well. It understands common date phrases in these languages, apart from durations such as `for 45 min` and relative reminders such as `!30 min before`. A bare number like `3.` or `24.12` counts as a date only at the end of the title or after a word such as `am` or `on`. A recognized time sets a reminder. Choose an existing project with `#` and an existing section of that project with `/`. Add new sections through the **Section** field. Unknown parts such as `#123` or `/milk` stay in the title. Search finds `@labels`. P1 is the highest priority, P4 the lowest.
+Recognition is rule-based. Dates such as 31.12.2027 and 2027-12-31 work as well. It understands common date phrases in these languages, apart from durations such as `for 45 min` and relative reminders such as `!30 min before`. A bare number like `3.` or `24.12` counts as a date only at the end of the title or after a word such as `am` or `on`. A recognized time sets a reminder. Choose an existing project with `#` and an existing section of that project with `/`. Add new sections through the **Section** field. Unknown parts such as `#123` or `/milk` stay in the title. Search finds `@labels`. `p1` is the highest priority, `p4` the lowest.
+
+An open task and the lists show the fields with the same signs you type: `#Home`, `/Kitchen`, `p1`, `@early`, `!08:00` for a reminder and `+Anna` for the person it is assigned to. Click or tap one in the open task to change it; in the browser you edit project, section and labels right in place. The ring of a task's circle shows the priority as well: it takes the color of the priority and gets thicker for `p2` and `p1`. Where you choose a priority, three bars show its level, all filled for `p1` and none for `p4`.
 
 ## Voice input
 

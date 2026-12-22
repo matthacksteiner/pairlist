@@ -136,12 +136,8 @@
 .menu [role="group"] .next {
   color: var(--week);
 }
-.menu .flagged {
+.menu .ranked {
   display: grid;
-  color: var(--priority);
-}
-.menu .flagged:not(.pr4) svg {
-  fill: currentColor;
 }
 /* A small arrow on the corner of another icon */
 .menu .badged {

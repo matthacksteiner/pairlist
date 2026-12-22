@@ -78,7 +78,7 @@ export function filters(state) {
     ]) +
     options("priority", [
       ["", L("Any priority")],
-      ...["1", "2", "3", "4"].map((x) => [x, "P" + x]),
+      ...["1", "2", "3", "4"].map((x) => [x, "p" + x]),
     ]) +
     options("person", [
       ["", L("Anyone")],

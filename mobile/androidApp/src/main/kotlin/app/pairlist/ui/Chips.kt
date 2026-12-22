@@ -1,6 +1,7 @@
 package app.pairlist.ui
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -22,7 +23,10 @@ import app.pairlist.R
 import app.pairlist.dueAt
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import app.pairlist.shared.State
 import app.pairlist.shared.Task
@@ -96,9 +100,10 @@ internal fun DueTone?.color(): Color = when (this) {
 
 @Composable
 // [quick] is the one-row version of the quick-add sheet: plain icons while unset, scrolling instead of wrapping.
-// [where] and [send] complete that row, so the sheet needs no second one. [ranking] is whether the editor shows the priorities, [rank] changes that.
+// [where] and [send] complete that row, so the sheet needs no second one. There [label] types the sign of a label into the title, [labelling] is whether its choices show.
+// [ranking] is whether the editor shows the priorities, [rank] changes that.
 internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolean, ranking: Boolean, rank: (Boolean) -> Unit, edit: (Task) -> Unit,
-	where: @Composable () -> Unit = {}, send: @Composable () -> Unit = {}) {
+	labelling: Boolean = false, label: () -> Unit = {}, where: @Composable () -> Unit = {}, send: @Composable () -> Unit = {}) {
 	var panel by remember { mutableStateOf("") }
 	// "due" or "alarm" while the picker is open.
 	var picking by remember { mutableStateOf("") }
@@ -125,37 +130,39 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 		val open = panel == id || (id == "priority" && ranking)
 		val whole = if (again.isEmpty()) label else "$label · $again"
 		if (!quick) FilterChip(selected = open || set, onClick = toggle, label = { Text(whole, maxLines = 1, overflow = TextOverflow.Ellipsis, color = tint) })
-		else QuickIcon(icon, if (set) label else "", if (set) "$name: $whole" else name, open, tint, again.isNotEmpty(), toggle)
+		// Once set it reads as it is typed, and the icon has done its job.
+		else QuickIcon(if (set) null else icon, if (set) label else "", if (set) "$name: $whole" else name, open, tint, again.isNotEmpty(), toggle)
 	}
 	val chips: @Composable () -> Unit = {
-		chip("due", if (task.due.isEmpty()) R.drawable.ic_calendar else R.drawable.ic_calendar_fill, calendar,
+		chip("due", R.drawable.ic_calendar, calendar,
 			if (task.due.isEmpty()) calendar else shortDate(task.due, today), task.due.isNotEmpty(),
 			dueTone(task, ZonedDateTime.now(zone)).color(), repeats) { rank(false); panel = ""; picking = "due" }
-		chip("priority", R.drawable.ic_flag, priority, if (task.priority < 4) "P${task.priority}" else priority, task.priority < 4,
+		chip("priority", R.drawable.ic_priority_high, priority, if (task.priority < 4) "p${task.priority}" else priority, task.priority < 4,
 			when (task.priority) { 1 -> Tokens.danger; 2 -> Tokens.p2; 3 -> Tokens.p3; else -> Color.Unspecified }) { panel = ""; rank(!ranking) }
 		chip("alarm", R.drawable.ic_alarm_clock, reminder, listOfNotNull(if (alarm == null) null else if (date == task.due) "$time" else shortDate(date, today) + " $time",
-			place?.name?.substringBefore(",")).joinToString(" · ").ifEmpty { reminder }, alarm != null || place != null)
-		if (project != null) chip("assigned", R.drawable.ic_users, assign, assignees.find { it.first == task.assigned && it.first != 0L }?.second ?: assign,
+			place?.name?.substringBefore(",")).joinToString(" · ").let { if (it.isEmpty()) reminder else "!$it" }, alarm != null || place != null)
+		if (project != null) chip("assigned", R.drawable.ic_users, assign, assignees.find { it.first == task.assigned && it.first != 0L }?.let { "+" + it.second } ?: assign,
 			task.assigned != 0L)
-		chip("more", R.drawable.ic_ellipsis, stringResource(R.string.more), task.labels.ifBlank { stringResource(R.string.more) }, task.labels.isNotBlank() || (!quick && task.parent != 0L))
+		val labels = stringResource(R.string.labels)
+		if (quick) QuickIcon(if (task.labels.isBlank()) R.drawable.ic_tag else null, task.labels.trim(), if (task.labels.isBlank()) labels else "$labels: ${task.labels.trim()}", labelling) { panel = ""; label() }
+		else chip("more", R.drawable.ic_ellipsis, stringResource(R.string.more), task.labels.ifBlank { stringResource(R.string.more) }, task.labels.isNotBlank() || task.parent != 0L)
 	}
 	if (!quick) FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.s6)) { chips() }
 	when (panel) {
 		"alarm" -> FlowRow {
-			OutlinedButton({ picking = "alarm" }, shape = RoundedCornerShape(Tokens.controlRadius)) { Text(stringResource(R.string.remind_at)) }
-			if (alarm != null) TextButton({ edit(task.copy(alarm = 0)); panel = "" }) { Text(stringResource(R.string.remove)) }
-			TextButton({ placing = true }) { Text(place?.let { placeText(it) } ?: stringResource(R.string.ui_at_a_place), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+			// As large as the rest of the quick-add sheet.
+			val style = if (quick) MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium) else MaterialTheme.typography.labelLarge
+			OutlinedButton({ picking = "alarm" }, shape = RoundedCornerShape(Tokens.controlRadius)) { Text(stringResource(R.string.remind_at), style = style) }
+			if (alarm != null) TextButton({ edit(task.copy(alarm = 0)); panel = "" }) { Text(stringResource(R.string.remove), style = style) }
+			TextButton({ placing = true }) { Text(place?.let { placeText(it) } ?: stringResource(R.string.ui_at_a_place), maxLines = 1, overflow = TextOverflow.Ellipsis, style = style) }
 		}
 		"assigned" -> if (project != null) EditChoice(assign, task.assigned, assignees) { edit(task.copy(assigned = it)) }
 		"more" -> {
 			PairField(task.labels, { edit(task.copy(labels = it.take(500))) }, Modifier.fillMaxWidth(),
 				label = { Text(stringResource(R.string.labels)) }, singleLine = true)
-			// A new task is no subtask. Those are added in the task above them or indented in the list.
-			if (!quick) {
-				val parents = remember(state.tasks, task.id, task.p) { validParents(state, task, originalParent) }
-				EditChoice(stringResource(R.string.parent_task), task.parent,
-					listOf(0L to stringResource(R.string.none)) + parents.map { it.id to it.title }) { edit(task.copy(parent = it)) }
-			}
+			val parents = remember(state.tasks, task.id, task.p) { validParents(state, task, originalParent) }
+			EditChoice(stringResource(R.string.parent_task), task.parent,
+				listOf(0L to stringResource(R.string.none)) + parents.map { it.id to it.title }) { edit(task.copy(parent = it)) }
 			Text(stringResource(R.string.ui_in_the_title_project_section_label_p1_p4_tomorrow_), style = MaterialTheme.typography.bodySmall)
 		}
 	}
@@ -176,14 +183,14 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 		val scroll = rememberScrollState()
 		// The sheet's own color, so the fade melts into it in light and dark.
 		val ground = if (LocalDark.current) Tokens.surface else Tokens.bg
-		Box(Modifier.weight(1f).offset(x = -Tokens.s10)) {
+		Box(Modifier.weight(1f).offset(x = -Tokens.s12)) {
 			Row(Modifier.horizontalScroll(scroll)) {
 				where()
 				chips()
 			}
 			// A fade where more icons wait, wide enough to reach the last icon that still fits. It is only painted, so touches reach the icons below it.
 			Box(Modifier.matchParentSize().drawBehind {
-				val w = Tokens.s40.toPx()
+				val w = Tokens.s48.toPx()
 				val clear = ground.copy(alpha = 0f)
 				if (scroll.canScrollBackward) drawRect(Brush.horizontalGradient(listOf(ground, clear), 0f, w), size = Size(w, size.height))
 				if (scroll.canScrollForward) drawRect(Brush.horizontalGradient(listOf(clear, ground), size.width - w, size.width),
@@ -194,14 +201,37 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 	}
 }
 
-// An icon without border. The label next to it shows what is set, and a second icon that it repeats.
+// An icon without border. The label takes its place once something is set, and a second icon shows that it repeats.
 @Composable
-internal fun QuickIcon(icon: Int, label: String, description: String, open: Boolean, tint: Color = Color.Unspecified, again: Boolean = false, onClick: () -> Unit) =
-	Row(Modifier.heightIn(min = Tokens.s44).clip(RoundedCornerShape(Tokens.controlRadius)).background(if (open) Tokens.surface else Color.Transparent)
+internal fun QuickIcon(icon: Int?, label: String, description: String, open: Boolean, tint: Color = Color.Unspecified, again: Boolean = false, onClick: () -> Unit) =
+	Row(Modifier.heightIn(min = Tokens.s48).clip(RoundedCornerShape(Tokens.controlRadius)).background(if (open) Tokens.surface else Color.Transparent)
 		.clickable(role = Role.Button, onClick = onClick).clearAndSetSemantics { contentDescription = description }
-		.padding(horizontal = Tokens.s10), verticalAlignment = Alignment.CenterVertically) {
-		Icon(painterResource(icon), null, Modifier.size(Tokens.s22), tint = if (tint.isSpecified) tint else Tokens.muted)
-		if (label.isNotEmpty()) Text(label, Modifier.padding(start = Tokens.s6).widthIn(max = Tokens.quickLabel), maxLines = 1, overflow = TextOverflow.Ellipsis,
-			color = tint.takeIf { it.isSpecified } ?: Tokens.ink, style = MaterialTheme.typography.labelLarge)
+		.padding(horizontal = Tokens.s12), verticalAlignment = Alignment.CenterVertically) {
+		if (icon != null) Icon(painterResource(icon), null, Modifier.size(Tokens.s24), tint = if (tint.isSpecified) tint else Tokens.muted)
+		if (label.isNotEmpty()) Text(label, Modifier.padding(start = if (icon == null) Tokens.gapNone else Tokens.s6).widthIn(max = Tokens.quickLabel), maxLines = 1, overflow = TextOverflow.Ellipsis,
+			color = tint.takeIf { it.isSpecified } ?: Tokens.ink, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
 		if (again) Icon(painterResource(R.drawable.ic_repeat), null, Modifier.padding(start = Tokens.s6).size(Tokens.s16), tint = Tokens.muted)
 	}
+
+// A field of an open task, written the way it is typed: "p2", "@phone". Once [set] it is marked like the words recognized in the title.
+// The mark is as high as the text, the touch area around it is larger.
+@Composable
+internal fun Field(text: String, name: String, set: Boolean, ground: Color, tone: Color = Tokens.ink, label: Boolean = false, click: () -> Unit) {
+	val strong = LocalDark.current || Tokens.onAccent == Color.White
+	val mark = when {
+		!set -> Color.Transparent
+		label -> if (strong) Tokens.accent.copy(alpha = .28f) else Tokens.accent
+		else -> tone.copy(alpha = .14f)
+	}
+	val color = when {
+		!set -> Tokens.muted
+		// The accent is always bright enough for its own text color, but not for the ink of a dark page.
+		label -> if (strong) Tokens.ink else Tokens.onAccent
+		else -> lerp(tone, Tokens.ink, .2f)
+	}
+	Box(Modifier.heightIn(min = Tokens.s44).clickable(remember { MutableInteractionSource() }, null, role = Role.Button, onClick = click)
+		.clearAndSetSemantics { contentDescription = if (set) "$name: $text" else name }.padding(horizontal = Tokens.s4), Alignment.CenterStart) {
+		Text(text, Modifier.background(mark.compositeOver(ground), RoundedCornerShape(Tokens.s4)).padding(horizontal = Tokens.s4), color = color,
+			fontWeight = if (set) FontWeight.Medium else null, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+	}
+}
