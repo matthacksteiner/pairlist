@@ -691,4 +691,7 @@
 	<string name="ui_intro_share_note_local">Per condividere, collega più tardi un server in <b>Elenchi → Impostazioni → Connetti a un server</b>.</string>
 	<string name="ui_intro_share_note_server">Il primo account del tuo server invita gli altri.</string>
 	<string name="share_open_first">Apri prima Pairlist, poi condividi di nuovo.</string>
+	<string name="ui_sheet_larger">Ingrandisci</string>
+	<string name="ui_sheet_smaller">Riduci</string>
+	<string name="ui_task_added_but_not_all_subtasks">Attività aggiunta, ma non tutte le sottoattività.</string>
 </resources>

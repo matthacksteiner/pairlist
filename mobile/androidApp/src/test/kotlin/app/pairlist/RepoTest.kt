@@ -105,6 +105,27 @@ class RepoTest {
 		assertEquals(1, Repo.state.value?.tasks?.find { it.title == "Child" }?.parent)
 	}
 
+	@Test fun taskIsAddedWithItsSubtasks() = runBlocking {
+		val lines = listOf("First", "Second").map { buildJsonObject { put("title", it) } }
+		val (reply, whole) = addWithSubtasks(edit, lines)
+		assertTrue(whole)
+		assertEquals("1", reply.getValue("id").toString())
+		assertEquals(listOf("First", "Second"), Repo.state.value?.tasks?.filter { it.parent == 1L }?.map { it.title })
+	}
+
+	@Test fun failedSubtaskKeepsTheTaskAndSaysSo() = runBlocking {
+		before = { if (it == "save" && ops.size == 1) fail = 400 }
+		val (reply, whole) = addWithSubtasks(edit, listOf(buildJsonObject { put("title", "Child") }))
+		assertFalse(whole)
+		assertEquals("1", reply.getValue("id").toString())
+	}
+
+	@Test fun failedTaskAddsNothing() = runBlocking {
+		fail = 400
+		assertFailsWith<ApiError> { addWithSubtasks(edit, listOf(buildJsonObject { put("title", "Child") })) }
+		assertTrue(Repo.state.value?.tasks.orEmpty().isEmpty())
+	}
+
 	@Test fun unauthorizedClearsButKeepsQueue() = runBlocking {
 		enqueueOffline()
 		var cleared = false

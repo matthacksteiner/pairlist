@@ -46,6 +46,9 @@ object Tokens {
 	const val shift = 200
 	const val normal = 300
 	const val slow = 450
+	// The quick-add sheet settling after a drag, a little springy.
+	const val sheetStiffness = 320f
+	const val sheetDamping = .78f
 	// Completing a task: the circle swells and fills, a ring goes out from it, and then the row leaves. The same as on the web.
 	const val tick = 400
 	// A screen growing out of the button that opened it, and shrinking back into it.
@@ -78,6 +81,8 @@ object Tokens {
 	val fieldHeight = 44.dp
 	// Six choices and half of the next one, so it shows that the list scrolls.
 	val suggestions = 298.dp
+	// The same inside the large quick-add sheet, where the title stays in view: four and a half.
+	val suggestionsInside = 210.dp
 	val quickLabel = 128.dp
 	// The first start: the drawn brand mark, the picture on each page of the introduction, and the room around the two ways to use the app.
 	val stageMark = 96.dp

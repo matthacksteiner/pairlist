@@ -67,13 +67,13 @@ internal fun AddedMessage(model: PairModel, state: State, host: SnackbarHostStat
 	val added = model.added
 	val scope = rememberCoroutineScope()
 	val project = state.projects.find { it.id == added?.p }?.name ?: stringResource(R.string.inbox)
-	val text = if (model.lost) stringResource(R.string.ui_task_added_but_not_all_images)
+	val text = if (model.lost != 0) stringResource(model.lost)
 		else stringResource(R.string.ui_added_to_project, project)
 	val action = stringResource(R.string.ui_open)
 	LaunchedEffect(added) {
 		if (added == null) return@LaunchedEffect
 		model.added = null
-		if (!model.lost && shows(state, added, model.view, model.today, model.date, model.filter, model.query)) return@LaunchedEffect
+		if (model.lost == 0 && shows(state, added, model.view, model.today, model.date, model.filter, model.query)) return@LaunchedEffect
 		host.currentSnackbarData?.dismiss()
 		scope.launch { if (host.showSnackbar(text, action, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) open(added) }
 	}

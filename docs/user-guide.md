@@ -6,6 +6,7 @@ How to use Pairlist in the browser and on Android. For running the server, see t
 
 **Tasks and projects**
 
+- On Android, the sheet for a new task starts small. Pull it up for a large view with room for a long title, the description and subtasks, and pull it down to make it small again or to close it.
 - Recurring tasks anchored to the original day across daylight saving changes, with quick input in English plus the interface language (German, French, Spanish, Italian or Dutch).
 - Voice input: speak several tasks at once, review them and add them all, after setting up a speech service.
 - Subtasks to any depth, completed, repeated and deleted together with their parent.
@@ -96,6 +97,8 @@ When you use a Pairlist server, the first account configures the speech service 
 ## Recurring tasks and subtasks
 
 Completing a recurring task keeps the finished date in the history and calculates the next future one. Missed dates are skipped. A repetition ends when you select **None**, or after its end date under **Until**.
+
+On Android you can type the subtasks along with a new task: pull the sheet for the new task up, or tap its handle, and select **Add subtask**. Each line understands dates, priorities and labels like a title does.
 
 **Add subtask** in an open task lets you divide it to any depth; you type one after the other and tick them off right there. Subtasks inherit project and section. To make an existing task a subtask, indent it in the list or choose its **Parent task** in the open task. Lists show how many subtasks are done and fold them. Completing a task completes its open subtasks as well, and **Undo** in the message reopens exactly those. When a recurring task moves on, its subtasks are open again and their dates move by the same number of days. Subtasks with their own repetition keep their rhythm. Deleting a task deletes its subtasks.
 

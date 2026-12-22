@@ -137,25 +137,26 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 	var added by mutableStateOf<Task?>(null)
 	// Pasted images of the task being added. They follow once it exists.
 	val images = mutableStateListOf<Document>()
-	// The task was added, but not every image.
-	var lost by mutableStateOf(false)
+	// The task was added, but not every image or subtask: the text that says so, or 0.
+	var lost by mutableIntStateOf(0)
 
-	fun save(action: String, payload: JsonObject) {
+	// [below] are the subtasks of a new task, in their order.
+	fun save(action: String, payload: JsonObject, below: List<JsonObject> = emptyList()) {
 		if (saving) return
 		saving = true
 		saveError = ""
 		saveDone = false
 		viewModelScope.launch {
 			try {
-				val reply = Repo.write(action, payload)
+				val (reply, whole) = if (below.isEmpty()) Repo.write(action, payload) to true else addWithSubtasks(payload, below)
 				var last = 0L
 				if (action == "save" && "id" !in payload) {
 					val id = reply.getValue("id").jsonPrimitive.long
-					lost = !attach(id)
+					lost = if (!attach(id)) R.string.ui_task_added_but_not_all_images else if (!whole) R.string.ui_task_added_but_not_all_subtasks else 0
 					val subtask = (payload["parent"]?.jsonPrimitive?.long ?: 0) != 0L
 					// A subtask shows right away in the task it was added to.
 					if (subtask) last = id
-					if (!subtask || lost) added = JsonObject(payload + ("id" to JsonPrimitive(id))).toTask()
+					if (!subtask || lost != 0) added = JsonObject(payload + ("id" to JsonPrimitive(id))).toTask()
 				}
 				// The sheet is free for the next one while this one finds its place.
 				viewModelScope.launch {

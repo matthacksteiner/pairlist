@@ -663,4 +663,7 @@
 	<string name="ui_intro_share_note_local">Zum Teilen verbindest du später einen Server unter <b>Listen → Einstellungen → Mit Server verbinden</b>.</string>
 	<string name="ui_intro_share_note_server">Das erste Konto auf deinem Server lädt die anderen ein.</string>
 	<string name="share_open_first">Öffne zuerst Pairlist und teile dann erneut.</string>
+	<string name="ui_sheet_larger">Vergrößern</string>
+	<string name="ui_sheet_smaller">Verkleinern</string>
+	<string name="ui_task_added_but_not_all_subtasks">Aufgabe hinzugefügt, aber nicht alle Unteraufgaben.</string>
 </resources>

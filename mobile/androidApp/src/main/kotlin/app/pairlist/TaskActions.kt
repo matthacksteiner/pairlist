@@ -80,6 +80,29 @@ suspend fun placeLast(id: Long) {
 	catch (_: Exception) {}
 }
 
+// A new task with its subtasks in one write. Gives its reply, and whether all of them made it: once the task itself
+// is there, a failure must not offer it for saving again.
+suspend fun addWithSubtasks(payload: JsonObject, below: List<JsonObject>): kotlin.Pair<JsonObject, Boolean> {
+	val before = Repo.state.value?.tasks.orEmpty().map { it.id }.toSet()
+	val replies = try {
+		Repo.writeAll { _, add ->
+			val id = add("save", payload).getValue("id")
+			// A new task goes on top of the others, so the last one is first.
+			for (task in below.asReversed()) add("save", JsonObject(task + ("parent" to id)))
+		}
+	} catch (e: CancellationException) { throw e }
+	catch (e: Exception) {
+		val title = payload["title"]?.jsonPrimitive?.content
+		val made = Repo.state.value?.tasks?.find { it.id !in before && it.parent == 0L && it.title == title } ?: throw e
+		return buildJsonObject { put("id", made.id) } to false
+	}
+	// Without a place of their own they go by date and priority. They exist already, so a failed order only leaves it at that.
+	try { order(replies.drop(1).asReversed().map { it.getValue("id").jsonPrimitive.long }) }
+	catch (e: CancellationException) { throw e }
+	catch (_: Exception) {}
+	return replies.first() to true
+}
+
 // Copies the task with its open subtasks and puts the copy right below it. Comments and files stay behind.
 suspend fun duplicate(id: Long) {
 	val now = System.currentTimeMillis()

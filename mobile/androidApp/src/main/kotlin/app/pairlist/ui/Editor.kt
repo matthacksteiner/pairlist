@@ -1,5 +1,12 @@
 package app.pairlist.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,6 +24,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -36,6 +46,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.lerp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.DialogWindowProvider
 import app.pairlist.R
@@ -132,15 +144,23 @@ internal fun highlight(marks: List<Mark>): VisualTransformation {
 // Fields without border or label, for the quick-add sheet.
 @Composable
 private fun Hinted(empty: Boolean, hint: String, style: TextStyle, field: @Composable () -> Unit) =
-	Box(Modifier.heightIn(min = Tokens.s36).padding(vertical = Tokens.s6), contentAlignment = Alignment.CenterStart) {
+	// At the top, so the cursor stands in the first line of a hint that wraps.
+	Box(Modifier.heightIn(min = Tokens.s36).padding(vertical = Tokens.s6)) {
 		if (empty) Text(hint, style = style, color = Tokens.muted)
 		field()
 	}
 
+// The title of a new task. It wraps, and it grows with the sheet.
 @Composable
-private fun Bare(value: TextFieldValue, change: (TextFieldValue) -> Unit, hint: String, style: TextStyle, color: Color, modifier: Modifier,
+private fun Bare(value: TextFieldValue, change: (TextFieldValue) -> Unit, hint: String, lift: () -> Float, modifier: Modifier,
 	look: VisualTransformation, done: () -> Unit) {
-	BasicTextField(value, change, modifier.fillMaxWidth(), textStyle = style.copy(color = color), singleLine = true,
+	val small = MaterialTheme.typography.titleLarge
+	val style = lerp(small, small.copy(fontSize = 26.sp, lineHeight = 30.sp), lift().coerceIn(0f, 1f))
+	// A wrapping field takes Enter on a real keyboard as a new line, here it adds the task.
+	val enter = Modifier.onPreviewKeyEvent { event ->
+		(event.key == Key.Enter || event.key == Key.NumPadEnter).also { if (it && event.type == KeyEventType.KeyDown) done() }
+	}
+	BasicTextField(value, change, modifier.fillMaxWidth().then(enter), textStyle = style.copy(color = Tokens.ink),
 		visualTransformation = look, cursorBrush = SolidColor(Tokens.ink), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
 		keyboardActions = KeyboardActions(onSend = { done() })) { Hinted(value.text.isEmpty(), hint, style, it) }
 }
@@ -244,10 +264,13 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 				model.saveError = ""
 			}
 		}
+		// The subtasks typed into the large sheet. They are added together with the task.
+		var below by rememberSaveable { mutableStateOf(listOf<String>()) }
 		// Closing the sheet asks first when something is typed.
-		val typed = draft.title.isNotBlank() || draft.notes.isNotBlank() || (task == null && model.images.isNotEmpty())
+		val typed = draft.title.isNotBlank() || draft.notes.isNotBlank() || below.any(String::isNotBlank) || (task == null && model.images.isNotEmpty())
 		val dismiss = { if (typed) confirm = "discard" else onClose() }
-		BackHandler(enabled = busy || task == null) { if (!busy) dismiss() }
+		val lift = rememberLift()
+		BackHandler(enabled = busy || task == null) { if (!busy) { if (lift.large) lift.settle(false) else dismiss() } }
 		val focus = remember { FocusRequester() }
 		val inbox = stringResource(R.string.inbox)
 		// Two projects can have the same name. The one picked from the list comes first.
@@ -268,9 +291,11 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			)
 		}
 		fun preview(raw: String, exact: Boolean = literal) {
+			// Read here and not from the last frame: two letters can arrive within one.
+			val previous = candidate.takeUnless { literal }
 			candidate = parse(raw)
 			literal = exact
-			update(draft.copy(title = raw).previewTitle(candidate.takeUnless { exact }, parsed, defaults))
+			update(draft.copy(title = raw).previewTitle(candidate.takeUnless { exact }, previous, defaults))
 		}
 		// Whether the priorities show. Like the choices for #, they leave the keyboard open.
 		var ranking by rememberSaveable { mutableStateOf(false) }
@@ -448,6 +473,13 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 				}
 				if (draft.alarm != 0L && draft.alarm != original.alarm && draft.alarm <= System.currentTimeMillis()) return notify(future)
 			}
+			// A line reads like a title, but its project and section are those of the task.
+			val lines = try {
+				if (delete) emptyList() else below.filter(String::isNotBlank).map {
+					JsonObject(voiceTask(it, state.copy(projects = emptyList(), sections = emptyList()), Task(0, p = draft.p, section = draft.section), inbox,
+						Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())) + mapOf("p" to JsonPrimitive(draft.p), "section" to JsonPrimitive(draft.section)))
+				}
+			} catch (e: ApiError) { return notify(errorText(context, e.message)) }
 			val payload = if (delete) deletion(state, original) else buildJsonObject {
 				if (task != null) { put("id", original.id); put("v", original.v) }
 				put("title", name)
@@ -470,7 +502,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			}
 			started = true
 			sent = draft.title + "\n" + draft.notes
-			model.save(if (delete) "delete" else "save", payload)
+			model.save(if (delete) "delete" else "save", payload, lines)
 		}
 
 		val save = stringResource(R.string.save)
@@ -485,7 +517,8 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		@Composable fun hints() {
 			if (draft.title.isNotBlank() && (candidate.invalid || candidate.title != draft.title.trim().replace(Regex("""\s+"""), " "))) {
 				if (parsed?.invalid == true) Text(invalid, color = Tokens.danger)
-				Row(verticalAlignment = Alignment.CenterVertically) {
+				// Without a border around the fields, the box lines up with their text.
+				Row(Modifier.offset(x = if (task == null) -Tokens.s14 else Tokens.gapNone), verticalAlignment = Alignment.CenterVertically) {
 					Checkbox(literal, { preview(draft.title, it) })
 					Text(stringResource(R.string.use_exact_title))
 				}
@@ -494,41 +527,87 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		if (task == null) {
 			val window = (LocalView.current.parent as? DialogWindowProvider)?.window
 			SideEffect { window?.setDimAmount(if (quiet) 0f else .4f) }
+			val haptics = LocalHapticFeedback.current
 			if (!quiet) Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.BottomCenter) {
 				Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { if (!busy) dismiss() })
-				Column(Modifier.statusBarsPadding()) {
+				Column(Modifier.statusBarsPadding().padding(top = Tokens.s8)) {
+					val big by remember { derivedStateOf { lift.value > .5f } }
+					// Whether anything of the large sheet shows, so the small one leaves it out completely.
+					val rising by remember { derivedStateOf { lift.value > 0f } }
+					val panel = remember { mutableStateOf("") }
+					val picking = remember { mutableStateOf("") }
+					val ground = if (LocalDark.current) Tokens.surface else Tokens.bg
 					SnackbarHost(host)
-					choices(Modifier.padding(horizontal = Tokens.s16, vertical = Tokens.s8).weight(1f, false).heightIn(max = Tokens.suggestions).fillMaxWidth())
-					Surface(Modifier.fillMaxWidth(), RoundedCornerShape(topStart = Tokens.sheetRadius, topEnd = Tokens.sheetRadius),
-						if (LocalDark.current) Tokens.surface else Tokens.bg, shadowElevation = Tokens.s8) {
-						Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState())
-							.padding(start = Tokens.s16, end = Tokens.s16, top = Tokens.s8, bottom = Tokens.s8)) {
-							Bare(field, ::type, if (original.parent != 0L) stringResource(R.string.ui_subtask)
-								else stringResource(R.string.tomorrow_8am_make_tea), MaterialTheme.typography.titleLarge, Tokens.ink,
-								Modifier.focusRequester(focus), marks) { submit() }
-							val body = MaterialTheme.typography.bodyLarge
-							LaunchedEffect(notes) { snapshotFlow { notes.text.toString() }.collect { draft = draft.copy(notes = it) } }
-							BasicTextField(notes, Modifier.fillMaxWidth().pastesImages(::paste), inputTransformation = InputTransformation.maxLength(4000),
-								lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4), textStyle = body.copy(color = Tokens.muted),
-								cursorBrush = SolidColor(Tokens.ink), decorator = {
-									Hinted(notes.text.isEmpty(), stringResource(R.string.description), body, it)
-								})
-							hints()
-							PastedImages(model, busy) { clipboardImage(context)?.let(::paste) }
-							if (draft.alarm != 0L || draft.place.isNotEmpty()) EnableReminders()
-							Chips(state, draft, original.parent, true, ranking, { ranking = it }, ::update, choosing == "@", { choose("@") }, where = {
+					if (!big) choices(Modifier.padding(horizontal = Tokens.s16, vertical = Tokens.s8).weight(1f, false).heightIn(max = Tokens.suggestions).fillMaxWidth())
+					Surface(Modifier.fillMaxWidth().lifted(lift, !busy) { dismiss() }, RoundedCornerShape(topStart = Tokens.sheetRadius, topEnd = Tokens.sheetRadius),
+						ground, shadowElevation = Tokens.s8) {
+						Column(Modifier.navigationBarsPadding().padding(start = Tokens.s16, end = Tokens.s16, bottom = Tokens.s8)) {
+							Grip(lift, Modifier.align(Alignment.CenterHorizontally))
+							val place = if (gone) stringResource(R.string.ui_choose_project) else projects.first { it.first == draft.p }.second
+							if (rising) Row(Modifier.grown { lift.stage(.3f, .9f) }.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+								Box(Modifier.offset(x = -Tokens.s14)) { Glyph(R.drawable.ic_x, stringResource(R.string.close)) { if (!busy) dismiss() } }
+								if (!subtask) Row(Modifier.clip(RoundedCornerShape(Tokens.controlRadius)).clickable(role = Role.Button) { choose("#") }.heightIn(min = Tokens.s48)
+									.padding(horizontal = Tokens.s8), Arrangement.spacedBy(Tokens.s4), Alignment.CenterVertically) {
+									Text("#" + place + if (draft.section.isBlank()) "" else " /${draft.section}", Modifier.weight(1f, false), color = Tokens.muted, fontWeight = FontWeight.Medium,
+										maxLines = 1, overflow = TextOverflow.Ellipsis)
+									Icon(painterResource(R.drawable.ic_chevron_down), null, Modifier.size(Tokens.s16), tint = Tokens.muted)
+								}
+							}
+							val scroll = rememberScrollState()
+							Column(Modifier.weight(1f, rising).verticalScroll(scroll)) { Column(Modifier.onSizeChanged { lift.content = it.height - scroll.viewportSize }) {
+								Box {
+									if (rising) NewCheck(draft.priority, Modifier.padding(top = Tokens.s12).graphicsLayer {
+										val shown = lift.stage(.35f, .8f)
+										alpha = shown
+										scaleX = .3f + .7f * lift.value
+										scaleY = scaleX
+									})
+									Bare(field, ::type, if (original.parent != 0L) stringResource(R.string.ui_subtask) else stringResource(R.string.tomorrow_8am_make_tea),
+										{ lift.value }, Modifier.indented { lift.stage(0f, .55f) }.focusRequester(focus), marks) { submit() }
+								}
+								Column(Modifier.indented { lift.stage(0f, .55f) }) {
+									if (rising) Box(Modifier.grown { lift.stage(.4f, .95f) }) {
+										Values(state, draft, ground) {
+											panel.value = ""
+											when (it) {
+												"due" -> { ranking = false; picking.value = "due" }
+												"priority" -> ranking = !ranking
+												"labels" -> choose("@")
+												else -> { ranking = false; panel.value = it }
+											}
+										}
+									}
+									val body = MaterialTheme.typography.bodyLarge
+									val tone by animateColorAsState(if (big) Tokens.ink else Tokens.muted, tween(Tokens.normal), label = "notes")
+									LaunchedEffect(notes) { snapshotFlow { notes.text.toString() }.collect { draft = draft.copy(notes = it) } }
+									BasicTextField(notes, Modifier.fillMaxWidth().pastesImages(::paste), inputTransformation = InputTransformation.maxLength(4000),
+										lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = if (big) Int.MAX_VALUE else 4), textStyle = body.copy(color = tone),
+										cursorBrush = SolidColor(Tokens.ink), decorator = {
+											Hinted(notes.text.isEmpty(), stringResource(R.string.description), body, it)
+										})
+									hints()
+									PastedImages(model, busy) { clipboardImage(context)?.let(::paste) }
+									if (draft.alarm != 0L || draft.place.isNotEmpty()) EnableReminders()
+									// Typed ones stay in view on the small sheet, they are saved from there as well.
+									val some = below.any(String::isNotBlank)
+									if (!subtask && (rising || some)) Box(Modifier.grown { if (some) 1f else lift.stage(.55f, 1f) }) { NewSubtasks(below, !busy) { below = it } }
+								}
+							} }
+							// The large sheet leaves no room above it.
+							if (big) choices(Modifier.padding(vertical = Tokens.s4).heightIn(max = Tokens.suggestionsInside).fillMaxWidth())
+							Chips(state, draft, original.parent, true, ranking, { ranking = it }, ::update, choosing == "@", { choose("@") }, big, panel, picking, where = {
 								if (subtask) return@Chips
-								val place = if (gone) stringResource(R.string.ui_choose_project) else projects.first { it.first == draft.p }.second
-								QuickIcon(if (draft.p == 0L) R.drawable.ic_inbox else R.drawable.ic_hash, if (draft.p == 0L) "" else place,
-									stringResource(R.string.project) + ": " + place, choosing == "#") { choose("#") }
+								AnimatedVisibility(!big, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
+									QuickIcon(if (draft.p == 0L) R.drawable.ic_inbox else R.drawable.ic_hash, if (draft.p == 0L) "" else place,
+										stringResource(R.string.project) + ": " + place, choosing == "#") { choose("#") }
+								}
 								val section = stringResource(R.string.section)
-								if (draft.parent == 0L && state.sections.any { it.p == draft.p && draft.p != 0L }) QuickIcon(R.drawable.ic_gallery_vertical, draft.section,
+								if (draft.parent == 0L && state.sections.any { it.p == draft.p && draft.p != 0L }) QuickIcon(R.drawable.ic_gallery_vertical, if (big) "" else draft.section,
 									if (draft.section.isEmpty()) section else "$section: ${draft.section}", choosing == "/") { choose("/") }
 							}) {
 								// Next to the send button, so it is in reach and not lost among the chips.
 								if (!subtask && state.voice && model.voice.isEmpty() && draft.title.isBlank() && notes.text.isBlank() && model.images.isEmpty()) QuickIcon(R.drawable.ic_mic, "", stringResource(R.string.speak_tasks), false) { record() }
 								val ready = !busy && reading == 0 && draft.title.isNotBlank()
-								val haptics = LocalHapticFeedback.current
 								Box(Modifier.size(Tokens.s44).alpha(if (ready) 1f else .4f).clip(CircleShape).background(Tokens.brand)
 									.clickable(ready, role = Role.Button) { haptics.performHapticFeedback(HapticFeedbackType.VirtualKey); submit() }, contentAlignment = Alignment.Center) {
 									Icon(painterResource(R.drawable.ic_arrow_up), stringResource(R.string.add_task), Modifier.size(Tokens.s22), tint = Tokens.onBrand)

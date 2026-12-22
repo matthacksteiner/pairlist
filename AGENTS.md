@@ -37,7 +37,7 @@ Web and Android share one set of sizes. `test/scale.test.js` checks the CSS side
 - Padding, margins and gaps take 2 to 24px in steps of 2, then 32 and 40.
 - Text comes in these steps, each with its line height: 12/16, 14/20, 16/24, 18/24, 26/30 and 36/44. 11px is for badges only. Form fields should be 16px, so phones do not zoom into them.
 - A task title is 16/24 at weight 450. Its circle is 20px with a ring of 1.5px (3px with priority 2, 5px with priority 1), sits on the first line and keeps 8px to the title. A one-line row is 40px high, 44px on touch screens and 48dp on Android, and subtasks move in by 26px per level.
-- Headings: the page title is 36/44 at weight 700, day and section headings are 18/24 at weight 600. The title in the quick-add sheet is 18/24 at weight 600 as well, its description and the values of the fields are 16/24.
+- Headings: the page title is 36/44 at weight 700, day and section headings are 18/24 at weight 600. The title in the quick-add sheet is 18/24 at weight 600 as well and grows to 26/30 when the sheet is pulled up on Android, its description and the values of the fields are 16/24.
 - Radii come from `--radius-s/m/l/xl` (8, 10, 14, 16px) and `Tokens.controlRadius`, `surfaceRadius` and `sheetRadius` (10, 14, 16dp). Controls take 10, surfaces 14, sheets and dialogs 16. Use the variable or token, not a new number.
 - Icons are 12, 14, 16, 20, 24 or 28px.
 - Touch targets are at least 44px: `--tap` and `2.75rem` on coarse pointers, `Tokens.fieldHeight` and `navItemHeight` on Android. Grow the hit area with padding or negative margins, not by making the icon bigger. The icons of the quick-add row are 24px, in a target 44px wide on the web and 48dp on Android.
