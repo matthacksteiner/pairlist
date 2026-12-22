@@ -3,6 +3,9 @@ package app.pairlist
 import app.pairlist.shared.*
 import app.pairlist.ui.previewTitle
 import app.pairlist.ui.replaceChoice
+import app.pairlist.ui.typedAt
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import kotlinx.datetime.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -23,6 +26,19 @@ class EditorTest {
 		val named = moved.previewTitle(parse("Tea #Work /Desk"), typed, start)
 		assertEquals(2L to "Desk", named.p to named.section)
 		assertEquals("Kitchen", start.previewTitle(parse("Tea #Home"), null, start).section)
+	}
+
+	@Test fun onlyATypedLetterRises() {
+		fun at(old: String, next: String, cursor: Int = next.length) = typedAt(old, TextFieldValue(next, TextRange(cursor)))
+		assertEquals(0, at("", "T"))
+		assertEquals(2, at("Te", "Tea"))
+		assertEquals(1, at("Ta", "Tea", 2))
+		// The second of two equal letters.
+		assertEquals(2, at("Al", "All"))
+		assertEquals(-1, at("Tea", "Tea "))
+		assertEquals(-1, at("Tea", "Te"))
+		assertEquals(-1, at("Teh", "The "))
+		assertEquals(-1, at("", "Make tea"))
 	}
 
 	@Test fun repetitionBringsItsEnd() {

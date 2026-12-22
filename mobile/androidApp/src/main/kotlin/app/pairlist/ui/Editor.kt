@@ -47,6 +47,7 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.lerp
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.DialogWindowProvider
@@ -150,7 +151,7 @@ private fun Hinted(empty: Boolean, hint: String, style: TextStyle, field: @Compo
 		field()
 	}
 
-// The title of a new task. It wraps, and it grows with the sheet.
+// The title of a new task. It wraps, and it grows with the sheet. Once it is large, typed letters rise into place.
 @Composable
 private fun Bare(value: TextFieldValue, change: (TextFieldValue) -> Unit, hint: String, lift: () -> Float, modifier: Modifier,
 	look: VisualTransformation, done: () -> Unit) {
@@ -160,9 +161,14 @@ private fun Bare(value: TextFieldValue, change: (TextFieldValue) -> Unit, hint: 
 	val enter = Modifier.onPreviewKeyEvent { event ->
 		(event.key == Key.Enter || event.key == Key.NumPadEnter).also { if (it && event.type == KeyEventType.KeyDown) done() }
 	}
-	BasicTextField(value, change, modifier.fillMaxWidth().then(enter), textStyle = style.copy(color = Tokens.ink),
-		visualTransformation = look, cursorBrush = SolidColor(Tokens.ink), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-		keyboardActions = KeyboardActions(onSend = { done() })) { Hinted(value.text.isEmpty(), hint, style, it) }
+	val context = LocalContext.current
+	val letters = rememberLetters(value.text)
+	val measurer = rememberTextMeasurer()
+	BasicTextField(value, { letters.type(it, lift() > .5f && animationsOn(context)); change(it) }, modifier.fillMaxWidth().then(enter), textStyle = style.copy(color = Tokens.ink),
+		onTextLayout = letters::place, visualTransformation = letters.hidden(look), cursorBrush = SolidColor(Tokens.ink), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+		keyboardActions = KeyboardActions(onSend = { done() })) { text ->
+		Hinted(value.text.isEmpty(), hint, style) { Box(letters.modifier(measurer, style.copy(color = Tokens.ink))) { text() } }
+	}
 }
 
 // The # / @ word the cursor is in.
