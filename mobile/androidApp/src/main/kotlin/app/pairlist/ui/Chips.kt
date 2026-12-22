@@ -141,7 +141,7 @@ internal fun Chips(state: State, task: Task, originalParent: Long, quick: Boolea
 			if (task.due.isEmpty()) calendar else shortDate(task.due, today), task.due.isNotEmpty(),
 			dueTone(task, ZonedDateTime.now(zone)).color(), repeats) { rank(false); panel = ""; picking = "due" }
 		chip("priority", R.drawable.ic_priority_high, priority, if (task.priority < 4) "p${task.priority}" else priority, task.priority < 4,
-			when (task.priority) { 1 -> Tokens.danger; 2 -> Tokens.p2; 3 -> Tokens.p3; else -> Color.Unspecified }) { panel = ""; rank(!ranking) }
+			when (task.priority) { 1 -> Tokens.danger; 2 -> Tokens.p2Text; 3 -> Tokens.p3; else -> Color.Unspecified }) { panel = ""; rank(!ranking) }
 		chip("alarm", R.drawable.ic_alarm_clock, reminder, listOfNotNull(if (alarm == null) null else if (date == task.due) "$time" else shortDate(date, today) + " $time",
 			place?.name?.substringBefore(",")).joinToString(" · ").let { if (it.isEmpty()) reminder else "!$it" }, alarm != null || place != null)
 		if (project != null) chip("assigned", R.drawable.ic_users, assign, assignees.find { it.first == task.assigned && it.first != 0L }?.let { "+" + it.second } ?: assign,
@@ -232,7 +232,7 @@ internal fun Values(state: State, task: Task, ground: Color, open: (String) -> U
 	FlowRow(Modifier.offset(x = -Tokens.s4)) {
 		if (task.due.isNotEmpty()) Field(shortDate(task.due, today) + if (task.repeat.isEmpty()) "" else " · " + repeatText(task.copy(interval = task.interval.coerceAtLeast(1))),
 			stringResource(R.string.date), true, ground, dueTone(task, ZonedDateTime.now(zone)).color().takeIf { it.isSpecified } ?: Tokens.ink) { open("due") }
-		if (task.priority < 4) Field("p${task.priority}", stringResource(R.string.priority), true, ground, priorityColor(task.priority)) { open("priority") }
+		if (task.priority < 4) Field("p${task.priority}", stringResource(R.string.priority), true, ground, priorityText(task.priority)) { open("priority") }
 		if (task.alarm != 0L) {
 			val at = Instant.ofEpochMilli(task.alarm).atZone(zone)
 			val day = at.toLocalDate().toString()

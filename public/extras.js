@@ -506,7 +506,12 @@ export function installDrag(
     const source = entries[at];
     let end = at + 1;
     while (entries[end]?.task && entries[end].depth > source.depth) end++;
-    const els = [...container.children];
+    // Tasks sit in one list per section, projects right in the container.
+    const els = [
+      ...(projects
+        ? container.children
+        : container.querySelectorAll(".row, header.section")),
+    ];
     const listed = entries.map((x) => ({
       ...x,
       el: x.hidden ? null : els.shift(),

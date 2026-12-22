@@ -120,7 +120,7 @@ footer .voice-start:not([hidden]) + .primary {
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  min-height: 2.625rem;
+  min-height: 2.75rem;
   margin: 0;
   font-weight: 500;
 }

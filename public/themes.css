@@ -61,7 +61,7 @@
   --on-accent: #121726;
   --partner: #5f8cf2;
   --on-partner: #121726;
-  --p3: #5f8cf2;
+  --p3: light-dark(#2f62d0, #5f8cf2);
   --danger: light-dark(#cf3338, #ff7a7a);
   --brand: #121726;
   --on-brand: #fff46b;
@@ -170,7 +170,6 @@
   --field: light-dark(#9fcac2, #355959);
   --check: light-dark(#4c6765, #5f8682);
   --accent: #00bfa6;
-  --marker: var(--accent);
   --on-accent: #0f2a2a;
   --partner: #8ec1ff;
   --on-partner: #0f2a2a;
@@ -193,7 +192,6 @@
   --field: light-dark(#b5c2d1, #344b6c);
   --check: light-dark(#526077, #627a98);
   --accent: #ff6b5b;
-  --marker: var(--accent);
   --on-accent: #0b1f3a;
   --partner: #0fa3b1;
   --on-partner: #0b1f3a;

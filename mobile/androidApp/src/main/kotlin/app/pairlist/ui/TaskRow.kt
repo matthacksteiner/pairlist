@@ -59,6 +59,10 @@ internal fun priorityColor(priority: Int) = when (priority) {
 	else -> Tokens.check
 }
 
+// The same where the priority is written, like "p2".
+@Composable
+internal fun priorityText(priority: Int) = if (priority == 2) Tokens.p2Text else priorityColor(priority)
+
 // The check circle shows the priority twice: by its color and by how thick its ring is.
 internal fun priorityRing(priority: Int) = when (priority) {
 	1 -> Tokens.ringHigh
@@ -180,7 +184,7 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 				}
 				if (t.done != 0 && t.doneAt > 0) meta(R.drawable.ic_check, stringResource(R.string.completed) + " " +
 					mediumDate(Instant.ofEpochMilli(t.doneAt).atZone(ZoneId.systemDefault()).toLocalDate().toString()))
-				if (t.priority < 4) sign("p${t.priority}", color, FontWeight.SemiBold)
+				if (t.priority < 4) sign("p${t.priority}", priorityText(t.priority), FontWeight.SemiBold)
 				val locale = LocalConfiguration.current.locales[0]
 				if (t.due.isNotEmpty()) {
 					val due = shortDate(t.due, model.today.toJavaLocalDate())

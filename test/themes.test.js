@@ -46,6 +46,8 @@ test("text stays readable in every theme, light and dark", () => {
         ["muted", "bg"],
         ["muted", "surface"],
         ["danger", "bg"],
+        ["p3", "bg"],
+        ["p3", "surface"],
         ["on-accent", "accent"],
         ["on-partner", "partner"],
         ["on-brand", "brand"],
@@ -111,9 +113,80 @@ test("orange and the borders of text fields stand out in every theme", () => {
   );
 });
 
-test("due dates stay readable in every theme, light and dark", () => {
+test("the line while moving a task stands out in every theme", () => {
+  for (const [, id, body] of css.matchAll(
+    /\[data-palette="(\w+)"\] \{([^}]+)\}/g,
+  )) {
+    // Without a line of its own a theme takes the brand in light.
+    const own = body.includes("--marker: var(--accent);"),
+      { accent, brand, bg } = themes[id];
+    for (const [mode, line] of [
+      [0, own ? accent[0] : brand[0]],
+      [1, accent[1]],
+    ]) {
+      const ratio = contrast(line, bg[mode]);
+      assert.ok(
+        ratio >= 3,
+        `${id} ${["light", "dark"][mode]}: marker on bg is ${ratio.toFixed(2)}`,
+      );
+    }
+  }
+});
+
+test("the small text of a selected or moved row stays readable", () => {
+  const style = read("../public/style.css"),
+    keys = read("../public/keys.css"),
+    part = (text, pattern) => text.match(pattern)[1] / 100,
+    mix = (a, b, share) =>
+      "#" +
+      [1, 3, 5]
+        .map((i) =>
+          Math.round(
+            parseInt(a.slice(i, i + 2), 16) * share +
+              parseInt(b.slice(i, i + 2), 16) * (1 - share),
+          )
+            .toString(16)
+            .padStart(2, "0"),
+        )
+        .join(""),
+    lifted = [
+      ...style.matchAll(
+        /--lifted-(\w+): color-mix\(in srgb, var\(--ink\) (\d+)%, var\(--([\w-]+)\)\)/g,
+      ),
+    ];
+  assert.equal(lifted.length, 7);
+  for (const [state, tone] of [
+    ["selected", "accent"],
+    ["carried", "partner"],
+  ]) {
+    const tint = `\\.row\\.${state} \\{[^}]*var\\(--${tone}\\) (\\d+)%`,
+      shares = [
+        part(keys, new RegExp("\\n" + tint)),
+        part(keys, new RegExp('\\[data-theme="dark"\\] ' + tint)),
+      ];
+    for (const [id, colors] of Object.entries(themes))
+      for (const mode of [0, 1])
+        for (const [, name, share, token] of lifted) {
+          const color =
+              colors[token] ??
+              style
+                .match(new RegExp(`--${token}: light-dark\\(([^)]+)\\)`))[1]
+                .split(", "),
+            ratio = contrast(
+              mix(colors.ink[mode], color[mode], share / 100),
+              mix(colors[tone][mode], colors.bg[mode], shares[mode]),
+            );
+          assert.ok(
+            ratio >= 4.5,
+            `${id} ${["light", "dark"][mode]}: ${name} on ${state} is ${ratio.toFixed(2)}`,
+          );
+        }
+  }
+});
+
+test("due dates and p2 stay readable in every theme, light and dark", () => {
   const style = read("../public/style.css");
-  for (const name of ["today", "tomorrow", "week"]) {
+  for (const name of ["today", "tomorrow", "week", "p2-text"]) {
     const tones = style
       .match(new RegExp(`--${name}: light-dark\\(([^)]+)\\)`))[1]
       .split(", ");

@@ -9,7 +9,16 @@
   background: color-mix(in srgb, var(--accent) 22%, var(--bg));
 }
 [data-theme="dark"] .row.selected {
-  background: color-mix(in srgb, var(--accent) 18%, var(--bg));
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg));
+}
+.row:is(.selected, .carried) {
+  --muted: var(--lifted-muted);
+  --danger: var(--lifted-danger);
+  --p2-text: var(--lifted-p2);
+  --p3: var(--lifted-p3);
+  --today: var(--lifted-today);
+  --tomorrow: var(--lifted-tomorrow);
+  --week: var(--lifted-week);
 }
 .row.carried {
   position: relative;
@@ -18,8 +27,10 @@
   background: color-mix(in srgb, var(--partner) 22%, var(--bg));
   box-shadow: 0 0.75rem 1.625rem -0.5rem #12172666;
 }
+[data-theme="dark"] .row.carried {
+  background: color-mix(in srgb, var(--partner) 16%, var(--bg));
+}
 .fold {
-  order: 3;
   align-self: center;
   gap: 0.125rem;
   padding: 0.5rem 0.375rem;
@@ -151,6 +162,12 @@ body:has(.bulk:not([hidden])) > [role="alert"] {
 #choices p {
   margin: 0.75rem 0.625rem;
   color: var(--muted);
+}
+
+@media (pointer: coarse) {
+  #choices [role="option"] {
+    min-height: 2.75rem;
+  }
 }
 
 /* Overview */

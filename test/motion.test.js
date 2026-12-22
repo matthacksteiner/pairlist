@@ -9,11 +9,12 @@ import {
   dueTone,
 } from "../public/motion.js";
 
-function fakeDocument({ reduced = false, finished } = {}) {
+function fakeDocument({ reduced = false, finished, rows = [] } = {}) {
   const calls = [];
   globalThis.matchMedia = () => ({ matches: reduced });
   globalThis.document = {
     documentElement: { dataset: {} },
+    querySelectorAll: () => rows,
     startViewTransition(update) {
       calls.push(update);
       const done = Promise.resolve().then(update);
@@ -31,6 +32,7 @@ test.afterEach(() => {
   delete globalThis.document;
   delete globalThis.matchMedia;
 });
+globalThis.innerHeight = 800;
 
 test("transitionName handles saved and offline ids", () => {
   assert.equal(transitionName(12), "task-12");
@@ -135,6 +137,7 @@ test("a later animated update never runs before a pending one", async () => {
   const gate = new Promise((r) => (release = r));
   globalThis.document = {
     documentElement: { dataset: {} },
+    querySelectorAll: () => [],
     startViewTransition(update) {
       const done = gate.then(update);
       return { updateCallbackDone: done, ready: done, finished: done };
@@ -154,16 +157,42 @@ test("transition works without view transition support", async () => {
   assert.equal(updates, 1);
 });
 
+// A row of 40px whose top edge is at `top`, in a window 800px high.
+const row = (task, top = 0) => ({
+  dataset: { task },
+  style: {},
+  getBoundingClientRect: () => ({ top, bottom: top + 40 }),
+});
+const names = (rows) => rows.map((r) => r.style.viewTransitionName);
+
 test("nameRows gives each task one unique name", () => {
-  const rows = ["5", "-2", "5"].map((task) => ({
-    dataset: { task },
-    style: {},
-  }));
+  const rows = [row("5"), row("-2"), row("5")];
   nameRows({ querySelectorAll: () => rows });
-  assert.deepEqual(
-    rows.map((r) => r.style.viewTransitionName),
-    ["task-5", "task-tmp2", "none"],
-  );
+  assert.deepEqual(names(rows), ["task-5", "task-tmp2", "none"]);
+});
+
+test("nameRows leaves out rows far from the screen", () => {
+  const rows = [row("1", -900), row("2", -300), row("3", 1100), row("4", 1300)];
+  nameRows({ querySelectorAll: () => rows });
+  assert.deepEqual(names(rows), ["none", "task-2", "task-3", "none"]);
+  // A second row of a task far away does not take the name of the near one.
+  const twice = [row("5", -900), row("5", 100)];
+  nameRows({ querySelectorAll: () => twice });
+  assert.deepEqual(names(twice), ["none", "task-5"]);
+});
+
+test("rows have names only while they move, and none in a view switch", async () => {
+  const rows = [row("1")];
+  let finish;
+  fakeDocument({ rows, finished: new Promise((r) => (finish = r)) });
+  await transition(() => {}, { animate: true });
+  assert.deepEqual(names(rows), ["task-1"]);
+  finish();
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(names(rows), [""]);
+  fakeDocument({ rows });
+  await transition(() => {}, { animate: true, type: "switch" });
+  assert.deepEqual(names(rows), [""]);
 });
 
 test("the color of a due date says how close it is", () => {

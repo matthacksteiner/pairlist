@@ -320,7 +320,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 				Field(if (task.due.isEmpty()) stringResource(R.string.date) else listOf(shortDate(task.due, today), if (task.repeat.isEmpty()) "" else repeatText(task))
 					.filter(String::isNotEmpty).joinToString(" · "), stringResource(R.string.date), task.due.isNotEmpty(), card, tone.takeIf { it.isSpecified } ?: Tokens.ink) { show("date") }
 				Field(if (task.priority < 4) "p${task.priority}" else stringResource(R.string.priority), stringResource(R.string.priority), task.priority < 4, card,
-					priorityColor(task.priority)) { show("priority") }
+					priorityText(task.priority)) { show("priority") }
 				Field(task.labels.ifBlank { "@ " + stringResource(R.string.labels) }, stringResource(R.string.labels), task.labels.isNotBlank(), card, label = true) { editSaved() }
 				if (alarm != null) Field("!" + (if (alarm.toLocalDate().toString() == task.due) "" else shortDate(alarm.toLocalDate().toString(), today) + " ") + time(alarm),
 					stringResource(R.string.reminder), true, card) { show("alarm") }

@@ -10,7 +10,9 @@
   --radius-m: 0.625rem;
   --radius-l: 0.875rem;
   --radius-xl: 1rem;
+  /* Priority 2: the ring, icons and favorites, and darker where it is text */
   --p2: light-dark(#b86500, #f5a524);
+  --p2-text: light-dark(#915200, #f5a524);
   /* How close a due date is. Android has the same colors in Tokens.kt. */
   --today: light-dark(#1e6f32, #4fb96a);
   --tomorrow: light-dark(#915200, #f5a524);
@@ -28,6 +30,15 @@
   --raised: var(--surface);
   --raised-line: var(--field);
   --raised-field: var(--check);
+  /* A selected row is tinted. Its small text moves towards the text color to
+     stay readable, see keys.css. */
+  --lifted-muted: color-mix(in srgb, var(--ink) 25%, var(--muted));
+  --lifted-danger: color-mix(in srgb, var(--ink) 25%, var(--danger));
+  --lifted-p2: color-mix(in srgb, var(--ink) 25%, var(--p2-text));
+  --lifted-p3: color-mix(in srgb, var(--ink) 25%, var(--p3));
+  --lifted-today: color-mix(in srgb, var(--ink) 25%, var(--today));
+  --lifted-tomorrow: color-mix(in srgb, var(--ink) 25%, var(--tomorrow));
+  --lifted-week: color-mix(in srgb, var(--ink) 25%, var(--week));
   font:
     1rem var(--font),
     system-ui,
@@ -370,8 +381,12 @@ main {
 .view-top {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  /* A long name wraps, the arrow and the buttons stay at its first line */
+  align-items: flex-start;
   gap: 0.5rem 0.75rem;
+}
+.view-top > :not(h1) {
+  min-height: 2.75rem;
 }
 h1 {
   flex: 1 1 9.375rem;
@@ -511,7 +526,6 @@ article > .browse > .projects {
   height: 1.25rem;
   border: 0;
   font-size: 0.6875rem;
-  order: 2;
   align-self: center;
 }
 
@@ -743,8 +757,8 @@ em.late {
   --ring: 0.3125rem;
 }
 .pr2 {
-  --priority: var(--p2);
-  --rim: var(--priority);
+  --priority: var(--p2-text);
+  --rim: var(--p2);
   --ring: 0.1875rem;
 }
 .pr3 {
@@ -817,11 +831,9 @@ main > .add:hover svg {
   border-bottom: 1px solid var(--line);
   gap: 0;
 }
-.section strong {
+.section h2 {
   margin-right: auto;
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.5rem;
+  letter-spacing: 0;
   overflow-wrap: anywhere;
 }
 /* The name leads. Adding and deleting stay quiet, and with a mouse deleting
@@ -838,7 +850,7 @@ main > .add:hover svg {
   }
 }
 
-.finished strong {
+.finished h2 {
   display: flex;
   align-items: baseline;
   gap: 0.5rem;

@@ -304,6 +304,35 @@
   margin: 0;
 }
 
+/* Fingers: every target is 2.75rem, a day at least as high */
+@media (max-width: 46.25rem), (pointer: coarse) {
+  .when {
+    /* Seven days of 2.75rem side by side */
+    width: 20.625rem;
+  }
+  .when-list button,
+  .when .days button,
+  .when .said,
+  .when .line,
+  .when fieldset label,
+  .when [data-unit="week"] label {
+    min-height: 2.75rem;
+  }
+  .when .month header button,
+  .when .line .no-time {
+    justify-content: center;
+    /* Large text must not push them out of the sheet */
+    min-width: min(2.75rem, 14vw);
+    min-height: 2.75rem;
+    padding-inline: 0;
+  }
+  .when .grid > * {
+    width: 100%;
+    max-width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
 /* Phones: a sheet from below, over the one of the task */
 @media (max-width: 46.25rem) {
   :is(.when, .when-list) {
@@ -320,15 +349,5 @@
   }
   :is(.when, .when-list)::backdrop {
     background: var(--scrim);
-  }
-  .when-list button,
-  .when .days button,
-  .when .said,
-  .when .line {
-    min-height: 2.625rem;
-  }
-  .when .grid > * {
-    width: 2.375rem;
-    height: 2.375rem;
   }
 }

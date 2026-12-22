@@ -34,6 +34,8 @@ object Tokens {
 	val p2Light = Color(0xffb86500)
 	val p2Dark = Color(0xfff5a524)
 	val p2 @Composable get() = if (LocalDark.current) p2Dark else p2Light
+	// Darker where it is text, so "p2" stays readable on a light page.
+	val p2Text @Composable get() = if (LocalDark.current) p2Dark else Color(0xff915200)
 	// Completed, in the report.
 	val finished @Composable get() = if (LocalDark.current) Color(0xff4fb96a) else Color(0xff23803a)
 	// How close a due date is, the same colors as in public/style.css.

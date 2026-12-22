@@ -4,15 +4,23 @@
 export const transitionName = (id) =>
   id < 0 ? "task-tmp" + -id : "task-" + id;
 
-// Each task row gets its own name, so a view transition can move it.
-// A second row for the same task would abort the transition, so it gets none.
+// Each task row on screen gets its own name, so a view transition can move it.
+// Every name costs a snapshot, so in a long list the rows far from the screen
+// stay without one. A second row for the same task would abort the transition,
+// so it gets none either.
 export function nameRows(root) {
-  const seen = new Set();
-  for (const row of root.querySelectorAll("[data-task]")) {
-    const name = transitionName(Number(row.dataset.task));
-    row.style.viewTransitionName = seen.has(name) ? "none" : name;
-    seen.add(name);
-  }
+  const seen = new Set(),
+    rows = [...root.querySelectorAll("[data-task]")],
+    // All are measured before the first one changes, so the browser lays out
+    // the page once.
+    boxes = rows.map((row) => row.getBoundingClientRect()),
+    height = globalThis.innerHeight;
+  rows.forEach((row, i) => {
+    const name = transitionName(Number(row.dataset.task)),
+      near = boxes[i].bottom > -height / 2 && boxes[i].top < height * 1.5;
+    row.style.viewTransitionName = near && !seen.has(name) ? name : "none";
+    if (near) seen.add(name);
+  });
 }
 
 let running = null;
@@ -20,7 +28,8 @@ let running = null;
 // Runs update() inside a view transition when the user caused the change,
 // motion is allowed and no other transition is still on screen. A type is
 // set as data-transition on <html> while it runs, so CSS can tell
-// view switches from completions.
+// view switches from completions. Only without a type do rows move one by one,
+// a view switch replaces the list as a whole.
 export function transition(update, { animate = false, type = "" } = {}) {
   const doc = globalThis.document;
   // While a transition waits for its own update, later ones run after it,
@@ -37,7 +46,11 @@ export function transition(update, { animate = false, type = "" } = {}) {
   }
   const html = doc.documentElement;
   if (type) html.dataset.transition = type;
-  const current = doc.startViewTransition(update);
+  else nameRows(doc);
+  const current = doc.startViewTransition(() => {
+    update();
+    if (!type) nameRows(doc);
+  });
   running = current;
   current.ready.catch(() => {});
   current.finished
@@ -46,6 +59,9 @@ export function transition(update, { animate = false, type = "" } = {}) {
       if (running !== current) return;
       running = null;
       if (type) delete html.dataset.transition;
+      else
+        for (const row of doc.querySelectorAll("[data-task]"))
+          row.style.viewTransitionName = "";
     });
   return current.updateCallbackDone;
 }

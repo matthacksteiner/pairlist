@@ -1,7 +1,6 @@
 /* The menu of a task or a project and its submenu, and the button in a task. */
 /* At most as high as the check, so it does not stretch the row. */
 .row .dots {
-  order: 4;
   align-self: center;
   padding: 0.5rem 0.375rem;
   color: var(--muted);
@@ -159,8 +158,12 @@
   stroke-width: 3.5;
 }
 
-/* Phones: bigger targets, no shortcuts */
-@media (max-width: 46.25rem) {
+/* Fingers: bigger targets, no shortcuts */
+@media (max-width: 46.25rem), (pointer: coarse) {
+  .menu {
+    /* Six buttons of 2.75rem side by side */
+    min-width: min(17.5rem, 100vw - 0.875rem);
+  }
   .menu > button,
   .menu [role="group"] button {
     min-height: 2.75rem;

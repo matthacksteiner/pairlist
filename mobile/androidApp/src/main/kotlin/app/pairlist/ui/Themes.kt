@@ -47,7 +47,7 @@ val themes = listOf(
 			onAccent = Color(0xff121726),
 			partner = Color(0xff5f8cf2),
 			onPartner = Color(0xff121726),
-			p3 = Color(0xff5f8cf2),
+			p3 = Color(0xff2f62d0),
 			danger = Color(0xffcf3338),
 		),
 		dark = Palette(

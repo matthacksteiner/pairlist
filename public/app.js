@@ -37,7 +37,7 @@ import {
   resolveOffline,
   serverIds,
 } from "./offline.js";
-import { transition, nameRows, todayProgress, dueTone } from "./motion.js";
+import { transition, todayProgress, dueTone } from "./motion.js";
 if ("serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 import { reconcilePush } from "./push.js";
@@ -270,6 +270,9 @@ window.onunhandledrejection = (e) =>
   );
 function resetAccount() {
   revision++;
+  // The next account starts in its inbox. A link opened while signed out
+  // stays, it opens after signing in.
+  if (state) history.replaceState(null, "", addressOf("Inbox"));
   state = null;
   query = "";
   view = "Inbox";
@@ -363,6 +366,7 @@ async function request(action, data = {}) {
 let setup = false;
 function auth(register = false) {
   register ||= setup;
+  document.title = "Pairlist";
   root.innerHTML = `<section class="welcome" role="main"><header>${brand}${language()}</header><form><div>${seal}<h1>${setup ? L("Set up Pairlist") : register ? L("Create your account") : L("Welcome back")}</h1>
  ${setup ? '<p class="intro">' + L("Create the first account. Enter the setup password you chose when deploying Pairlist, the ADMIN_TOKEN.") + "</p>" : ""}
  <label>${L("Username")}<input name="name" autocomplete="username" required autofocus></label>
@@ -720,8 +724,10 @@ function render() {
     !state.tasks.some((t) => (t.labels || "").split(" ").includes(prefs.tag))
   )
     prefs.tag = "";
-  if (typeof view === "number" && !state.projects.some((p) => p.id === view))
+  if (typeof view === "number" && !state.projects.some((p) => p.id === view)) {
     view = "Inbox";
+    history.replaceState(null, "", addressOf(view));
+  }
   if (+reportPrefs.p && !state.projects.some((p) => p.id === +reportPrefs.p))
     reportPrefs.p = "";
   if (
@@ -744,6 +750,7 @@ function render() {
       "</span>"
     : "";
   const unread = state.notices.length;
+  document.title = (p ? p.name : L(String(view))) + " · Pairlist";
   root.innerHTML = `<aside><div class="top">${brand}${btn("notices", L("Notifications") + (unread ? " · " + unread : ""), "bell", "only bell" + (unread ? " unread" : ""))}</div>
  ${btn("add", L("Add task"), "plus", "add")}
  <nav aria-label="${L("Views")}">${Object.entries(tabs)
@@ -915,7 +922,6 @@ function list() {
     if (count) count.textContent = open || "";
   }
   const entries = renderRows(items);
-  nameRows($("article"));
   viewMeta(items);
   installDrag(
     $("article"),
@@ -1121,10 +1127,13 @@ async function refresh(force = false, animate = false) {
     if (state && state.me.id !== next.me.id) resetAccount();
     lastDay = today();
     const verifyPush =
-      force ||
-      state?.me.id !== next.me.id ||
-      state?.pushEnabled !== next.pushEnabled;
+        force ||
+        state?.me.id !== next.me.id ||
+        state?.pushEnabled !== next.pushEnabled,
+      first = !state;
     state = next;
+    // A reload or a link starts right in its view.
+    if (first) view = viewOf(linkedHash()) ?? view;
     native?.sync(
       JSON.stringify(
         state.tasks
@@ -1215,6 +1224,12 @@ async function seedStarter() {
     // The marker is gone: missing starter tasks are better than doubled ones.
   }
   await refresh().catch(() => {});
+}
+// Closes the dialog like Escape, so a sheet with text in it can ask first.
+function closeDialog() {
+  if (modal.requestClose) return modal.requestClose();
+  if (modal.dispatchEvent(new Event("cancel", { cancelable: true })))
+    modal.close();
 }
 // Set while a task is open, to follow changes of its subtasks.
 let redrawTask = null;
@@ -1402,7 +1417,11 @@ document.onclick = (/** @type {Targeted<PointerEvent>} */ e) => {
   if (toast.contains(button)) toast.hidden = true;
   if (button) return act(button.dataset.a, button);
 };
-async function go(next) {
+// Each view is a step in the history of the browser, so Back leads to the one
+// before, at the place it was left. `back` says that the browser is already at
+// that step. It would scroll before the list is drawn, so this is done here.
+history.scrollRestoration = "manual";
+async function go(next, { back = false } = {}) {
   selected.clear();
   allDone = false;
   // The new list starts at its top. Focus in the sidebar stays there.
@@ -1411,8 +1430,15 @@ async function go(next) {
     /** @type {HTMLElement} */ (document.activeElement).blur();
   await transition(
     () => {
+      const step = !back && next !== view;
+      if (step) {
+        history.replaceState({ ...history.state, top: scrollY }, "");
+        history.pushState({ from: view }, "", addressOf(next));
+      }
       view = next;
       render();
+      if (step || back)
+        scrollTo({ top: history.state?.top || 0, behavior: "instant" });
     },
     { animate: true, type: "switch" },
   );
@@ -1522,6 +1548,8 @@ async function act(action, button) {
       $("[data-filter]")?.focus();
       break;
     case "go":
+      // The arrow at the top goes the way Back does, instead of adding a step.
+      if (s === "Lists" && history.state?.from === s) return history.back();
       await go(id || s);
       break;
     case "command":
@@ -1983,9 +2011,7 @@ function renderRows(items) {
       : "";
     const spot = placeOf(t);
     if (hidden) return "";
-    return `<section data-task="${t.id}" data-depth="${Math.min(depth, 4)}" class="row pr${t.priority} ${t.done ? "done" : toggling.get(t.id) ? "ticked" : ""} ${carry?.id === t.id ? "carried" : ""}"><button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}: ${esc(t.title)}">${tick}</button>
- <button type="button" class="dots" data-a="menu:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${L("More actions")}: ${esc(t.title)}">${icon("ellipsis")}</button>
- ${children.length ? `<button type="button" class="fold" data-a="fold:${t.id}" aria-expanded="${!folded.has(t.id)}" aria-label="${L("Subtasks")} (${count}): ${esc(t.title)}">${count}${icon("chevron-down")}</button>` : ""}
+    return `<div role="listitem" ${depth ? `aria-level="${depth + 1}"` : ""} data-task="${t.id}" data-depth="${Math.min(depth, 4)}" class="row pr${t.priority} ${t.done ? "done" : toggling.get(t.id) ? "ticked" : ""} ${carry?.id === t.id ? "carried" : ""}"><button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}: ${esc(t.title)}">${tick}</button>
  <button class="body" data-a="task:${t.id}"><span>${esc(t.title)}</span><small>
  ${t.done && t.doneAt ? "<span>" + icon("check") + L("Completed {date}", { date: mediumDate(day(new Date(t.doneAt))) }) + "</span>" : ""}
  ${t.priority < 4 ? '<b class="rank">p' + t.priority + "</b>" : ""}
@@ -1997,8 +2023,15 @@ function renderRows(items) {
  ${count && !children.length ? "<span>" + icon("list-plus") + count + "</span>" : ""}
  ${view !== t.p && t.p && !depth ? "<span>#" + esc(title(t.p)) + (t.section ? " /" + esc(t.section) : "") + "</span>" : t.done && !depth && t.section ? "<span>/" + esc(t.section) + "</span>" : ""}
  ${t.commentCount ? "<span>" + icon("message-circle") + t.commentCount + "</span>" : ""}${t.fileCount ? "<span>" + icon("paperclip") + t.fileCount + "</span>" : ""}
- ${t.labels ? "<span>" + esc(t.labels) + "</span>" : ""}</small></button>${t.assigned ? (t.assigned === state.me.id ? avatar(state.me.name, "me", "small") : avatar(owner, "partner", "small")) : ""}</section>${below}`;
+ ${t.labels ? "<span>" + esc(t.labels) + "</span>" : ""}</small></button>${t.assigned ? (t.assigned === state.me.id ? avatar(state.me.name, "me", "small") : avatar(owner, "partner", "small")) : ""}
+ ${children.length ? `<button type="button" class="fold" data-a="fold:${t.id}" aria-expanded="${!folded.has(t.id)}" aria-label="${L("Subtasks")} (${count}): ${esc(t.title)}">${count}${icon("chevron-down")}</button>` : ""}
+ <button type="button" class="dots" data-a="menu:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${L("More actions")}: ${esc(t.title)}">${icon("ellipsis")}</button></div>${below}`;
   }
+  // Screen readers announce how many tasks a list has.
+  const taskList = (tasks) =>
+    tasks.length
+      ? `<div role="list">${tasks.map((t) => row(t)).join("")}</div>`
+      : "";
   // Completed tasks of a project, the inbox or Today follow below all open ones.
   // A completed subtask stays with its open parent.
   const top = groups.get(0) || [],
@@ -2007,44 +2040,35 @@ function renderRows(items) {
     roots = split ? top.filter((t) => !t.done) : top;
   let html = "";
   if (typeof view === "number") {
-    html = roots
-      .filter((t) => !t.section)
-      .map((t) => row(t))
-      .join("");
+    html = taskList(roots.filter((t) => !t.section));
     state.sections.forEach((s, i) => {
       if (s.p !== view) return;
       entries.push({ task: null, section: s.name, depth: 0 });
       html +=
         '<header class="section" data-section="' +
         esc(s.name) +
-        '"><strong>' +
+        '"><h2>' +
         esc(s.name) +
-        "</strong>" +
+        "</h2>" +
         btn("addSection:" + i, L("Add task"), "plus", "only") +
         btn("removeSection:" + i, L("Delete"), "trash-2", "only") +
         "</header>" +
-        roots
-          .filter((t) => t.section === s.name)
-          .map((t) => row(t))
-          .join("");
+        taskList(roots.filter((t) => t.section === s.name));
     });
   } else if (view === "Upcoming") {
     // One heading per due day. The tasks arrive sorted by due date already.
-    let last;
-    html = roots
-      .map((t) => {
-        const head =
-          t.due === last ? "" : `<h2 class="day">${dayTitle(t.due)}</h2>`;
-        last = t.due;
-        return head + row(t);
-      })
+    html = [...Map.groupBy(roots, (t) => t.due)]
+      .map(
+        ([due, tasks]) =>
+          `<h2 class="day">${dayTitle(due)}</h2>` + taskList(tasks),
+      )
       .join("");
-  } else html = roots.map((t) => row(t)).join("");
+  } else html = taskList(roots);
   if (finished.length) {
     const shown = allDone ? finished : finished.slice(0, 50);
     html +=
-      `<header class="section finished"><strong>${L("Completed")} <small>${finished.length}</small></strong>${btn("hideDone", L("Hide"), "", "quiet")}</header>` +
-      shown.map((t) => row(t)).join("") +
+      `<header class="section finished"><h2>${L("Completed")} <small>${finished.length}</small></h2>${btn("hideDone", L("Hide"), "", "quiet")}</header>` +
+      taskList(shown) +
       (shown.length < finished.length
         ? btn("allDone", L("Show all"), "", "older")
         : "");
@@ -2079,8 +2103,7 @@ function quickAdd(form) {
   let pressed;
   modal.onpointerdown = (e) => (pressed = e.target);
   modal.onclick = (e) => {
-    if (phone.matches && e.target === modal && pressed === modal)
-      modal.requestClose ? modal.requestClose() : modal.close();
+    if (phone.matches && e.target === modal && pressed === modal) closeDialog();
   };
   // Browsers that do not resize the page for the keyboard: lift the sheet.
   const view = window.visualViewport;
@@ -2102,11 +2125,12 @@ function quickAdd(form) {
     { once: true },
   );
 }
-// An input cannot style parts of its text, so the marks sit on a copy of it
+// A field cannot style parts of its text, so the marks sit on a copy of it
 // right behind. Without `marks` only the scroll position is followed.
+// The copy also gives a title that wraps its height, see .grows in compose.css.
 function paintMarks(input, marks) {
   const copy = input.parentElement.querySelector(".marks span"),
-    raw = input.value;
+    raw = input.value || input.placeholder;
   if (marks) {
     let html = "",
       from = 0;
@@ -2122,6 +2146,7 @@ function paintMarks(input, marks) {
   }
   copy.style.translate = -input.scrollLeft + "px";
 }
+const oneLine = (text) => text.replace(/\s*[\r\n]+\s*/g, " ");
 // The list for # / @ + ! in the title. `options(symbol)` returns the choices.
 // A choice with `run` sets a field instead of completing the title.
 // Returns the function to call after typing.
@@ -2133,7 +2158,6 @@ function suggestions(input, options) {
   function close() {
     if (!isOpen()) return;
     list.hidePopover();
-    input.ariaExpanded = "false";
     input.removeAttribute("aria-activedescendant");
     window.visualViewport?.removeEventListener("resize", place);
   }
@@ -2205,7 +2229,6 @@ function suggestions(input, options) {
       el.onclick = () => pick(found[i]);
     if (!isOpen()) {
       list.showPopover();
-      input.ariaExpanded = "true";
       window.visualViewport?.addEventListener("resize", place);
     }
     place();
@@ -2305,7 +2328,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     // the keyboard over the task.
     ready = !t.id || matchMedia("(pointer: fine)").matches;
   const basics = `
- <div class="title-field"><div class="marks" aria-hidden="true"><span></span></div><input class="title" aria-label="${L("Task name")}" name="title" placeholder="${L("Tomorrow 8am Make tea")}" value="${esc(t.title)}" maxlength="300" required ${ready ? "autofocus" : ""} autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions"></div>
+ <div class="title-field grows"><div class="marks" aria-hidden="true"><span></span></div><textarea class="title" aria-label="${L("Task name")}" name="title" rows="1" placeholder="${L("Tomorrow 8am Make tea")}" maxlength="300" required ${ready ? "autofocus" : ""} autocomplete="off" enterkeyhint="done" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="suggestions">${esc(oneLine(t.title || ""))}</textarea></div>
  <div id="suggestions" role="listbox" popover="manual" aria-label="${L("Suggestions")}"></div>
  <textarea class="description" name="notes" rows="1" aria-label="${L("Notes")}" placeholder="${L("Description")}" maxlength="4000">${esc(t.notes)}</textarea>
  <div id="preview" hidden></div>
@@ -2363,7 +2386,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
  </div>
  <div class="inner">
  <section class="subtasks"><h3 hidden>${L("Subtasks")} <small></small></h3>
- <div class="list"></div>
+ <div class="list" role="list"></div>
  <button type="button" class="sub-add">${icon("plus")}${L("Add subtask")}</button>
  <div class="sub-new" hidden><div class="title-field"><div class="marks" aria-hidden="true"><span></span></div><input class="title" aria-label="${L("Add subtask")}" placeholder="${L("Subtask name")}" maxlength="300" autocomplete="off" enterkeyhint="done"></div><button type="button">${L("Add")}</button></div>
  <label class="literal" hidden><input type="checkbox">${L("Use exact title")}</label>
@@ -2854,9 +2877,26 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     },
   ];
   f.title.oninput = () => {
+    // Pasted text can bring line breaks along.
+    if (/[\r\n]/.test(f.title.value)) {
+      const { value, selectionEnd } = f.title,
+        rest = value.length - selectionEnd;
+      f.title.value = oneLine(value);
+      const caret = Math.max(0, f.title.value.length - rest);
+      f.title.setSelectionRange(caret, caret);
+    }
     preview();
     suggest();
   };
+  // The title wraps, but stays one line of text: Enter saves. Keyboards on
+  // phones do not always send a key for it, so this looks at the line break.
+  f.title.addEventListener("beforeinput", (/** @type {InputEvent} */ e) => {
+    if (!["insertLineBreak", "insertParagraph"].includes(e.inputType)) return;
+    e.preventDefault();
+    const save = form.querySelector(".primary");
+    if (!save.disabled) form.requestSubmit();
+  });
+  paintMarks(f.title, []);
   $("#literal").onchange = preview;
   f.alarm.onchange = () => {
     if (!f.due.value && f.alarm.value) f.due.value = f.alarm.value.slice(0, 10);
@@ -2885,8 +2925,13 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       inTitle = e.target === f.title,
       step = { "mod+ArrowDown": 1, "mod+ArrowUp": -1 }[press];
     then = "";
-    if (inTitle && press === "ArrowDown") f.notes.focus();
-    else if (inTitle && press === "shift+ArrowDown") toggle("labels", true);
+    if (inTitle && press === "ArrowDown") {
+      // Within a title of several lines the arrow moves the cursor.
+      const { value, selectionEnd, clientHeight } = f.title,
+        line = parseFloat(getComputedStyle(f.title).lineHeight);
+      if (clientHeight > line * 2 && selectionEnd < value.length) return;
+      f.notes.focus();
+    } else if (inTitle && press === "shift+ArrowDown") toggle("labels", true);
     else if (press === "mod+Enter") {
       if (chain) then = "above";
       form.requestSubmit();
@@ -2894,7 +2939,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       then = "below";
       form.requestSubmit();
     } else if (chain && inTitle && press === "Enter") {
-      // The browser submits the form itself.
+      // The line break of the title submits the form, see above.
       then = "below";
       return;
     } else if (t.id && step) {
@@ -2990,7 +3035,7 @@ function subtasks(t, form, people) {
         ]
           .filter(Boolean)
           .join(" ");
-        return `<div class="row pr${x.priority} ${x.done ? "done" : toggling.get(x.id) ? "ticked" : ""}"><button type="button" class="check" data-a="toggle:${x.id}" aria-label="${L(x.done ? "Reopen" : "Complete")}: ${esc(x.title)}">${tick}</button><button type="button" class="body" data-leave="task:${x.id}"><span>${esc(x.title)}</span>${about && `<small>${about}</small>`}</button>${x.assigned ? avatar(own ? state.me.name : name, own ? "me" : "partner", "small") : ""}</div>`;
+        return `<div role="listitem" class="row pr${x.priority} ${x.done ? "done" : toggling.get(x.id) ? "ticked" : ""}"><button type="button" class="check" data-a="toggle:${x.id}" aria-label="${L(x.done ? "Reopen" : "Complete")}: ${esc(x.title)}">${tick}</button><button type="button" class="body" data-leave="task:${x.id}"><span>${esc(x.title)}</span>${about && `<small>${about}</small>`}</button>${x.assigned ? avatar(own ? state.me.name : name, own ? "me" : "partner", "small") : ""}</div>`;
       })
       .join("");
     if (html === drawn) return;
@@ -3837,11 +3882,7 @@ const copyText = (text, done) =>
   );
 // Links to a view or a task: /#today, /#project-3, /#task-12.
 function copyLink(t = byId(focusedRow()?.dataset.task)) {
-  const hash = t
-    ? "task-" + t.id
-    : typeof view === "number"
-      ? "project-" + view
-      : view.toLowerCase();
+  const hash = t ? "task-" + t.id : hashOf(view);
   if (t?.id < 0) return offlineHint();
   return copyHash(hash);
 }
@@ -3851,25 +3892,47 @@ function copyHash(hash) {
     L("Link copied"),
   );
 }
-function openLink() {
-  if (!location.hash || !state) return;
-  let hash;
+const hashOf = (view) =>
+  typeof view === "number" ? "project-" + view : view.toLowerCase();
+// The inbox is the plain address.
+const addressOf = (view) =>
+  location.pathname + (view === "Inbox" ? "" : "#" + hashOf(view));
+function linkedHash() {
   try {
-    hash = decodeURIComponent(location.hash.slice(1));
+    return decodeURIComponent(location.hash.slice(1)) || "inbox";
   } catch {
-    // A broken link like "#%E0" would otherwise throw on every redraw.
-    hash = "";
+    // A broken link like "#%E0" is no view.
+    return "";
   }
-  history.replaceState(null, "", location.pathname);
-  if (!hash) return message(L("Invalid request"));
-  const [, kind, id] = /^(task|project)-(\d+)$/.exec(hash) || [];
-  if (kind === "task") return act("task:" + id);
-  const name = [...Object.keys(tabs), "Projects"].find(
-    (v) => v.toLowerCase() === hash,
+}
+// The view behind a hash, undefined if there is none or it is gone.
+function viewOf(hash) {
+  const [, id] = /^project-(\d+)$/.exec(hash) || [];
+  if (id) return state.projects.find((p) => p.id === +id)?.id;
+  return [...Object.keys(tabs), "Projects", "Lists"].find(
+    (v) => hashOf(v) === hash,
   );
-  if (kind ? state.projects.some((p) => p.id === +id) : name)
-    return go(kind ? +id : name);
-  message(L(kind ? "Project unavailable" : "Invalid request"));
+}
+// Runs after each redraw and when the address changes, by a link or by going
+// back and forward.
+function openLink() {
+  if (!state) return;
+  const hash = linkedHash(),
+    next = viewOf(hash);
+  if (next === view) return;
+  // Everything but a view opens over the current one, which keeps its address.
+  if (next === undefined) {
+    history.replaceState(null, "", addressOf(view));
+    const [, kind, id] = /^(task|project)-(\d+)$/.exec(hash) || [];
+    if (kind === "task") return act("task:" + id);
+    return message(L(kind ? "Project unavailable" : "Invalid request"));
+  }
+  // With a dialog open, Back closes it like Escape does and stays in the view.
+  if (modal.open) {
+    history.pushState(null, "", addressOf(view));
+    return closeDialog();
+  }
+  return go(next, { back: true });
 }
 window.addEventListener("hashchange", openLink);
 
@@ -4132,7 +4195,7 @@ const commands = {
             ].find((el) => el.dataset.section === s.name);
             const first = header?.nextElementSibling;
             header?.scrollIntoView({ block: "start" });
-            (first?.matches(".row")
+            (first?.role === "list"
               ? first.querySelector(".body")
               : header?.querySelector("button")
             )?.focus({ preventScroll: true });
