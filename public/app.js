@@ -641,16 +641,16 @@ const doneAndHistory = (id) => [
   },
 ];
 // Phones show these four in the bottom bar. Every other view belongs to
-// "Browse": it keeps that item active and gets a back arrow.
+// "Lists": it keeps that item active and gets a back arrow.
 /** @type {Record<string, [icon: string, name: () => string]>} */
 const barViews = {
   Inbox: ["inbox", () => L("Inbox")],
   Today: ["calendar-check", () => L("Today")],
   Upcoming: ["calendar-days", () => L("Upcoming")],
-  Browse: ["menu", () => L("Browse")],
+  Lists: ["menu", () => L("Lists")],
 };
 function tabBar() {
-  const current = view in barViews ? view : "Browse";
+  const current = view in barViews ? view : "Lists";
   return (
     `<nav class="tabbar" aria-label="${L("Main navigation")}">` +
     Object.entries(barViews)
@@ -749,7 +749,7 @@ function render() {
    .join("")}</nav>
  ${projectNav()}
  ${btn("account", esc(state.me.name), "circle-user-round", "account")}</aside>
- <main><header class="view-head"><div class="view-top">${view in barViews ? "" : btn("go:Browse", L("Back"), "arrow-left", "only mobile")}<h1>${esc(p ? p.name : L(String(view)))}</h1>
+ <main><header class="view-head"><div class="view-top">${view in barViews ? "" : btn("go:Lists", L("Back"), "arrow-left", "only mobile")}<h1>${esc(p ? p.name : L(String(view)))}</h1>
  ${p ? `<div class="view-actions">${people}<button type="button" class="only favorite" data-a="favorite:${p.id}" aria-pressed="${!!p.favorite}" aria-label="${L("Favorite")}" title="${p.favorite ? L("Remove from favorites") : L("Add to favorites")}">${icon("star")}</button>${p.owner === state.me.id ? btn("editProject", isShared(p) ? L("Manage") : L("Share"), "users") : ""}${projectDots(p)}</div>` : view === "Inbox" || view === "Today" ? `<div class="view-actions">${projectDots({ id: here(), name: L(view) })}</div>` : ""}</div><p class="view-meta"></p><button type="button" class="sorted" data-a="unsort" hidden></button><div class="progress" hidden><i></i></div></header>
  ${view === "Search" ? '<input id="query" aria-label="' + L("Search") + '" placeholder="' + L("Search tasks, notes and projects") + '"  type="search" value="' + esc(query) + '">' : view === "Projects" ? `<input id="project-query" type="search" aria-label="${L("Search projects")}" placeholder="${L("Search projects")}" value="${esc(projectQuery)}">` : ""}
  <button id="sync-status" data-a="sync" hidden></button>
@@ -865,7 +865,7 @@ function showReport() {
 function list() {
   const restoreFocus = holdFocus();
   redrawTask?.();
-  if (view === "Browse") {
+  if (view === "Lists") {
     $("article").innerHTML = browse();
     viewMeta();
     $(".view-meta").textContent = "";

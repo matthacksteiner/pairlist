@@ -448,7 +448,7 @@ h2 {
   display: none;
 }
 
-/* Browse: the view behind the last bar item */
+/* Lists: the view behind the last bar item */
 .browse-top {
   display: flex;
   align-items: center;

@@ -43,7 +43,7 @@ export default {
   Search: "Suche",
   Projects: "Projekte",
   "Add task": "Aufgabe hinzufügen",
-  Browse: "Browsen",
+  Lists: "Listen",
   "Discard this task?": "Aufgabe verwerfen?",
   Back: "Zurück",
   New: "Neu",

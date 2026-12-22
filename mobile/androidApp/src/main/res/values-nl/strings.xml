@@ -45,7 +45,7 @@
 	<string name="projects">Projecten</string>
 	<string name="add_task">Taak toevoegen</string>
 	<string name="speak_tasks">Taken inspreken</string>
-	<string name="browse">Bladeren</string>
+	<string name="browse">Lijsten</string>
 	<string name="text_new">Nieuw</string>
 	<string name="manage">Beheren</string>
 	<string name="share">Delen</string>
@@ -656,11 +656,11 @@
 	<string name="ui_no_server_yet">Nog geen server? Pairlist draait op je eigen hardware of gratis bij Cloudflare.</string>
 	<string name="ui_how_to_set_up_server">Zo zet je er een op</string>
 	<string name="ui_skip_use_on_phone">Overslaan, alleen op deze telefoon gebruiken</string>
-	<string name="ui_intro_speak_note">Spraakinvoer heeft een spraakdienst nodig. Met een server stelt het eerste account die voor iedereen in. Alleen op deze telefoon voeg je je eigen sleutel toe onder <b>Bladeren → Instellingen → Spraakinvoer</b>.</string>
+	<string name="ui_intro_speak_note">Spraakinvoer heeft een spraakdienst nodig. Met een server stelt het eerste account die voor iedereen in. Alleen op deze telefoon voeg je je eigen sleutel toe onder <b>Lijsten → Instellingen → Spraakinvoer</b>.</string>
 	<string name="ui_intro_share_note">Delen vereist een server. Je kiest er zo meteen een of koppelt hem later.</string>
-	<string name="ui_intro_speak_note_local">Spraakinvoer gebruikt je eigen spraakdienst. Voeg de sleutel toe onder <b>Bladeren → Instellingen → Spraakinvoer</b>.</string>
+	<string name="ui_intro_speak_note_local">Spraakinvoer gebruikt je eigen spraakdienst. Voeg de sleutel toe onder <b>Lijsten → Instellingen → Spraakinvoer</b>.</string>
 	<string name="ui_intro_speak_note_server">Werkt zodra het eerste account op je server een spraakdienst heeft ingesteld.</string>
-	<string name="ui_intro_share_note_local">Om te delen verbind je later een server onder <b>Bladeren → Instellingen → Verbinden met een server</b>.</string>
+	<string name="ui_intro_share_note_local">Om te delen verbind je later een server onder <b>Lijsten → Instellingen → Verbinden met een server</b>.</string>
 	<string name="ui_intro_share_note_server">Het eerste account op je server nodigt de anderen uit.</string>
 	<string name="share_open_first">Open eerst Pairlist en deel daarna opnieuw.</string>
 </resources>

@@ -42,7 +42,7 @@ export default {
   Search: "Buscar",
   Projects: "Proyectos",
   "Add task": "Añadir tarea",
-  Browse: "Explorar",
+  Lists: "Listas",
   "Discard this task?": "¿Descartar esta tarea?",
   Back: "Atrás",
   New: "Nuevo",

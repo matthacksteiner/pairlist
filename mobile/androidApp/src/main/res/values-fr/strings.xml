@@ -45,7 +45,7 @@
 	<string name="projects">Projets</string>
 	<string name="add_task">Ajouter une tâche</string>
 	<string name="speak_tasks">Dicter des tâches</string>
-	<string name="browse">Parcourir</string>
+	<string name="browse">Listes</string>
 	<string name="text_new">Nouveau</string>
 	<string name="manage">Gérer</string>
 	<string name="share">Partager</string>
@@ -684,11 +684,11 @@
 	<string name="ui_no_server_yet">Pas encore de serveur ? Pairlist tourne sur votre propre matériel ou gratuitement chez Cloudflare.</string>
 	<string name="ui_how_to_set_up_server">Comment en installer un</string>
 	<string name="ui_skip_use_on_phone">Passer, utiliser seulement sur ce téléphone</string>
-	<string name="ui_intro_speak_note">La saisie vocale a besoin d’un service vocal. Avec un serveur, le premier compte le configure pour tout le monde. Sur ce téléphone seul, ajoutez votre propre clé sous <b>Parcourir → Paramètres → Saisie vocale</b>.</string>
+	<string name="ui_intro_speak_note">La saisie vocale a besoin d’un service vocal. Avec un serveur, le premier compte le configure pour tout le monde. Sur ce téléphone seul, ajoutez votre propre clé sous <b>Listes → Paramètres → Saisie vocale</b>.</string>
 	<string name="ui_intro_share_note">Le partage nécessite un serveur. Vous pouvez en choisir un juste après ou le connecter plus tard.</string>
-	<string name="ui_intro_speak_note_local">La saisie vocale utilise votre propre service vocal. Ajoutez sa clé sous <b>Parcourir → Paramètres → Saisie vocale</b>.</string>
+	<string name="ui_intro_speak_note_local">La saisie vocale utilise votre propre service vocal. Ajoutez sa clé sous <b>Listes → Paramètres → Saisie vocale</b>.</string>
 	<string name="ui_intro_speak_note_server">Fonctionne dès que le premier compte de votre serveur a configuré un service vocal.</string>
-	<string name="ui_intro_share_note_local">Pour partager, connectez plus tard un serveur sous <b>Parcourir → Paramètres → Se connecter à un serveur</b>.</string>
+	<string name="ui_intro_share_note_local">Pour partager, connectez plus tard un serveur sous <b>Listes → Paramètres → Se connecter à un serveur</b>.</string>
 	<string name="ui_intro_share_note_server">Le premier compte de votre serveur invite les autres.</string>
 	<string name="share_open_first">Ouvrez d\'abord Pairlist, puis partagez à nouveau.</string>
 </resources>

@@ -56,7 +56,7 @@ Every project has one owner and any number of members. Create a project with **N
 
 An Android app from before members shows only the first member and can change the members only of a project with at most one; update it to manage more.
 
-To create a subproject, pick a **Parent project** in the project dialog. In the browser, drag a project in the sidebar or on the **Projects** page (click the heading above the list). In the Android app, open **Browse → Manage projects** and drag the handle. Moving sideways changes the level. Each person arranges the projects for themselves, so a shared project can sit in a different place for each member. Deleting a project moves its subprojects up one level.
+To create a subproject, pick a **Parent project** in the project dialog. In the browser, drag a project in the sidebar or on the **Projects** page (click the heading above the list). In the Android app, open **Lists → Manage projects** and drag the handle. Moving sideways changes the level. Each person arranges the projects for themselves, so a shared project can sit in a different place for each member. Deleting a project moves its subprojects up one level.
 
 ## Quick input
 
@@ -87,7 +87,7 @@ Speak freely, for example "call the dentist tomorrow at 9, pay the rent on Frida
 - **Review tasks** shows one line per task, written as [quick input](#quick-input) with the recognized parts highlighted. Change a line by typing, remove one with the cross, and see what was understood under **Transcript**. **Add 3 tasks** adds them all. Nothing is saved before that. If nothing to do was heard, for example only a date, the review says so and shows the transcript; try again with what is to be done.
 - Tasks go into the open project unless you name another one. Names of projects, sections, people and labels count only if they already exist. People can be assigned in shared projects.
 
-In local mode on Android, open **Browse → Settings → Voice input**. Enter the HTTPS address of an OpenAI-compatible speech service, your API key and a task model. Add a transcription model if the task model needs text input. The microphone appears when the address, key and task model are saved. Pairlist sends recordings directly to that service over the network. The key is stored on the device. Enter it again after restoring or importing local data.
+In local mode on Android, open **Lists → Settings → Voice input**. Enter the HTTPS address of an OpenAI-compatible speech service, your API key and a task model. Add a transcription model if the task model needs text input. The microphone appears when the address, key and task model are saved. Pairlist sends recordings directly to that service over the network. The key is stored on the device. Enter it again after restoring or importing local data.
 
 When you use a Pairlist server, the first account configures the speech service under **Voice input** in the account menu. Your Pairlist server forwards recordings to the service. Other accounts see **Voice input** in their settings as a status line. It says whether the server has it set up, but they cannot change it. See [server configuration](configuration.md#voice-input).
 
@@ -109,7 +109,7 @@ On each device open your account and select **Enable reminders**, then allow not
 
 ## Android app
 
-The native app needs Android 8 or later. On first start, a short introduction shows the main features: typing a whole task in one line, speaking tasks, sharing and reminders. Swipe through it or tap **Skip**. Then the app asks how you want to use Pairlist: **Only on this phone** or **With my server**. With a server, enter its address; **Skip, use only on this phone** starts without one, and **How to set one up** opens the ways to run a server. With a server, you then sign in or create your account. To see it again, open **Browse**, tap **Settings** (with a server, your username) and choose **Show introduction**. Download the app from the [releases page](https://github.com/matthacksteiner/pairlist/releases), or build it yourself as described in [android.md](android.md).
+The native app needs Android 8 or later. On first start, a short introduction shows the main features: typing a whole task in one line, speaking tasks, sharing and reminders. Swipe through it or tap **Skip**. Then the app asks how you want to use Pairlist: **Only on this phone** or **With my server**. With a server, enter its address; **Skip, use only on this phone** starts without one, and **How to set one up** opens the ways to run a server. With a server, you then sign in or create your account. To see it again, open **Lists**, tap **Settings** (with a server, your username) and choose **Show introduction**. Download the app from the [releases page](https://github.com/matthacksteiner/pairlist/releases), or build it yourself as described in [android.md](android.md).
 
 Share a link or text from another app and choose **Pairlist**: the new-task sheet opens over that app with the text filled in. A page title becomes the task name and the link its description. **Use exact title** starts ticked, so words in the shared text do not set a date, project or labels; untick it to read them. The task goes to the Inbox unless you pick another project before saving. Saving or closing the sheet takes you back to the app you shared from.
 
@@ -117,15 +117,15 @@ Share a link or text from another app and choose **Pairlist**: the new-task shee
 
 **Only on this phone** opens your inbox without an account. Tasks, projects, reminders, comments and attachments are stored on your phone. Repeating tasks, calendars, filters, activity, widgets and the Todoist import work in this mode too. Opening the local database removes activity older than 180 days.
 
-Sharing, task assignment, the **Assigned to** filter, invitations, sync between devices and Live notifications require a server. To switch, open **Browse → Settings → Connect to a server**. Your local tasks stay on your phone when you connect. To return to them, choose **Only on this phone** from **Change server**.
+Sharing, task assignment, the **Assigned to** filter, invitations, sync between devices and Live notifications require a server. To switch, open **Lists → Settings → Connect to a server**. Your local tasks stay on your phone when you connect. To return to them, choose **Only on this phone** from **Change server**.
 
 ### Backing up and restoring local data
 
 When Android backup is enabled on your phone, Android can back up the local Pairlist database to your Google account and include it in a device transfer. After restoring to a new phone, choose **Only on this phone** to open the restored tasks. The automatic cloud backup has a 25 MiB limit. Pairlist shows a reminder in Settings when your database exceeds that limit.
 
-To save a copy yourself, open **Browse → Settings → Export data** and choose where Android should save the `pairlist-YYYY-MM-DD.pairlist` file. It contains your local data, including attachments. Keep the file somewhere private.
+To save a copy yourself, open **Lists → Settings → Export data** and choose where Android should save the `pairlist-YYYY-MM-DD.pairlist` file. It contains your local data, including attachments. Keep the file somewhere private.
 
-To restore a file, choose **Only on this phone**, then open **Browse → Settings → Import data**. Pick the file and confirm that you want to replace the current local data. If the file needs a newer version of Pairlist, update the app before trying again. If Pairlist cannot open your local database, it shows the error and keeps the database file. Choose **Import data** beneath the error to restore a saved export.
+To restore a file, choose **Only on this phone**, then open **Lists → Settings → Import data**. Pick the file and confirm that you want to replace the current local data. If the file needs a newer version of Pairlist, update the app before trying again. If Pairlist cannot open your local database, it shows the error and keeps the database file. Choose **Import data** beneath the error to restore a saved export.
 
 ### Using the app with a server
 
@@ -138,7 +138,7 @@ While open, the app waits for server changes using long polling. Pull down at th
 ### Reminders and touch feedback
 
 - Android schedules alarms locally and refreshes the list on boot from the last saved schedule.
-- From **Browse**, open **Settings** or tap your username, select **Enable reminders**, and allow notifications and, for precise timing, alarms and reminders. If notifications are allowed but alarms and reminders are not, the button reads **Allow on-time reminders**. With both, a reminder rings like an alarm clock: on time, and while one is planned Android shows the alarm icon in the status bar and lists the next reminder as the next alarm. A time picked together with the date sets the reminder too.
+- From **Lists**, open **Settings** or tap your username, select **Enable reminders**, and allow notifications and, for precise timing, alarms and reminders. If notifications are allowed but alarms and reminders are not, the button reads **Allow on-time reminders**. With both, a reminder rings like an alarm clock: on time, and while one is planned Android shows the alarm icon in the status bar and lists the next reminder as the next alarm. A time picked together with the date sets the reminder too.
 - A reminder shows the task, its project and when it is due, with three buttons: **Complete**, **Schedule** (pick another date without opening the app) and **Snooze**. Snoozing only affects this device and leaves the task as it is. Choose the length, from 5 minutes to a day, under **When snoozed**. A reminder that came due while the phone was off is marked as missed.
 - For a reminder at a place, open a task, tap **Reminder** and then **At a place**. Android needs the precise location **all the time** and **Location Accuracy** switched on. Google Play services watches the places on the device; your position is never sent to the Pairlist server. The chosen place (name, coordinates, radius) is stored with the task, so in a shared project the other members see it. Searching an address uses Android's geocoder, usually Google's. Up to 100 places are watched, the newest first. Android may report an arrival a few minutes late, and devices without Google Play services do not report it.
 - The app answers important moments with a short vibration: completing a task, the main button of a screen, pulling far enough to sync and how the sync ended, and the result of voice input. Holding the plus button builds up a rising vibration until voice input starts. Everything follows Android's **Touch feedback** setting; switch that off to keep the app silent.

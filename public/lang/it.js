@@ -41,7 +41,7 @@ export default {
   Search: "Cerca",
   Projects: "Progetti",
   "Add task": "Aggiungi attività",
-  Browse: "Sfoglia",
+  Lists: "Elenchi",
   "Discard this task?": "Scartare questa attività?",
   Back: "Indietro",
   New: "Nuovo",

@@ -42,7 +42,7 @@ export default {
   Search: "Zoeken",
   Projects: "Projecten",
   "Add task": "Taak toevoegen",
-  Browse: "Bladeren",
+  Lists: "Lijsten",
   "Discard this task?": "Deze taak verwerpen?",
   Back: "Terug",
   New: "Nieuw",

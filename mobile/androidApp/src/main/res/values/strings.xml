@@ -45,7 +45,7 @@
 	<string name="projects">Projects</string>
 	<string name="add_task">Add task</string>
 	<string name="speak_tasks">Speak tasks</string>
-	<string name="browse">Browse</string>
+	<string name="browse">Lists</string>
 	<string name="text_new">New</string>
 	<string name="manage">Manage</string>
 	<string name="share">Share</string>
@@ -656,11 +656,11 @@
 	<string name="ui_no_server_yet">No server yet? Run Pairlist on your own hardware, or for free on Cloudflare.</string>
 	<string name="ui_how_to_set_up_server">How to set one up</string>
 	<string name="ui_skip_use_on_phone">Skip, use only on this phone</string>
-	<string name="ui_intro_speak_note">Voice input needs a speech service. With a server, the first account sets it up for everyone. On this phone alone, add your own key under <b>Browse → Settings → Voice input</b>.</string>
+	<string name="ui_intro_speak_note">Voice input needs a speech service. With a server, the first account sets it up for everyone. On this phone alone, add your own key under <b>Lists → Settings → Voice input</b>.</string>
 	<string name="ui_intro_share_note">Sharing needs a server. You can choose one next or connect it later.</string>
-	<string name="ui_intro_speak_note_local">Voice input uses your own speech service. Add its key under <b>Browse → Settings → Voice input</b>.</string>
+	<string name="ui_intro_speak_note_local">Voice input uses your own speech service. Add its key under <b>Lists → Settings → Voice input</b>.</string>
 	<string name="ui_intro_speak_note_server">Works once the first account on your server has set up a speech service.</string>
-	<string name="ui_intro_share_note_local">To share, connect a server later under <b>Browse → Settings → Connect to a server</b>.</string>
+	<string name="ui_intro_share_note_local">To share, connect a server later under <b>Lists → Settings → Connect to a server</b>.</string>
 	<string name="ui_intro_share_note_server">The first account on your server invites the others.</string>
 	<string name="share_open_first">Open Pairlist first, then share again.</string>
 </resources>

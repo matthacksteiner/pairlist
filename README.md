@@ -125,7 +125,7 @@ This prints a one-time signup code that is valid for 24 hours. Open `https://tas
 
 **4. Invite the others**
 
-Each person needs their own code. Create one with the command above, or in the app: select your username in the sidebar (on phones under **Browse**) and choose **Invite partner**. Only the first account has this button. Send the address and the code privately. Once they have signed up, open a project, choose **Share** and enter their usernames.
+Each person needs their own code. Create one with the command above, or in the app: select your username in the sidebar (on phones under **Lists**) and choose **Invite partner**. Only the first account has this button. Send the address and the code privately. Once they have signed up, open a project, choose **Share** and enter their usernames.
 
 **5. Turn on voice input (optional)**
 
@@ -145,7 +145,7 @@ You need a Cloudflare account and a GitHub account, both free.
 2. When it asks for `ADMIN_TOKEN`, choose a long password and save it in your password manager. This is your setup password.
 3. When the deploy is done, open the address Cloudflare shows for the Worker. Pairlist asks you to set it up: choose a username and a password and enter the setup password. That creates the first account.
 
-Every push to your copy on GitHub deploys again. To invite the others, select your username in the sidebar (on phones under **Browse**), choose **Invite partner** and send them the code.
+Every push to your copy on GitHub deploys again. To invite the others, select your username in the sidebar (on phones under **Lists**), choose **Invite partner** and send them the code.
 
 To deploy from your own computer instead, you need a Cloudflare account, Node 24 and pnpm. Wrangler uploads the setup password from your environment as the `ADMIN_TOKEN` Worker secret.
 
