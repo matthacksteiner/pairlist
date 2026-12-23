@@ -1219,6 +1219,7 @@ ALTER TABLE notices_new RENAME TO notices;`);
             labels,
             place,
           ];
+          let taskId = t?.id;
           if (t)
             run(
               "UPDATE tasks SET title=?,notes=?,p=?,u=?,due=?,alarm=?,priority=?,assigned=?,repeat=?,zone=?,anchor=?,interval=?,fromDone=?,until=?,parent=?,section=?,labels=?,place=?,sent=CASE WHEN alarm=? THEN sent ELSE 0 END,v=v+1 WHERE id=?",
@@ -1227,16 +1228,11 @@ ALTER TABLE notices_new RENAME TO notices;`);
               t.id,
             );
           else
-            run(
+            taskId = run(
               "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,repeat,zone,anchor,interval,fromDone,until,parent,section,labels,place,creator) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
               ...args,
               u,
-            );
-          const taskId =
-            t?.id ??
-            /** @type {{ id: number }} */ (
-              one("SELECT last_insert_rowid() AS id")
-            ).id;
+            ).lastInsertRowid;
           if (t?.assigned !== b.assigned) {
             run("DELETE FROM notices WHERE task=? AND kind='assigned'", taskId);
             if (b.assigned && b.assigned !== u && !t?.done) {
