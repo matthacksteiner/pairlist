@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 class UpdateTest {
 	private fun note(id: Int) = Note(id, "New $id", "Neu $id")
 	private val installed = Installed(build = 10, certificate = "ab", sdk = 30, notes = listOf(note(2), note(1)))
-	private val update = Update(build = 11, apk = "https://example.test/a.apk", size = 1, sha256 = "cd", certificate = "ab", minSdk = 26,
+	private val update = Update(build = 11, apk = "https://example.test/a.apk", size = 1, sha256 = "cd", certificate = "ab", minSdk = 26, protocol = 1,
 		notes = listOf(note(3), note(2), note(1)))
 	private val state = State(Me(1, "a"))
 
@@ -60,9 +60,11 @@ class UpdateTest {
 	@Test fun unreadableFilesMeanNoUpdate() {
 		for (text in listOf("", "<!doctype html>", "{}", "[]", "null")) assertNull(parseUpdate(text), text)
 		for (text in listOf("", "{}", "null")) assertEquals(emptyList(), parseNotes(text), text)
-		val file = """{"build":11,"apk":"https://example.test/a.apk","size":1,"sha256":"cd","certificate":"ab","minSdk":26,"later":true,
+		val file = """{"build":11,"apk":"https://example.test/a.apk","size":1,"sha256":"cd","certificate":"ab","minSdk":26,"protocol":1,"later":true,
 			"notes":[{"id":3,"en":"New 3","de":"Neu 3","fr":"Nouveau 3"}]}"""
 		assertEquals(update.copy(notes = listOf(note(3))), parseUpdate(file))
+		// Without it nobody knows whether the server is new enough.
+		assertNull(parseUpdate(file.replace("\"protocol\":1,", "")))
 	}
 
 	@Test fun checksAreDue() {

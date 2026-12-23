@@ -22,9 +22,9 @@ import kotlin.test.assertTrue
 
 class UpdatesTest {
 	private val url = "https://example.test/latest/update.json"
-	private val file = """{"build":11,"apk":"https://example.test/a.apk","size":3,"sha256":"cd","certificate":"ab","minSdk":26}"""
+	private val file = """{"build":11,"apk":"https://example.test/a.apk","size":3,"sha256":"cd","certificate":"ab","minSdk":26,"protocol":1}"""
 	// SHA-256 of "abc".
-	private val update = Update(build = 11, apk = "https://example.test/a.apk", size = 3, certificate = "ab", minSdk = 26,
+	private val update = Update(build = 11, apk = "https://example.test/a.apk", size = 3, certificate = "ab", minSdk = 26, protocol = 1,
 		sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
 
 	private fun client(answer: MockRequestHandler) = HttpClient(MockEngine(answer)) { expectSuccess = false }
@@ -38,9 +38,10 @@ class UpdatesTest {
 	}
 
 	@Test fun aMissingReleaseIsNoUpdate() = runBlocking {
-		assertNull(fetchUpdate(client { respondError(HttpStatusCode.NotFound) }, url))
-		// Even with a readable body.
-		assertNull(fetchUpdate(client { respond(file, HttpStatusCode.NotFound) }, url))
+		// Taken back, so an earlier offer goes too.
+		assertEquals("", fetchUpdate(client { respondError(HttpStatusCode.NotFound) }, url))
+		// Nothing is known, so an earlier offer stays.
+		assertNull(fetchUpdate(client { respond(file, HttpStatusCode.ServiceUnavailable) }, url))
 		assertNull(fetchUpdate(client { throw IOException("offline") }, url))
 	}
 
@@ -87,7 +88,17 @@ class UpdatesTest {
 	@Test fun tooLittleSpaceIsNamed() =
 		assertEquals(UpdateStep.Failed(R.string.ui_update_no_space), afterStatus(PackageInstaller.STATUS_FAILURE_STORAGE, asked = false))
 
+	@Test fun aCancelledDownloadReportsNothingMore() {
+		val attempt = Updates.begin()
+		Updates.report(attempt, UpdateStep.Loading(.4f))
+		assertEquals(UpdateStep.Loading(.4f), Updates.step.value)
+		Updates.stop()
+		Updates.report(attempt, UpdateStep.Loading(.5f))
+		assertEquals(UpdateStep.Idle, Updates.step.value)
+	}
+
 	@Test fun aResultOfAnEarlierSessionIsIgnored() {
+		Updates.stop()
 		Updates.session = 2
 		Updates.result(1, PackageInstaller.STATUS_FAILURE, null)
 		assertEquals(UpdateStep.Idle, Updates.step.value)

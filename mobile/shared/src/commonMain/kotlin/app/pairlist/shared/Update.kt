@@ -21,7 +21,7 @@ data class Update(
 	val certificate: String,
 	val minSdk: Int,
 	/** The lowest protocol of a server the release works with. */
-	val protocol: Int = 1,
+	val protocol: Int,
 	val notes: List<Note> = emptyList(),
 )
 

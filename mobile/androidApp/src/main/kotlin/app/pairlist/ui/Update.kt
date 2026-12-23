@@ -63,7 +63,9 @@ private fun NoteList(notes: List<Note>) = Column(verticalArrangement = Arrangeme
 // What is new and the way to it. A rotation keeps a running download, closing the sheet ends it.
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun UpdateSheet(update: Update, state: State, local: Boolean, close: () -> Unit) {
+internal fun UpdateSheet(latest: Update, state: State, local: Boolean, close: () -> Unit) {
+	// A check may find another release meanwhile. What was read here is what gets installed.
+	val update = remember { latest }
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
 	val step by Updates.step.collectAsStateWithLifecycle()

@@ -61,10 +61,11 @@ internal fun installed(context: Context): Installed = own ?: run {
 	Installed(build, certificate, Build.VERSION.SDK_INT, notes).also { own = it }
 }
 
-// The file as it was read, or null when there is no release to speak of: offline, not found, or something else in its place.
+// The file as it was read. Empty when nothing is published, null when that is not known: offline, or something else in its place.
 internal suspend fun fetchUpdate(client: HttpClient, url: String): String? = try {
 	withTimeoutOrNull(20_000) {
 		client.prepareGet(url).execute { response ->
+			if (response.status == HttpStatusCode.NotFound) return@execute ""
 			if (response.status != HttpStatusCode.OK) return@execute null
 			val bytes = response.bodyAsChannel().readRemaining(maxFile + 1).readByteArray()
 			if (bytes.size > maxFile) null else bytes.decodeToString().takeIf { parseUpdate(it) != null }
@@ -119,58 +120,83 @@ internal object Updates {
 	private val current = MutableStateFlow<UpdateStep>(UpdateStep.Idle)
 	val step = current.asStateFlow()
 	private var job: Job? = null
-	// The session whose result counts, 0 without one.
+	// Counts the attempts, so nothing that a cancelled one still reports shows.
+	private var attempt = 0
+	// The session handed to Android, whose result counts. 0 without one.
 	@Volatile internal var session = 0
-	@Volatile private var asked = false
+	private var asked = false
+
+	@Synchronized internal fun begin(): Int {
+		stop()
+		current.value = UpdateStep.Loading(0f)
+		return attempt
+	}
+
+	@Synchronized internal fun report(from: Int, step: UpdateStep) { if (from == attempt) current.value = step }
+
+	// False once the attempt was cancelled: then nothing may be installed any more.
+	@Synchronized private fun handOver(from: Int, id: Int): Boolean {
+		if (from != attempt) return false
+		session = id
+		asked = false
+		current.value = UpdateStep.Installing
+		return true
+	}
+
+	// Returns the session that Android still has, or 0.
+	@Synchronized internal fun stop(): Int {
+		attempt++
+		current.value = UpdateStep.Idle
+		return session.also { session = 0 }
+	}
 
 	suspend fun check(context: Context) {
 		val settings = Repo.settings.value
 		val now = System.currentTimeMillis()
 		if (!looksForUpdates(context) || !settings.updates || !checkDue(now, settings.nextCheck)) return
 		val found = fetchUpdate(client, context.getString(R.string.update_url))
-		Repo.setPublished(found, now + if (found == null) checkRetry else checkAgain)
+		Repo.setPublished(found, now + if (found.isNullOrEmpty()) checkRetry else checkAgain)
 	}
 
 	fun install(context: Context, update: Update) {
 		if (current.value is UpdateStep.Loading || current.value is UpdateStep.Installing) return
 		val app = context.applicationContext
 		val before = job
-		current.value = UpdateStep.Loading(0f)
+		val mine = begin()
 		job = background.launch {
 			before?.cancelAndJoin()
+			val installer = app.packageManager.packageInstaller
+			var id = 0
+			var committed = false
 			try {
-				val installer = app.packageManager.packageInstaller
 				for (old in installer.mySessions) runCatching { installer.abandonSession(old.sessionId) }
-				val id = try {
+				id = try {
 					installer.createSession(params(app, update))
 				} catch (_: IOException) {
 					// Android sets the size aside here.
-					current.value = UpdateStep.Failed(R.string.ui_update_no_space)
+					report(mine, UpdateStep.Failed(R.string.ui_update_no_space))
 					return@launch
 				}
-				asked = false
-				session = id
 				installer.openSession(id).use { open ->
 					open.openWrite("pairlist.apk", 0, update.size).use { out ->
-						download(client, update, out) { current.value = UpdateStep.Loading(it) }
+						download(client, update, out) { report(mine, UpdateStep.Loading(it)) }
 						open.fsync(out)
 					}
-					ensureActive()
-					current.value = UpdateStep.Installing
+					if (!handOver(mine, id)) return@launch
 					open.commit(result(app, id))
+					committed = true
 				}
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {
-				// A cancelled download may also end with an error of its own.
-				ensureActive()
 				Log.w("Pairlist", "Update failed: " + e.javaClass.simpleName)
-				abandon(app)
-				current.value = UpdateStep.Failed(when (e) {
+				report(mine, UpdateStep.Failed(when (e) {
 					is BadFile -> R.string.ui_update_bad_file
 					is IOException -> R.string.ui_update_no_download
 					else -> R.string.ui_update_failed
-				})
+				}))
+			} finally {
+				if (id != 0 && !committed) runCatching { installer.abandonSession(id) }
 			}
 		}
 	}
@@ -187,7 +213,7 @@ internal object Updates {
 	private fun result(context: Context, id: Int) = PendingIntent.getBroadcast(context, id, Intent(context, UpdateResult::class.java),
 		PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0).intentSender
 
-	internal fun result(id: Int, status: Int, ask: Intent?) {
+	@Synchronized internal fun result(id: Int, status: Int, ask: Intent?) {
 		if (id == 0 || id != session) return
 		if (status == PackageInstaller.STATUS_PENDING_USER_ACTION && ask != null) {
 			asked = true
@@ -199,17 +225,11 @@ internal object Updates {
 	}
 
 	// The sheet has opened Android's question.
-	fun confirmed() { if (current.value is UpdateStep.Confirm) current.value = UpdateStep.Installing }
+	@Synchronized fun confirmed() { if (current.value is UpdateStep.Confirm) current.value = UpdateStep.Installing }
 
 	fun cancel(context: Context) {
 		job?.cancel()
-		abandon(context)
-		current.value = UpdateStep.Idle
-	}
-
-	private fun abandon(context: Context) {
-		val id = session
-		session = 0
+		val id = stop()
 		if (id != 0) runCatching { context.packageManager.packageInstaller.abandonSession(id) }
 	}
 }

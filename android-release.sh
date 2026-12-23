@@ -43,7 +43,7 @@ if $publish; then
 fi
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 tools="$ANDROID_HOME/build-tools/36.0.0"
-[[ -x "$tools/apksigner" && -x "$tools/zipalign" ]] || die "Android Build Tools 36.0.0 not found in $tools. Install them or set ANDROID_HOME."
+[[ -x "$tools/apksigner" && -x "$tools/zipalign" && -x "$tools/aapt2" ]] || die "Android Build Tools 36.0.0 not found in $tools. Install them or set ANDROID_HOME."
 store="$HOME/Library/Application Support/Pairlist Signing"
 key="$store/release.p12"
 item=(-s Pairlist-APK -a app.pairlist.release)
