@@ -15,7 +15,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-// Port of server/index.js. The JS is the source of truth.
+// Port of server/app.js. The JS is the source of truth.
 private val operationId = Regex("[a-zA-Z0-9_-]{8,100}")
 private const val staleTask = "Task changed. Reopen it to see the latest version."
 private const val hasSubtasks = "Move or delete subtasks first"

@@ -42,7 +42,7 @@ internal fun report(db: Db, b: JsonObject): JsonArray {
 	))
 }
 
-// Port of server/index.js. The JS is the source of truth.
+// Port of server/app.js. The JS is the source of truth.
 internal fun read(b: JsonObject): JsonObject {
 	val id = b["id"].integer()
 	checkRequest(id != null && id > 0)

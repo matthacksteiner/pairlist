@@ -2,7 +2,7 @@ package app.pairlist.shared.local
 
 import app.pairlist.shared.ApiError
 
-// Port of server/index.js. The JS is the source of truth.
+// Port of server/app.js. The JS is the source of truth.
 // The first local schema uses the current server columns from the start.
 const val localSchema = 1
 const val localDatabase = "pairlist-local.db"

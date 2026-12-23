@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 
-// Port of server/index.js. The JS is the source of truth.
+// Port of server/app.js. The JS is the source of truth.
 const val localUser = 1L
 
 data class VoiceAccess(val readKey: () -> String?, val writeKey: (String?) -> Unit, val http: HttpClient)
