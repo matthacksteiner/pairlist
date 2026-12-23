@@ -34,6 +34,8 @@ None of them is required.
 
 ## Deployment options
 
+The sign-in page asks search engines not to list it (`noindex`), so the address of your server does not turn up in search results. This does not protect the server; accounts and invitations do.
+
 ### Caddy through Compose (default)
 
 This is the [Quick start](../README.md#quick-start). Compose runs three services:

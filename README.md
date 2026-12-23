@@ -11,6 +11,8 @@
 </p>
 
 <p align="center">
+  <a href="https://pairlist.app/demo/"><strong>Try the demo</strong></a> ·
+  <a href="https://pairlist.app">Website</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="docs/user-guide.md">User guide</a> ·
   <a href="docs/android.md">Android app</a> ·
@@ -20,6 +22,8 @@
 ---
 
 Pairlist is a task manager for a couple, a family or flatmates. Everyone has a private inbox, and you share projects with the people they concern. Reminders reach you in the browser and on your phone, and your tasks stay on the server you choose. The Android app also works on its own, without a server or account.
+
+The [demo](https://pairlist.app/demo/) shows an example household. It runs in your browser, without an account, and starts over when you reload.
 
 Pairlist is free. There is no paid plan, no locked feature and no cap on people, projects or tasks.
 
