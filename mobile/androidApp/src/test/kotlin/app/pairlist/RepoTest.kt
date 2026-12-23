@@ -612,7 +612,7 @@ class RepoTest {
 	// A server for the actions on several tasks. It keeps a state and takes writes by the same rules as the queue,
 	// so versions, subtasks and removed assignees behave as they do for real.
 	private lateinit var server: State
-	private var refuse: Long? = null
+	private val refused = mutableSetOf<Long>()
 	private var created = 100L
 	private val sent = mutableListOf<Pair<String, JsonObject>>()
 
@@ -621,7 +621,7 @@ class RepoTest {
 		if (action == "state") return json.encodeToJsonElement(server)
 		sent += action to data
 		val id = data["id"]?.jsonPrimitive?.long
-		if (id != null && id == refuse) throw ApiError(409, "Task changed. Reopen it to see the latest version.")
+		if (id in refused) throw ApiError(409, "Refused $id")
 		val task = server.tasks.find { it.id == id }
 		if (action == "toggle" && task != null && task.done == 0 && task.repeat.isNotEmpty() && (task.until.isEmpty() || task.due < task.until)) {
 			val next = LocalDate.parse(task.due).plusDays(1).toString()
@@ -716,11 +716,21 @@ class RepoTest {
 
 	@Test fun aRefusedTaskIsReportedAndTheOthersGoThrough() = runBlocking {
 		start(tasks(Task(1), Task(2), Task(3)))
-		refuse = 2
+		refused += 2
 		assertFailsWith<ApiError> { deleteAll(deletions(Repo.state.value!!, setOf(1, 2, 3))) }
 		Repo.refresh()
 		assertEquals(listOf(2L), Repo.state.value?.tasks?.map { it.id })
 		assertEquals(0, Repo.status.value.pending)
+	}
+
+	@Test fun severalRefusalsGiveOneErrorAndNoConflict() = runBlocking {
+		start(tasks(Task(1), Task(2), Task(3), Task(4)))
+		refused += listOf(2L, 4L)
+		val e = assertFailsWith<ApiError> { deleteAll(deletions(Repo.state.value!!, setOf(1, 2, 3, 4))) }
+		assertEquals("Refused 2", e.message)
+		assertNull(Repo.status.value.conflict)
+		assertEquals(0, Repo.status.value.pending)
+		assertEquals(listOf(2L, 4L), server.tasks.map { it.id })
 	}
 
 	@Test fun aSubtaskAddedAfterTheQuestionIsNotDeleted() = runBlocking {

@@ -203,6 +203,44 @@ class OfflineTest {
 		assertEquals(0, preview(after)!!.tasks.size)
 	}
 
+	@Test
+	fun aRefusedDirectWriteIsDroppedAndTheOthersStillGoOut() = runTest {
+		val uuid = uuids()
+		val (first, parent) = add(fresh(), "save", obj("title" to "A"), uuid)
+		var queued = add(first, "save", obj("title" to "Child of A", "parent" to parent.long("id")), uuid).first
+		for (title in listOf("B", "C", "D")) queued = add(queued, "save", obj("title" to title), uuid).first
+		val sent = mutableListOf<String?>()
+		var persisted: Record? = null
+		val e = assertFailsWith<ApiError> {
+			flush(queued, { _, data ->
+				val title = data.text("title")
+				sent += title
+				if (title == "A" || title == "C") throw ApiError(400, "No $title")
+				obj("id" to 20 + sent.size, "v" to 1)
+			}, now = 0, direct = true, persist = { persisted = it })
+		}
+		assertEquals("No A", e.message)
+		assertEquals(listOf<String?>("A", "B", "C", "D"), sent)
+		assertEquals(0, persisted!!.queue.size)
+		assertNull(persisted!!.conflict)
+		assertEquals(setOf("B", "D", "Old"), preview(persisted!!)!!.tasks.map { if (it.id == 10L) "Old" else it.title }.toSet())
+	}
+
+	@Test
+	fun aRefusalIsReportedAlsoWhenALaterWriteCannotBeSent() = runTest {
+		val uuid = uuids()
+		var queued = add(fresh(), "save", obj("title" to "A"), uuid).first
+		queued = add(queued, "save", obj("title" to "B"), uuid).first
+		var persisted: Record? = null
+		val e = assertFailsWith<ApiError> {
+			flush(queued, { _, data -> throw if (data.text("title") == "A") ApiError(400, "No A") else ApiError(503, "Later") },
+				now = 0, direct = true, persist = { persisted = it })
+		}
+		assertEquals("No A", e.message)
+		assertEquals(listOf<String?>("B"), persisted!!.queue.map { it.data.text("title") })
+		assertNull(persisted!!.conflict)
+	}
+
 	// JS test 8: 409 "Sign in again" is an account-guard mismatch, thrown as 401, never a conflict.
 	@Test
 	fun accountGuardMismatchThrowsAndKeepsTheQueue() = runTest {

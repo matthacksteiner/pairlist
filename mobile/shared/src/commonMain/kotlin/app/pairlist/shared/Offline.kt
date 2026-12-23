@@ -218,10 +218,12 @@ fun enqueue(record: Record, action: String, data: JsonObject, now: Long, uuid: (
  * It is always called before flush throws, so a throw never loses acknowledged progress.
  *
  * Other 4xx rejections (400..499 except 401, 408, 425, 429): with [direct] the record is
- * persisted without the failed entry and its dependents (discard) and the ApiError is thrown,
- * so the write is rolled back; in the background the message becomes `conflict` (or "Sync
- * conflict") and the record is returned. [direct] requires a queue that was empty before the
- * enqueue; otherwise the discard would also drop earlier pending writes' dependents wrongly.
+ * persisted without the failed entry and its dependents (discard), so that write is rolled
+ * back, and the remaining entries are still sent. The first such ApiError is thrown at the end,
+ * also when a later entry cannot be sent and stays queued. In the background the message becomes
+ * `conflict` (or "Sync conflict") and the record is returned. [direct] requires a queue that was
+ * empty before the enqueue; otherwise the discard would also drop earlier pending writes'
+ * dependents wrongly.
  *
  * Throws, keeping the persisted queue: ApiError 401, and ApiError(401, "Sign in again") for the
  * server's 409 "Sign in again" (account mismatch, never a conflict), so the caller can sign out.
@@ -237,6 +239,8 @@ suspend fun flush(
 	persist: suspend (Record) -> Unit,
 ): Pair<Record, Boolean> {
 	var current = record
+	// The first refusal of a direct flush. The other writes still go out, so none is left over to become a conflict.
+	var refused: ApiError? = null
 	while (current.queue.isNotEmpty() && current.conflict == null) {
 		val entry = current.queue.first()
 		if (now - entry.created >= retryWindow) {
@@ -254,8 +258,10 @@ suspend fun flush(
 				if (e.status == 401) throw e
 				if (e.status in 400..499 && e.status !in setOf(408, 425, 429)) {
 					if (direct) {
-						persist(current.copy(queue = independentQueue(current.queue), conflict = null))
-						throw e
+						if (refused == null) refused = e
+						current = current.copy(queue = independentQueue(current.queue))
+						persist(current)
+						continue
 					}
 					current = current.copy(conflict = e.message.ifEmpty { "Sync conflict" })
 					persist(current)
@@ -263,12 +269,16 @@ suspend fun flush(
 				}
 			}
 			// Ambiguous failures keep the same UUID for the next refresh.
+			refused?.let { throw it }
 			return current to true
 		}
 		val created = result.long("id")
 		val isCreate = entry.action == "save" && entry.data.long("id").let { it == null || it == 0L }
 		// A create without a usable ID in the reply cannot be reconciled: retry with the same op.
-		if (isCreate && created == null) return current to true
+		if (isCreate && created == null) {
+			refused?.let { throw it }
+			return current to true
+		}
 		var queue = current.queue.drop(1)
 		if (isCreate && created != null) {
 			queue = queue.map { next ->
@@ -287,5 +297,6 @@ suspend fun flush(
 		current = current.copy(queue = queue, base = current.base?.let { apply(it, entry, result) })
 		persist(current)
 	}
+	refused?.let { throw it }
 	return current to false
 }

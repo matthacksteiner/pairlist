@@ -26,7 +26,9 @@ Read `offlineStatus()` after each refresh, even if the task list is unchanged.
   and refresh. This discards the failed operation, dependent versions of
   that task and of the subtasks it took along, and writes requiring a discarded
   local parent. Independent operations resume on refresh. Immediate online validation errors are
-  returned directly to the form.
+  returned directly to the form. When the Android app sends several writes of
+  one action at once, a refused one is dropped with what depends on it, the
+  others are still sent, and the first error is shown.
 
 Each save, toggle or delete is written to localStorage before transmission.
 Retries preserve the UUID, accountId and original version. New tasks get
