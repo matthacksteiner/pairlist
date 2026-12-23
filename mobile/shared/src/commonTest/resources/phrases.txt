@@ -366,6 +366,8 @@ Mo.-Fr. | 2026-12-16 | | weekdays
 jeden Mo-Fr | 2026-12-16 | | weekdays
 jeden Mo-Do | 2026-12-16 | | weekly:1,2,3,4
 every mon-fri | 2026-12-16 | | weekdays
+every mon, mon-fri | 2026-12-16 | | weekdays
+jeden Montag und Samstag bis Dienstag | 2026-12-19 | | weekly:1,2,6,7
 m-f | 2026-12-16 | | weekdays
 on weekdays | 2026-12-16 | | weekdays
 every workday | 2026-12-16 | | weekdays

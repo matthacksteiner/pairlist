@@ -79,7 +79,7 @@ class ApiTest {
 
 	@Test
 	fun transportFailuresReadAsServerUnreachable() = runTest {
-		val down = MockEngine { throw io.ktor.utils.io.errors.IOException("reset") }
+		val down = MockEngine { throw kotlinx.io.IOException("reset") }
 		val failure = assertFailsWith<Exception> { api("https://a.b", Jar().cookies, down).call("state") }
 		assertEquals("Server unreachable", failure.message)
 		assertTrue(isTemporary(failure))

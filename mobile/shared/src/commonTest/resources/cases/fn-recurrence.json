@@ -120,6 +120,26 @@
     }
   },
   {
+    "name": "A named weekday of the month keeps its phase over years",
+    "function": "nextOccurrence",
+    "args": [
+      {
+        "repeat": "monthly:-1#5",
+        "due": "2023-01-27",
+        "zone": "UTC",
+        "interval": 5,
+        "anchor": 27,
+        "fromDone": 0,
+        "alarm": 0
+      },
+      1767614400000
+    ],
+    "result": {
+      "due": "2026-05-29",
+      "alarm": 0
+    }
+  },
+  {
     "name": "The 31st clamps to the 30th",
     "function": "nextOccurrence",
     "args": [

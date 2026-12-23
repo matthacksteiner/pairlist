@@ -18,7 +18,7 @@ val json = Json {
 data class Me(val id: Long, val name: String, val theme: String? = null)
 
 @Serializable
-// kind is "assigned" or "done": someone assigned me the task, or completed it while it was mine.
+// kind is "assigned" or "done": someone assigned me the task, or completed one that I created or was assigned.
 data class Notice(val id: Long, val task: Long, val actor: String = "", val title: String = "", val kind: String = "assigned")
 
 @Serializable

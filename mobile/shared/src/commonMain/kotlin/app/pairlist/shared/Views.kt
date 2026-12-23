@@ -71,7 +71,6 @@ private fun matches(
 		is View.Upcoming -> t.due >= today
 		is View.Inbox -> t.p == 0L
 		is View.ProjectView -> t.p == view.id
-		is View.Activity, is View.Projects -> false
 		else -> false
 	}
 }
