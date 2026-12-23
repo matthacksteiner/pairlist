@@ -657,7 +657,7 @@ class RepoTest {
 	}
 
 	@Test fun aPickedSubtaskThatRepeatsItselfIsCompletedWithItsRecurringParent() = runBlocking {
-		start(tasks(daily, daily.copy(id = 3, parent = 2), daily.copy(id = 4, parent = 3), daily.copy(id = 5, parent = 2)))
+		start(tasks(daily.copy(id = 4, parent = 3), daily.copy(id = 3, parent = 2), daily, daily.copy(id = 5, parent = 2)))
 		assertEquals(emptyList(), completeAll(setOf(2, 3, 4)))
 		assertEquals(listOf(4L, 3L, 2L), sentIds("toggle"))
 		assertEquals(listOf("2026-12-24", "2026-12-24", "2026-12-24", "2026-12-23"), listOf(2L, 3L, 4L, 5L).map { task(it).due })

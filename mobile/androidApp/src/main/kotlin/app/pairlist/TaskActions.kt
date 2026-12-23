@@ -174,7 +174,7 @@ suspend fun completeAll(ids: Set<Long>): List<Long> {
 		// A recurring task leaves subtasks that repeat themselves alone, so picked ones are completed on their own,
 		// the deepest first: once a recurring one waits for the server, those below it cannot be changed.
 		val own = top.filter { it.repeat.isNotEmpty() }.flatMap { descendants(state.tasks, it.id) }.filter { it in picked && it.repeat.isNotEmpty() }
-		open = own.reversed() + top
+		open = own.sortedBy { descendants(state.tasks, it.id).size } + top
 		for (task in open) add("toggle", buildJsonObject { put("id", task.id); put("v", task.v) })
 	}
 	// A reply made offline does not tell whether a recurring task moved on.
