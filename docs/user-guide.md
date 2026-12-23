@@ -56,6 +56,7 @@ Every project has one owner and any number of members. Create a project with **N
 - Assign a task to the owner or any member. **Both** (with two people) or **Everyone** (with more) means nobody in particular.
 - **Notifications** (the bell) lists tasks someone else assigned to you and tasks someone else completed that you created or that are assigned to you. Each also arrives as a notification on devices with reminders enabled. Reopening the task removes its completion notice, and **Mark as read** clears the list. Subtasks completed along with their parent count as completed too.
 - The inbox is private. Moving a task into your inbox removes it and its subtasks from the shared list.
+- The activity belongs to the project, so new members also see its entries from before they joined, for up to 180 days. That includes the titles of tasks you deleted or moved out of the project.
 
 An Android app from before members shows only the first member and can change the members only of a project with at most one; update it to manage more.
 
