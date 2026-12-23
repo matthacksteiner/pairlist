@@ -330,7 +330,6 @@ internal fun sameService(before: String, after: String): Boolean {
 // A saved key in one line instead of an empty field: it says so and offers to replace or remove it.
 // [moved]: the address now points to another service, which drops the key on save.
 // When large text leaves no room, the buttons move below the status instead of breaking its words.
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SavedKey(mode: KeyMode, moved: Boolean, enabled: Boolean, change: (KeyMode) -> Unit) {
 	val gone = mode == KeyMode.Remove || moved

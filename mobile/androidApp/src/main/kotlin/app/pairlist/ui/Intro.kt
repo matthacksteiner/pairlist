@@ -193,7 +193,6 @@ private fun alarmTime(parsed: app.pairlist.shared.Parsed): String {
 }
 
 // The example types itself, each part the input recognizes gets a marker as soon as it is typed, and its chip pops up below.
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TypeScene(playing: Boolean) {
 	val (text, parsed) = example()
@@ -293,7 +292,6 @@ private fun SpeakScene(playing: Boolean) {
 }
 
 // Handing a task over: a pointer picks Sam, the choice lights up, and Sam's face lands on the task.
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ShareScene(playing: Boolean) {
 	val (_, parsed) = example()
@@ -370,7 +368,6 @@ private fun Pointer(modifier: Modifier) {
 }
 
 // The reminder for the example: the bell rings, a finger taps Complete, the task is struck through and done.
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RemindScene(playing: Boolean) {
 	val (_, parsed) = example()

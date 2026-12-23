@@ -4,7 +4,6 @@ import android.Manifest.permission.*
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
@@ -26,6 +25,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.pairlist.*
 import app.pairlist.R
@@ -36,7 +36,7 @@ import kotlinx.coroutines.*
 @Composable
 internal fun placeText(place: Place) = stringResource(if (place.leave) R.string.place_leave else R.string.place_arrive, place.name)
 
-private fun openSettings(context: Context, intent: Intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) = try {
+private fun openSettings(context: Context, intent: Intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, ("package:" + context.packageName).toUri())) = try {
 	context.startActivity(intent)
 } catch (_: ActivityNotFoundException) {
 }

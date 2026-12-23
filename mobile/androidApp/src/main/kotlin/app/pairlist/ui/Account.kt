@@ -13,6 +13,7 @@ import android.os.PersistableBundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
@@ -110,7 +111,7 @@ internal fun EnableReminders(row: Boolean = false) {
 	fun needsAlarms() = Build.VERSION.SDK_INT >= 31 && context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == false
 	fun exact() {
 		if (needsAlarms()) {
-			val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName))
+			val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, ("package:" + context.packageName).toUri())
 			try {
 				context.startActivity(intent)
 			} catch (_: android.content.ActivityNotFoundException) {
@@ -365,7 +366,6 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 
 // A one-use code in a tinted field, in even-width characters so it can be read out, with Copy and, for an invite, Share.
 // The recovery code belongs in a password manager, so it is not offered to other apps.
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OneUseCode(code: String, share: Boolean) {
 	val context = LocalContext.current

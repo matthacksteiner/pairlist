@@ -43,7 +43,7 @@ import androidx.compose.ui.window.DialogProperties
 
 // A dialog with the measure of the task list: 20 dp inside, a title one step above the text, the actions in one row
 // that wraps when the labels are long. Takes the same slots as AlertDialog.
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PairDialog(onDismissRequest: () -> Unit, confirmButton: @Composable () -> Unit, modifier: Modifier = Modifier,
 	dismissButton: (@Composable () -> Unit)? = null, title: (@Composable () -> Unit)? = null, text: (@Composable () -> Unit)? = null,
