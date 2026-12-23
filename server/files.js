@@ -41,6 +41,7 @@ export const files = {
   "/when.css": ["public/when.css", "text/css"],
   "/voice.css": ["public/voice.css", "text/css"],
   "/app.js": ["public/app.js", "text/javascript"],
+  "/release-notes.json": ["public/release-notes.json", "application/json"],
   "/manifest.webmanifest": [
     "public/manifest.webmanifest",
     "application/manifest+json",

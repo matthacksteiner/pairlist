@@ -8,6 +8,7 @@ import { createApp } from "./app.js";
 import { openDatabase } from "./db.js";
 import { baseHeaders, cacheControl, files } from "./files.js";
 import { validSubject } from "./push.js";
+import { SOURCE } from "./updates.js";
 
 // A wrong setting stops the start with one line instead of a stack trace.
 function fail(message) {
@@ -36,7 +37,10 @@ try {
 }
 
 const contact = env.CONTACT || "mailto:admin@example.org";
-const app = await createApp(db, { secure, contact });
+const updateUrl = env.UPDATE_URL ?? SOURCE;
+if (updateUrl && !/^https?:/.test(URL.parse(updateUrl)?.protocol ?? ""))
+  fail("UPDATE_URL must be a web address, or empty to turn it off.");
+const app = await createApp(db, { secure, contact, updateUrl });
 if (process.argv[2] === "invite") {
   console.log(app.invite());
   db.close();

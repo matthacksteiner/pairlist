@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { createServer as createWebServer } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,6 +26,16 @@ async function freePort() {
   return port;
 }
 
+// Stands in for GitHub: release notes with one entry more than this server has.
+async function release() {
+  const notes = JSON.parse(readFileSync("public/release-notes.json", "utf8"));
+  notes.unshift({ id: notes[0].id + 1, en: "Next", de: "Weiter" });
+  const server = createWebServer((req, res) => res.end(JSON.stringify(notes)));
+  await new Promise((resolve) => server.listen(0, host, resolve));
+  server.unref();
+  return `http://${host}:${server.address().port}/release-notes.json`;
+}
+
 export async function start() {
   const platform = process.env.PAIRLIST_TARGET ?? "node";
   assert.ok(
@@ -32,8 +44,10 @@ export async function start() {
   );
   const cloudflare = platform === "cloudflare";
   const dir = await mkdtemp(join(tmpdir(), "pairlist-contract-"));
+  const updates = await release();
   const env = {
     ...process.env,
+    UPDATE_URL: updates,
     DATA: dir,
     HOST: host,
     PORT: "0",
@@ -69,7 +83,11 @@ export async function start() {
     if (cloudflare) {
       token = randomUUID();
       const envFile = join(dir, ".dev.vars");
-      await writeFile(envFile, `ADMIN_TOKEN=${token}\n`, { mode: 0o600 });
+      await writeFile(
+        envFile,
+        `ADMIN_TOKEN=${token}\nUPDATE_URL=${updates}\n`,
+        { mode: 0o600 },
+      );
       child = spawn(
         "node_modules/.bin/wrangler",
         [

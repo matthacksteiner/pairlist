@@ -1,6 +1,7 @@
 import { todoist } from "./todoist.js";
 import { setup } from "./service.js";
 import { INBOX, languageOf, voiceSetup } from "./voice.js";
+import { RELEASE, setup as updateSetup } from "./updates.js";
 import { promisify } from "node:util";
 import { nextOccurrence, shifted } from "./recurrence.js";
 import { validRule } from "../public/input.js";
@@ -60,7 +61,10 @@ export function network(ip) {
  * @param {AppConfig} config
  * @returns {Promise<App>}
  */
-export async function createApp(db, { secure, contact, setupPassword = "" }) {
+export async function createApp(
+  db,
+  { secure, contact, setupPassword = "", updateUrl = "", cloudflare = false },
+) {
   const cost = 17;
   const { run, one, all, transaction } = db;
   const token = () => randomBytes(24).toString("hex"),
@@ -71,7 +75,7 @@ export async function createApp(db, { secure, contact, setupPassword = "" }) {
     !!setupPassword && !one("SELECT 1 FROM users LIMIT 1");
   // All migrations in one transaction: an upgrade that stops halfway leaves the
   // database as it was, and a second process (such as `invite`) waits for it.
-  const { service, voice } = db.transaction(() => {
+  const { service, voice, updates } = db.transaction(() => {
     db.exec(`
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE COLLATE NOCASE,salt TEXT,pw BLOB);
 CREATE TABLE IF NOT EXISTS sessions(key TEXT PRIMARY KEY,u INTEGER,expires INTEGER);
@@ -180,6 +184,7 @@ ALTER TABLE notices_new RENAME TO notices;`);
     }
     const service = setup({ db, run, one, all, transaction, check, str });
     const voice = voiceSetup({ db, run, all, check });
+    const updates = updateSetup(db, updateUrl);
     if (undated)
       run(
         "UPDATE tasks SET doneAt=COALESCE((SELECT max(created) FROM history WHERE task=tasks.id AND action='complete'),0) WHERE done=1",
@@ -196,7 +201,7 @@ ALTER TABLE notices_new RENAME TO notices;`);
  AND EXISTS (SELECT 1 FROM tasks o WHERE o.repeat<>'' AND o.id<tasks.id AND o.title=tasks.title AND o.p=tasks.p AND o.parent=tasks.parent)
  AND NOT EXISTS (SELECT 1 FROM history WHERE task=tasks.id AND action IN ('create','complete'))`,
       );
-    return { service, voice };
+    return { service, voice, updates };
   });
   if (!one("SELECT * FROM keys")) {
     const keys = await generateKeys();
@@ -705,6 +710,10 @@ ALTER TABLE notices_new RENAME TO notices;`);
     } else if (a === "invite") {
       check(u === 1, "Only the first account can invite", 403);
       return { code: invite() };
+    } else if (a === "updates") {
+      // Who runs the server can update it. For the others there is nothing to do.
+      check(u === 1, "Only the first account can update the server", 403);
+      return { notes: await updates(now), cloudflare };
     } else if (a === "subscribe") {
       if (b.userId !== undefined) check(b.userId === u, "Sign in again", 409);
       check(URL.canParse(b.sub?.endpoint));
@@ -777,6 +786,7 @@ ALTER TABLE notices_new RENAME TO notices;`);
         history: service.activity(u),
         voice: voice.ready(),
         protocol: PROTOCOL,
+        release: RELEASE,
       };
       return state;
     } else if (a === "voice") {

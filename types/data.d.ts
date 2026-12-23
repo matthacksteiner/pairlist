@@ -27,6 +27,17 @@ interface AppConfig {
   contact: string;
   /** Lets the first account be created with this password instead of an invitation. */
   setupPassword?: string;
+  /** Where newer release notes are published, empty to not look. */
+  updateUrl?: string;
+  /** Decides which commands the web app shows for an update of the server. */
+  cloudflare?: boolean;
+}
+
+/** One entry in the release notes of the web app, `public/release-notes.json`. */
+interface Note {
+  id: number;
+  en: string;
+  de: string;
 }
 
 interface App {
@@ -156,6 +167,8 @@ interface State {
   voice: boolean;
   /** What the server offers the Android app, see PROTOCOL in `server/app.js`. */
   protocol: number;
+  /** The newest entry in the release notes of the server. */
+  release: number;
 }
 
 /** The answer to `voice`: what was said and one quick-input line per task. */
