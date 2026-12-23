@@ -1074,8 +1074,7 @@ function shift(day, n, what) {
   return day;
 }
 // The first day from `day` on that the rule names. A rule that names no day
-// gives up after eleven years, the longest wait for a 29 February, instead of
-// searching forever.
+// gives up after eleven years instead of searching forever.
 function first(rule, day) {
   for (let left = 4018; left; left--) {
     if (fits(rule, day.getFullYear(), day.getMonth() + 1, day.getDate()))
