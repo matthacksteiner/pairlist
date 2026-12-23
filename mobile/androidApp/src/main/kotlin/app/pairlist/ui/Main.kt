@@ -346,7 +346,6 @@ private fun Reveal(model: PairModel, list: LazyListState, index: Int, animated: 
 
 // Pull down at the top of a list to send pending changes and load the latest state. A tick says the pull is far
 // enough to sync on release; as the spinner stops, a light click says it went through, a firmer buzz that it did not.
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Pull(model: PairModel, message: (String) -> Unit, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
 	val offline = stringResource(R.string.ui_offline_changes_will_sync_later)

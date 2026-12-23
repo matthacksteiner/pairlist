@@ -112,7 +112,6 @@ internal fun PairField(value: TextFieldValue, onValueChange: (TextFieldValue) ->
 @Composable
 private fun fieldStyle(enabled: Boolean) = MaterialTheme.typography.bodyLarge.copy(color = if (enabled) Tokens.ink else Tokens.muted)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FieldLook(text: String, inner: @Composable () -> Unit, enabled: Boolean, singleLine: Boolean, visualTransformation: VisualTransformation,
 	interaction: MutableInteractionSource, isError: Boolean, label: (@Composable () -> Unit)?, placeholder: (@Composable () -> Unit)?,
