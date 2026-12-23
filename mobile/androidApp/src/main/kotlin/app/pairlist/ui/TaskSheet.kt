@@ -421,9 +421,9 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 			host.currentSnackbarData?.dismiss()
 			scope.launch {
 				if (host.showSnackbar(text, undo, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
-					// Undo can be tapped while the move is still on its way.
-					moving.join()
-					model.change(notify) { unmoveAll(before) }
+					// Undo can be tapped while the move is still on its way. Waiting in the model's job
+					// keeps it when the sheet closes meanwhile.
+					model.change(notify) { moving.join(); unmoveAll(before) }
 				}
 			}
 		}

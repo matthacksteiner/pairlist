@@ -726,8 +726,11 @@ class RepoTest {
 	@Test fun aSubtaskAddedAfterTheQuestionIsNotDeleted() = runBlocking {
 		start(tasks(Task(1)))
 		val asked = deletions(Repo.state.value!!, setOf(1))
-		Repo.write("save", taskPayload(Task(0, "Late", parent = 1)))
+		// Added elsewhere, so only the server knows about it.
+		server = server.copy(tasks = server.tasks + Task(100, "Late", parent = 1))
 		assertFailsWith<ApiError> { deleteAll(asked) }
+		assertEquals(listOf(1L), sentIds("delete"))
+		Repo.refresh()
 		assertEquals(setOf(1L, 100L), Repo.state.value?.tasks?.map { it.id }?.toSet())
 	}
 
