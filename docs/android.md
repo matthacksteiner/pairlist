@@ -2,7 +2,7 @@
 
 The native app targets Android 16 (API 36) and supports Android 8 (API 26) and later. Choose **Only on this phone** on first start to run it without an account. Choose **With my server** to use a Pairlist server (HTTPS only, plus `http://127.0.0.1:3847` for local development). See the [README](../README.md) for running the server and [the user guide](user-guide.md#android-app) for using the app.
 
-Signed release APKs are on the [releases page](https://github.com/matthacksteiner/pairlist/releases), named `Pairlist-<build>.apk`. Each one updates the previous in place. An app that installs from GitHub releases, such as Obtainium, can keep it up to date. To build the APK yourself, follow the steps below: the dev variant for a quick try, a signed release for everyday use. Its build number and name come from Git (see [Signing](#signing)). A release you sign yourself has a different certificate than the downloads, so it cannot update them in place.
+Signed release APKs are on the [releases page](https://github.com/matthacksteiner/pairlist/releases), named `Pairlist-<build>.apk`. Each one updates the previous in place, from [inside the app](user-guide.md#updating-the-android-app) or with an app that installs from GitHub releases, such as Obtainium. To build the APK yourself, follow the steps below: the dev variant for a quick try, a signed release for everyday use. Its build number and name come from Git (see [Signing](#signing)). A release you sign yourself has a different certificate than the downloads, so it cannot update them in place.
 
 ## Upgrading from the WebView app
 
@@ -65,7 +65,20 @@ The first run creates a 4096-bit RSA key with a 15,000-day certificate in an enc
 
 ### Publishing a release
 
-`./android-release.sh --publish` builds and signs as above, then publishes the release APK on GitHub. It needs the GitHub CLI signed in (`gh auth login`) and stops before building unless `main` is checked out, `mobile/` has no uncommitted changes and `HEAD` matches `origin/main`. The release is tagged `android-<build>` at that commit and named after the version name. Its notes list the commits since the previous `android-*` tag. Only the release APK is uploaded, not the debug one. A build number can be published once, so commit something new before publishing again.
+`./android-release.sh --publish` builds and signs as above, then publishes the release APK on GitHub. It needs the GitHub CLI signed in (`gh auth login`) and stops before building unless `main` is checked out, `mobile/` has no uncommitted changes and `HEAD` matches `origin/main`. The release is tagged `android-<build>` at that commit and named after the version name. Only the release APK is uploaded, not the debug one, together with an `update.json`. The script needs `jq` for that. A build number can be published once, so commit something new before publishing again.
+
+The text of the release lists the entries that `mobile/androidApp/src/main/assets/release-notes.json` gained since the previous `android-*` tag. The script prints them before it builds. Without a new entry the text says "Small fixes and improvements", and the app shows no hint for that release.
+
+`update.json` is what the installed apps read, from the release that GitHub marks as the latest one. So only Android releases may carry that mark. `mobile/update-json.sh` writes the file from the signed APK: build, name, address, size and SHA-256 of the APK, the fingerprint of the certificate, the lowest Android API level, the server protocol from `Version.kt` and all release notes. The app ignores a release with another certificate than its own.
+
+### Trying an update
+
+An update can be tried without publishing anything. Only the package `app.pairlist.release` looks for updates, so use an emulator or a phone without the published app, and a throwaway key.
+
+1. Build with `./gradlew :androidApp:assembleRelease -PupdateUrl=http://127.0.0.1:8765/update.json`, align and sign it as below, and install it. `-PupdateUrl` replaces the address of `update.json`; `android-release.sh` never sets it.
+2. Add an entry to the release notes, commit, and build and sign again. The second APK has a higher build number.
+3. Write its file with `./update-json.sh <second.apk> http://127.0.0.1:8765/<second.apk> > update.json`. Serve both files on port 8765 and run `adb reverse tcp:8765 tcp:8765`.
+4. Open the app. After a check it waits a day, or an hour if it found nothing. Clear the app's data to look again at once.
 
 ### Other systems
 
@@ -81,7 +94,7 @@ A different key than the one used for an existing install cannot update it in pl
 
 ## Delivery and device checks
 
-Live uses a user-enabled specialUse foreground service for self-hosted alerts. Google Play distribution would require a review of this use case. No Firebase credentials are needed. Native requests send only the session cookie for the selected origin. Redirects are disabled. The foreground UI and Live use the `wait` action on `POST /api`. Allow at least 40 seconds through the proxy.
+Live uses a user-enabled specialUse foreground service for self-hosted alerts. Google Play distribution would require a review of this use case. No Firebase credentials are needed. Native requests send only the session cookie for the selected origin. Redirects are disabled. The check for updates and the download use a client of their own without a cookie, which follows the redirects of GitHub. The foreground UI and Live use the `wait` action on `POST /api`. Allow at least 40 seconds through the proxy.
 
 Android may suspend delivery in Doze, on restricted networks, after force-stop or under Samsung battery management. Live uses additional power and mobile data. Reopen after reboot to resume Live. WorkManager separately requests background sync every 15 minutes with a network connection. Boot restores cached alarms. Allow notifications and exact alarms for precise timing. Reminders at places use geofences from Google Play services. They need precise location all the time and Location Accuracy. They are registered again after a reboot, an update and every sync, and removed on sign-out. There are two home-screen widgets. The task list asks for a list when placed (Inbox, Today, Upcoming or a project; long-press to change it on Android 9 and later) and shows its open tasks with due dates, scrollable. Tap the circle to complete a task, offline too: the change is queued like in the app. Tap a task to open it, the title to open the list, the plus to add a task there. Without Live, the list follows changes from other devices and people only with the background sync, so it can lag behind. The reload button next to the plus fetches the newest state at once; on Android 11 and older a short **Sync** notification shows meanwhile. Below the title, **Updated** shows the date and time the list last came from the server, in red and marked **Offline** when the last attempt failed. Both are hidden in the local mode. The 1×1 add widget opens the editor for a new Inbox task. Widget content is visible to anyone with access to the home screen. Offline content can be stale.
 
@@ -107,6 +120,7 @@ Use the dev package and a disposable test account for acceptance checks.
 - In a list, a task with open subtasks shows how many are done and folds at the arrow, which stays folded after a restart. Drop a task under a folded one: it becomes the last subtask and the list unfolds. The quick-add sheet offers no parent task, editing does. Complete a task with open subtasks, also in airplane mode: the message names their number, and **Undo** reopens exactly those. Complete a recurring one: its subtasks are open again and their dates move along. Delete a task with subtasks: the question names their number.
 - Choose **Select tasks** in the menu of a list and tap tasks. Fold a parent with a selected subtask (the count drops), rotate (the selection stays) and press Back (it ends). Complete, date, move and delete several tasks and use **Undo** after the first three, also in airplane mode.
 - Preview a Todoist CSV, import it and undo within 15 minutes before any edits.
+- [Try an update](#trying-an-update) on Android 8 to 10, on 11 and on 12 or later: the line above the list, **Later**, **Update available** in the settings, the permission, the download, **Cancel** in the download and in Android's question. After the update the tasks, the session and unsent changes are there and the line is gone. Change a byte of the served APK and check that nothing is installed. Raise `protocol` in the served `update.json` and check that the app asks for a newer server.
 - In airplane mode edit a task and restart the app. Reconnect and verify the change appears once on another client.
 - Add both widgets and pick a project for the list. The add widget is about as large as an app icon. Complete a task in the widget online and in airplane mode, change the list on another device and tap the reload button, open a task, add a task from both widgets, and reconfigure the list. Enable alerts and Live, then background the app. Assign a task from another account and check the alert and widget without reopening. Complete a task of this account from another account and check the alert. Check a timed reminder, stop Live, and verify sign-out clears the widget and pending alarms.
 - Test the actual upgrade separately, after verifying the old app has synced and confirming the correct signing key and package. Check that the selected server and valid session survive.
