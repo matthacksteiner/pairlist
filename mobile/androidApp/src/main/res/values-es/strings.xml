@@ -4,8 +4,6 @@
 	<string name="error_incorrect_password">Contraseña incorrecta</string>
 	<string name="error_sync_first">Sincroniza primero</string>
 	<string name="error_server_unreachable">Servidor no accesible</string>
-	<string name="open">abierta</string>
-	<string name="done">completada</string>
 	<string name="error_retry_expired_check_the_server_copy_before_recreating_t">Se agotó el plazo de reintento. Revisa la versión del servidor antes de volver a crear esta tarea.</string>
 	<string name="error_sync_conflict">Conflicto de sincronización</string>
 	<string name="error_invalid_time_zone">Zona horaria no válida</string>
@@ -23,6 +21,7 @@
 	<string name="have_an_invitation_create_account">¿Tienes una invitación? Crea tu cuenta</string>
 	<string name="change_server">Cambiar de servidor</string>
 	<string name="inbox">Bandeja de entrada</string>
+	<string name="inbox_tab">Entrada</string>
 	<string name="ui_use_on_this_device">Solo en este teléfono</string>
 	<string name="ui_local_tasks_stay_on_phone">Sin cuenta. Tus tareas se quedan en este teléfono.</string>
 	<string name="ui_connect_to_a_server">Conectar a un servidor</string>
@@ -497,6 +496,16 @@
 		<item quantity="one">%d sección</item>
 		<item quantity="many">%d secciones</item>
 		<item quantity="other">%d secciones</item>
+	</plurals>
+	<plurals name="ui_count_done">
+		<item quantity="one">%d completada</item>
+		<item quantity="many">%d completadas</item>
+		<item quantity="other">%d completadas</item>
+	</plurals>
+	<plurals name="ui_count_open">
+		<item quantity="one">%d abierta</item>
+		<item quantity="many">%d abiertas</item>
+		<item quantity="other">%d abiertas</item>
 	</plurals>
 	<plurals name="ui_count_projects">
 		<item quantity="one">%d proyecto</item>

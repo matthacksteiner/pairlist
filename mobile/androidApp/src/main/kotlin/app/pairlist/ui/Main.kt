@@ -197,9 +197,11 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 		else if (!ime) NavigationBar {
 			for (v in bar) {
 				val (_, name, icon) = tabs.first { it.first == v }
+				// "Boîte de réception" does not fit under an icon.
+				val label = if (v == View.Inbox) R.string.inbox_tab else name
 				val selected = if (v == View.Browse) !tab else view == v
 				NavigationBarItem(selected, { model.view = v }, { Icon(painterResource(icon), null, Modifier.size(Tokens.s22)) },
-					label = { Text(stringResource(name), maxLines = 1, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) })
+					label = { Text(stringResource(label), maxLines = 1, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) })
 			}
 		}
 	}, topBar = {
@@ -230,10 +232,13 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 				val progress = if (view == View.Today) todayProgress(state, model.today, TimeZone.currentSystemDefault()) else null
 				val locale = LocalConfiguration.current.locales[0]
 				var text = viewDate(model.today.toJavaLocalDate(), locale)
-				if (progress != null) text += " · ${progress.done} " + stringResource(R.string.done) + ", ${progress.open} " + stringResource(R.string.open)
+				if (progress != null) text += " · " + pluralStringResource(R.plurals.ui_count_done, progress.done, progress.done) +
+					", " + pluralStringResource(R.plurals.ui_count_open, progress.open, progress.open)
 				else if (view == View.Projects) text = pluralStringResource(R.plurals.ui_count_projects, state.projects.size, state.projects.size)
-				else if (view != View.Activity)
-					text += " · ${tasks.count { it.done == 0 }} " + stringResource(R.string.open)
+				else if (view != View.Activity) {
+					val open = tasks.count { it.done == 0 }
+					text += " · " + pluralStringResource(R.plurals.ui_count_open, open, open)
+				}
 				Text(text, style = MaterialTheme.typography.bodyMedium, color = Tokens.muted)
 				if (progress != null && progress.done + progress.open > 0) {
 					// Web: ink fill in light, accent in dark, plain pill track without a stop dot.

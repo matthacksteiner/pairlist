@@ -99,7 +99,7 @@ When you use a Pairlist server, the first account configures the speech service 
 
 ## Recurring tasks and subtasks
 
-Completing a recurring task keeps the finished date in the history and calculates the next future one. Missed dates are skipped. A repetition ends when you select **None**, or after its end date under **Until**.
+Completing a recurring task keeps the finished date in the history and calculates the next future one. Missed dates are skipped. A repetition ends when you select **None**, or after its end date under **Ends**.
 
 On Android you can type the subtasks along with a new task: pull the sheet for the new task up, or tap its handle, and select **Add subtask**. Each line understands dates, priorities and labels like a title does.
 

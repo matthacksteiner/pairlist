@@ -1568,9 +1568,11 @@ function grammar(codes) {
 
   const SPEC = `(?:(?:${ORDINAL}|${LAST}|\\d{1,2})(?:\\s+(?:${WEEKDAY}|${WORKDAY}|${DAY}))?)`;
   const specParts = all(
-    `(${ORDINAL}|${LAST}|\\d{1,2})(?:\\s+(?:(${WEEKDAY})|(${WORKDAY})|(${DAY})))?`,
+    // The whole word, because the Italian "giorno" starts like "gio", Thursday.
+    `(${ORDINAL}|${LAST}|\\d{1,2})(?:\\s+(?:(${WEEKDAY})|(${WORKDAY})|(${DAY})))?(?=[\\s,&+]|$)`,
   );
-  const SPECS = several(SPEC);
+  // "Le 15 et le dernier jour" repeats the article.
+  const SPECS = `${SPEC}(?:${AND}(?:${v("onThe")}\\s+)?${SPEC})*`;
   const RANGE_TO = v("rangeTo");
   // "Du lundi au vendredi", only in front of a range.
   const RANGE_FROM = `(?:${v("rangeFrom")}\\s+(?=${WEEKDAY}\\s+${RANGE_TO}\\s))?`;
@@ -1847,6 +1849,8 @@ function grammar(codes) {
   // "Over 3 uur" is in three hours, "9 uur" nine o'clock.
   const afterIn = rx(`(?:^|\\s)${IN}\\s*$`);
   const isUnit = rx(`^${UNIT}$`);
+  // "Elke 2 uur" is every two hours, "elke dag om 2 uur" is at two.
+  const afterEvery = rx(`(?:^|\\s)${EVERY}\\s*$`);
   // In French, Spanish, Italian and Dutch "à 9 euros" is an amount. After the
   // interface language's own word for "at" an hour alone is a time only before
   // the end, a capital, a word that starts a phrase or something the parser
@@ -1878,7 +1882,11 @@ function grammar(codes) {
         if (g[7] && !named) return null;
         if (g[3] === "-" && !g[6]) return null;
         if (!named && g[3] !== ":" && !clear.test(g[1] || "")) return null;
-        if (g[6] && isUnit.test(g[6]) && afterIn.test(c.before)) return null;
+        if (g[6] && isUnit.test(g[6])) {
+          if (afterIn.test(c.before)) return null;
+          if (!g[1] && !g[3] && (g[0] || afterEvery.test(c.before)))
+            return null;
+        }
         if (guarded?.test(g[1] || "") && !named && !g[3] && !g[5]) {
           if (amountAfter.test(c.after)) return null;
           if (wordAfter.test(c.after) && !goesOn(c.after.trimStart()))
@@ -1906,7 +1914,8 @@ function grammar(codes) {
     [
       `(?:(${CLOCK_AT}|${CLOCK_NEAR})\\s*)?${HOUR}\\s?${v("hMark")}(?:\\s?([0-5]\\d)(?!\\s+${MONTH}${END}))?`,
       (g, day, c) =>
-        !g[0] && afterIn.test(c.before)
+        !g[0] &&
+        (afterIn.test(c.before) || (!g[2] && afterEvery.test(c.before)))
           ? null
           : { h: +g[1], min: +(g[2] || 0) },
     ],

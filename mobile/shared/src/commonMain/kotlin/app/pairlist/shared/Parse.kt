@@ -1059,7 +1059,8 @@ private class Grammar(codes: List<String>) {
 	// ---- Repetitions
 
 	private val SPEC = "(?:(?:$ORDINAL|$LAST|\\d{1,2})(?:\\s+(?:$WEEKDAY|$WORKDAY|$DAY))?)"
-	private val SPECS = several(SPEC)
+	// "Le 15 et le dernier jour" repeats the article.
+	private val SPECS = "$SPEC(?:$AND(?:${v("onThe")}\\s+)?$SPEC)*"
 	private val RANGE_TO = v("rangeTo")
 	// "Du lundi au vendredi", only in front of a range.
 	private val RANGE_FROM = "(?:${v("rangeFrom")}\\s+(?=$WEEKDAY\\s+$RANGE_TO\\s))?"
@@ -1073,7 +1074,8 @@ private class Grammar(codes: List<String>) {
 	private val ON_THE = v("onThe")
 	private val OF_EVERY = v("ofEvery")
 	private val ON_IN = v("onIn")
-	private val specParts = rx("($ORDINAL|$LAST|\\d{1,2})(?:\\s+(?:($WEEKDAY)|($WORKDAY)|($DAY)))?")
+	// The whole word, because the Italian "giorno" starts like "gio", Thursday.
+	private val specParts = rx("($ORDINAL|$LAST|\\d{1,2})(?:\\s+(?:($WEEKDAY)|($WORKDAY)|($DAY)))?(?=[\\s,&+]|$)")
 	private val yearlyParts = rx(
 		"($SPEC)\\s+(?:$OF\\s+)?($MONTH)|($MONTH)\\s+(?:the\\s+)?($ORDINAL|\\d{1,2})|(\\d{1,2})[./](\\d{1,2})",
 	)
@@ -1258,6 +1260,8 @@ private class Grammar(codes: List<String>) {
 	// "Over 3 uur" is in three hours, "9 uur" nine o'clock.
 	private val afterIn = rx("(?:^|\\s)$IN\\s*$")
 	private val isUnit = rx(UNIT)
+	// "Elke 2 uur" is every two hours, "elke dag om 2 uur" is at two.
+	private val afterEvery = rx("(?:^|\\s)$EVERY\\s*$")
 	// In French, Spanish, Italian and Dutch "à 9 euros" is an amount. After the
 	// interface language's own word for "at" an hour alone is a time only before
 	// the end, a capital, a word that starts a phrase or something the parser
@@ -1293,6 +1297,8 @@ private class Grammar(codes: List<String>) {
 				g[3] == "-" && g[6].isEmpty() -> null
 				!named && g[3] != ":" && !clock.matches(g[1]) -> null
 				g[6].isNotEmpty() && isUnit.matches(g[6]) && afterIn.containsMatchIn(c.before) -> null
+				g[6].isNotEmpty() && isUnit.matches(g[6]) && g[1].isEmpty() && g[3].isEmpty() &&
+					(g[0].isNotEmpty() || afterEvery.containsMatchIn(c.before)) -> null
 				bare && amountAfter.containsMatchIn(c.after) -> null
 				bare && wordAfter.containsMatchIn(c.after) && !goesOn(c.after.trimStart { isSpace(it) }) -> null
 				else -> Time(
@@ -1310,7 +1316,8 @@ private class Grammar(codes: List<String>) {
 			Time(g[0].toInt(), if (word.startsWith("fi")) 15 else if (word.startsWith("t")) 30 else 45)
 		},
 		time("(?:($CLOCK_AT|$CLOCK_NEAR)\\s*)?$HOUR\\s?${v("hMark")}(?:\\s?([0-5]\\d)(?!\\s+$MONTH$END))?") { g, c ->
-			if (g[0].isEmpty() && afterIn.containsMatchIn(c.before)) null else Time(g[1].toInt(), g[2].ifEmpty { "0" }.toInt())
+			val span = afterIn.containsMatchIn(c.before) || (g[2].isEmpty() && afterEvery.containsMatchIn(c.before))
+			if (g[0].isEmpty() && span) null else Time(g[1].toInt(), g[2].ifEmpty { "0" }.toInt())
 		},
 		time("(?:$CLOCK_AT\\s+)?${v("halfBefore")}\\s+(1[0-2]|[1-9])") { g, _ -> Time((g[0].toInt() - 1).let { if (it == 0) 12 else it }, 30) },
 	)

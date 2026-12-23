@@ -4,8 +4,6 @@
 	<string name="error_incorrect_password">Incorrect password</string>
 	<string name="error_sync_first">Sync first</string>
 	<string name="error_server_unreachable">Server unreachable</string>
-	<string name="open">open</string>
-	<string name="done">done</string>
 	<string name="error_retry_expired_check_the_server_copy_before_recreating_t">Retry expired. Check the server copy before recreating this task.</string>
 	<string name="error_sync_conflict">Sync conflict</string>
 	<string name="error_invalid_time_zone">Invalid time zone</string>
@@ -35,6 +33,7 @@
 	<string name="error_newer_pairlist_export">This data comes from a newer version of Pairlist</string>
 	<string name="ui_settings">Settings</string>
 	<string name="inbox">Inbox</string>
+	<string name="inbox_tab">Inbox</string>
 	<string name="upcoming">Upcoming</string>
 	<string name="today">Today</string>
 	<string name="search">Search</string>
@@ -494,6 +493,14 @@
 	<plurals name="ui_count_sections">
 		<item quantity="one">%d section</item>
 		<item quantity="other">%d sections</item>
+	</plurals>
+	<plurals name="ui_count_done">
+		<item quantity="one">%d done</item>
+		<item quantity="other">%d done</item>
+	</plurals>
+	<plurals name="ui_count_open">
+		<item quantity="one">%d open</item>
+		<item quantity="other">%d open</item>
 	</plurals>
 	<plurals name="ui_count_projects">
 		<item quantity="one">%d project</item>

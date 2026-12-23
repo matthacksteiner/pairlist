@@ -4,8 +4,6 @@
 	<string name="error_incorrect_password">Passwort falsch</string>
 	<string name="error_sync_first">Bitte zuerst synchronisieren</string>
 	<string name="error_server_unreachable">Server nicht erreichbar</string>
-	<string name="open">offen</string>
-	<string name="done">erledigt</string>
 	<string name="error_retry_expired_check_the_server_copy_before_recreating_t">Synchronisierungsfrist abgelaufen. Prüfe vor dem erneuten Anlegen die Serverversion.</string>
 	<string name="error_sync_conflict">Synchronisierungskonflikt</string>
 	<string name="error_invalid_time_zone">Ungültige Zeitzone</string>
@@ -23,6 +21,7 @@
 	<string name="have_an_invitation_create_account">Einladung erhalten? Konto erstellen</string>
 	<string name="change_server">Server wechseln</string>
 	<string name="inbox">Eingang</string>
+	<string name="inbox_tab">Eingang</string>
 	<string name="ui_use_on_this_device">Nur auf diesem Handy</string>
 	<string name="ui_local_tasks_stay_on_phone">Kein Konto. Deine Aufgaben bleiben auf diesem Handy.</string>
 	<string name="ui_connect_to_a_server">Mit Server verbinden</string>
@@ -494,6 +493,14 @@
 	<plurals name="ui_count_sections">
 		<item quantity="one">%d Abschnitt</item>
 		<item quantity="other">%d Abschnitte</item>
+	</plurals>
+	<plurals name="ui_count_done">
+		<item quantity="one">%d erledigt</item>
+		<item quantity="other">%d erledigt</item>
+	</plurals>
+	<plurals name="ui_count_open">
+		<item quantity="one">%d offen</item>
+		<item quantity="other">%d offen</item>
 	</plurals>
 	<plurals name="ui_count_projects">
 		<item quantity="one">%d Projekt</item>

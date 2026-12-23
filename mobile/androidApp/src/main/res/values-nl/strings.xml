@@ -4,8 +4,6 @@
 	<string name="error_incorrect_password">Onjuist wachtwoord</string>
 	<string name="error_sync_first">Synchroniseer eerst</string>
 	<string name="error_server_unreachable">Server niet bereikbaar</string>
-	<string name="open">open</string>
-	<string name="done">klaar</string>
 	<string name="error_retry_expired_check_the_server_copy_before_recreating_t">De synchronisatietermijn is verlopen. Controleer de serverversie voordat je de taak opnieuw aanmaakt.</string>
 	<string name="error_sync_conflict">Synchronisatieconflict</string>
 	<string name="error_invalid_time_zone">Ongeldige tijdzone</string>
@@ -23,6 +21,7 @@
 	<string name="have_an_invitation_create_account">Heb je een uitnodiging? Maak een account aan</string>
 	<string name="change_server">Andere server</string>
 	<string name="inbox">Inbox</string>
+	<string name="inbox_tab">Inbox</string>
 	<string name="ui_use_on_this_device">Alleen op deze telefoon</string>
 	<string name="ui_local_tasks_stay_on_phone">Geen account. Je taken blijven op deze telefoon.</string>
 	<string name="ui_connect_to_a_server">Verbinden met een server</string>
@@ -494,6 +493,14 @@
 	<plurals name="ui_count_sections">
 		<item quantity="one">%d sectie</item>
 		<item quantity="other">%d secties</item>
+	</plurals>
+	<plurals name="ui_count_done">
+		<item quantity="one">%d klaar</item>
+		<item quantity="other">%d klaar</item>
+	</plurals>
+	<plurals name="ui_count_open">
+		<item quantity="one">%d open</item>
+		<item quantity="other">%d open</item>
 	</plurals>
 	<plurals name="ui_count_projects">
 		<item quantity="one">%d project</item>
