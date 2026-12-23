@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -47,12 +48,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import app.pairlist.R
 import app.pairlist.Repo
+import app.pairlist.Updates
 import app.pairlist.shared.localOrigin
 import app.pairlist.shared.normalizeServer
+import app.pairlist.installed
 import app.pairlist.looksForUpdates
 import app.pairlist.setLiveService
 import app.pairlist.shared.State
 import app.pairlist.shared.watched
+import app.pairlist.withoutUpdate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
@@ -146,6 +150,7 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 	val settings by Repo.settings.collectAsState()
 	val status by Repo.status.collectAsState()
 	val context = LocalContext.current
+	val resources = LocalResources.current
 	val haptics = LocalHapticFeedback.current
 	val scope = rememberCoroutineScope()
 	var busy by remember { mutableStateOf(false) }
@@ -308,6 +313,13 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 		HorizontalDivider()
 		if (update != null) Act(R.drawable.ic_download, stringResource(R.string.ui_update_available), !busy) { offered = settings.published }
 		Act(R.drawable.ic_sparkles, stringResource(R.string.ui_whats_new), !busy) { dialog = "news" }
+		if (looksForUpdates(context)) Act(R.drawable.ic_refresh_cw, stringResource(R.string.ui_look_for_updates_now), !busy) {
+			perform {
+				val found = Updates.look(context)
+				val text = withoutUpdate(found, installed(context))
+				if (text == null) offered = found.orEmpty() else message(resources.getString(text))
+			}
+		}
 		if (looksForUpdates(context)) Row(verticalAlignment = Alignment.CenterVertically) {
 			Column(Modifier.weight(1f).padding(end = Tokens.s12)) {
 				Text(stringResource(R.string.ui_look_for_updates))

@@ -42,8 +42,13 @@ private const val maxFile = 256L * 1024
 
 private fun MessageDigest.hex() = digest().joinToString("") { "%02x".format(it) }
 
-// Only the published app can install a published release; dev and debug builds have another package.
-internal fun looksForUpdates(context: Context) = context.packageName == "app.pairlist.release"
+// Only the published app can install a published release: dev and debug builds have another package, a release that
+// someone signed on their own has another certificate.
+internal fun looksForUpdates(context: Context) = context.packageName == "app.pairlist.release" &&
+	signedFor(context.getString(R.string.update_certificate), installed(context))
+
+internal fun signedFor(certificate: String, installed: Installed) =
+	certificate.isEmpty() || certificate.equals(installed.certificate, ignoreCase = true)
 
 @Volatile private var own: Installed? = null
 
@@ -75,6 +80,13 @@ internal suspend fun fetchUpdate(client: HttpClient, url: String): String? = try
 	throw e
 } catch (_: Exception) {
 	null
+}
+
+// What to say after the user asked for a check, or null when [found] can be installed.
+internal fun withoutUpdate(found: String?, installed: Installed): Int? = when {
+	found == null -> R.string.ui_update_no_check
+	parseUpdate(found)?.fits(installed) == true -> null
+	else -> R.string.ui_update_none
 }
 
 internal class BadFile : Exception()
@@ -154,8 +166,14 @@ internal object Updates {
 		val settings = Repo.settings.value
 		val now = System.currentTimeMillis()
 		if (!looksForUpdates(context) || !settings.updates || !checkDue(now, settings.nextCheck)) return
+		look(context)
+	}
+
+	// Asks at once, also when the daily check is off or not due. Returns what [fetchUpdate] read.
+	suspend fun look(context: Context): String? {
 		val found = fetchUpdate(client, context.getString(R.string.update_url))
-		Repo.setPublished(found, now + if (found.isNullOrEmpty()) checkRetry else checkAgain)
+		Repo.setPublished(found, System.currentTimeMillis() + if (found.isNullOrEmpty()) checkRetry else checkAgain)
+		return found
 	}
 
 	fun install(context: Context, update: Update) {

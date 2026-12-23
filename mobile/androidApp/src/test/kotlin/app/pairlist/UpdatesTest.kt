@@ -1,6 +1,7 @@
 package app.pairlist
 
 import android.content.pm.PackageInstaller
+import app.pairlist.shared.Installed
 import app.pairlist.shared.Update
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -17,6 +18,7 @@ import java.io.IOException
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -48,6 +50,23 @@ class UpdatesTest {
 	@Test fun aPageInsteadOfTheFileIsNoUpdate() = runBlocking {
 		assertNull(fetchUpdate(client { respond("<!doctype html>") }, url))
 		assertNull(fetchUpdate(client { respond(file + " ".repeat(300 * 1024)) }, url))
+	}
+
+	@Test fun aCheckByHandAlwaysHasAnAnswer() {
+		val old = Installed(build = 10, certificate = "ab", sdk = 30, notes = emptyList())
+		// It can be installed, so the sheet opens instead.
+		assertNull(withoutUpdate(file, old))
+		assertEquals(R.string.ui_update_none, withoutUpdate(file, old.copy(build = 11)))
+		assertEquals(R.string.ui_update_none, withoutUpdate("", old))
+		assertEquals(R.string.ui_update_no_check, withoutUpdate(null, old))
+	}
+
+	@Test fun aReleaseSignedByOthersDoesNotLook() {
+		val own = Installed(build = 10, certificate = "ab", sdk = 30, notes = emptyList())
+		assertTrue(signedFor("AB", own))
+		assertFalse(signedFor("ff", own))
+		// Built with -PupdateUrl.
+		assertTrue(signedFor("", own))
 	}
 
 	@Test fun writesTheWholeFile() = runBlocking {

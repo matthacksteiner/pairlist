@@ -28,6 +28,9 @@ android {
 		// Where the release build looks for a new version. -PupdateUrl tries the whole path against a local file, see docs/android.md.
 		resValue("string", "update_url", providers.gradleProperty("updateUrl")
 			.getOrElse("https://github.com/matthacksteiner/pairlist/releases/latest/download/update.json"))
+		// SHA-256 of the certificate of the releases there. Another address has its own, so then any will do.
+		resValue("string", "update_certificate",
+			if (providers.gradleProperty("updateUrl").isPresent) "" else "2ee687a017b151be041d1e48cd31116de3399c63db8007b233091547425ada55")
 	}
 
 	buildTypes {

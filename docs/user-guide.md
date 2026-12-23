@@ -138,7 +138,8 @@ When a new version has something new for you, a line above your list says **New 
 - **✕** and **Later** hide the line until a later version has more to tell. **Update available** in **Lists → Settings** (with a server, your username) stays, also for versions with only small fixes.
 - If the new version needs a newer server than yours, the app says so instead of offering **Update**. Update the server first.
 - **What’s new** in the same place lists the changes in the version you have.
-- The app asks GitHub at most once a day, when you open it. Switch off **Look for updates** if you do not want that, or if another app such as Obtainium keeps Pairlist up to date.
+- **Look for updates now** in the same place asks GitHub at once and opens the new version if there is one. It works with **Look for updates** switched off too.
+- On its own, the app asks GitHub at most once a day, when you open it. Switch off **Look for updates** if you do not want that, or if another app such as Obtainium keeps Pairlist up to date.
 
 This works in the releases from the [releases page](https://github.com/matthacksteiner/pairlist/releases). A version you built or signed yourself does not look for updates. Versions from before this feature need one more update by hand.
 

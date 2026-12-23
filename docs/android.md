@@ -75,7 +75,7 @@ The text of the release lists the entries that `mobile/androidApp/src/main/asset
 
 An update can be tried without publishing anything. Only the package `app.pairlist.release` looks for updates, so use an emulator or a phone without the published app, and a throwaway key.
 
-1. Build with `./gradlew :androidApp:assembleRelease -PupdateUrl=http://127.0.0.1:8765/update.json`, align and sign it as below, and install it. `-PupdateUrl` replaces the address of `update.json`; `android-release.sh` never sets it.
+1. Build with `./gradlew :androidApp:assembleRelease -PupdateUrl=http://127.0.0.1:8765/update.json`, align and sign it as below, and install it. `-PupdateUrl` replaces the address of `update.json` and lets a release with any certificate look there; without it, only the published certificate does. `android-release.sh` never sets it.
 2. Add an entry to the release notes, commit, and build and sign again. The second APK has a higher build number.
 3. Write its file with `./update-json.sh <second.apk> http://127.0.0.1:8765/<second.apk> > update.json`. Serve both files on port 8765 and run `adb reverse tcp:8765 tcp:8765`.
 4. Open the app. After a check it waits a day, or an hour if it found nothing. Clear the app's data to look again at once.

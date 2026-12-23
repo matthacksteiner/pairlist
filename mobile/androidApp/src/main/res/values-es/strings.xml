@@ -709,6 +709,9 @@
 	<string name="ui_whats_new">Novedades</string>
 	<string name="ui_look_for_updates">Buscar actualizaciones</string>
 	<string name="ui_look_for_updates_hint">Pregunta a GitHub por una versión nueva, como máximo una vez al día.</string>
+	<string name="ui_look_for_updates_now">Buscar actualizaciones ahora</string>
+	<string name="ui_update_none">Pairlist está actualizado</string>
+	<string name="ui_update_no_check">No se han podido buscar actualizaciones. Comprueba la conexión e inténtalo de nuevo.</string>
 	<string name="ui_update_needs_server">Esta versión necesita un servidor de Pairlist más reciente. Actualiza primero el servidor.</string>
 	<string name="ui_update_allow">Permite en los ajustes que Pairlist instale aplicaciones y vuelve aquí.</string>
 	<string name="ui_update_loading">Descargando …</string>

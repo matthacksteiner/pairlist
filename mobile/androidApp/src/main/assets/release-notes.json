@@ -1,5 +1,10 @@
 [
 	{
+		"id": 2,
+		"en": "Look for a new version at any time with Look for updates now in the settings",
+		"de": "In den Einstellungen kannst du jederzeit selbst nach einer neuen Version suchen"
+	},
+	{
 		"id": 1,
 		"en": "The app tells you about new versions and installs them when you ask",
 		"de": "Die App meldet neue Versionen und installiert sie auf Wunsch"
