@@ -2,6 +2,12 @@
   "name": "pairlist",
   "description": "Shared tasks for households and small groups, with web and Android apps, hosting on your own Node server or Cloudflare Workers, and an Android app that also works without a server or account.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/matthacksteiner/pairlist.git"
+  },
+  "homepage": "https://github.com/matthacksteiner/pairlist#readme",
+  "bugs": "https://github.com/matthacksteiner/pairlist/issues",
   "private": true,
   "engines": {
     "node": ">=24 <25"
