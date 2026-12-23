@@ -23,6 +23,8 @@ keystore.properties
 .DS_Store
 *.log
 .superpowers/
+.impeccable/
+.claude/
 .wrangler/
 .dev.vars*
 !.dev.vars.example
