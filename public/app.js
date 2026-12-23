@@ -3252,10 +3252,14 @@ function extend(by) {
 
 // Saves the same change on several tasks, as one step for undo. Returns
 // that step, so a toast can undo exactly this one.
-async function edit(tasks, change) {
+async function edit(tasks, change, restored) {
   const before = tasks.map(fields),
     saved = [],
-    back = () => restore(saved);
+    back = async () => {
+      const id = await restore(saved);
+      await restored?.();
+      return id;
+    };
   try {
     for (const old of before) {
       await api("save", { ...old, ...change(old) });
@@ -3607,12 +3611,32 @@ async function move(tasks, p, section) {
   const roots = topmost(tasks);
   const project = state.projects.find((x) => x.id === p),
     people = projectPeople(project).map((x) => x.id);
-  const back = await edit(roots, (old) => ({
+  // Subtasks of someone who is not in the new project lose that assignee.
+  const unassigned = roots
+    .filter((t) => t.p !== p)
+    .flatMap((t) => descendants(state.tasks, t.id))
+    .filter(
+      (x) =>
+        x.assigned &&
+        x.assigned !== state.me.id &&
+        !people.includes(x.assigned),
+    )
+    .map(({ id, assigned }) => ({ id, assigned }));
+  const change = (old) => ({
     p,
     section,
     parent: 0,
     assigned: people.includes(old.assigned) ? old.assigned : 0,
-  }));
+  });
+  const back = await edit(roots, change, async () => {
+    if (!unassigned.length) return;
+    // Moving the roots back changed the versions of their subtasks.
+    await latest();
+    for (const { id, assigned } of unassigned) {
+      const now = byId(id);
+      if (now) await api("save", { ...fields(now), assigned });
+    }
+  });
   // No question beforehand, the toast offers to undo it.
   const where =
       (project ? project.name : L("Inbox")) + (section && " / " + section),

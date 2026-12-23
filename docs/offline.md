@@ -35,6 +35,7 @@ rewritten to the server ID. The server retains receipts for 90 days. After
 89 days the client requires manual reconciliation to avoid duplicate writes.
 Completing a task takes its open subtasks along, deleting it needs all of them
 in `below`, a list of ids. With `below` a toggle takes along exactly those.
+Moving a task to another project takes all its subtasks along.
 Recurring completions display as done offline. The server determines the next
 date, alarm, history and which subtasks it reopens on synchronization. Until
 then the task and its subtasks cannot be changed, nor a task above it deleted. Other actions require connectivity.

@@ -217,6 +217,50 @@ test("completing someone else's task tells its creator and assignee", async () =
   assert.notEqual(copy, daily.id);
 });
 
+// Registered once: the server limits how fast new accounts come in.
+let mover;
+// A project `owner` shares with a second account, with a subtask assigned to it.
+async function sharedFamily(name) {
+  mover ??= await register("mover");
+  await owner("project", { name });
+  const find = async (title) =>
+    (await owner("state")).projects.find((x) => x.name === title);
+  await owner("project", { ...(await find(name)), members: ["mover"] });
+  const p = (await find(name)).id;
+  const assigned = (await mover("state")).me.id;
+  const parent = await owner("save", { ...draft, p });
+  const child = await owner("save", {
+    ...draft,
+    p,
+    parent: parent.id,
+    assigned,
+  });
+  return { find, p, assigned, parent, child };
+}
+
+test("moving a task out of a shared project frees subtasks of people who are not in the new one", async () => {
+  const { find, parent, child } = await sharedFamily("Leaving");
+  await owner("project", { name: "Private" });
+  const target = await find("Private");
+  await owner("save", { ...draft, ...parent, p: target.id });
+  const moved = (await owner("state")).tasks.find((x) => x.id === child.id);
+  assert.equal(moved.p, target.id);
+  assert.equal(moved.assigned, 0);
+  assert.equal(moved.v, 2);
+  const seen = await mover("state");
+  assert.ok(!seen.tasks.some((x) => [parent.id, child.id].includes(x.id)));
+  assert.ok(!seen.notices.some((n) => n.task === child.id));
+});
+
+test("changing only the section keeps the assignee of subtasks", async () => {
+  const { p, assigned, parent, child } = await sharedFamily("Sorting");
+  await owner("save", { ...draft, ...parent, p, section: "Later" });
+  const kept = (await owner("state")).tasks.find((x) => x.id === child.id);
+  assert.equal(kept.assigned, assigned);
+  assert.equal(kept.section, "Later");
+  assert.equal(kept.v, 2);
+});
+
 test(
   "aborted waits free their slot",
   {

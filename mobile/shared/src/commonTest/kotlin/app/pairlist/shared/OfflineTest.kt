@@ -322,6 +322,47 @@ class OfflineTest {
 		assertEquals(2L, sent.last().long("v"))
 	}
 
+	private fun sharedFamily() = fresh(
+		state(
+			tasks = listOf(
+				Task(id = 10, v = 1, p = 1, title = "Trip"),
+				Task(id = 11, v = 1, p = 1, title = "Hotel", parent = 10, assigned = 2),
+			),
+		).copy(
+			projects = listOf(
+				Project(id = 1, name = "Home", owner = 1, members = listOf(Member(2, "You"))),
+				Project(id = 2, name = "Private", owner = 1),
+			),
+		),
+	)
+
+	private val moveTrip = obj("id" to 10, "v" to 1, "p" to 2, "title" to "Trip", "parent" to 0, "section" to "")
+
+	private fun booked(child: Task) =
+		obj("id" to child.id, "v" to child.v, "p" to child.p, "title" to "Booked", "parent" to child.parent, "assigned" to child.assigned)
+
+	@Test
+	fun offlineMoveToAnotherProjectTakesTheSubtasksAlong() = runTest {
+		val uuid = uuids()
+		var record = add(sharedFamily(), "save", moveTrip, uuid).first
+		val child = preview(record)!!.tasks[1]
+		assertEquals(Triple(2L, 2L, 0L), Triple(child.p, child.v, child.assigned))
+		record = add(record, "save", booked(child), uuid).first
+		val edited = preview(record)!!.tasks[1]
+		assertEquals("Booked" to 3L, edited.title to edited.v)
+	}
+
+	@Test
+	fun refusedMoveDropsLaterWritesToItsSubtasks() = runTest {
+		val uuid = uuids()
+		var record = add(sharedFamily(), "save", moveTrip, uuid).first
+		record = add(record, "save", booked(preview(record)!!.tasks[1]), uuid).first
+		record = add(record, "save", obj("title" to "Unrelated", "p" to 0), uuid).first
+		val (refused) = flush(record, denied(400), now = 0, direct = false, persist = {})
+		assertEquals("rejected", refused.conflict)
+		assertEquals(listOf("Unrelated"), resolve(refused).queue.map { it.data.text("title") })
+	}
+
 	/** Fake server: assigns IDs 10 and 11 and ignores repeated `op`s. */
 	private class Server {
 		val tasks = mutableMapOf<Long, Pair<Long?, String?>>() // id -> parent, title

@@ -23,7 +23,7 @@ data class Entry(
 	val repeat: Boolean,
 	val created: Long,
 	val data: JsonObject,
-	/** The subtasks a toggle or delete takes along. */
+	/** The subtasks a toggle, delete or move to another project takes along. */
 	val below: List<Long> = emptyList(),
 )
 
@@ -114,6 +114,7 @@ fun apply(state: State, entry: Entry, result: JsonObject?): State {
 	val merged: Map<String, JsonElement> =
 		(current ?: newTask(id)).toJson() + fields + mapOf("id" to JsonPrimitive(id), "v" to JsonPrimitive(version), "u" to JsonPrimitive(state.me.id))
 	var task = JsonObject(merged).toTask()
+	val oldP = current?.p
 	val oldSection = current?.section
 	if (fields["p"]?.let { it is JsonPrimitive && it.longOrNull == 0L } == true) task = task.copy(section = "")
 	if (task.parent != 0L) {
@@ -126,18 +127,16 @@ fun apply(state: State, entry: Entry, result: JsonObject?): State {
 	if (current == null) tasks.add(0, task)
 	else {
 		tasks[index] = task
-		if (oldSection != task.section) {
+		if (oldP != task.p || oldSection != task.section) {
 			// The server increments every descendant version in the same write.
-			val descendants = mutableListOf(task.id)
-			var i = 0
-			while (i < descendants.size) {
-				val parentId = descendants[i++]
-				for (k in tasks.indices) {
-					val child = tasks[k]
-					if (child.parent != parentId || child.id in descendants) continue
-					descendants += child.id
-					tasks[k] = child.copy(section = task.section, v = child.v + 1)
-				}
+			val below = descendants(tasks, task.id).map { it.id }.toSet()
+			val assignable = setOf(0L, state.me.id) + state.projects.find { it.id == task.p }?.people().orEmpty().map { it.id }
+			for (k in tasks.indices) {
+				val child = tasks[k]
+				if (child.id !in below) continue
+				val moved = child.copy(section = task.section, v = child.v + 1)
+				tasks[k] = if (oldP == task.p) moved
+				else moved.copy(p = task.p, u = state.me.id, assigned = child.assigned.takeIf { it in assignable } ?: 0)
 			}
 		}
 	}
@@ -185,7 +184,7 @@ fun enqueue(record: Record, action: String, data: JsonObject, now: Long, uuid: (
 		throw ApiError(409, "Sync first")
 	// Which subtasks the server will take along, by the same rule.
 	val below = when {
-		action == "delete" -> tree
+		action == "delete" || data.long("p").let { it != null && task != null && it != task.p } -> tree
 		action == "toggle" && task != null && !repeat ->
 			tree.filter { it.done == task.done && if (named == null) task.done == 0 else it.id in named }
 		else -> emptyList()

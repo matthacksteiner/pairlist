@@ -1096,13 +1096,12 @@ ALTER TABLE notices_new RENAME TO notices;`);
         } else {
           check(a === "save");
           const p = b.p === 0 ? null : project(b.p);
-          check(
-            [
-              0,
-              u,
-              ...(p ? [p.owner, ...p.members.map((x) => x.id)] : []),
-            ].includes(b.assigned),
-          );
+          const assignable = [
+            0,
+            u,
+            ...(p ? [p.owner, ...p.members.map((x) => x.id)] : []),
+          ];
+          check(assignable.includes(b.assigned));
           check(
             typeof b.notes === "string" &&
               b.notes.length <= 4000 &&
@@ -1158,11 +1157,6 @@ ALTER TABLE notices_new RENAME TO notices;`);
           labels = labels.trim();
           check(section.length <= 80 && labels.length <= 500);
           const place = checkPlace(b.place ?? t?.place);
-          if (t && t.p !== b.p)
-            check(
-              !one("SELECT id FROM tasks WHERE parent=?", t.id),
-              "Move or delete subtasks first",
-            );
           let ancestor = parent;
           while (ancestor) {
             /** @type {Task} */
@@ -1243,16 +1237,34 @@ ALTER TABLE notices_new RENAME TO notices;`);
               );
             }
           }
-          if (t && section !== t.section)
+          const tree =
+            "WITH RECURSIVE tree(id) AS (SELECT id FROM tasks WHERE parent=? UNION SELECT tasks.id FROM tasks JOIN tree ON tasks.parent=tree.id)";
+          if (t && t.p !== b.p) {
+            // Subtasks go along. Only people of the new project stay assigned.
             run(
-              "WITH RECURSIVE tree(id) AS (SELECT id FROM tasks WHERE parent=? UNION SELECT tasks.id FROM tasks JOIN tree ON tasks.parent=tree.id) UPDATE tasks SET section=?,v=v+1 WHERE id IN (SELECT id FROM tree)",
+              `${tree} UPDATE tasks SET p=?,u=?,section=?,assigned=CASE WHEN assigned IN (SELECT value FROM json_each(?)) THEN assigned ELSE 0 END,v=v+1 WHERE id IN (SELECT id FROM tree)`,
+              t.id,
+              b.p,
+              u,
+              section,
+              JSON.stringify(assignable),
+            );
+            run(
+              `${tree} DELETE FROM notices WHERE kind='assigned' AND task IN (SELECT id FROM tasks WHERE assigned=0 AND id IN (SELECT id FROM tree))`,
+              t.id,
+            );
+            run(
+              `${tree} DELETE FROM positions WHERE task=? OR task IN (SELECT id FROM tree)`,
+              t.id,
+              t.id,
+            );
+            service.notify(...service.people(t.p));
+          } else if (t && section !== t.section)
+            run(
+              `${tree} UPDATE tasks SET section=?,v=v+1 WHERE id IN (SELECT id FROM tree)`,
               t.id,
               section,
             );
-          if (t && t.p !== b.p) {
-            run("DELETE FROM positions WHERE task=?", t.id);
-            service.notify(...service.people(t.p));
-          }
           /** @type {Task} */
           const updated = one("SELECT * FROM tasks WHERE id=?", taskId);
           service.record(me, updated, t ? "edit" : "create");

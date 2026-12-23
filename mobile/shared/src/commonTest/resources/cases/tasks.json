@@ -527,5 +527,86 @@
         "reply": { "error": "Invalid place" }
       }
     ]
+  },
+  {
+    "name": "moving a task to another project takes its subtasks along",
+    "project": "Shopping",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Trip",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "as": "parent"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Hotel",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "parent": "$parent.id"
+        },
+        "as": "child"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Pay",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "parent": "$child.id"
+        },
+        "as": "grandchild"
+      },
+      {
+        "action": "save",
+        "data": {
+          "id": "$parent.id",
+          "v": 1,
+          "title": "Trip",
+          "p": "$project.id",
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0
+        },
+        "reply": { "id": "$parent.id", "v": 2 }
+      }
+    ],
+    "state": {
+      "tasks": {
+        "$includes": [
+          { "id": "$parent.id", "p": "$project.id", "v": 2 },
+          {
+            "id": "$child.id",
+            "p": "$project.id",
+            "parent": "$parent.id",
+            "v": 2
+          },
+          {
+            "id": "$grandchild.id",
+            "p": "$project.id",
+            "parent": "$child.id",
+            "v": 2
+          }
+        ]
+      }
+    }
   }
 ]

@@ -489,6 +489,61 @@ test("offline section moves advance nested versions before later edits", async (
   assert.equal(sent.at(-1).v, 2);
 });
 
+const projects = () => ({
+  ...state(),
+  projects: [
+    { id: 1, owner: 1, members: [{ id: 2 }] },
+    { id: 2, owner: 1, members: [] },
+  ],
+});
+async function startShared() {
+  storage.clear();
+  const app = await tab();
+  await app.offlineApi("state", {}, async () => ({
+    ...projects(),
+    tasks: [
+      { id: 10, v: 1, p: 1, title: "Trip", parent: 0, section: "" },
+      {
+        ...{ id: 11, v: 1, p: 1, title: "Hotel", parent: 10, section: "" },
+        assigned: 2,
+      },
+    ],
+  }));
+  return app;
+}
+const move = { id: 10, v: 1, p: 2, title: "Trip", parent: 0, section: "" };
+
+test("an offline move to another project takes the subtasks along", async () => {
+  const app = await startShared();
+  await app.offlineApi("save", move, down);
+  const child = (await app.offlineApi("state", {}, down)).tasks[1];
+  assert.deepEqual([child.p, child.v, child.assigned], [2, 2, 0]);
+  await app.offlineApi("save", { ...child, title: "Booked" }, down);
+  const { tasks } = await app.offlineApi("state", {}, down);
+  assert.deepEqual([tasks[1].title, tasks[1].v], ["Booked", 3]);
+});
+
+test("a refused move drops the later writes to its subtasks", async () => {
+  const app = await startShared();
+  await app.offlineApi("save", move, down);
+  const child = (await app.offlineApi("state", {}, down)).tasks[1];
+  await app.offlineApi("save", { ...child, title: "Booked" }, down);
+  await app.offlineApi("save", { title: "Unrelated", p: 0 }, down);
+  const sent = [];
+  const server = async (action, data) => {
+    if (action === "state") return projects();
+    sent.push(data.title);
+    if (data.title === "Trip") await denied(400)();
+    return { id: 20, v: 1 };
+  };
+  await app.offlineApi("state", {}, server);
+  assert.equal(app.offlineStatus().conflict, "rejected");
+  await app.resolveOffline();
+  assert.equal(app.offlineStatus().pending, 1);
+  await app.offlineApi("state", {}, server);
+  assert.deepEqual(sent, ["Trip", "Unrelated"]);
+});
+
 test("a push names its task and opens it", async () => {
   const shown = [];
   const opened = [];

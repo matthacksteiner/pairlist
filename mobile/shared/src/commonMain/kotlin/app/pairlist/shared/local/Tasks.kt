@@ -253,7 +253,6 @@ private fun save(env: LocalEnv, b: JsonObject, t: Row?): JsonObject {
 	val labels = field("labels", JsonPrimitive("")).string()?.trimJs() ?: throw ApiError(400, "Invalid request")
 	checkRequest(section.length <= 80 && labels.length <= 500)
 	val place = checkPlace(field("place", JsonPrimitive("")))
-	if (t != null && t["p"] != p) checkRequest(db.one("SELECT id FROM tasks WHERE parent=?", t["id"]) == null, hasSubtasks)
 	var ancestor = parent
 	while (ancestor != 0L) {
 		val row = db.one("SELECT * FROM tasks WHERE id=?", ancestor)
@@ -285,10 +284,16 @@ private fun save(env: LocalEnv, b: JsonObject, t: Row?): JsonObject {
 		*args,
 	).lastInsertRowid
 	if (t?.get("assigned") != assigned) db.run("DELETE FROM notices WHERE task=?", taskId)
-	if (t != null && section != t["section"]) {
+	if (t != null && t["p"] != p) {
+		// Subtasks go along. Local mode knows one user, the only one who can stay assigned.
+		db.run(
+			"$tree UPDATE tasks SET p=?,u=?,section=?,assigned=CASE WHEN assigned=? THEN assigned ELSE 0 END,v=v+1 WHERE id IN (SELECT id FROM tree)",
+			taskId, p, localUser, section, localUser,
+		)
+		db.run("$tree DELETE FROM positions WHERE task=? OR task IN (SELECT id FROM tree)", taskId, taskId)
+	} else if (t != null && section != t["section"]) {
 		db.run("$tree UPDATE tasks SET section=?,v=v+1 WHERE id IN (SELECT id FROM tree)", taskId, section)
 	}
-	if (t != null && t["p"] != p) db.run("DELETE FROM positions WHERE task=?", taskId)
 	val updated = checkNotNull(db.one("SELECT * FROM tasks WHERE id=?", taskId))
 	record(env, updated, if (t == null) "create" else "edit")
 	return taskReply(taskId, updated.getValue("v") as Long)

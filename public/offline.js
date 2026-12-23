@@ -1,4 +1,6 @@
 // One atomic snapshot + outbox per account. Never persist authentication requests.
+import { projectPeople } from "./extras.js";
+
 const prefix = "pairlist:offline:1:";
 const active = prefix + "active";
 const key = (id) => prefix + id;
@@ -182,7 +184,7 @@ function apply(state, { action, target, data, created, below }, result = {}) {
         until: "",
         notes: "",
       });
-    const oldSection = task.section;
+    const { p: oldP, section: oldSection } = task;
     Object.assign(task, fields, {
       id: result.id ?? target,
       v: result.v ?? (t?.v ?? 0) + 1,
@@ -202,16 +204,21 @@ function apply(state, { action, target, data, created, below }, result = {}) {
       if (existing) task.section = existing.name;
     }
     if (!t) state.tasks.unshift(task);
-    else if (oldSection !== task.section) {
+    else if (oldP !== task.p || oldSection !== task.section) {
       // The server increments every descendant version in the same write.
-      const descendants = new Set([task.id]);
-      for (const id of descendants) {
-        for (const child of state.tasks) {
-          if (child.parent !== id || descendants.has(child.id)) continue;
-          descendants.add(child.id);
-          child.section = task.section;
-          child.v++;
-        }
+      const project = state.projects?.find((x) => x.id === task.p);
+      const assignable = new Set([
+        0,
+        state.me.id,
+        ...projectPeople(project).map((x) => x.id),
+      ]);
+      for (const child of descendants(state.tasks, task.id)) {
+        child.section = task.section;
+        child.v++;
+        if (oldP === task.p) continue;
+        child.p = task.p;
+        child.u = state.me.id;
+        if (!assignable.has(child.assigned)) child.assigned = 0;
       }
     }
     if (
@@ -276,7 +283,8 @@ function enqueue(record, action, data) {
     throw Error("Sync first");
   // Which subtasks the server will take along, by the same rule.
   let below = [];
-  if (action === "delete") below = tree;
+  if (action === "delete" || (task && "p" in data && data.p !== task.p))
+    below = tree;
   else if (action === "toggle" && !repeat)
     below = tree.filter(
       (x) => x.done === task.done && (named ? named.has(x.id) : !task.done),
