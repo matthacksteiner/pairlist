@@ -51,6 +51,14 @@ import {
   startsSequence,
 } from "./keys.js";
 import { closeMenu, menuOpen, openMenu } from "./menu.js";
+import {
+  updateCommands,
+  updateGuide,
+  lacking,
+  newest,
+  notesHtml,
+  updateLine,
+} from "./updates.js";
 import { openList, openWhen } from "./when.js";
 import { lang, languages, L, plural, setLanguage } from "./language.js";
 const language = () =>
@@ -166,6 +174,98 @@ function showPushStatus() {
     banner.hidden = !pushWarning;
     banner.textContent = L(pushWarning);
   }
+}
+// The release notes this page was loaded with, what the server lacks, when it
+// was asked for that and the version the reload was put off for.
+/** @type {Note[]} */
+let releaseNotes = [],
+  /** @type {Note[]} */
+  published = [],
+  onCloudflare = false,
+  askedUpdates = 0,
+  laterRelease = 0;
+fetch("/release-notes.json")
+  .then((response) => (response.ok ? response.json() : []))
+  .then((loaded) => {
+    releaseNotes = loaded;
+    // Someone who is new here has not missed anything.
+    if (!localStorage.getItem("releaseSeen")) markSeen();
+    showUpdate();
+  })
+  .catch(() => {});
+const markSeen = () =>
+  releaseNotes.length &&
+  localStorage.setItem("releaseSeen", String(newest(releaseNotes)));
+const currentLine = () =>
+  updateLine({
+    notes: releaseNotes,
+    seen: Number(localStorage.getItem("releaseSeen")),
+    release: state.release,
+    offline: offlineStatus().offline,
+    later: laterRelease,
+    published,
+    dismissed: Number(localStorage.getItem("serverUpdateDismissed")),
+  });
+function showUpdate() {
+  const row = $("#update-line");
+  if (!row) return;
+  const line = currentLine();
+  row.hidden = !line;
+  if (!line || row.dataset.kind === line.kind) return;
+  row.dataset.kind = line.kind;
+  row.innerHTML =
+    btn(
+      "openUpdate",
+      {
+        reload: L("New version of Pairlist: reload"),
+        news: L("New in Pairlist"),
+        server: L("New version for your server"),
+      }[line.kind],
+    ) + btn("dismissUpdate", L("Dismiss"), "x", "only");
+  lucide.createIcons();
+}
+function dismissUpdate() {
+  const line = currentLine();
+  if (line?.kind === "reload") laterRelease = state.release;
+  if (line?.kind === "news") markSeen();
+  if (line?.kind === "server")
+    localStorage.setItem("serverUpdateDismissed", String(newest(line.notes)));
+  showUpdate();
+}
+// The first account runs the server. The server itself asks at most once a day.
+async function askUpdates() {
+  if (
+    state.me.id !== 1 ||
+    offlineStatus().offline ||
+    Date.now() - askedUpdates < 3600000
+  )
+    return;
+  askedUpdates = Date.now();
+  const { me } = state,
+    // Not through the offline queue, where saving would wait for the answer.
+    found = await direct("updates");
+  if (state?.me.id !== me.id) return;
+  published = found.notes;
+  onCloudflare = found.cloudflare;
+  showUpdate();
+}
+function serverUpdate() {
+  dialog(
+    L("New version for your server"),
+    notesHtml(lacking(published, state.release), lang) +
+      `<p>${
+        onCloudflare
+          ? L(
+              "If you deployed from a clone, run this in its folder. If you used the deploy button, merge the new version into your copy on GitHub.",
+            )
+          : L(
+              "Run this in the Pairlist folder on your server. The first command saves a snapshot.",
+            )
+      }</p><code class="code commands">${esc(updateCommands(onCloudflare))}</code>
+ <p><a href="${updateGuide(onCloudflare)}" target="_blank" rel="noopener">${L("Read the instructions")}</a></p>`,
+    null,
+    btn("copyCommands", L("Copy commands"), "copy", "primary"),
+  );
 }
 async function checkPush(manual = false) {
   if (native || !state || checkingPush || document.hidden) return;
@@ -286,6 +386,8 @@ function resetAccount() {
   report = null;
   Object.assign(reportPrefs, { p: "", who: "", kind: "done", days: "" });
   pushWarning = "";
+  published = [];
+  askedUpdates = 0;
   if (modal.open) modal.close();
   closeMenu();
   modal.replaceChildren();
@@ -762,6 +864,7 @@ function render() {
  ${p ? `<div class="view-actions">${people}<button type="button" class="only favorite" data-a="favorite:${p.id}" aria-pressed="${!!p.favorite}" aria-label="${L("Favorite")}" title="${p.favorite ? L("Remove from favorites") : L("Add to favorites")}">${icon("star")}</button>${p.owner === state.me.id ? btn("editProject", isShared(p) ? L("Manage") : L("Share"), "users") : ""}${projectDots(p)}</div>` : view === "Inbox" || view === "Today" ? `<div class="view-actions">${projectDots({ id: here(), name: L(view) })}</div>` : ""}</div><p class="view-meta"></p><button type="button" class="sorted" data-a="unsort" hidden></button><div class="progress" hidden><i></i></div></header>
  ${view === "Search" ? '<input id="query" aria-label="' + L("Search") + '" placeholder="' + L("Search tasks, notes and projects") + '"  type="search" value="' + esc(query) + '">' : view === "Projects" ? `<input id="project-query" type="search" aria-label="${L("Search projects")}" placeholder="${L("Search projects")}" value="${esc(projectQuery)}">` : ""}
  <button id="sync-status" data-a="sync" hidden></button>
+ <div id="update-line" hidden></div>
  ${view === "Calendar" ? calendar(state.tasks, today()) : view === "Filters" ? filters(state) : view === "Activity" ? reportFilters(state) : ""}
  <button id="push-status" type="button" data-a="notify" hidden></button>
  <article></article>${!["Search", "Activity", "Projects"].includes(String(view)) ? btn("add", L("Add task"), "plus", "add") + btn("add", L("Add task"), "plus", "fab only") : ""}</main>${tabBar()}${selectionBar()}`;
@@ -769,6 +872,7 @@ function render() {
   if (fab && canSpeak()) holdToSpeak(fab, () => act("voice"));
   showPushStatus();
   syncStatus();
+  showUpdate();
   if ($("#query"))
     $("#query").oninput = (e) => {
       query = e.target.value;
@@ -1177,6 +1281,7 @@ async function refresh(force = false, animate = false) {
     openLink();
     void seedStarter();
   } else syncStatus();
+  void askUpdates().catch(() => {});
 }
 // After a registration in this browser, the inbox starts with a few tasks
 // that explain the basics.
@@ -1382,6 +1487,10 @@ function account() {
       btn("notify", L("Enable reminders"), "bell") +
       btn("help", L("Keyboard shortcuts"), "keyboard", "wide") +
       btn("todoist", L("Import from Todoist"), "list-plus") +
+      (releaseNotes.length ? btn("news", L("What’s new"), "history") : "") +
+      (lacking(published, state.release).length
+        ? btn("serverUpdate", L("Update your server"), "arrow-up")
+        : "") +
       (state.me.id === 1
         ? btn("invite", L("Invite partner"), "user-plus") +
           btn("voiceSettings", L("Voice input"), "mic")
@@ -1794,6 +1903,28 @@ async function act(action, button) {
         (await api("invite")).code,
         true,
       );
+      break;
+    case "openUpdate": {
+      const line = currentLine();
+      if (line?.kind === "reload") location.reload();
+      if (line?.kind === "news") {
+        dismissUpdate();
+        dialog(L("New in Pairlist"), notesHtml(line.notes, lang));
+      }
+      if (line?.kind === "server") serverUpdate();
+      break;
+    }
+    case "dismissUpdate":
+      dismissUpdate();
+      break;
+    case "news":
+      dialog(L("What’s new"), notesHtml(releaseNotes, lang));
+      break;
+    case "serverUpdate":
+      serverUpdate();
+      break;
+    case "copyCommands":
+      await copyText(updateCommands(onCloudflare), L("Commands copied"));
       break;
     case "copyCode":
       await copyText(

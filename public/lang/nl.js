@@ -284,6 +284,20 @@ export default {
     "Pijltjestoetsen verplaatsen, spatie zet neer, Esc annuleert",
   "Choose a project": "Kies een project",
   "Link copied": "Link gekopieerd",
+  "New version of Pairlist: reload":
+    "Nieuwe versie van Pairlist: opnieuw laden",
+  "New in Pairlist": "Nieuw in Pairlist",
+  "New version for your server": "Nieuwe versie voor je server",
+  Dismiss: "Verbergen",
+  "What’s new": "Wat is er nieuw",
+  "Update your server": "Je server bijwerken",
+  "If you deployed from a clone, run this in its folder. If you used the deploy button, merge the new version into your copy on GitHub.":
+    "Heb je vanuit een kloon gedeployd, voer dit dan uit in die map. Heb je de deploy-knop gebruikt, voeg de nieuwe versie dan samen met je kopie op GitHub.",
+  "Run this in the Pairlist folder on your server. The first command saves a snapshot.":
+    "Voer dit uit in de Pairlist-map op je server. Het eerste commando maakt een back-up.",
+  "Read the instructions": "Lees de instructies",
+  "Copy commands": "Commando’s kopiëren",
+  "Commands copied": "Commando’s gekopieerd",
   "Code copied": "Code gekopieerd",
   "Copy code": "Code kopiëren",
   "Next weekend": "Volgend weekend",
