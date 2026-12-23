@@ -243,8 +243,8 @@ export default {
     "Aggiungi nuovi luoghi nell’app Android. È anche da lì che arriva il promemoria.",
   "Subtask name": "Nome della sottoattività",
   Add: "Aggiungi",
-  "Move the task, comments and files and change who can see them?":
-    "Spostare l’attività con commenti e file e cambiare chi può vederli?",
+  "Move the task with its subtasks, comments and files and change who can see them?":
+    "Spostare l’attività con sottoattività, commenti e file e cambiare chi può vederli?",
   "Images need a connection. Remove them or try again later.":
     "Le immagini richiedono una connessione. Rimuovile o riprova più tardi.",
   "Task added, but not all images.":

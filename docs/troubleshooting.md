@@ -24,6 +24,8 @@ Problems people run into when they host Pairlist. Errors that only occur behind 
 
 **The server fails on start or `pnpm install` warns about the engine.** Pairlist needs Node 24 for `node:sqlite`. Check `node -v`.
 
+**Moving a task says "Move or delete subtasks first".** The server is older than the app and cannot move a task together with its subtasks. [Update the server](../README.md#updating).
+
 ## Cloudflare Workers
 
 **Sign-in fails with error 1102.** Check the Worker's metrics for whether Cloudflare stopped the request for CPU or memory use. Sign-in uses scrypt to hash passwords. If requests exceed the Workers Free CPU limit, upgrade to Workers Paid for a higher Worker CPU budget. See [Cloudflare's error reference](https://developers.cloudflare.com/workers/observability/errors/) and [Workers limits](https://developers.cloudflare.com/workers/platform/limits/).

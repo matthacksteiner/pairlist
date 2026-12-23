@@ -177,7 +177,7 @@
 	<string name="cannot_reorder_here">Les tâches ne peuvent pas être déplacées ici</string>
 	<string name="cannot_reorder_offline">Vous êtes hors connexion. Les tâches ne peuvent pas être déplacées pour le moment</string>
 	<string name="favorite">Favori</string>
-	<string name="move_the_task_comments_and_files_and_change_who_can_see">Déplacer la tâche avec ses commentaires et fichiers, et modifier qui peut la voir ?</string>
+	<string name="move_the_task_with_its_subtasks_comments_and_files_and_change_who_can_see">Déplacer la tâche avec ses sous-tâches, commentaires et fichiers, et modifier qui peut la voir ?</string>
 	<string name="all_projects">Tous les projets</string>
 	<string name="any_priority">Toutes priorités</string>
 	<string name="anyone">Toute personne</string>

@@ -248,8 +248,8 @@ export default {
     "Ajoutez de nouveaux lieux dans l’application Android. C’est elle qui envoie aussi le rappel.",
   "Subtask name": "Nom de la sous-tâche",
   Add: "Ajouter",
-  "Move the task, comments and files and change who can see them?":
-    "Déplacer la tâche avec ses commentaires et fichiers, et modifier qui peut la voir ?",
+  "Move the task with its subtasks, comments and files and change who can see them?":
+    "Déplacer la tâche avec ses sous-tâches, commentaires et fichiers, et modifier qui peut la voir ?",
   "Images need a connection. Remove them or try again later.":
     "Les images nécessitent une connexion. Retirez-les ou réessayez plus tard.",
   "Task added, but not all images.":

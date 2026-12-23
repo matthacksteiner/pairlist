@@ -247,8 +247,8 @@ export default {
     "Neue Orte legst du in der Android-App an. Von dort kommt auch die Erinnerung.",
   "Subtask name": "Name der Unteraufgabe",
   Add: "Hinzufügen",
-  "Move the task, comments and files and change who can see them?":
-    "Aufgabe inklusive Kommentaren und Dateien verschieben und Sichtbarkeit ändern?",
+  "Move the task with its subtasks, comments and files and change who can see them?":
+    "Aufgabe inklusive Unteraufgaben, Kommentaren und Dateien verschieben und Sichtbarkeit ändern?",
   "Images need a connection. Remove them or try again later.":
     "Bilder brauchen eine Verbindung. Entferne sie oder versuche es später.",
   "Task added, but not all images.":

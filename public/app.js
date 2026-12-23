@@ -2412,7 +2412,9 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
         t.id &&
         t.p !== +d.p &&
         !confirm(
-          L("Move the task, comments and files and change who can see them?"),
+          L(
+            "Move the task with its subtasks, comments and files and change who can see them?",
+          ),
         )
       )
         throw Error(L("Move cancelled"));
@@ -3278,11 +3280,13 @@ async function edit(tasks, change, restored) {
   return back;
 }
 async function restore(before) {
+  // A task made offline got another id when it was synced.
+  const synced = (id) => serverIds.get(id) ?? id;
   for (const old of before) {
-    const now = byId(old.id);
-    if (now) await api("save", { ...old, v: now.v });
+    const now = byId(synced(old.id));
+    if (now) await api("save", { ...old, id: now.id, v: now.v });
   }
-  return before[0].id;
+  return synced(before[0].id);
 }
 // The task and its subtasks as they are now, for undoing.
 const withSubtasks = (t) =>
@@ -3621,17 +3625,19 @@ function losingAssignees(tasks, p) {
     .filter((t) => t.p !== p)
     .flatMap((t) => descendants(state.tasks, t.id))
     .filter((x) => x.assigned && !people.includes(x.assigned))
-    .map(({ id, assigned }) => ({ id, assigned }));
+    .map(({ id, assigned, p }) => ({ id, assigned, p }));
 }
 // Gives them back once the move is undone, unless someone was assigned since.
 async function reassign(lost) {
   if (!lost.length) return;
   // Moving the tasks back changed the versions of their subtasks.
   await latest();
-  for (const { id, assigned } of lost) {
+  for (const { id, assigned, p } of lost) {
     // A subtask made offline got another id when it was synced.
     const now = byId(serverIds.get(id) ?? id);
-    if (now && !now.assigned) await api("save", { ...fields(now), assigned });
+    // Where its task did not come back, the assignee still cannot see it.
+    if (now && now.p === p && !now.assigned)
+      await api("save", { ...fields(now), assigned });
   }
 }
 async function move(tasks, p, section) {

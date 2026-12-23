@@ -733,6 +733,19 @@ class RepoTest {
 		assertEquals(listOf(2L, 4L), server.tasks.map { it.id })
 	}
 
+	@Test fun aSubtaskKeepsNoAssigneeWhileItIsStillInTheNewProject() = runBlocking {
+		val parent = Task(1, p = 3)
+		start(tasks(parent, Task(2, p = 3, parent = 1, assigned = 2)).copy(projects = listOf(house, mine)))
+		val before = moveAll(setOf(1), mine, "")
+		// The moved task comes back under another id, as one made offline does after a sync.
+		server = server.copy(tasks = server.tasks.map { if (it.id == 1L) it.copy(id = 9) else it.copy(parent = 9) })
+		Repo.refresh()
+		sent.clear()
+		unmoveAll(before)
+		assertTrue(sent.isEmpty())
+		assertEquals(0, task(2).assigned)
+	}
+
 	@Test fun aSubtaskAddedAfterTheQuestionIsNotDeleted() = runBlocking {
 		start(tasks(Task(1)))
 		val asked = deletions(Repo.state.value!!, setOf(1))

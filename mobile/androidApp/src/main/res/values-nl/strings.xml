@@ -177,7 +177,7 @@
 	<string name="cannot_reorder_here">Taken kunnen hier niet worden verplaatst</string>
 	<string name="cannot_reorder_offline">Je bent offline. Taken kunnen nu niet worden verplaatst</string>
 	<string name="favorite">Favoriet</string>
-	<string name="move_the_task_comments_and_files_and_change_who_can_see">De taak met opmerkingen en bestanden verplaatsen en wijzigen wie ze kan zien?</string>
+	<string name="move_the_task_with_its_subtasks_comments_and_files_and_change_who_can_see">De taak met subtaken, opmerkingen en bestanden verplaatsen en wijzigen wie ze kan zien?</string>
 	<string name="all_projects">Alle projecten</string>
 	<string name="any_priority">Elke prioriteit</string>
 	<string name="anyone">Iedereen</string>

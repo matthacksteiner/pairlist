@@ -177,7 +177,7 @@
 	<string name="cannot_reorder_here">Hier lassen sich Aufgaben nicht verschieben</string>
 	<string name="cannot_reorder_offline">Offline lassen sich Aufgaben nicht verschieben</string>
 	<string name="favorite">Favorit</string>
-	<string name="move_the_task_comments_and_files_and_change_who_can_see">Aufgabe inklusive Kommentaren und Dateien verschieben und Sichtbarkeit ändern?</string>
+	<string name="move_the_task_with_its_subtasks_comments_and_files_and_change_who_can_see">Aufgabe inklusive Unteraufgaben, Kommentaren und Dateien verschieben und Sichtbarkeit ändern?</string>
 	<string name="all_projects">Alle Projekte</string>
 	<string name="any_priority">Alle Prioritäten</string>
 	<string name="anyone">Alle Personen</string>

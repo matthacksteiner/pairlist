@@ -177,7 +177,7 @@
 	<string name="cannot_reorder_here">Qui non si possono spostare le attività</string>
 	<string name="cannot_reorder_offline">Sei offline. Al momento non si possono spostare le attività</string>
 	<string name="favorite">Preferito</string>
-	<string name="move_the_task_comments_and_files_and_change_who_can_see">Spostare l’attività con commenti e file e cambiare chi può vederli?</string>
+	<string name="move_the_task_with_its_subtasks_comments_and_files_and_change_who_can_see">Spostare l’attività con sottoattività, commenti e file e cambiare chi può vederli?</string>
 	<string name="all_projects">Tutti i progetti</string>
 	<string name="any_priority">Qualsiasi priorità</string>
 	<string name="anyone">Chiunque</string>

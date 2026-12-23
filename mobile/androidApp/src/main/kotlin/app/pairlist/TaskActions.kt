@@ -219,7 +219,8 @@ suspend fun unmoveAll(before: List<Task>) {
 	val moved = topmost(before, before)
 	putBack(moved) { copy(p = it.p, section = it.section, parent = it.parent, assigned = it.assigned) }
 	// A second write, because moving back raises the version of the subtasks. Someone assigned since the move stays.
-	putBack(before - moved.toSet()) { if (assigned == 0L) copy(assigned = it.assigned) else this }
+	// Where the task itself did not come back, the assignee still cannot see the subtask.
+	putBack(before - moved.toSet()) { if (assigned == 0L && p == it.p) copy(assigned = it.assigned) else this }
 }
 
 fun deletions(state: State, ids: Set<Long>): List<JsonObject> =

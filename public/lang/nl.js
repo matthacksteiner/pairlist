@@ -244,8 +244,8 @@ export default {
     "Nieuwe locaties voeg je toe in de Android-app. Die stuurt ook de herinnering.",
   "Subtask name": "Naam van de subtaak",
   Add: "Toevoegen",
-  "Move the task, comments and files and change who can see them?":
-    "De taak met opmerkingen en bestanden verplaatsen en wijzigen wie ze kan zien?",
+  "Move the task with its subtasks, comments and files and change who can see them?":
+    "De taak met subtaken, opmerkingen en bestanden verplaatsen en wijzigen wie ze kan zien?",
   "Images need a connection. Remove them or try again later.":
     "Voor afbeeldingen heb je verbinding nodig. Verwijder ze of probeer het later opnieuw.",
   "Task added, but not all images.":

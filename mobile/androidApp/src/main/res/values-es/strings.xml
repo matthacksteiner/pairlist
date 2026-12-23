@@ -177,7 +177,7 @@
 	<string name="cannot_reorder_here">No se pueden mover las tareas aquí</string>
 	<string name="cannot_reorder_offline">Sin conexión. Ahora no se pueden mover las tareas</string>
 	<string name="favorite">Favorito</string>
-	<string name="move_the_task_comments_and_files_and_change_who_can_see">¿Mover la tarea con sus comentarios y archivos y cambiar quién puede verla?</string>
+	<string name="move_the_task_with_its_subtasks_comments_and_files_and_change_who_can_see">¿Mover la tarea con sus subtareas, comentarios y archivos y cambiar quién puede verla?</string>
 	<string name="all_projects">Todos los proyectos</string>
 	<string name="any_priority">Cualquier prioridad</string>
 	<string name="anyone">Cualquier persona</string>

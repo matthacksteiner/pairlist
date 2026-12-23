@@ -668,5 +668,5 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		if (task == null && !subtask) VoiceFlow(model, state, original, busy, ::addVoice)
 		if (confirm == "discard") ConfirmEdit(stringResource(R.string.ui_discard_draft), stringResource(R.string.ui_discard), { confirm = "" }, onClose)
 		if (confirm == "delete") ConfirmEdit(deleteQuestion(state, original), delete, { confirm = "" }) { submit(true) }
-		if (confirm == "move") ConfirmEdit(stringResource(R.string.move_the_task_comments_and_files_and_change_who_can_see), save, { confirm = "" }) { submit() }
+		if (confirm == "move") ConfirmEdit(stringResource(R.string.move_the_task_with_its_subtasks_comments_and_files_and_change_who_can_see), save, { confirm = "" }) { submit() }
 	}

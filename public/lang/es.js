@@ -245,8 +245,8 @@ export default {
     "Los lugares nuevos se añaden en la app de Android, que también envía el recordatorio.",
   "Subtask name": "Nombre de la subtarea",
   Add: "Añadir",
-  "Move the task, comments and files and change who can see them?":
-    "¿Mover la tarea con sus comentarios y archivos y cambiar quién puede verla?",
+  "Move the task with its subtasks, comments and files and change who can see them?":
+    "¿Mover la tarea con sus subtareas, comentarios y archivos y cambiar quién puede verla?",
   "Images need a connection. Remove them or try again later.":
     "Las imágenes necesitan conexión. Quítalas o inténtalo más tarde.",
   "Task added, but not all images.":
