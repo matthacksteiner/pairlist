@@ -1124,14 +1124,8 @@ async function place({ ids, id, section, parent }, { dragged = false } = {}) {
     task.parent = parent;
     folded.delete(parent);
     // Subtasks follow their parent into the new section.
-    const tree = new Set([id]);
-    for (let grown = true; grown;) {
-      grown = false;
-      for (const row of state.tasks)
-        if (tree.has(row.parent) && !tree.has(row.id))
-          grown = !!tree.add(row.id);
-    }
-    for (const row of state.tasks) if (tree.has(row.id)) row.section = section;
+    for (const row of [task, ...descendants(state.tasks, id)])
+      row.section = section;
   }
   for (const row of state.tasks)
     if (order.has(row.id)) row.pos = order.get(row.id);
@@ -2817,26 +2811,22 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
           .map((x) => opt(x.id, x.name, chosen))
           .join("")
       : opt(0, L("Me"), 0);
-    const excluded = new Set(t.id ? [t.id] : []);
-    for (let size = -1; size !== excluded.size;) {
-      size = excluded.size;
-      for (const x of state.tasks)
-        if (excluded.has(x.parent)) excluded.add(x.id);
-    }
-    if (t.id)
+    if (t.id) {
+      const below = new Set(descendants(state.tasks, t.id));
       f.parent.innerHTML =
         opt(0, L("None"), t.parent || 0) +
         state.tasks
           .filter(
             (x) =>
               x.p === +f.p.value &&
-              !excluded.has(x.id) &&
+              x.id !== t.id &&
+              !below.has(x) &&
               (!x.done || x.id === t.parent),
           )
           .map((x) => opt(x.id, x.title, t.parent))
           .join("");
-    // A new subtask stays one only in the project of the task above it.
-    else f.parent.value = byId(t.parent)?.p === +f.p.value ? t.parent : 0;
+      // A new subtask stays one only in the project of the task above it.
+    } else f.parent.value = byId(t.parent)?.p === +f.p.value ? t.parent : 0;
     $("#sections").innerHTML = state.sections
       .filter((x) => x.p === +f.p.value)
       .map((x) => opt(x.name, x.name))
