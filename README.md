@@ -137,9 +137,9 @@ Already run nginx on ports 80 and 443? Use it instead of Caddy, see [Configurati
 
 ### On Cloudflare Workers
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/matthacksteiner/pairlist)
+You need a Cloudflare account and a GitHub account, both free. Only the person who sets up Pairlist needs these accounts. Everyone else joins with an invitation code.
 
-You need a Cloudflare account and a GitHub account, both free.
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/matthacksteiner/pairlist)
 
 1. Select the button. Cloudflare copies Pairlist into your GitHub account and creates everything it needs in your Cloudflare account.
 2. When it asks for `ADMIN_TOKEN`, choose a long password and save it in your password manager. This is your setup password.
