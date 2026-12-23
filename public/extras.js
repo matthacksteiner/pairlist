@@ -614,8 +614,8 @@ export function installDrag(
     const bar = document.querySelector(".tabbar");
     // A task held over the sidebar scrolls the sidebar.
     const side = sidebar || (drag.aim && document.querySelector("aside"));
-    // The account covers the end of the sidebar.
-    const end = side?.querySelector(".account") || bar;
+    // The foot with the account covers the end of the sidebar.
+    const end = side?.querySelector(".foot") || bar;
     const bottom = end?.offsetHeight
       ? end.getBoundingClientRect().top
       : document.documentElement.clientHeight;

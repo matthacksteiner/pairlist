@@ -492,6 +492,21 @@
   flex: 1;
   font-weight: 500;
 }
+/* A quiet row above the account, in line with its icon and name */
+#server-hint {
+  display: flex;
+  padding: 0.5rem 1rem 0 1.125rem;
+}
+#server-hint button {
+  padding-inline: 0.625rem;
+  color: var(--muted);
+}
+#server-hint button:first-child {
+  flex: 1;
+  padding-inline: 0.875rem 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
 .news {
   display: grid;
   gap: 0.5rem;

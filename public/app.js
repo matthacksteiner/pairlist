@@ -58,6 +58,7 @@ import {
   lacking,
   newest,
   notesHtml,
+  serverHint,
   updateLine,
 } from "./updates.js";
 import { openList, openWhen } from "./when.js";
@@ -203,10 +204,25 @@ const currentLine = () =>
     release: state.release,
     offline: offlineStatus().offline,
     later: laterRelease,
-    published,
-    dismissed: Number(localStorage.getItem("serverUpdateDismissed")),
   });
+// Only in the sidebar: nobody updates a server from a phone.
+function showServerHint() {
+  const row = $("#server-hint");
+  if (!row) return;
+  row.hidden = !serverHint(
+    published,
+    state.release,
+    Number(localStorage.getItem("serverUpdateDismissed")),
+  );
+  if (row.hidden) return row.replaceChildren();
+  if (row.firstChild) return;
+  row.innerHTML =
+    btn("serverUpdate", L("Update your server"), "arrow-up") +
+    btn("dismissServer", L("Dismiss"), "x", "only");
+  lucide.createIcons();
+}
 function showUpdate() {
+  showServerHint();
   const row = $("#update-line");
   if (!row) return;
   const line = currentLine();
@@ -216,11 +232,9 @@ function showUpdate() {
   row.innerHTML =
     btn(
       "openUpdate",
-      {
-        reload: L("New version of Pairlist: reload"),
-        news: L("New in Pairlist"),
-        server: L("New version for your server"),
-      }[line.kind],
+      line.kind === "reload"
+        ? L("New version of Pairlist: reload")
+        : L("New in Pairlist"),
     ) + btn("dismissUpdate", L("Dismiss"), "x", "only");
   lucide.createIcons();
 }
@@ -229,8 +243,6 @@ function dismissUpdate() {
   if (line?.kind === "reload") laterRelease = state.release;
   if (line?.kind === "news")
     localStorage.setItem("releaseSeen", String(newest(line.notes)));
-  if (line?.kind === "server")
-    localStorage.setItem("serverUpdateDismissed", String(newest(line.notes)));
   showUpdate();
 }
 // The first account runs the server. The server itself asks at most once a day.
@@ -860,7 +872,7 @@ function render() {
    .map(([v, i]) => nav(v, L(v), i))
    .join("")}</nav>
  ${projectNav()}
- ${btn("account", esc(state.me.name), "circle-user-round", "account")}</aside>
+ <div class="foot"><div id="server-hint" hidden></div>${btn("account", esc(state.me.name), "circle-user-round", "account")}</div></aside>
  <main><header class="view-head"><div class="view-top">${view in barViews ? "" : btn("go:Lists", L("Back"), "arrow-left", "only mobile")}<h1>${esc(p ? p.name : L(String(view)))}</h1>
  ${p ? `<div class="view-actions">${people}<button type="button" class="only favorite" data-a="favorite:${p.id}" aria-pressed="${!!p.favorite}" aria-label="${L("Favorite")}" title="${p.favorite ? L("Remove from favorites") : L("Add to favorites")}">${icon("star")}</button>${p.owner === state.me.id ? btn("editProject", isShared(p) ? L("Manage") : L("Share"), "users") : ""}${projectDots(p)}</div>` : view === "Inbox" || view === "Today" ? `<div class="view-actions">${projectDots({ id: here(), name: L(view) })}</div>` : ""}</div><p class="view-meta"></p><button type="button" class="sorted" data-a="unsort" hidden></button><div class="progress" hidden><i></i></div></header>
  ${view === "Search" ? '<input id="query" aria-label="' + L("Search") + '" placeholder="' + L("Search tasks, notes and projects") + '"  type="search" value="' + esc(query) + '">' : view === "Projects" ? `<input id="project-query" type="search" aria-label="${L("Search projects")}" placeholder="${L("Search projects")}" value="${esc(projectQuery)}">` : ""}
@@ -1912,11 +1924,14 @@ async function act(action, button) {
         dismissUpdate();
         dialog(L("New in Pairlist"), notesHtml(line.notes, lang));
       }
-      if (line?.kind === "server") serverUpdate();
       break;
     }
     case "dismissUpdate":
       dismissUpdate();
+      break;
+    case "dismissServer":
+      localStorage.setItem("serverUpdateDismissed", String(newest(published)));
+      showServerHint();
       break;
     case "news":
       dialog(L("What’s new"), notesHtml(releaseNotes, lang));

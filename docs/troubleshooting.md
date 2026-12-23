@@ -26,7 +26,7 @@ Problems people run into when they host Pairlist. Errors that only occur behind 
 
 **Moving a task says "Move or delete subtasks first".** The server is older than the app and cannot move a task together with its subtasks. [Update the server](../README.md#updating).
 
-**The browser does not mention a new version of the server.** Only the first account sees the line, and only for versions with something new to tell. The server asks at most once a day and needs outbound access to `raw.githubusercontent.com`. Check that `UPDATE_URL` is not set to an empty value. A version from before this feature needs one update without the hint.
+**The browser does not mention a new version of the server.** Only the first account sees **Update your server** in the sidebar, and only for versions with something new to tell. Phones show it only in the account menu. The server asks at most once a day and needs outbound access to `raw.githubusercontent.com`. Check that `UPDATE_URL` is not set to an empty value. A version from before this feature needs one update without the hint.
 
 **The Android app says a new version needs a newer server.** The new version uses something your server does not have yet. [Update the server](../README.md#updating), open the app again and tap **Update**.
 

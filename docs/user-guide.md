@@ -116,13 +116,13 @@ On each device open your account and select **Enable reminders**, then allow not
 
 ## New versions in the browser
 
-A line above your list tells you when something changed. **✕** hides it.
+Pairlist tells you when something changed. **✕** hides the hint.
 
-- **New version of Pairlist: reload** shows in an open tab after the server was updated. Tap it to load the new version. Unsent changes stay.
-- **New in Pairlist** shows once in each browser after an update. Tap it to read what is new. **What’s new** in the account menu lists everything again.
-- **New version for your server** shows only to the first account, who runs the server. Tap it to read what is new and to copy the commands for the update. Nothing is updated until you run them. After you hide the line, it stays away until a later version has more to tell; **Update your server** in the account menu stays.
+- **New version of Pairlist: reload** shows above your list in an open tab after the server was updated. Tap it to load the new version. Unsent changes stay.
+- **New in Pairlist** shows above your list once in each browser after an update. Tap it to read what is new. **What’s new** in the account menu lists everything again.
+- **Update your server** shows at the bottom of the sidebar when there is a newer version for the server, only to the first account, who runs it. Click it to read what is new and to copy the commands for the update. Nothing is updated until you run them. After you hide it, it stays away until a later version has more to tell. The entry in the account menu stays. Phones have no sidebar and show only that entry.
 
-A version with only small fixes shows no line.
+A version with only small fixes shows no hint.
 
 ## Android app
 

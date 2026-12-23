@@ -8,6 +8,7 @@ import {
   RELEASE,
   updateCommands,
   notesHtml,
+  serverHint,
   updateLine,
 } from "../public/updates.js";
 
@@ -130,8 +131,6 @@ const calm = {
   release: 2,
   offline: false,
   later: 0,
-  published: [],
-  dismissed: 0,
 };
 const line = (now) => updateLine({ ...calm, ...now });
 
@@ -158,14 +157,14 @@ test("after an update the page shows what is new", () => {
   assert.equal(line({ seen: 1, release: 3 }).kind, "reload");
 });
 
-test("the first account sees what its server lacks", () => {
+test("the first account gets a hint while its server lacks something", () => {
   const published = [note(4), note(3)];
-  assert.deepEqual(line({ published }), { kind: "server", notes: published });
-  assert.equal(line({ published, seen: 1 }).kind, "news");
-  assert.equal(line({ published, dismissed: 4 }), null);
-  assert.equal(line({ published, dismissed: 3 }).notes.length, 2);
+  assert.equal(serverHint([], 2, 0), false);
+  assert.equal(serverHint(published, 2, 0), true);
+  assert.equal(serverHint(published, 2, 4), false);
+  assert.equal(serverHint(published, 2, 3), true);
   // Updated after it was asked.
-  assert.equal(line({ published, own: 4, release: 4, seen: 4 }), null);
+  assert.equal(serverHint(published, 4, 0), false);
 });
 
 test("notes are escaped and in the language of the app", () => {

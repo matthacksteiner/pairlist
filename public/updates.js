@@ -1,4 +1,4 @@
-// New versions: which line shows above the list, and what the dialogs say.
+// New versions: which hint shows, and what the dialogs say.
 // The release notes are the version. Their newest id stands for all of it.
 
 import { esc } from "./extras.js";
@@ -21,19 +21,14 @@ export const newest = (notes) => Math.max(0, ...notes.map((x) => x.id));
  * @param {number} now.release the newest entry of the server
  * @param {boolean} now.offline
  * @param {number} now.later the version the reload was put off for
- * @param {Note[]} now.published what the server lacks, only for the first account
- * @param {number} now.dismissed the newest of those that was dismissed
- * @returns {{ kind: "reload" | "news" | "server", notes: Note[] } | null}
+ * @returns {{ kind: "reload" | "news", notes: Note[] } | null}
  */
 export function updateLine(now) {
-  const { own, notes, seen, release, offline, later, published, dismissed } =
-    now;
+  const { own, notes, seen, release, offline, later } = now;
   if (release > own && release > later && !offline)
     return { kind: "reload", notes: [] };
   const news = notes.filter((x) => x.id > seen && x.id <= own);
   if (news.length) return { kind: "news", notes: news };
-  const missing = lacking(published, release);
-  if (newest(missing) > dismissed) return { kind: "server", notes: missing };
   return null;
 }
 
@@ -41,6 +36,11 @@ export function updateLine(now) {
 /** @param {Note[]} published @param {number} release */
 export const lacking = (published, release) =>
   published.filter((x) => x.id > release);
+
+// The quiet hint in the sidebar, until a newer entry than the dismissed one.
+/** @param {Note[]} published @param {number} release @param {number} dismissed */
+export const serverHint = (published, release, dismissed) =>
+  newest(lacking(published, release)) > dismissed;
 
 // The notes exist in German and English. The other languages read English.
 /** @param {Note[]} notes @param {string} lang */

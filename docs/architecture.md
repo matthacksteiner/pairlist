@@ -27,7 +27,7 @@ A short map of the code for people who want to change it. How to set up a develo
 
 ## New versions in the web app
 
-`public/release-notes.json` is the version: its newest `id` stands for everything before it. The server imports the file and names that `id` as `release` in `state`. `RELEASE` in `public/updates.js` is the same number for the web app, so a tab with a lower one runs older files than the server; a test keeps both equal. `public/updates.js` also decides which line shows above the list; what a browser has shown or hidden is in its local storage.
+`public/release-notes.json` is the version: its newest `id` stands for everything before it. The server imports the file and names that `id` as `release` in `state`. `RELEASE` in `public/updates.js` is the same number for the web app, so a tab with a lower one runs older files than the server; a test keeps both equal. `public/updates.js` also decides which line shows above the list and whether the sidebar has the hint for the server; what a browser has shown or hidden is in its local storage.
 
 The action `updates`, only for the first account, compares the file with the one on `main` at `UPDATE_URL`. The server keeps the answer in the table `published` and asks again after a day, or an hour after a failure. The browser cannot ask itself, because the Content Security Policy allows only the own server. The commands in the dialog are part of the installed web app and match the README and [operations.md](operations.md#update-a-cloudflare-deployment); a test compares them.
 
