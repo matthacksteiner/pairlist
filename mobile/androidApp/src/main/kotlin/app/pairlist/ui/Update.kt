@@ -61,12 +61,15 @@ private fun NoteList(notes: List<Note>) = Column(verticalArrangement = Arrangeme
 }
 
 // What is new and the way to it. A rotation keeps a running download, closing the sheet ends it.
+// [published] is the update.json from when the sheet was opened. The caller saves it, so what was read here is what gets
+// installed, also when a check finds another release meanwhile or none.
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun UpdateSheet(latest: Update, state: State, local: Boolean, close: () -> Unit) {
-	// A check may find another release meanwhile. What was read here is what gets installed.
-	val update = remember { latest }
+internal fun UpdateSheet(published: String, state: State, local: Boolean, close: () -> Unit) {
 	val context = LocalContext.current
+	val update = remember(published) { parseUpdate(published)?.takeIf { it.fits(installed(context)) } }
+	// Android restored the sheet after the update went through.
+	if (update == null) return LaunchedEffect(Unit) { close() }
 	val scope = rememberCoroutineScope()
 	val step by Updates.step.collectAsStateWithLifecycle()
 	val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)

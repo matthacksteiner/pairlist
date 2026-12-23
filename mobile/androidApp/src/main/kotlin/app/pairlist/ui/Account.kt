@@ -212,6 +212,7 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 		if (settings.local) selectedImport = uri
 	}
 	val update = rememberUpdate(settings)
+	var offered by rememberSaveable { mutableStateOf("") }
 	var exportHint by remember { mutableStateOf(false) }
 	LaunchedEffect(settings.local, state) {
 		exportHint = settings.local && try {
@@ -304,7 +305,7 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 		}
 		if (busy) LinearProgressIndicator()
 		HorizontalDivider()
-		if (update != null) Act(R.drawable.ic_download, stringResource(R.string.ui_update_available), !busy) { dialog = "update" }
+		if (update != null) Act(R.drawable.ic_download, stringResource(R.string.ui_update_available), !busy) { offered = settings.published }
 		Act(R.drawable.ic_sparkles, stringResource(R.string.ui_whats_new), !busy) { dialog = "news" }
 		if (looksForUpdates(context)) Row(verticalAlignment = Alignment.CenterVertically) {
 			Column(Modifier.weight(1f).padding(end = Tokens.s12)) {
@@ -335,12 +336,10 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 			}
 		}
 	}
+	if (offered.isNotEmpty()) UpdateSheet(offered, state, settings.local) { offered = "" }
 	if (dialog == "server") ChangeServerDialog(settings.server, status.pending, ::dismiss)
 	else if (dialog == "voice") VoiceSettings(settings.local, ::dismiss)
 	else if (dialog == "news") WhatsNew(::dismiss)
-	else if (dialog == "update") {
-		if (update != null) UpdateSheet(update, state, settings.local, ::dismiss) else LaunchedEffect(Unit) { dismiss() }
-	}
 	else if (!settings.local && dialog.isNotBlank()) {
 		fun create() = perform {
 			error = ""

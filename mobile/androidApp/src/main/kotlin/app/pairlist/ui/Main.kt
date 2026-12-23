@@ -174,11 +174,8 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	var notices by rememberSaveable { mutableStateOf(false) }
 	var section by rememberSaveable { mutableStateOf<String?>(null) }
 	val update = rememberUpdate(settings)
-	var updating by rememberSaveable { mutableStateOf(false) }
-	if (updating) {
-		if (update != null) UpdateSheet(update, state, settings.local) { updating = false }
-		else LaunchedEffect(Unit) { updating = false }
-	}
+	var offered by rememberSaveable { mutableStateOf("") }
+	if (offered.isNotEmpty()) UpdateSheet(offered, state, settings.local) { offered = "" }
 	val ime = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 	val animated = animationsOn(LocalContext.current)
 	// Rows make room while dragging; otherwise only the user's own changes animate.
@@ -242,7 +239,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 						color = if (LocalDark.current) Tokens.accent else Tokens.ink, trackColor = Tokens.line,
 						gapSize = Tokens.gapNone, drawStopIndicator = {})
 				}
-				Banner(status, message, drag.busy) { if (update != null) UpdateHint(update, settings.notesSeen) { updating = true } }
+				Banner(status, message, drag.busy) { if (update != null) UpdateHint(update, settings.notesSeen) { offered = settings.published } }
 				if (view == View.Search) Search(model)
 			}
 			HorizontalDivider(color = Tokens.line)
