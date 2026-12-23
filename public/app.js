@@ -3284,7 +3284,13 @@ async function restore(before) {
   const synced = (id) => serverIds.get(id) ?? id;
   for (const old of before) {
     const now = byId(synced(old.id));
-    if (now) await api("save", { ...old, id: now.id, v: now.v });
+    if (now)
+      await api("save", {
+        ...old,
+        id: now.id,
+        v: now.v,
+        parent: synced(old.parent),
+      });
   }
   return synced(before[0].id);
 }
