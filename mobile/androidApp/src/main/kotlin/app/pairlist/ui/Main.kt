@@ -163,7 +163,8 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	LaunchedEffect(listed, selecting, acting) { if (!acting) model.selected?.let { model.selected = kept(it, listed) } }
 	val focus = LocalFocusManager.current
 	val select: (() -> Unit)? = if (listed.isEmpty()) null else { { focus.clearFocus(); model.selected = emptySet() } }
-	fun pick(id: Long) { model.selected = model.selected?.let { toggled(it, id) } }
+	// Not during an action, which ends the selection only if it is still the one it started from.
+	fun pick(id: Long) { if (!model.acting) model.selected = model.selected?.let { toggled(it, id) } }
 	SideEffect { if (!drag.active) drag.rows = if (view == View.Activity) emptyList() else live }
 	// Why holding a task does not lift it here.
 	val events = if (view == View.Activity) rememberEvents(model, state, status.offline, message) else null
@@ -197,7 +198,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 		}
 	}, topBar = {
 		if (view != View.Browse) Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-			if (selection != null) SelectionTitle(selection.size, { model.selected = allOrNone(selection, listed) }, { model.selected = null })
+			if (selection != null) SelectionTitle(selection.size, { if (!model.acting) model.selected = allOrNone(selection, listed) }, { model.selected = null })
 			else Row(Modifier.fillMaxWidth().heightIn(min = Tokens.s48).padding(horizontal = Tokens.s6), verticalAlignment = Alignment.CenterVertically) {
 				if (tab) Spacer(Modifier.width(Tokens.s14))
 				else Glyph(R.drawable.ic_arrow_left, stringResource(R.string.back)) { model.goBack() }

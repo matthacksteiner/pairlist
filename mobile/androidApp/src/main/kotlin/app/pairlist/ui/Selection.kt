@@ -117,8 +117,8 @@ internal fun SelectionBar(model: PairModel, state: State, ids: Set<Long>, messag
 
 	// Above the keyboard, which a search field can bring up.
 	NavigationBar(windowInsets = NavigationBarDefaults.windowInsets.union(WindowInsets.ime)) {
-		// As wide as their names, not four equal columns, so long ones are not cut off with large text.
-		Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
+		// As wide as their names. With very large text they go on a second line instead of squeezing the last one.
+		FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
 			BarButton(R.drawable.ic_check, R.string.complete, ready && picked.any { it.done == 0 }, click = ::complete)
 			BarButton(R.drawable.ic_calendar, R.string.date, ready) { open = "date" }
 			BarButton(R.drawable.ic_folder_input, R.string.ui_move, ready) { open = "move" }
@@ -179,7 +179,7 @@ private fun ChoiceSheet(title: String, close: () -> Unit, content: @Composable C
 			}
 		}
 	}
-	ModalBottomSheet(close, sheetState = sheet, shape = RoundedCornerShape(topStart = Tokens.sheetRadius, topEnd = Tokens.sheetRadius),
+	ModalBottomSheet({ if (!closing) close() }, sheetState = sheet, shape = RoundedCornerShape(topStart = Tokens.sheetRadius, topEnd = Tokens.sheetRadius),
 		containerColor = if (LocalDark.current) Tokens.surface else Tokens.bg, contentColor = Tokens.ink, dragHandle = {
 			Box(Modifier.padding(vertical = Tokens.s10).size(Tokens.s24, Tokens.s4).background(Tokens.field, CircleShape))
 		}) {

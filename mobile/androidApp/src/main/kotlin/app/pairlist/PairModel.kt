@@ -359,16 +359,20 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 			saved()
 		}
 
-	// An action on the selected tasks. It ends the selection once it went through. After an error only that shows,
-	// and the tasks still listed stay selected.
+	// An action on the selected tasks. It ends the selection it was started from once it went through. After an error
+	// only that shows, and the tasks still listed stay selected.
 	fun act(message: (String) -> Unit, action: suspend () -> Done?) {
 		if (acting) return
 		acting = true
+		val from = selected
+		val session = user
 		change(message) {
 			try {
 				val result = action()
-				selected = null
-				done = result
+				// The user may have left that selection and started another meanwhile.
+				if (selected === from) selected = null
+				// Its Undo means nothing to another account.
+				if (user == session) done = result
 			} finally { acting = false }
 		}
 	}
