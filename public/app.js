@@ -525,7 +525,7 @@ const tabs = {
   Filters: "sliders-horizontal",
   Activity: "history",
 };
-function matches(t, v) {
+function matches(t, v, now = today()) {
   if (v === "Search")
     return [t.title, t.notes, t.section, t.labels, title(t.p)]
       .join(" ")
@@ -533,9 +533,9 @@ function matches(t, v) {
       .includes(query.toLowerCase());
   if (t.done) return false;
   if (v === "Calendar") return t.due === prefs.date;
-  if (v === "Filters") return filterTask(t, state.me.id, today());
-  if (v === "Today") return t.due && t.due <= today();
-  if (v === "Upcoming") return t.due >= today();
+  if (v === "Filters") return filterTask(t, state.me.id, now);
+  if (v === "Today") return t.due && t.due <= now;
+  if (v === "Upcoming") return t.due >= now;
   return t.p === (v === "Inbox" ? 0 : v);
 }
 // The project on screen, 0 in the inbox.
@@ -544,9 +544,10 @@ const here = () => (view === "Inbox" ? 0 : view);
 const finishedIn = (t, id) =>
   t.done && (id === "Today" ? day(new Date(t.doneAt)) === today() : t.p === id);
 const nav = (v, label, i, extra = "") => {
-  const count = ["Activity", "Filters", "Search"].includes(v)
-    ? ""
-    : state.tasks.filter((t) => matches(t, v)).length || "";
+  const now = today(),
+    count = ["Activity", "Filters", "Search"].includes(v)
+      ? ""
+      : state.tasks.filter((t) => matches(t, v, now)).length || "";
   return `<button type="button" ${v === view ? 'class="active" aria-current="page"' : ""} data-a="go:${v}" aria-label="${esc(label)}${count && ", " + count}">${icon(i)}<span class="name">${esc(label)}</span>${extra}<small>${count}</small></button>`;
 };
 const projectDots = (p) =>
@@ -881,8 +882,8 @@ function render() {
  ${view === "Calendar" ? calendar(state.tasks, today()) : view === "Filters" ? filters(state) : view === "Activity" ? reportFilters(state) : ""}
  <button id="push-status" type="button" data-a="notify" hidden></button>
  <article></article>${!["Search", "Activity", "Projects"].includes(String(view)) ? btn("add", L("Add task"), "plus", "add") + btn("add", L("Add task"), "plus", "fab only") : ""}</main>${tabBar()}${selectionBar()}`;
-  const fab = $(".fab");
   lucide.createIcons({ root });
+  const fab = $(".fab");
   if (fab && canSpeak()) holdToSpeak(fab, () => act("voice"));
   showPushStatus();
   syncStatus();
@@ -1018,10 +1019,12 @@ function list() {
   }
   const sorting = sortable() && sortings[sorts.get(view)];
   const order = sorting?.[1] || (sortable() ? byPosition : byUrgency);
+  const now = today();
   const items = state.tasks
     .filter(
       (t) =>
-        matches(t, view) || (withDone.has(here()) && finishedIn(t, here())),
+        matches(t, view, now) ||
+        (withDone.has(here()) && finishedIn(t, here())),
     )
     .sort(
       (a, b) =>
@@ -1034,11 +1037,11 @@ function list() {
   sorted.hidden = !sorting;
   if (sorting) {
     sorted.innerHTML = icon("arrow-down-up") + L(sorting[0]) + icon("x");
+    lucide.createIcons({ root: sorted });
+  }
   if (view === "Filters" || view === "Search") {
     const count = $('[data-a="go:' + view + '"] small');
     // Like "open" in the subtitle: completed matches do not count.
-    lucide.createIcons({ root: sorted });
-  }
     const open = items.filter((t) => !t.done).length;
     if (count) count.textContent = open || "";
   }
@@ -2141,6 +2144,18 @@ function renderRows(items) {
     if (!all.has(t.parent)) all.set(t.parent, []);
     all.get(t.parent).push(t);
   }
+  // Writing out a date is slow, and a long list repeats the same few days.
+  const now = local(new Date()).slice(0, 16),
+    dates = new Map(),
+    time = new Intl.DateTimeFormat(lang, { timeStyle: "short" }),
+    dateAndTime = new Intl.DateTimeFormat(lang, {
+      dateStyle: "short",
+      timeStyle: "short",
+    });
+  function dueDate(due) {
+    if (!dates.has(due)) dates.set(due, rowDate(due));
+    return dates.get(due);
+  }
   const entries = [];
   function row(t, depth = 0, hidden = false) {
     const p = state.projects.find((x) => x.id === t.p);
@@ -2154,23 +2169,18 @@ function renderRows(items) {
     const below = children
       .map((x) => row(x, depth + 1, hidden || folded.has(t.id)))
       .join("");
-    const date = t.due ? rowDate(t.due) : "";
-    const reminder = t.alarm
-      ? new Date(t.alarm).toLocaleString(lang, {
-          dateStyle:
-            local(new Date(t.alarm)).slice(0, 10) === t.due
-              ? undefined
-              : "short",
-          timeStyle: "short",
-        })
-      : "";
+    const date = t.due ? dueDate(t.due) : "";
+    const alarm = t.alarm ? local(new Date(t.alarm)).slice(0, 16) : "";
+    const reminder =
+      alarm &&
+      (alarm.slice(0, 10) === t.due ? time : dateAndTime).format(t.alarm);
     const spot = placeOf(t);
     if (hidden) return "";
     return `<div role="listitem" ${depth ? `aria-level="${depth + 1}"` : ""} data-task="${t.id}" data-depth="${Math.min(depth, 4)}" class="row pr${t.priority} ${t.done ? "done" : toggling.get(t.id) ? "ticked" : ""} ${carry?.id === t.id ? "carried" : ""}"><button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}: ${esc(t.title)}">${tick}</button>
  <button class="body" data-a="task:${t.id}"><span>${esc(t.title)}</span><small>
  ${t.done && t.doneAt ? "<span>" + icon("check") + L("Completed {date}", { date: mediumDate(day(new Date(t.doneAt))) }) + "</span>" : ""}
  ${t.priority < 4 ? '<b class="rank">p' + t.priority + "</b>" : ""}
- ${date ? '<em class="' + (t.done ? "" : dueTone(t.due, t.alarm ? local(new Date(t.alarm)).slice(0, 16) : "", local(new Date()).slice(0, 16))) + '">' + date + "</em>" : ""}
+ ${date ? '<em class="' + (t.done ? "" : dueTone(t.due, alarm, now)) + '">' + date + "</em>" : ""}
  ${reminder ? "<span>!" + reminder + "</span>" : ""}
  ${spot ? "<span>" + icon("map-pin") + esc(spot.name.split(",")[0]) + "</span>" : ""}
  ${t.repeat ? "<span>" + icon("repeat") + repeatText(t) + "</span>" : ""}
