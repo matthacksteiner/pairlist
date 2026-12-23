@@ -219,7 +219,7 @@ function showServerHint() {
   row.innerHTML =
     btn("serverUpdate", L("Update your server"), "arrow-up") +
     btn("dismissServer", L("Dismiss"), "x", "only");
-  lucide.createIcons();
+  lucide.createIcons({ root: row });
 }
 function showUpdate() {
   showServerHint();
@@ -236,7 +236,7 @@ function showUpdate() {
         ? L("New version of Pairlist: reload")
         : L("New in Pairlist"),
     ) + btn("dismissUpdate", L("Dismiss"), "x", "only");
-  lucide.createIcons();
+  lucide.createIcons({ root: row });
 }
 function dismissUpdate() {
   const line = currentLine();
@@ -492,7 +492,7 @@ function auth(register = false) {
  <button class="primary">${register ? L("Create account") : L("Sign in")}</button>
  ${setup ? "" : btn(register ? "login" : "register", register ? L("Already registered? Sign in") : L("Have an invitation? Create account"))}
  ${native ? btn("server", L("Change server"), "server") : ""}</div></form></section>`;
-  lucide.createIcons();
+  lucide.createIcons({ root });
   $("form").onsubmit = async (e) => {
     e.preventDefault();
     const problem = e.target.querySelector(".problem");
@@ -882,6 +882,7 @@ function render() {
  <button id="push-status" type="button" data-a="notify" hidden></button>
  <article></article>${!["Search", "Activity", "Projects"].includes(String(view)) ? btn("add", L("Add task"), "plus", "add") + btn("add", L("Add task"), "plus", "fab only") : ""}</main>${tabBar()}${selectionBar()}`;
   const fab = $(".fab");
+  lucide.createIcons({ root });
   if (fab && canSpeak()) holdToSpeak(fab, () => act("voice"));
   showPushStatus();
   syncStatus();
@@ -989,20 +990,21 @@ function showReport() {
   void loadReport();
 }
 function list() {
-  const restoreFocus = holdFocus();
+  const restoreFocus = holdFocus(),
+    article = $("article");
   redrawTask?.();
   if (view === "Lists") {
-    $("article").innerHTML = browse();
+    article.innerHTML = browse();
     viewMeta();
     $(".view-meta").textContent = "";
-    lucide.createIcons();
+    lucide.createIcons({ root: article });
     installProjectDrag();
     return;
   }
   if (view === "Projects") {
     viewMeta();
     showProjects();
-    lucide.createIcons();
+    lucide.createIcons({ root: article });
     installProjectDrag();
     restoreFocus();
     return;
@@ -1010,7 +1012,7 @@ function list() {
   if (view === "Activity") {
     showReport();
     viewMeta();
-    lucide.createIcons();
+    lucide.createIcons({ root: article });
     restoreFocus();
     return;
   }
@@ -1030,25 +1032,27 @@ function list() {
     );
   const sorted = $(".sorted");
   sorted.hidden = !sorting;
-  if (sorting)
+  if (sorting) {
     sorted.innerHTML = icon("arrow-down-up") + L(sorting[0]) + icon("x");
   if (view === "Filters" || view === "Search") {
     const count = $('[data-a="go:' + view + '"] small');
     // Like "open" in the subtitle: completed matches do not count.
+    lucide.createIcons({ root: sorted });
+  }
     const open = items.filter((t) => !t.done).length;
     if (count) count.textContent = open || "";
   }
   const entries = renderRows(items);
   viewMeta(items);
   installDrag(
-    $("article"),
+    article,
     movable() ? entries : [],
     (target) => place(target, { dragged: true }),
     false,
     sidebarTarget,
   );
   paintSelection();
-  lucide.createIcons();
+  lucide.createIcons({ root: article });
   restoreFocus();
 }
 // A task held over the sidebar goes into the inbox or the project below the
@@ -1362,7 +1366,7 @@ function dialog(title, html, save, extra = "") {
   else modal.removeAttribute("aria-label");
   modal.showModal();
   modal.scrollTop = 0;
-  lucide.createIcons();
+  lucide.createIcons({ root: modal });
   modal.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
     if (!save) return;
@@ -2245,7 +2249,7 @@ function quickAdd(form) {
   send.ariaLabel = send.textContent;
   send.innerHTML =
     "<span>" + esc(send.textContent) + "</span>" + icon("arrow-up");
-  lucide.createIcons();
+  lucide.createIcons({ root: send });
   modal.oncancel = (e) => {
     if (phone.matches && typed() && !confirm(L("Discard this task?")))
       e.preventDefault();
@@ -2375,7 +2379,7 @@ function suggestions(input, options) {
           `<div role="option" id="suggestion-${i}" data-depth="${(!q && x.depth) || 0}">${icon(x.icon)}<span>${esc(x.name)}</span>${x.shared ? icon("users") : ""}</div>`,
       )
       .join("");
-    lucide.createIcons();
+    lucide.createIcons({ root: list });
     for (const [i, el] of [...list.children].entries())
       el.onclick = () => pick(found[i]);
     if (!isOpen()) {
@@ -2684,7 +2688,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
           `<button type="button" aria-label="${esc(L("Remove: {name}", { name: file.name }))}" data-held="${i}">${icon("paperclip")}<span>${esc(file.name)}</span>${icon("x")}</button>`,
       )
       .join("");
-    lucide.createIcons();
+    lucide.createIcons({ root: heldRow });
   }
   heldRow.onclick = (e) => {
     const button = e.target.closest("[data-held]");
@@ -3144,7 +3148,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
         "beforebegin",
         `<span class="tools">${go(-1, L("Previous task"), "previous")}${go(1, L("Next task"), "")}${btn("delete:" + t.id + ":" + t.v, L("Delete"), "trash-2", "only")}</span>`,
       );
-    lucide.createIcons();
+    lucide.createIcons({ root: form.querySelector(".tools") });
     form.addEventListener("click", (e) => {
       const button = e.target.closest("[data-leave]");
       then = "";
@@ -3206,7 +3210,7 @@ function subtasks(t, form, people) {
     list.innerHTML = html;
     area.querySelector("h3").hidden = !all.length;
     area.querySelector("h3 small").textContent = progress(all) || "";
-    lucide.createIcons();
+    lucide.createIcons({ root: list });
     if (focused)
       list
         .querySelector(a ? `[data-a="${a}"]` : `[data-leave="${leave}"]`)
@@ -3580,7 +3584,7 @@ function choose(title, options) {
             `<div role="option" id="choice-${i}" class="${x.tone || ""}" data-depth="${(!q && x.depth) || 0}">${x.icon ? icon(x.icon) : ""}<span>${esc(x.name)}</span>${x.on ? icon("check") : ""}${x.keys ? "<small>" + keysHtml(x.keys) + "</small>" : ""}</div>`,
         )
         .join("") || `<p>${L("Nothing found")}</p>`;
-    lucide.createIcons();
+    lucide.createIcons({ root: list });
     for (const [i, x] of found.entries())
       list.children[i].onclick = () => pick(x);
     mark(0);

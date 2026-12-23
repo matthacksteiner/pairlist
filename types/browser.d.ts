@@ -1,7 +1,10 @@
 // Globals of the web app that come from classic scripts, not from modules.
 
-/** `public/icons.min.js`, the bundled Lucide icons. */
-declare const lucide: { createIcons(): void };
+/**
+ * `public/icons.min.js`, the bundled Lucide icons. Finished icons are drawn
+ * again as well, so `root` names the part that changed.
+ */
+declare const lucide: { createIcons(options?: { root?: Element }): void };
 
 /** The bridge the Android WebView app adds as `window.PairAndroid`. */
 interface PairAndroid {

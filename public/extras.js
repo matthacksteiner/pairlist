@@ -862,7 +862,7 @@ export async function discussion(t, me, api, refresh, native) {
       }</div>${removeButton(item, item.action)}</section>`,
       )
       .join("");
-    lucide.createIcons();
+    lucide.createIcons({ root: area });
   }
 
   async function reload() {
