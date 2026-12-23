@@ -16,6 +16,7 @@ export const files = {
   "/lang/nl.js": ["public/lang/nl.js", "text/javascript"],
   "/push.js": ["public/push.js", "text/javascript"],
   "/offline.js": ["public/offline.js", "text/javascript"],
+  "/updates.js": ["public/updates.js", "text/javascript"],
   "/extras.js": ["public/extras.js", "text/javascript"],
   "/motion.js": ["public/motion.js", "text/javascript"],
   "/fonts/outfit.5.3.1.woff2": ["public/fonts/outfit.woff2", "font/woff2"],
@@ -41,6 +42,7 @@ export const files = {
   "/when.css": ["public/when.css", "text/css"],
   "/voice.css": ["public/voice.css", "text/css"],
   "/app.js": ["public/app.js", "text/javascript"],
+  "/release-notes.json": ["public/release-notes.json", "application/json"],
   "/manifest.webmanifest": [
     "public/manifest.webmanifest",
     "application/manifest+json",

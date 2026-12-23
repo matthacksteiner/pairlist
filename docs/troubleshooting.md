@@ -20,11 +20,13 @@ Problems people run into when they host Pairlist. Errors that only occur behind 
 
 **Someone forgot their password.** Run `docker compose exec -T app node server/index.js recover USERNAME` and pass them the code privately. It is valid for 15 minutes; they enter it under **Forgot password?**.
 
-**The server stops with `pairlist: PORT must be…`, `INSECURE must be 0 or 1…` or `cannot open the database in DATA=…`.** The message names the variable. `PORT` must be a whole number up to 65535, `INSECURE` and `TRUST_PROXY` must be `0` or `1`, and `DATA` must be a directory the server can create and write to.
+**The server stops with `pairlist: PORT must be…`, `INSECURE must be 0 or 1…` or `cannot open the database in DATA=…`.** The message names the variable. `PORT` must be a whole number up to 65535, `INSECURE` and `TRUST_PROXY` must be `0` or `1`, `UPDATE_URL` must be a web address or empty, and `DATA` must be a directory the server can create and write to.
 
 **The server fails on start or `pnpm install` warns about the engine.** Pairlist needs Node 24 for `node:sqlite`. Check `node -v`.
 
 **Moving a task says "Move or delete subtasks first".** The server is older than the app and cannot move a task together with its subtasks. [Update the server](../README.md#updating).
+
+**The browser does not mention a new version of the server.** Only the first account sees **Update your server** in the sidebar, and only for versions with something new to tell. Phones show it only in the account menu. The server asks at most once a day and needs outbound access to `raw.githubusercontent.com`. Check that `UPDATE_URL` is not set to an empty value. A version from before this feature needs one update without the hint.
 
 **The Android app says a new version needs a newer server.** The new version uses something your server does not have yet. [Update the server](../README.md#updating), open the app again and tap **Update**.
 

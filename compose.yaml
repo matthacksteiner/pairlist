@@ -38,6 +38,8 @@ services:
       - tasks:/data
     environment:
       TRUST_PROXY: "1"
+      # Without a value it stays unset, and the server uses its default.
+      UPDATE_URL:
       CONTACT: https://${DOMAIN:?Set DOMAIN to your hostname, for example in .env (copy .env.example)}
   backup:
     build:

@@ -12,6 +12,7 @@
 #     BACKUP_KEEP=14             # optional, passed on to ops/deploy.sh
 #     BACKUP_HOURS=24            # optional, passed on to ops/deploy.sh
 #     APP_PORT=3847              # optional, passed on to ops/deploy.sh
+#     UPDATE_URL=                # optional, empty turns off the hint about new versions
 # The deploy always uses the host proxy variant (PROXY=host, see ops/nginx.conf.example).
 set -euo pipefail
 

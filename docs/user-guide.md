@@ -114,6 +114,16 @@ On each device open your account and select **Enable reminders**, then allow not
 - The server checks for due reminders every ten seconds and attempts delivery once. Delivery depends on the browser's push provider, so reminders are best effort. Reminders missed during an interruption are not delivered later.
 - Pairlist checks an enabled subscription when you sign in, open the app, return to the page and after a lost connection. If the permission is missing, the app shows a hint; allow notifications in the browser settings and tap it. Signing out removes the local activation.
 
+## New versions in the browser
+
+Pairlist tells you when something changed. **✕** hides the hint.
+
+- **New version of Pairlist: reload** shows above your list in an open tab after the server was updated. Tap it to load the new version. Unsent changes stay.
+- **New in Pairlist** shows above your list once in each browser after an update. Tap it to read what is new. **What’s new** in the account menu lists everything again.
+- **Update your server** shows at the bottom of the sidebar when there is a newer version for the server, only to the first account, who runs it. Click it to read what is new and to copy the commands for the update. Nothing is updated until you run them. After you hide it, it stays away until a later version has more to tell. The entry in the account menu stays. Phones have no sidebar and show only that entry.
+
+A version with only small fixes shows no hint.
+
 ## Android app
 
 The native app needs Android 8 or later. On first start, a short introduction shows the main features: typing a whole task in one line, speaking tasks, sharing and reminders. Swipe through it or tap **Skip**. Then the app asks how you want to use Pairlist: **Only on this phone** or **With my server**. With a server, enter its address; **Skip, use only on this phone** starts without one, and **How to set one up** opens the ways to run a server. With a server, you then sign in or create your account. To see it again, open **Lists**, tap **Settings** (with a server, your username) and choose **Show introduction**. Download the app from the [releases page](https://github.com/matthacksteiner/pairlist/releases), or build it yourself as described in [android.md](android.md).

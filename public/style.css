@@ -339,14 +339,17 @@ aside header button,
   color: var(--bg);
   stroke-width: 2.4;
 }
-.account {
+.foot {
   position: sticky;
   bottom: 0;
   margin: auto -1rem 0;
-  padding: 1rem 2rem;
   border-top: 1px solid var(--line);
-  border-radius: 0;
   background: var(--bg);
+}
+.account {
+  width: 100%;
+  padding: 1rem 2rem;
+  border-radius: 0;
   font-weight: 600;
 }
 /* The row fills the sidebar, so a ring around it would be cut off on three sides */

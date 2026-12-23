@@ -21,6 +21,8 @@ export class Pair extends DurableObject {
         secure: true,
         contact: validSubject(env.CONTACT) ? env.CONTACT : "",
         setupPassword: env.ADMIN_TOKEN,
+        updateUrl: env.UPDATE_URL,
+        cloudflare: true,
       });
       // A restored database may carry no alarm or a stale one.
       await this.#schedule();

@@ -393,6 +393,20 @@ test("state names the protocol of the server", async () => {
   assert.equal((await owner("state")).protocol, 1);
 });
 
+test("only the first account hears about a newer server", async () => {
+  const served = await fetch(target.url + "/release-notes.json");
+  assert.match(served.headers.get("content-type"), /^application\/json\b/);
+  assert.equal(served.headers.get("cache-control"), "no-cache");
+  const [{ id }] = await served.json();
+  assert.equal((await owner("state")).release, id);
+  const { notes, cloudflare } = await owner("updates");
+  assert.deepEqual(notes, [{ id: id + 1, en: "Next", de: "Weiter" }]);
+  assert.equal(cloudflare, process.env.PAIRLIST_TARGET === "cloudflare");
+  const other = await register("updates");
+  await other("updates", {}, 403);
+  assert.equal((await other("state")).release, id);
+});
+
 test("recovery code resets the password", async () => {
   const name = "recovery";
   const account = await register(name);
