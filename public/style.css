@@ -605,10 +605,7 @@ article > .browse > .projects {
 /* The day above its tasks in Upcoming, on the rows' left edge */
 h2.day {
   margin: 1.5rem 0 0.25rem;
-  font-size: 1.125rem;
-  font-weight: 600;
   letter-spacing: 0;
-  color: var(--ink);
 }
 h2.day:first-child {
   margin-top: 0;
@@ -881,8 +878,6 @@ main > .add:hover svg {
   text-align: center;
 }
 .empty h2 {
-  font-size: 1.125rem;
-  font-weight: 600;
   letter-spacing: 0;
 }
 .seal {
