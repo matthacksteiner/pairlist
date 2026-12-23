@@ -19,11 +19,8 @@
       "ADMIN_TOKEN": {
         "description": "Your setup password. Choose a long password and save it in your password manager. You enter it once to create the first account, and it also guards the operator commands."
       },
-      "CONTACT": {
-        "description": "Optional. Where the push services of the browsers can reach you: a `mailto:` address or an `https:` URL. Leave it empty to use the address of your Pairlist."
-      },
       "UPDATE_URL": {
-        "description": "Where Pairlist looks for news about new versions, at most once a day. Keep the value, or empty the field to turn it off."
+        "description": "Where Pairlist looks for news about new versions, at most once a day. Keep the value. You can turn it off later in `wrangler.jsonc`."
       }
     }
   },

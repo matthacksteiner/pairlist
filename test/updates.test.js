@@ -59,6 +59,16 @@ test("the address is the same on both platforms", () => {
   );
 });
 
+test("no variable for Cloudflare is empty, its setup form requires a value", () => {
+  const { vars } = JSON.parse(
+    readFileSync("wrangler.jsonc", "utf8")
+      .replace(/^\s*\/\/.*$/gm, "")
+      .replace(/,(\s*[}\]])/g, "$1"),
+  );
+  assert.ok(Object.keys(vars).length);
+  for (const [name, value] of Object.entries(vars)) assert.ok(value, name);
+});
+
 test("the server finds the entries it lacks and asks once a day", async (t) => {
   const origin = await source(t, { body: [note(3), note(2), note(1)] });
   const db = open(t);

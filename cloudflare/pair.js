@@ -9,17 +9,18 @@ export class Pair extends DurableObject {
   /** @type {App} */
   #app;
 
-  /** @param {DurableObjectState} ctx @param {Env} env */
+  /** @param {DurableObjectState} ctx @param {Env & { CONTACT?: string }} env */
   constructor(ctx, env) {
     super(ctx, env);
-    if (env.CONTACT && !validSubject(env.CONTACT))
+    const contact = env.CONTACT ?? "";
+    if (contact && !validSubject(contact))
       console.warn(
         "pairlist: CONTACT is not an https: URL or a mailto: address; using the site's origin",
       );
     void ctx.blockConcurrencyWhile(async () => {
       this.#app = await createApp(cloudDb(ctx.storage.sql, ctx.storage), {
         secure: true,
-        contact: validSubject(env.CONTACT) ? env.CONTACT : "",
+        contact: validSubject(contact) ? contact : "",
         setupPassword: env.ADMIN_TOKEN,
         updateUrl: env.UPDATE_URL,
         cloudflare: true,

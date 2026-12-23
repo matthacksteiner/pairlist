@@ -16,7 +16,8 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Pair"] }],
   "secrets": { "required": ["ADMIN_TOKEN"] },
   "vars": {
-    "CONTACT": "",
+    // The setup form of the deploy button makes every variable here a required
+    // field, so optional ones without a value, such as CONTACT, stay out.
     // Where the server looks for newer release notes. Empty turns it off.
     "UPDATE_URL": "https://raw.githubusercontent.com/matthacksteiner/pairlist/main/public/release-notes.json",
   },
