@@ -113,7 +113,7 @@ export async function speak({
   }
   const chunks = [];
   recorder.ondataavailable = (e) => chunks.push(e.data);
-  let session = {};
+  let active = true;
   dialog(
     title,
     `<div class="voice-recording"><span class="voice-dot" aria-hidden="true"></span><output>0:00</output></div>
@@ -128,13 +128,12 @@ export async function speak({
       500,
     ),
     limit = setTimeout(() => recorder.stop(), LONGEST);
-  const current = session;
   // Closing the dialog while recording or waiting drops the recording.
   modal.addEventListener(
     "close",
     () => {
-      if (session !== current) return;
-      session = null;
+      if (!active) return;
+      active = false;
       if (recorder.state !== "inactive") recorder.stop();
     },
     { once: true },
@@ -143,7 +142,7 @@ export async function speak({
     clearInterval(ticker);
     clearTimeout(limit);
     release();
-    if (session !== current) return;
+    if (!active) return;
     modal.querySelector(".voice-recording").classList.add("waiting");
     modal.querySelector(".voice-hint").textContent = L("Finding the tasks …");
     modal.querySelector(".voice-stop").remove();
@@ -156,12 +155,12 @@ export async function speak({
         lang,
         p,
       });
-      if (session !== current) return;
-      session = null;
+      if (!active) return;
+      active = false;
       review({ api, dialog, modal, reveal, paintMarks, state, p }, heard);
     } catch (e) {
-      if (session !== current) return;
-      session = null;
+      if (!active) return;
+      active = false;
       modal.close();
       message(L(e.message));
     }
@@ -289,7 +288,7 @@ const PRESET_NAMES = {
 
 // The suggestions are OpenRouter's model ids, so they are offered only for its address.
 /** @param {string} url */
-export function isOpenRouter(url) {
+function isOpenRouter(url) {
   try {
     const host = new URL(url.trim()).hostname.toLowerCase();
     return host === "openrouter.ai" || host.endsWith(".openrouter.ai");
@@ -435,7 +434,7 @@ export async function voiceSettings({ api, dialog, modal }) {
 
 // Whether two addresses reach the same service, as the server decides whether a saved key stays.
 /** @param {string} before @param {string} after */
-export function sameService(before, after) {
+function sameService(before, after) {
   try {
     return new URL(before).origin === new URL(after.trim()).origin;
   } catch {
