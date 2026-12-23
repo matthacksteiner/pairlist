@@ -157,6 +157,35 @@ test("a task and its subtasks are completed, repeated and deleted together", asy
     assert.ok(!tasks.some((x) => [list, first, second].includes(x.id)));
   });
 
+  await t.test("a move drops the notices of lost assignees", async () => {
+    const owner = cookie;
+    const { code } = await api("invite");
+    cookie = "";
+    await api("register", { code, name: "two", password: randomUUID() });
+    const assigned = (await api("state")).me.id;
+    cookie = owner;
+    await api("project", { name: "Shared" });
+    const project = (await api("state")).projects.find(
+      (x) => x.name === "Shared",
+    );
+    await api("project", { ...project, members: ["two"] });
+    const p = project.id,
+      trip = await add("Trip", { p }),
+      hotel = await add("Hotel", { p, parent: trip, assigned });
+    // Read from the file: `state` hides a notice without its assignee anyway.
+    const notices = () => {
+      const db = new DatabaseSync(DATA + "/pair.db");
+      const { n } = db
+        .prepare("SELECT COUNT(*) AS n FROM notices WHERE task=?")
+        .get(hotel);
+      db.close();
+      return n;
+    };
+    assert.equal(notices(), 1);
+    await api("save", { ...draft, title: "Trip", id: trip, v: 1 });
+    assert.equal(notices(), 0);
+  });
+
   await t.test("an update marks the finished dates it finds", async () => {
     const repeat = { repeat: "daily", due: "2031-05-01" };
     const water = await add("Water", repeat),

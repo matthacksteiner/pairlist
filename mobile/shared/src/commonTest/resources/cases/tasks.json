@@ -573,6 +573,7 @@
         },
         "as": "grandchild"
       },
+      { "action": "order", "data": { "ids": ["$child.id"] } },
       {
         "action": "save",
         "data": {
@@ -597,7 +598,8 @@
             "id": "$child.id",
             "p": "$project.id",
             "parent": "$parent.id",
-            "v": 2
+            "v": 2,
+            "pos": 0
           },
           {
             "id": "$grandchild.id",

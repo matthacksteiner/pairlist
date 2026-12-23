@@ -249,7 +249,6 @@ test("moving a task out of a shared project frees subtasks of people who are not
   assert.equal(moved.v, 2);
   const seen = await mover("state");
   assert.ok(!seen.tasks.some((x) => [parent.id, child.id].includes(x.id)));
-  assert.ok(!seen.notices.some((n) => n.task === child.id));
 });
 
 test("changing only the section keeps the assignee of subtasks", async () => {

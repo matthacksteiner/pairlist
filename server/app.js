@@ -1253,11 +1253,7 @@ ALTER TABLE notices_new RENAME TO notices;`);
               `${tree} DELETE FROM notices WHERE kind='assigned' AND task IN (SELECT id FROM tasks WHERE assigned=0 AND id IN (SELECT id FROM tree))`,
               t.id,
             );
-            run(
-              `${tree} DELETE FROM positions WHERE task=? OR task IN (SELECT id FROM tree)`,
-              t.id,
-              t.id,
-            );
+            run("DELETE FROM positions WHERE task=?", t.id);
             service.notify(...service.people(t.p));
           } else if (t && section !== t.section)
             run(

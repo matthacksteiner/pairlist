@@ -290,7 +290,7 @@ private fun save(env: LocalEnv, b: JsonObject, t: Row?): JsonObject {
 			"$tree UPDATE tasks SET p=?,u=?,section=?,assigned=CASE WHEN assigned=? THEN assigned ELSE 0 END,v=v+1 WHERE id IN (SELECT id FROM tree)",
 			taskId, p, localUser, section, localUser,
 		)
-		db.run("$tree DELETE FROM positions WHERE task=? OR task IN (SELECT id FROM tree)", taskId, taskId)
+		db.run("DELETE FROM positions WHERE task=?", taskId)
 	} else if (t != null && section != t["section"]) {
 		db.run("$tree UPDATE tasks SET section=?,v=v+1 WHERE id IN (SELECT id FROM tree)", taskId, section)
 	}

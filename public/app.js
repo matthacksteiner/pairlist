@@ -2426,6 +2426,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
         throw Error(L("Choose a future reminder"));
       const labels = labelled(d.labels);
       const before = t.id && fields(t);
+      const unassigned = before ? losingAssignees([t], +d.p) : [];
       // Checked before the task is created, so nothing gets lost on the way.
       if (held.length && offlineStatus().offline)
         throw Error(
@@ -2452,7 +2453,12 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
       const saved = await api("save", sent);
       const silent =
         alarm && !native && window.Notification?.permission !== "granted";
-      if (before) undos.push(() => restore([before]));
+      if (before)
+        undos.push(async () => {
+          const id = await restore([before]);
+          await reassign(unassigned);
+          return id;
+        });
       const next = then;
       if (silent && (t.id || next)) message(L("Enable reminders"));
       then = "";
@@ -3606,37 +3612,41 @@ function topmost(tasks) {
   const inside = (t) => t && (ids.has(t.parent) || inside(byId(t.parent)));
   return tasks.filter((t) => !inside(t));
 }
+// The subtasks that lose their assignee when `tasks` move to the project `p`,
+// because that person is not in it.
+function losingAssignees(tasks, p) {
+  const project = state.projects.find((x) => x.id === p),
+    people = [state.me.id, ...projectPeople(project).map((x) => x.id)];
+  return tasks
+    .filter((t) => t.p !== p)
+    .flatMap((t) => descendants(state.tasks, t.id))
+    .filter((x) => x.assigned && !people.includes(x.assigned))
+    .map(({ id, assigned }) => ({ id, assigned }));
+}
+// Gives them back once the move is undone, unless someone was assigned since.
+async function reassign(lost) {
+  if (!lost.length) return;
+  // Moving the tasks back changed the versions of their subtasks.
+  await latest();
+  for (const { id, assigned } of lost) {
+    // A subtask made offline got another id when it was synced.
+    const now = byId(serverIds.get(id) ?? id);
+    if (now && !now.assigned) await api("save", { ...fields(now), assigned });
+  }
+}
 async function move(tasks, p, section) {
   // Subtasks come along with their parent.
   const roots = topmost(tasks);
   const project = state.projects.find((x) => x.id === p),
     people = projectPeople(project).map((x) => x.id);
-  // Subtasks of someone who is not in the new project lose that assignee.
-  const unassigned = roots
-    .filter((t) => t.p !== p)
-    .flatMap((t) => descendants(state.tasks, t.id))
-    .filter(
-      (x) =>
-        x.assigned &&
-        x.assigned !== state.me.id &&
-        !people.includes(x.assigned),
-    )
-    .map(({ id, assigned }) => ({ id, assigned }));
+  const unassigned = losingAssignees(roots, p);
   const change = (old) => ({
     p,
     section,
     parent: 0,
     assigned: people.includes(old.assigned) ? old.assigned : 0,
   });
-  const back = await edit(roots, change, async () => {
-    if (!unassigned.length) return;
-    // Moving the roots back changed the versions of their subtasks.
-    await latest();
-    for (const { id, assigned } of unassigned) {
-      const now = byId(id);
-      if (now) await api("save", { ...fields(now), assigned });
-    }
-  });
+  const back = await edit(roots, change, () => reassign(unassigned));
   // No question beforehand, the toast offers to undo it.
   const where =
       (project ? project.name : L("Inbox")) + (section && " / " + section),
