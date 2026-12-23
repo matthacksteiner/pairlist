@@ -169,7 +169,12 @@ suspend fun reopenAll(ids: List<Long>) {
 suspend fun completeAll(ids: Set<Long>): List<Long> {
 	var open = emptyList<Task>()
 	val replies = Repo.writeAll { state, add ->
-		open = topmost(state.tasks, state.tasks.filter { it.id in ids && it.done == 0 })
+		val picked = state.tasks.filter { it.id in ids && it.done == 0 }
+		val top = topmost(state.tasks, picked)
+		// A recurring task leaves subtasks that repeat themselves alone, so picked ones are completed on their own,
+		// the deepest first: once a recurring one waits for the server, those below it cannot be changed.
+		val own = top.filter { it.repeat.isNotEmpty() }.flatMap { descendants(state.tasks, it.id) }.filter { it in picked && it.repeat.isNotEmpty() }
+		open = own.reversed() + top
 		for (task in open) add("toggle", buildJsonObject { put("id", task.id); put("v", task.v) })
 	}
 	// A reply made offline does not tell whether a recurring task moved on.
@@ -217,10 +222,16 @@ suspend fun undateAll(before: List<Task>) = putBack(before) { copy(due = it.due,
 
 suspend fun unmoveAll(before: List<Task>) {
 	val moved = topmost(before, before)
+	val state = Repo.state.value
+	// Only assignees the move took away. One removed since on purpose stays removed.
+	val lost = (before - moved.toSet()).filter { was ->
+		val now = state?.tasks?.find { it.id == was.id }
+		now != null && was.assigned != state.me.id && was.assigned !in members(state.projects.find { it.id == now.p })
+	}
 	putBack(moved) { copy(p = it.p, section = it.section, parent = it.parent, assigned = it.assigned) }
 	// A second write, because moving back raises the version of the subtasks. Someone assigned since the move stays.
 	// Where the task itself did not come back, the assignee still cannot see the subtask.
-	putBack(before - moved.toSet()) { if (assigned == 0L && p == it.p) copy(assigned = it.assigned) else this }
+	putBack(lost) { if (assigned == 0L && p == it.p) copy(assigned = it.assigned) else this }
 }
 
 fun deletions(state: State, ids: Set<Long>): List<JsonObject> =

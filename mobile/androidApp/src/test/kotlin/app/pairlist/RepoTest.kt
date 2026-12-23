@@ -656,6 +656,19 @@ class RepoTest {
 		assertEquals("2026-12-24", task(2).due)
 	}
 
+	@Test fun aPickedSubtaskThatRepeatsItselfIsCompletedWithItsRecurringParent() = runBlocking {
+		start(tasks(daily, daily.copy(id = 3, parent = 2), daily.copy(id = 4, parent = 3), daily.copy(id = 5, parent = 2)))
+		assertEquals(emptyList(), completeAll(setOf(2, 3, 4)))
+		assertEquals(listOf(4L, 3L, 2L), sentIds("toggle"))
+		assertEquals(listOf("2026-12-24", "2026-12-24", "2026-12-24", "2026-12-23"), listOf(2L, 3L, 4L, 5L).map { task(it).due })
+	}
+
+	@Test fun aRecurringSubtaskOfAPlainTaskComesAlong() = runBlocking {
+		start(tasks(Task(1), daily.copy(parent = 1)))
+		assertEquals(listOf(1L), completeAll(setOf(1, 2)))
+		assertEquals(listOf(1L), sentIds("toggle"))
+	}
+
 	@Test fun theLastDateOfARecurringTaskCanBeUndone() = runBlocking {
 		start(tasks(daily.copy(until = daily.due)))
 		val done = completeAll(setOf(2))
@@ -712,6 +725,14 @@ class RepoTest {
 		for (old in listOf(parent, child, single)) assertEquals(place(old), place(task(old.id)))
 		assertEquals(listOf("Tiles", "Grout"), listOf(task(1).notes, task(2).notes))
 		assertEquals(place(taken.copy(assigned = 1)), place(task(3)))
+	}
+
+	@Test fun anAssigneeRemovedAfterAMoveWithinTheProjectStaysRemoved() = runBlocking {
+		start(tasks(Task(1, p = 3), Task(2, p = 3, parent = 1, assigned = 2)).copy(projects = listOf(house)))
+		val before = moveAll(setOf(1), house, "Bath")
+		changeTask(2) { copy(assigned = 0) }
+		unmoveAll(before)
+		assertEquals(listOf("", 0L), listOf(task(2).section, task(2).assigned))
 	}
 
 	@Test fun aRefusedTaskIsReportedAndTheOthersGoThrough() = runBlocking {
