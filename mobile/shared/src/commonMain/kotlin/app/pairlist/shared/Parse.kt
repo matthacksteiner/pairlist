@@ -86,11 +86,13 @@ private const val SPACE = "\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f
 private fun rx(pattern: String): Regex =
 	Regex(pattern.replace("\\s", "[$SPACE]").replace("|$)", "|\\z)"), RegexOption.IGNORE_CASE)
 
-private val spaceChar = Regex("[$SPACE]")
-private fun isSpace(c: Char) = spaceChar.matches(c.toString())
+private val spaces = Regex("[$SPACE]+")
 
-private fun jsTrim(s: String): String = s.trim { isSpace(it) }
+// The same characters as SPACE. JS trim() takes them all as well.
+private fun isSpace(c: Char) =
+	c in '\u0009'..'\u000d' || c in '\u2000'..'\u200a' || c in " \u00a0\u1680\u2028\u2029\u202f\u205f\u3000\ufeff"
 
+internal fun String.trimJs(): String = trim(::isSpace)
 
 // ---- Words. input.js explains how they are written and why every language has its own.
 
@@ -747,12 +749,15 @@ private data class Rule(
 
 private fun rank(item: String) = item.substringBefore("#").toInt().let { if (it == -1) 99 else it }
 
+private val lastWeekday = Regex("-1#\\d")
+private val dayOfYear = Regex("\\d+/\\d+")
+
 // The rule as it is stored. Days that follow from the due date are left out.
 private fun stored(repeat: String, on: String): String = when {
 	on.length < 2 -> repeat
-	repeat == "monthly" && Regex("-1#\\d").matches(on) -> "last"
+	repeat == "monthly" && lastWeekday.matches(on) -> "last"
 	repeat == "monthly" && isNumber(on) && on.toInt() < 29 -> repeat
-	repeat == "yearly" && Regex("\\d+/\\d+").matches(on) && on.substringAfter("/").toInt() < 29 -> repeat
+	repeat == "yearly" && dayOfYear.matches(on) && on.substringAfter("/").toInt() < 29 -> repeat
 	else -> "$repeat:$on"
 }
 
@@ -1363,7 +1368,7 @@ fun parseTask(
 	lang: String = "",
 ): Parsed {
 	val g = grammarFor(lang)
-	var text = jsTrim(raw)
+	var text = raw.trimJs()
 	var unknown: String? = null
 	var invalid = false
 	val labels = mutableListOf<String>()
@@ -1382,7 +1387,7 @@ fun parseTask(
 		for (next in inside + null) {
 			val part = raw.substring(from, next?.start ?: (last + 1))
 			val begin = from + part.indexOfFirst { !isSpace(it) }
-			if (begin >= from) marks.add(Mark(begin, begin + jsTrim(part).length, kind))
+			if (begin >= from) marks.add(Mark(begin, begin + part.trimJs().length, kind))
 			from = next?.end ?: from
 		}
 		text = text.substring(0, start) + " " + text.substring(start + length)
@@ -1458,7 +1463,7 @@ fun parseTask(
 		for (rule in rules) {
 			var m = rule.search.find(text)
 			while (m != null) {
-				val size = jsTrim(m.value).length
+				val size = m.value.trimJs().length
 				if (size > (best?.size ?: 0)) {
 					val found = rule.read(m.groupValues.drop(2), today, place(m))
 					if (found != null) best = Match(found, m.range.first, m.value.length, size)
@@ -1658,7 +1663,7 @@ fun parseTask(
 		else joined.add(mark)
 	}
 	return Parsed(
-		title = jsTrim(text).replace(Regex("[$SPACE]+"), " "),
+		title = text.trimJs().replace(spaces, " "),
 		project = project?.id,
 		unknown = unknown,
 		due = due,
