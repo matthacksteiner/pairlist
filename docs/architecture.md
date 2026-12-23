@@ -12,6 +12,7 @@ A short map of the code for people who want to change it. How to set up a develo
 - `server/service.js`: comments, attachments, ordering, task details, the widget data and the long-poll registry.
 - `server/recurrence.js`: calculates the next occurrence of a repeating task.
 - `server/todoist.js`: parses and imports Todoist backups.
+- `server/updates.js`: looks for newer release notes, see [New versions in the web app](#new-versions-in-the-web-app).
 - `server/voice.js`: voice input. Keeps the speech service settings, sends a recording to the configured OpenAI-compatible service and turns its answer into quick-input lines, which the clients parse like typed text.
 - `public/`: the web app as plain ES modules, with no build step and no framework. `app.js` is the main view, `input.js` the quick-input parser, `offline.js` the offline queue, `sw.js` the service worker (shell cache and push), `push.js` the browser push registration, `voice.js` recording and reviewing voice input, `language.js` the interface language. The hash of the address names the view (`#today`, `#project-3`, none for the inbox); `go()` in `app.js` adds each view to the browser history and `openLink()` follows the address, also for links to a task (`#task-12`). `motion.js` runs the view transitions and names only the task rows near the screen, and only while they move.
 - `public/lang/`: one file per interface language besides English. Each maps the English text in the code to its own, see [Translations](#translations).
@@ -23,6 +24,12 @@ A short map of the code for people who want to change it. How to set up a develo
 ## Updates of the Android app
 
 `shared/Update.kt` decides whether a release fits the device and has news, from its `update.json`. `Updates.kt` in the app fetches that file while the app is open and keeps the last one in the settings, downloads the APK into a `PackageInstaller` session and checks it before Android installs it. `ui/Update.kt` shows the line above the list, the sheet and **What’s new**. The release notes are an asset of the app, so it knows which entries its own version has. The server names its protocol in `state`; a release that needs a higher one is not offered. How the file is made is in [android.md](android.md#publishing-a-release).
+
+## New versions in the web app
+
+`public/release-notes.json` is the version: its newest `id` stands for everything before it. The server imports the file and names that `id` as `release` in `state`. A tab loads the file once when it starts, so a higher `release` means that the server was updated since. `public/updates.js` decides which line shows above the list; what a browser has shown or hidden is in its local storage.
+
+The action `updates`, only for the first account, compares the file with the one on `main` at `UPDATE_URL`. The server keeps the answer in the table `published` and asks again after a day, or an hour after a failure. The browser cannot ask itself, because the Content Security Policy allows only the own server. The commands in the dialog are part of the installed web app and match the README and [operations.md](operations.md#update-a-cloudflare-deployment); a test compares them.
 
 ## Translations
 

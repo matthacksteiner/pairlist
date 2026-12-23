@@ -22,8 +22,9 @@ HTTP API and server logic.
 ## Release notes and the server protocol
 
 - `mobile/androidApp/src/main/assets/release-notes.json` is what users of the Android app read about a new version. When a change is something they will notice, add an entry at the top in the same commit: the next `id`, one short sentence in English and in German, at most 120 characters. Say what they can do now, not what changed in the code.
-- Leave out refactoring, internals, small fixes and changes that only concern the web app or the server. An important fix may get an entry. A release without a new entry shows no hint, and that is fine.
-- Never change or reuse the `id` of a published entry. The app compares them to find out what a version lacks.
+- `public/release-notes.json` is the same for the web app, with ids of its own. An entry there reaches everyone who uses the browser, and the first account of every other server as the reason to update it. A feature that comes to both apps gets an entry in both files.
+- Leave out refactoring, internals, small fixes and changes that only concern the other app. An important fix may get an entry. A version without a new entry shows no hint, and that is fine.
+- Never change or reuse the `id` of a published entry. Both apps compare them to find out what a version lacks.
 - `PROTOCOL` stands in `server/app.js` and in `mobile/shared/src/commonMain/kotlin/app/pairlist/shared/Version.kt`. When the app starts to need something new from the server, raise both in the same change. The app then offers that version only to people whose server is new enough. Something the app can do without does not raise it.
 
 ## Types: JSDoc, checked by TypeScript

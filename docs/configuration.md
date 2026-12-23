@@ -14,6 +14,7 @@ The Node server reads its settings from environment variables. Invalid values st
 | `INSECURE` | `0` | `1` sends cookies without the `Secure` flag so sign-in works over plain HTTP. Only honoured when `HOST` is `127.0.0.1`, otherwise ignored with a warning. For development only. |
 | `TRUST_PROXY` | `0` | `1` takes the client address from the last `X-Forwarded-For` entry. Only for a server that is reachable solely through exactly one trusted proxy. Compose sets it for the app container. |
 | `CONTACT` | `mailto:admin@example.org` | Contact for the web push (VAPID) subject: an `https:` URL or a `mailto:` address. Compose sets it to `https://` plus your `DOMAIN`. |
+| `UPDATE_URL` | the release notes on `main` in the Pairlist repository on GitHub | Where the server looks for newer release notes, to tell the first account about a new version. It asks at most once a day and only while that account uses the browser. Set it to an empty value to turn it off. |
 
 None of them is required.
 
@@ -24,6 +25,7 @@ None of them is required.
 | `DOMAIN` | none | yes | Public hostname. Caddy requests its certificate for it. |
 | `BACKUP_KEEP` | `14` | no | Number of backup snapshots to keep (positive integer). |
 | `BACKUP_HOURS` | `24` | no | Hours between snapshots, 1 to 168. |
+| `UPDATE_URL` | see above | no | `UPDATE_URL=` without a value turns off the hint about new versions. |
 | `APP_PORT` | `3847` | no | Only with `PROXY=host`: loopback port the app is published on. |
 
 [`.env.example`](../.env.example) is the template. Plain `docker compose` reads `.env` next to `compose.yaml`. The scripts in `ops/` deliberately do not: they run Compose with `--env-file /dev/null`, take `DOMAIN` from their arguments and the optional settings from the environment of the command, for example `BACKUP_KEEP=30 bash ops/deploy.sh upgrade pairlist tasks.example.org`. Never commit `.env`.
@@ -76,6 +78,7 @@ Deploy with the **Deploy to Cloudflare** button or from a clone, both described 
 
 - **`ADMIN_TOKEN`** is a required Worker secret. Use a strong random value. While no account exists, the app asks for it as the setup password to create the first account. It also guards [operator requests](operations.md#first-invitation-and-password-recovery). For the first deploy, export it in your shell and pass `--secrets-file .dev.vars.example` so Wrangler uploads it with the Worker. Set or rotate it on a deployed Worker with `pnpm exec wrangler secret put ADMIN_TOKEN` from the checkout. See [Cloudflare's secret setup](https://developers.cloudflare.com/workers/configuration/secrets/#secrets-on-deployed-workers).
 - **`CONTACT`** is an optional variable in `wrangler.jsonc` under `vars`. Use an `https:` URL or a `mailto:` address as the web push contact. If the value is blank or invalid (an invalid value is logged as a warning), Pairlist uses the HTTPS origin of the first app request, saves it in the database and keeps it, also after a restart.
+- **`UPDATE_URL`** is a variable in `wrangler.jsonc` under `vars`, with the same meaning as on Node. Set it to `""` to turn off the hint about new versions.
 - **Workers Free and Workers Paid** both support the SQLite storage Pairlist uses. Free has a daily request cap and a smaller CPU budget for the Worker. The Durable Object has its own limits for requests, active duration and storage. Open clients use long polling, which keeps the object active. Paid raises limits and can charge for usage beyond its included amounts. See [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/).
 - **Custom domain.** Start with the `workers.dev` address Wrangler prints. To attach a hostname in an active Cloudflare zone, add it as a Custom Domain in `wrangler.jsonc` under `routes`, for example `"routes": [{ "pattern": "tasks.example.org", "custom_domain": true }]`, and redeploy. Cloudflare creates the DNS record and TLS certificate. See [Cloudflare Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
 - **Voice input.** Use a speech provider that the deployed Worker can reach over the internet. A provider reachable only on your local network works with Node running on that network.

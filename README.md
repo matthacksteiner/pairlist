@@ -187,6 +187,8 @@ git pull
 docker compose up -d --build
 ```
 
+Pairlist tells the first account in the browser when there is something new, with these commands to copy. It never updates the server itself. [Turn the hint off](docs/configuration.md#server-settings) if you do not want it.
+
 The server updates its database by itself on start. Update the server before the Android app; the app does not offer a version your server is too old for. To go back to an older Docker version, restore the snapshot you took before the update: an older server does not run on a newer database.
 
 ## Backups

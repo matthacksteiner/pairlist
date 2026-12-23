@@ -27,7 +27,7 @@ All variables are listed in `.env.example`. Pick one way of operating a host, pl
 
 ## Deployment with the scripts
 
-Keep an encrypted off-host copy of the previous data and release. Ensure adequate free disk space, DNS pointing to the VPS, ports 80 and 443 available to Caddy and outbound access for certificates and notifications. Use the complete release including ops/, public/, server/ and the pnpm lockfile.
+Keep an encrypted off-host copy of the previous data and release. Ensure adequate free disk space, DNS pointing to the VPS, ports 80 and 443 available to Caddy and outbound access for certificates, notifications and the hint about new versions. Use the complete release including ops/, public/, server/ and the pnpm lockfile.
 
 For a first installation, run `bash ops/deploy.sh init pairlist tasks.example.org`. Init refuses existing containers or the default tasks volume. For an existing running deployment, confirm the original project name with `docker compose ls` and run the following in a maintenance window.
 
@@ -98,6 +98,7 @@ TARGET=/opt/pairlist       # default /opt/pairlist
 #BACKUP_KEEP=14            # optional, passed to ops/deploy.sh
 #BACKUP_HOURS=24
 #APP_PORT=3847
+#UPDATE_URL=               # without a value: no hint about new versions
 ```
 
 Without `DOMAIN` the script stops with a clear message. After changing `ops/ship.sh`, copy it to the host again. A local `.env` in `TARGET` survives the code sync.
