@@ -1122,7 +1122,11 @@ private class Grammar(codes: List<String>) {
 				val ends = word.split("-").map(::weekday)
 				if (0 in ends) return null
 				var n = ends[0]
-				while (found.add(n) && ends.size > 1 && n != ends[1]) n = n % 7 + 1
+				found.add(n)
+				while (n != ends.last()) {
+					n = n % 7 + 1
+					found.add(n)
+				}
 			}
 		}
 		return found.sorted().joinToString(",")
