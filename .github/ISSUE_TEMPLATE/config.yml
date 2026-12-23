@@ -1,0 +1,4 @@
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/matthacksteiner/pairlist/security/advisories/new
+    about: Please report security problems privately, not in a public issue.
