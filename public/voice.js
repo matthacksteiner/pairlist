@@ -98,14 +98,22 @@ export async function speak({
   const [type, format] = FORMATS.find(([x]) =>
     MediaRecorder.isTypeSupported(x),
   ) ?? ["", "webm"];
-  const recorder = new MediaRecorder(stream, {
-    ...(type && { mimeType: type }),
-    audioBitsPerSecond: 32000,
-  });
+  const release = () => stream.getTracks().forEach((x) => x.stop());
+  let recorder;
+  try {
+    recorder = new MediaRecorder(stream, {
+      ...(type && { mimeType: type }),
+      audioBitsPerSecond: 32000,
+    });
+    recorder.start();
+  } catch (e) {
+    // Without a recorder nothing else would turn the microphone off.
+    release();
+    throw e;
+  }
   const chunks = [];
   recorder.ondataavailable = (e) => chunks.push(e.data);
   let session = {};
-  const release = () => stream.getTracks().forEach((x) => x.stop());
   dialog(
     title,
     `<div class="voice-recording"><span class="voice-dot" aria-hidden="true"></span><output>0:00</output></div>
@@ -164,7 +172,6 @@ export async function speak({
   stop.onclick = () => recorder.stop();
   // Enter stops the recording. The dialog may have been open already, so autofocus would not apply.
   stop.focus();
-  recorder.start();
 }
 
 /**
