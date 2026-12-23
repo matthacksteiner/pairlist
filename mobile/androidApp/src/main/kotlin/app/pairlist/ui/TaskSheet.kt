@@ -232,9 +232,9 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 	}
 	LaunchedEffect(asked) { if (asked) notesFocus.requestFocus() }
 	val enterName = stringResource(R.string.enter_a_task_name)
-	// Writes the fields the user changed. An emptied title goes back to the last one.
 	// The last write of these fields, which the full editor waits for.
 	val writing = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
+	// Writes the fields the user changed. An emptied title goes back to the last one.
 	fun commit() {
 		if (found == null) return
 		val title = name.text.trim()
