@@ -1,6 +1,8 @@
 name: Pairlist checks
 on:
+  # Branches are checked through their pull request, so a push to one does not run everything twice.
   push:
+    branches: [main]
   pull_request:
   schedule:
     - cron: "23 5 * * 1"
@@ -10,10 +12,10 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24.24.0
       - run: corepack enable
@@ -43,10 +45,10 @@ jobs:
   cloudflare:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24.24.0
       - run: corepack enable
@@ -70,10 +72,13 @@ jobs:
       - if: ${{ env.HOST == '' }}
         run: echo "::notice::DEPLOY_HOST is not configured, skipping the deploy."
       - if: ${{ env.HOST != '' }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # The log is public in a public repository, so web addresses in the host's output are masked.
+      # "shell: bash" turns on pipefail: a failed deploy still fails the step.
       - if: ${{ env.HOST != '' }}
+        shell: bash
         env:
           KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
@@ -82,14 +87,14 @@ jobs:
           printf '%s\n' "$KEY" > ~/.ssh/deploy
           chmod 600 ~/.ssh/deploy
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          git archive --format=tar.gz HEAD | ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes -o ServerAliveInterval=30 "agent@$HOST"
+          git archive --format=tar.gz HEAD | ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes -o ServerAliveInterval=30 "agent@$HOST" 2>&1 | sed -uE 's#(https?://)[^[:space:]]+#\1***#g'
   sqlite-upgrade:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24.x"
           check-latest: true
