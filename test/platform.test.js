@@ -71,3 +71,13 @@ test("the address of the icons follows their content", () => {
       `${path} needs /icons.${hash}.js`,
     );
 });
+
+// Only the app needs the number, so nothing else would notice a difference.
+test("the server and the Android app name the same protocol", () => {
+  const of = (path) =>
+    /\bPROTOCOL = (\d+)/.exec(readFileSync(new URL(path, root), "utf8"))[1];
+  assert.equal(
+    of("server/app.js"),
+    of("mobile/shared/src/commonMain/kotlin/app/pairlist/shared/Version.kt"),
+  );
+});
