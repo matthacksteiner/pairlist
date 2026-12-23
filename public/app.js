@@ -4048,10 +4048,7 @@ function moveCarry(by) {
     { section, ids: all } = carry.groups[now];
   message(
     (section ? section + " · " : "") +
-      "Position " +
-      (at + 1) +
-      " / " +
-      all.length,
+      L("Position {n} / {count}", { n: at + 1, count: all.length }),
   );
 }
 // Ends the move. Returns where the task was headed, or null if unchanged.
