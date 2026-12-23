@@ -1362,7 +1362,8 @@ ALTER TABLE notices_new RENAME TO notices;`);
     } catch (e) {
       // Unexpected failures (busy database, I/O) are temporary: clients retry 5xx.
       status = e.status || (e instanceof SyntaxError ? 400 : 500);
-      if (status === 500) console.error(e);
+      // A client that hangs up while it sends is no failure of the server.
+      if (status === 500 && !request.signal.aborted) console.error(e);
       result = JSON.stringify({
         error: e.status ? e.message : "Request failed",
         // Tells the app to show the setup page instead of the sign-in.
