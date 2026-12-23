@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
+import { files } from "../server/files.js";
 
 const storage = new Map();
 Object.defineProperty(globalThis, "localStorage", {
@@ -190,8 +191,18 @@ test("service worker restores shell only and retains push handlers", async () =>
   let response;
   await handlers.install({ waitUntil: (p) => (response = p) });
   await response;
-  for (const path of ["/", "/offline.js", "/extras.js", "/extras.css"])
-    assert.ok(paths.includes(path));
+  // Everything the server delivers for the page, and nothing it does not have.
+  const page = await readFile(
+    new URL("../public/index.html", import.meta.url),
+    "utf8",
+  );
+  const needed = Object.keys(files).filter(
+    (path) =>
+      !["/sw.js", "/fonts/OFL.txt", "/icons-license.txt"].includes(path) &&
+      // Pages from before an update still ask for the icons by an older name.
+      (!path.startsWith("/icons.") || page.includes(`"${path}"`)),
+  );
+  assert.deepEqual([...paths].sort(), needed.sort());
   assert.equal(typeof self.onpush, "function");
   assert.equal(typeof handlers.pushsubscriptionchange, "function");
   for (const [path, method] of [
