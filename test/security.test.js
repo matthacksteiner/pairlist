@@ -336,7 +336,7 @@ test("large answers are compressed for clients that accept it", async (t) => {
     });
   const packed = await state("gzip"),
     plain = await state("identity"),
-    refused = await state("gzip;q=0, identity");
+    refused = await state("gzip;q=0, example-gzip");
   assert.equal(packed.headers.get("content-encoding"), "gzip");
   assert.equal(packed.headers.get("vary"), "Accept-Encoding");
   assert.equal(plain.headers.get("content-encoding"), null);
