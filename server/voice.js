@@ -54,7 +54,7 @@ const WEEKDAYS = [
 
 // Suggestions for OpenRouter, tried with German speech in December 2026. Each
 // model there has endpoints that keep no data. The first one is the default.
-export const PRESETS = [
+const PRESETS = [
   {
     id: "best",
     transcribe: "mistralai/voxtral-mini-transcribe-3-0",
