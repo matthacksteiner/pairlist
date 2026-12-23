@@ -10,16 +10,15 @@ function nextNamed(rule, step, base, today) {
       ? day.subtract({ days: day.dayOfWeek - 1 })
       : day.with(unit === "month" ? { day: 1 } : { month: 1, day: 1 });
   const first = start(base);
-  let day = base.add({ days: 1 });
+  // Starts after today at once: walking there from a due date centuries ago
+  // would hold up the server for seconds.
+  const later = Temporal.PlainDate.compare(base, today) > 0 ? base : today;
+  let day = later.add({ days: 1 });
   while (true) {
     const period = start(day);
     const passed = first.until(period, { largestUnit: unit })[unit + "s"];
     if (passed % step) day = period.add({ [unit + "s"]: 1 });
-    else if (
-      Temporal.PlainDate.compare(day, today) > 0 &&
-      fits(rule, day.year, day.month, day.day)
-    )
-      return day;
+    else if (fits(rule, day.year, day.month, day.day)) return day;
     else day = day.add({ days: 1 });
   }
 }
