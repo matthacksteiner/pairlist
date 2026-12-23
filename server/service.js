@@ -102,10 +102,20 @@ export function setup({ db, run, one, all, transaction, check, str }) {
   }
   /** @returns {HistoryEntry[]} */
   function activity(u) {
-    // +p keeps SQLite from collecting and sorting every visible entry through
-    // the index on p. Read newest first, it can stop after 150.
+    // The newest 150 are mostly among the last 1000 entries of the server. +p
+    // reads those by id. Only an account with fewer there needs the index on p,
+    // which collects and sorts everything it can see.
+    const recent = all(
+      "SELECT * FROM history WHERE id>(SELECT max(id) FROM history)-1000 AND ((+p=0 AND u=?) OR +p IN (" +
+        mine +
+        ")) ORDER BY id DESC LIMIT 150",
+      u,
+      u,
+      u,
+    );
+    if (recent.length === 150) return recent;
     return all(
-      "SELECT * FROM history WHERE (+p=0 AND u=?) OR +p IN (" +
+      "SELECT * FROM history WHERE (p=0 AND u=?) OR p IN (" +
         mine +
         ") ORDER BY id DESC LIMIT 150",
       u,
