@@ -87,7 +87,7 @@ Troubleshooting:
 
 ## Automatic deploys from GitHub
 
-After the checks pass on `main`, the `deploy` job in `.github/workflows/check.yml` pipes a `git archive` over SSH to the host. It only runs when the repository secret `DEPLOY_HOST` is set. In forks and clones without it, the job skips all steps and succeeds. The other secrets are `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS`, and the SSH user on the host is `agent`. The job log shows the output of the deploy on the host with web addresses masked, because the logs of a public repository are public.
+After the checks pass on `main`, the `deploy` job in `.github/workflows/check.yml` pipes a `git archive` over SSH to the host. It only runs when the repository secret `DEPLOY_HOST` is set. In forks and clones without it, the job skips all steps and succeeds. The other secrets are `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS`, and the SSH user on the host is `agent`. The job log shows the output of the deploy on the host without web addresses and without the text of curl errors, because the logs of a public repository are public.
 
 On the host, `ops/ship.sh` is installed as root-owned `/usr/local/bin/pairlist-deploy` and replaces the code in `TARGET` before running the upgrade with `PROXY=host`. The deploy key in `authorized_keys` carries `restrict,command="sudo -n /usr/local/bin/pairlist-deploy"`, and a sudoers rule allows exactly that command without arguments. Because sudo starts the script with an empty environment, it reads its settings from the root-owned file `/etc/pairlist-deploy.env` (owner root, not writable by group or others, otherwise the script refuses it):
 

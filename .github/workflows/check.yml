@@ -75,7 +75,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-      # The log is public in a public repository, so web addresses in the host's output are masked.
+      # The log is public in a public repository, so web addresses and the text of curl errors, which names the host, are cut out of the output.
       # "shell: bash" turns on pipefail: a failed deploy still fails the step.
       - if: ${{ env.HOST != '' }}
         shell: bash
@@ -87,7 +87,7 @@ jobs:
           printf '%s\n' "$KEY" > ~/.ssh/deploy
           chmod 600 ~/.ssh/deploy
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          git archive --format=tar.gz HEAD | ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes -o ServerAliveInterval=30 "agent@$HOST" 2>&1 | sed -uE 's#(https?://)[^[:space:]]+#\1***#g'
+          git archive --format=tar.gz HEAD | ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes -o ServerAliveInterval=30 "agent@$HOST" 2>&1 | sed -uE -e 's#(https?://)[^[:space:]]+#\1***#g' -e 's#(curl: \([0-9]+\)).*#\1#'
   sqlite-upgrade:
     runs-on: ubuntu-latest
     steps:
