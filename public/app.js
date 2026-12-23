@@ -410,15 +410,17 @@ function resetAccount() {
     native?.sync("[]");
   }
 }
+// The server no longer knows the session, or it has no accounts yet.
+function signedOut(e) {
+  resetAccount();
+  setup = !!e.setup;
+  auth();
+}
 async function api(action, data = {}) {
   try {
     return await offlineApi(action, data, request);
   } catch (e) {
-    if (e.status === 401) {
-      resetAccount();
-      setup = !!e.setup;
-      auth();
-    }
+    if (e.status === 401) signedOut(e);
     throw e;
   }
 }
@@ -428,11 +430,7 @@ async function direct(action, data) {
   try {
     return await request(action, data);
   } catch (e) {
-    if (e.status === 401) {
-      resetAccount();
-      setup = !!e.setup;
-      auth();
-    }
+    if (e.status === 401) signedOut(e);
     throw e;
   }
 }
