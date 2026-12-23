@@ -257,6 +257,19 @@ test("concurrent saves share one ordered queue and reject stale edits", async ()
   assert.equal(app.offlineStatus().pending, 4);
 });
 
+test("the status follows what another tab queued", async () => {
+  const app = await start();
+  assert.equal(app.offlineStatus().pending, 0);
+  const other = await tab();
+  await other.offlineApi("state", {}, down);
+  await other.offlineApi("save", { title: "From another tab" }, down);
+  assert.equal(app.offlineStatus().pending, 1);
+  await other.offlineApi("state", {}, async (action) =>
+    action === "state" ? state() : { id: 11, v: 1 },
+  );
+  assert.equal(app.offlineStatus().pending, 0);
+});
+
 test("saving a task that left the list says it is unavailable, not changed", async () => {
   const app = await start();
   await app.offlineApi("state", {}, async () => ({ ...state(), tasks: [] }));

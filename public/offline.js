@@ -51,15 +51,28 @@ export function forgetOffline() {
   detach();
 }
 
+// Every redraw asks for the status several times, so a record is parsed only
+// once until its text changes, also when another tab changed it.
+/** @type {{ text: string | null, pending: number, conflict: string | null }} */
+let counted = { text: null, pending: 0, conflict: null };
+
 export function offlineStatus() {
   const account = current();
-  const record =
-    account && session?.token === account.token && read(key(account.id));
-  return {
-    pending: record?.queue.length || 0,
-    offline: disconnected,
-    conflict: record?.conflict || null,
-  };
+  const text =
+    account && session?.token === account.token
+      ? localStorage.getItem(key(account.id))
+      : null;
+  if (text !== counted.text) {
+    /** @type {OfflineRecord | null} */
+    const record = JSON.parse(text);
+    counted = {
+      text,
+      pending: record?.queue.length || 0,
+      conflict: record?.conflict || null,
+    };
+  }
+  const { pending, conflict } = counted;
+  return { pending, offline: disconnected, conflict };
 }
 
 // Web Locks serialize read/modify/write across windows. Also serialize in older WebViews.
@@ -232,12 +245,16 @@ function apply(state, { action, target, data, created, below }, result = {}) {
 }
 
 /**
+ * The last state of the server with the queued writes applied. Without any it
+ * is the base itself, which is safe: `enqueue` only reads the state, and
+ * `refresh` hands it out when it is done with the record.
  * @param {OfflineRecord} record
  * @returns {State}
  */
 function preview(record) {
-  const state = structuredClone(record.base);
   const queue = record.conflict ? independentQueue(record.queue) : record.queue;
+  if (!queue.length) return record.base;
+  const state = structuredClone(record.base);
   for (const entry of queue) apply(state, entry);
   return state;
 }
@@ -396,7 +413,7 @@ async function refresh(data, request) {
       if (!record) writeRecord({ base: state, queue: [], next: -1 });
       localStorage.setItem(active, JSON.stringify(nextSession));
       session = nextSession;
-      if (!record) return structuredClone(state);
+      if (!record) return state;
     } else session = before;
     record ??= { base: state, queue: [], next: -1 };
     if (record.queue.length && !record.conflict) {
