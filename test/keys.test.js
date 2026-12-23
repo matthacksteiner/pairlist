@@ -72,6 +72,14 @@ test("Every shortcut is unique in its context and has an action", () => {
       }
     }
 });
+test("Moving with the keys names the position in the language of the app", () => {
+  const app = readFileSync("public/app.js", "utf8"),
+    move = app.slice(app.indexOf("function moveCarry("));
+  assert.match(
+    move.slice(0, move.indexOf("\n}\n")),
+    /L\("Position \{n\} \/ \{count\}"/,
+  );
+});
 test("+ assigns people of the chosen project only", () => {
   const parse = (text, p) =>
     parseTask(
