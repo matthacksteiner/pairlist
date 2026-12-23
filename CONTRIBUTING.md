@@ -43,7 +43,7 @@ Add a test with every behaviour change. Write it so that it fails without your c
 - Use plain functions. Avoid classes, factories and design patterns. Duplication is fine until a pattern is clearly shared.
 - The web app has no build step and no framework. Files in `public/` are plain ES modules served as they are.
 - Types are written as JSDoc comments in the JavaScript, and TypeScript only checks them; nothing is compiled. Shared shapes such as `Task`, `Project` and `State` are in `types/data.d.ts`. See the types section in [AGENTS.md](AGENTS.md).
-- Do not add dependencies without discussing them in an issue first. The server has four runtime dependencies on purpose.
+- Do not add dependencies without discussing them in an issue first. The server has three runtime dependencies on purpose.
 - The quick-input parser exists twice: `public/input.js` for the web and `mobile/shared/src/commonMain/kotlin/app/pairlist/shared/Parse.kt` for Android. Both must give the same results. A new phrase goes into `mobile/shared/src/commonTest/resources/phrases.txt` first, and the tests of both parsers check it. `public/repeat.js` has a Kotlin port in the same way.
 - Sizes, spacing and text steps follow one grid on the web and on Android. See the sizes section in [AGENTS.md](AGENTS.md).
 - Write user interface texts in `public/` in English with `L("English text")` and add the translation to every file in `public/lang/`. How placeholders and plurals work is in [docs/architecture.md](docs/architecture.md#translations).
@@ -56,7 +56,7 @@ The web app uses a small set of Lucide icons bundled into `public/icons.min.js`.
 pnpm exec node scripts/build-icons.mjs
 ```
 
-The script needs network access, because it runs `esbuild` through `pnpm dlx`. It also rewrites `public/icons-license.txt`.
+The script needs network access, because it runs `esbuild` through `pnpm dlx`. It also rewrites `public/icons-license.txt` and prints the address of the new bundle, which contains a hash of its content. Put that address into `public/index.html`, the shell in `public/sw.js` and `server/files.js`, where the older ones stay; `test/platform.test.js` checks it.
 
 ## Pull requests
 

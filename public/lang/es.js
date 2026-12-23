@@ -6,8 +6,6 @@ export default {
   "Incorrect password": "Contraseña incorrecta",
   "Sync first": "Sincroniza primero",
   "Server unreachable": "Servidor no accesible",
-  open: "abierta",
-  done: "completada",
   "Retry expired. Check the server copy before recreating this task.":
     "Se agotó el plazo de reintento. Revisa la versión del servidor antes de volver a crear esta tarea.",
   "Sync conflict": "Conflicto de sincronización",

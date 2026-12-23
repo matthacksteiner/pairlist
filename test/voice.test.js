@@ -8,6 +8,9 @@ import { randomUUID } from "node:crypto";
 import { readReply, taskLines, voicePrompt } from "../server/voice.js";
 import { parseTask } from "../public/input.js";
 
+globalThis.localStorage ??= { getItem: () => null, setItem() {} };
+const { speak } = await import("../public/voice.js");
+
 const home = { name: "Home", sections: ["Kitchen"], people: ["one", "two"] };
 const context = {
   now: "2026-12-18T14:05",
@@ -82,6 +85,37 @@ test("a line reads back as the task that was spoken", () => {
   assert.equal(x.priority, 1);
   assert.equal(x.due, "2026-12-19");
   assert.equal(x.alarm, "2026-12-19T09:00");
+});
+
+test("a recorder that does not start frees the microphone and opens no dialog", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+  let stopped = 0;
+  navigator.mediaDevices = {
+    getUserMedia: async () => ({
+      getTracks: () => [{ stop: () => stopped++ }],
+    }),
+  };
+  globalThis.MediaRecorder = class {
+    static isTypeSupported = () => true;
+    start() {
+      throw new DOMException("No live track", "NotSupportedError");
+    }
+  };
+  t.after(() => {
+    delete navigator.mediaDevices;
+    delete globalThis.MediaRecorder;
+  });
+  let dialogs = 0;
+  const element = { focus() {} };
+  await assert.rejects(
+    speak({
+      dialog: () => dialogs++,
+      modal: { querySelector: () => element, addEventListener() {} },
+    }),
+    { name: "NotSupportedError" },
+  );
+  assert.equal(stopped, 1);
+  assert.equal(dialogs, 0);
 });
 
 test("voice input calls the configured service and keeps its key", async (t) => {

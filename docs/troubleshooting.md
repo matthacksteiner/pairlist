@@ -16,7 +16,7 @@ Problems people run into when they host Pairlist. Errors that only occur behind 
 
 **Reminders do not arrive.** Check that the device has enabled reminders (**Enable reminders** in the account menu) and that notifications are allowed. Web push needs HTTPS and a browser from the supported list. On Android, allow alarms and reminders and exempt the app from aggressive battery saving. Delivery is best effort, and reminders missed during an interruption are not sent later.
 
-**Sign-in returns 429 "Try again in a minute".** The server allows 30 attempts per client address, 3 failed attempts per account and address, and two password calculations at once, each per minute. Wait a minute. If it happens to several people at once, the app sees the proxy's address for every request: check that the proxy sets `X-Forwarded-For` and that `TRUST_PROXY=1` is set.
+**Sign-in returns 429 "Try again in a minute".** Per minute, the server allows 30 attempts per client address and 3 failed attempts per account and address. It also runs at most two password calculations at once. Wait a minute. If it happens to several people at once, the app sees the proxy's address for every request: check that the proxy sets `X-Forwarded-For` and that `TRUST_PROXY=1` is set.
 
 **Someone forgot their password.** Run `docker compose exec -T app node server/index.js recover USERNAME` and pass them the code privately. It is valid for 15 minutes; they enter it under **Forgot password?**.
 

@@ -48,8 +48,9 @@ fun settle(every: Every, due: String): Pair<String, String> {
 		repeat = if (list == "1,2,3,4,5" && every.interval == 1) "weekdays" else if (every.days.size > 1) rule else "weekly"
 	}
 	var day = LocalDate.parse(due)
-	// A week without days names no day, so the search stops after eleven years.
-	repeat(4018) { if (rule.isNotEmpty() && !fits(rule, day)) day = day.plus(1, DateTimeUnit.DAY) }
+	// Eleven years are more than any rule needs. A week has to name a day, the date picker sees to that.
+	var left = 4018
+	while (left-- > 0 && rule.isNotEmpty() && !fits(rule, day)) day = day.plus(1, DateTimeUnit.DAY)
 	return repeat to day.toString()
 }
 

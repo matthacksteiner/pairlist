@@ -55,7 +55,7 @@ export function setup({ exec, run, one }, url, notes = own) {
         if (!response.ok) throw new Error("Status " + response.status);
         save(now + DAY, JSON.stringify(checked(await response.json())));
       } catch {
-        // Offline, or the repository is not public. The next try is in an hour.
+        // Offline, or no release notes at this address. The next try is in an hour.
       }
     }
     return JSON.parse(saved().notes).filter((x) => x.id > newest);

@@ -219,7 +219,7 @@ function showServerHint() {
   row.innerHTML =
     btn("serverUpdate", L("Update your server"), "arrow-up") +
     btn("dismissServer", L("Dismiss"), "x", "only");
-  lucide.createIcons();
+  lucide.createIcons({ root: row });
 }
 function showUpdate() {
   showServerHint();
@@ -236,7 +236,7 @@ function showUpdate() {
         ? L("New version of Pairlist: reload")
         : L("New in Pairlist"),
     ) + btn("dismissUpdate", L("Dismiss"), "x", "only");
-  lucide.createIcons();
+  lucide.createIcons({ root: row });
 }
 function dismissUpdate() {
   const line = currentLine();
@@ -410,15 +410,17 @@ function resetAccount() {
     native?.sync("[]");
   }
 }
+// The server no longer knows the session, or it has no accounts yet.
+function signedOut(e) {
+  resetAccount();
+  setup = !!e.setup;
+  auth();
+}
 async function api(action, data = {}) {
   try {
     return await offlineApi(action, data, request);
   } catch (e) {
-    if (e.status === 401) {
-      resetAccount();
-      setup = !!e.setup;
-      auth();
-    }
+    if (e.status === 401) signedOut(e);
     throw e;
   }
 }
@@ -428,11 +430,7 @@ async function direct(action, data) {
   try {
     return await request(action, data);
   } catch (e) {
-    if (e.status === 401) {
-      resetAccount();
-      setup = !!e.setup;
-      auth();
-    }
+    if (e.status === 401) signedOut(e);
     throw e;
   }
 }
@@ -492,7 +490,7 @@ function auth(register = false) {
  <button class="primary">${register ? L("Create account") : L("Sign in")}</button>
  ${setup ? "" : btn(register ? "login" : "register", register ? L("Already registered? Sign in") : L("Have an invitation? Create account"))}
  ${native ? btn("server", L("Change server"), "server") : ""}</div></form></section>`;
-  lucide.createIcons();
+  lucide.createIcons({ root });
   $("form").onsubmit = async (e) => {
     e.preventDefault();
     const problem = e.target.querySelector(".problem");
@@ -525,7 +523,7 @@ const tabs = {
   Filters: "sliders-horizontal",
   Activity: "history",
 };
-function matches(t, v) {
+function matches(t, v, now = today()) {
   if (v === "Search")
     return [t.title, t.notes, t.section, t.labels, title(t.p)]
       .join(" ")
@@ -533,9 +531,9 @@ function matches(t, v) {
       .includes(query.toLowerCase());
   if (t.done) return false;
   if (v === "Calendar") return t.due === prefs.date;
-  if (v === "Filters") return filterTask(t, state.me.id, today());
-  if (v === "Today") return t.due && t.due <= today();
-  if (v === "Upcoming") return t.due >= today();
+  if (v === "Filters") return filterTask(t, state.me.id, now);
+  if (v === "Today") return t.due && t.due <= now;
+  if (v === "Upcoming") return t.due >= now;
   return t.p === (v === "Inbox" ? 0 : v);
 }
 // The project on screen, 0 in the inbox.
@@ -544,9 +542,10 @@ const here = () => (view === "Inbox" ? 0 : view);
 const finishedIn = (t, id) =>
   t.done && (id === "Today" ? day(new Date(t.doneAt)) === today() : t.p === id);
 const nav = (v, label, i, extra = "") => {
-  const count = ["Activity", "Filters", "Search"].includes(v)
-    ? ""
-    : state.tasks.filter((t) => matches(t, v)).length || "";
+  const now = today(),
+    count = ["Activity", "Filters", "Search"].includes(v)
+      ? ""
+      : state.tasks.filter((t) => matches(t, v, now)).length || "";
   return `<button type="button" ${v === view ? 'class="active" aria-current="page"' : ""} data-a="go:${v}" aria-label="${esc(label)}${count && ", " + count}">${icon(i)}<span class="name">${esc(label)}</span>${extra}<small>${count}</small></button>`;
 };
 const projectDots = (p) =>
@@ -881,6 +880,7 @@ function render() {
  ${view === "Calendar" ? calendar(state.tasks, today()) : view === "Filters" ? filters(state) : view === "Activity" ? reportFilters(state) : ""}
  <button id="push-status" type="button" data-a="notify" hidden></button>
  <article></article>${!["Search", "Activity", "Projects"].includes(String(view)) ? btn("add", L("Add task"), "plus", "add") + btn("add", L("Add task"), "plus", "fab only") : ""}</main>${tabBar()}${selectionBar()}`;
+  lucide.createIcons({ root });
   const fab = $(".fab");
   if (fab && canSpeak()) holdToSpeak(fab, () => act("voice"));
   showPushStatus();
@@ -989,20 +989,21 @@ function showReport() {
   void loadReport();
 }
 function list() {
-  const restoreFocus = holdFocus();
+  const restoreFocus = holdFocus(),
+    article = $("article");
   redrawTask?.();
   if (view === "Lists") {
-    $("article").innerHTML = browse();
+    article.innerHTML = browse();
     viewMeta();
     $(".view-meta").textContent = "";
-    lucide.createIcons();
+    lucide.createIcons({ root: article });
     installProjectDrag();
     return;
   }
   if (view === "Projects") {
     viewMeta();
     showProjects();
-    lucide.createIcons();
+    lucide.createIcons({ root: article });
     installProjectDrag();
     restoreFocus();
     return;
@@ -1010,16 +1011,18 @@ function list() {
   if (view === "Activity") {
     showReport();
     viewMeta();
-    lucide.createIcons();
+    lucide.createIcons({ root: article });
     restoreFocus();
     return;
   }
   const sorting = sortable() && sortings[sorts.get(view)];
   const order = sorting?.[1] || (sortable() ? byPosition : byUrgency);
+  const now = today();
   const items = state.tasks
     .filter(
       (t) =>
-        matches(t, view) || (withDone.has(here()) && finishedIn(t, here())),
+        matches(t, view, now) ||
+        (withDone.has(here()) && finishedIn(t, here())),
     )
     .sort(
       (a, b) =>
@@ -1030,8 +1033,10 @@ function list() {
     );
   const sorted = $(".sorted");
   sorted.hidden = !sorting;
-  if (sorting)
+  if (sorting) {
     sorted.innerHTML = icon("arrow-down-up") + L(sorting[0]) + icon("x");
+    lucide.createIcons({ root: sorted });
+  }
   if (view === "Filters" || view === "Search") {
     const count = $('[data-a="go:' + view + '"] small');
     // Like "open" in the subtitle: completed matches do not count.
@@ -1041,14 +1046,14 @@ function list() {
   const entries = renderRows(items);
   viewMeta(items);
   installDrag(
-    $("article"),
+    article,
     movable() ? entries : [],
     (target) => place(target, { dragged: true }),
     false,
     sidebarTarget,
   );
   paintSelection();
-  lucide.createIcons();
+  lucide.createIcons({ root: article });
   restoreFocus();
 }
 // A task held over the sidebar goes into the inbox or the project below the
@@ -1117,14 +1122,8 @@ async function place({ ids, id, section, parent }, { dragged = false } = {}) {
     task.parent = parent;
     folded.delete(parent);
     // Subtasks follow their parent into the new section.
-    const tree = new Set([id]);
-    for (let grown = true; grown;) {
-      grown = false;
-      for (const row of state.tasks)
-        if (tree.has(row.parent) && !tree.has(row.id))
-          grown = !!tree.add(row.id);
-    }
-    for (const row of state.tasks) if (tree.has(row.id)) row.section = section;
+    for (const row of [task, ...descendants(state.tasks, id)])
+      row.section = section;
   }
   for (const row of state.tasks)
     if (order.has(row.id)) row.pos = order.get(row.id);
@@ -1362,7 +1361,7 @@ function dialog(title, html, save, extra = "") {
   else modal.removeAttribute("aria-label");
   modal.showModal();
   modal.scrollTop = 0;
-  lucide.createIcons();
+  lucide.createIcons({ root: modal });
   modal.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
     if (!save) return;
@@ -2060,7 +2059,7 @@ function rowDate(value) {
 // The day above its tasks, written like the title in the Calendar view.
 function dayTitle(value) {
   const date = new Date(value + "T12:00");
-  if (isNaN(date.getTime())) return value;
+  if (isNaN(date.getTime())) return esc(value);
   const title = date.toLocaleDateString(lang, {
       weekday: "long",
       day: "numeric",
@@ -2137,6 +2136,18 @@ function renderRows(items) {
     if (!all.has(t.parent)) all.set(t.parent, []);
     all.get(t.parent).push(t);
   }
+  // Writing out a date is slow, and a long list repeats the same few days.
+  const now = local(new Date()).slice(0, 16),
+    dates = new Map(),
+    time = new Intl.DateTimeFormat(lang, { timeStyle: "short" }),
+    dateAndTime = new Intl.DateTimeFormat(lang, {
+      dateStyle: "short",
+      timeStyle: "short",
+    });
+  function dueDate(due) {
+    if (!dates.has(due)) dates.set(due, rowDate(due));
+    return dates.get(due);
+  }
   const entries = [];
   function row(t, depth = 0, hidden = false) {
     const p = state.projects.find((x) => x.id === t.p);
@@ -2150,23 +2161,18 @@ function renderRows(items) {
     const below = children
       .map((x) => row(x, depth + 1, hidden || folded.has(t.id)))
       .join("");
-    const date = t.due ? rowDate(t.due) : "";
-    const reminder = t.alarm
-      ? new Date(t.alarm).toLocaleString(lang, {
-          dateStyle:
-            local(new Date(t.alarm)).slice(0, 10) === t.due
-              ? undefined
-              : "short",
-          timeStyle: "short",
-        })
-      : "";
+    const date = t.due ? dueDate(t.due) : "";
+    const alarm = t.alarm ? local(new Date(t.alarm)).slice(0, 16) : "";
+    const reminder =
+      alarm &&
+      (alarm.slice(0, 10) === t.due ? time : dateAndTime).format(t.alarm);
     const spot = placeOf(t);
     if (hidden) return "";
     return `<div role="listitem" ${depth ? `aria-level="${depth + 1}"` : ""} data-task="${t.id}" data-depth="${Math.min(depth, 4)}" class="row pr${t.priority} ${t.done ? "done" : toggling.get(t.id) ? "ticked" : ""} ${carry?.id === t.id ? "carried" : ""}"><button type="button" class="check" data-a="toggle:${t.id}" aria-label="${L(t.done ? "Reopen" : "Complete")}: ${esc(t.title)}">${tick}</button>
  <button class="body" data-a="task:${t.id}"><span>${esc(t.title)}</span><small>
  ${t.done && t.doneAt ? "<span>" + icon("check") + L("Completed {date}", { date: mediumDate(day(new Date(t.doneAt))) }) + "</span>" : ""}
  ${t.priority < 4 ? '<b class="rank">p' + t.priority + "</b>" : ""}
- ${date ? '<em class="' + (t.done ? "" : dueTone(t.due, t.alarm ? local(new Date(t.alarm)).slice(0, 16) : "", local(new Date()).slice(0, 16))) + '">' + date + "</em>" : ""}
+ ${date ? '<em class="' + (t.done ? "" : dueTone(t.due, alarm, now)) + '">' + date + "</em>" : ""}
  ${reminder ? "<span>!" + reminder + "</span>" : ""}
  ${spot ? "<span>" + icon("map-pin") + esc(spot.name.split(",")[0]) + "</span>" : ""}
  ${t.repeat ? "<span>" + icon("repeat") + repeatText(t) + "</span>" : ""}
@@ -2245,7 +2251,7 @@ function quickAdd(form) {
   send.ariaLabel = send.textContent;
   send.innerHTML =
     "<span>" + esc(send.textContent) + "</span>" + icon("arrow-up");
-  lucide.createIcons();
+  lucide.createIcons({ root: send });
   modal.oncancel = (e) => {
     if (phone.matches && typed() && !confirm(L("Discard this task?")))
       e.preventDefault();
@@ -2375,7 +2381,7 @@ function suggestions(input, options) {
           `<div role="option" id="suggestion-${i}" data-depth="${(!q && x.depth) || 0}">${icon(x.icon)}<span>${esc(x.name)}</span>${x.shared ? icon("users") : ""}</div>`,
       )
       .join("");
-    lucide.createIcons();
+    lucide.createIcons({ root: list });
     for (const [i, el] of [...list.children].entries())
       el.onclick = () => pick(found[i]);
     if (!isOpen()) {
@@ -2454,7 +2460,9 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     basis: t.fromDone || 0,
     until: t.until || "",
   })
-    .map(([name, v]) => `<input type="hidden" name="${name}" value="${v}">`)
+    .map(
+      ([name, v]) => `<input type="hidden" name="${name}" value="${esc(v)}">`,
+    )
     .join("");
   const panels = {
     alarm: `<div class="panel" id="panel-alarm" hidden><input name="alarm" type="datetime-local" aria-label="${L("Remind at")}" value="${initialAlarm}">
@@ -2684,7 +2692,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
           `<button type="button" aria-label="${esc(L("Remove: {name}", { name: file.name }))}" data-held="${i}">${icon("paperclip")}<span>${esc(file.name)}</span>${icon("x")}</button>`,
       )
       .join("");
-    lucide.createIcons();
+    lucide.createIcons({ root: heldRow });
   }
   heldRow.onclick = (e) => {
     const button = e.target.closest("[data-held]");
@@ -2803,26 +2811,22 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
           .map((x) => opt(x.id, x.name, chosen))
           .join("")
       : opt(0, L("Me"), 0);
-    const excluded = new Set(t.id ? [t.id] : []);
-    for (let size = -1; size !== excluded.size;) {
-      size = excluded.size;
-      for (const x of state.tasks)
-        if (excluded.has(x.parent)) excluded.add(x.id);
-    }
-    if (t.id)
+    if (t.id) {
+      const below = new Set(descendants(state.tasks, t.id));
       f.parent.innerHTML =
         opt(0, L("None"), t.parent || 0) +
         state.tasks
           .filter(
             (x) =>
               x.p === +f.p.value &&
-              !excluded.has(x.id) &&
+              x.id !== t.id &&
+              !below.has(x) &&
               (!x.done || x.id === t.parent),
           )
           .map((x) => opt(x.id, x.title, t.parent))
           .join("");
-    // A new subtask stays one only in the project of the task above it.
-    else f.parent.value = byId(t.parent)?.p === +f.p.value ? t.parent : 0;
+      // A new subtask stays one only in the project of the task above it.
+    } else f.parent.value = byId(t.parent)?.p === +f.p.value ? t.parent : 0;
     $("#sections").innerHTML = state.sections
       .filter((x) => x.p === +f.p.value)
       .map((x) => opt(x.name, x.name))
@@ -3144,7 +3148,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
         "beforebegin",
         `<span class="tools">${go(-1, L("Previous task"), "previous")}${go(1, L("Next task"), "")}${btn("delete:" + t.id + ":" + t.v, L("Delete"), "trash-2", "only")}</span>`,
       );
-    lucide.createIcons();
+    lucide.createIcons({ root: form.querySelector(".tools") });
     form.addEventListener("click", (e) => {
       const button = e.target.closest("[data-leave]");
       then = "";
@@ -3206,7 +3210,7 @@ function subtasks(t, form, people) {
     list.innerHTML = html;
     area.querySelector("h3").hidden = !all.length;
     area.querySelector("h3 small").textContent = progress(all) || "";
-    lucide.createIcons();
+    lucide.createIcons({ root: list });
     if (focused)
       list
         .querySelector(a ? `[data-a="${a}"]` : `[data-leave="${leave}"]`)
@@ -3580,7 +3584,7 @@ function choose(title, options) {
             `<div role="option" id="choice-${i}" class="${x.tone || ""}" data-depth="${(!q && x.depth) || 0}">${x.icon ? icon(x.icon) : ""}<span>${esc(x.name)}</span>${x.on ? icon("check") : ""}${x.keys ? "<small>" + keysHtml(x.keys) + "</small>" : ""}</div>`,
         )
         .join("") || `<p>${L("Nothing found")}</p>`;
-    lucide.createIcons();
+    lucide.createIcons({ root: list });
     for (const [i, x] of found.entries())
       list.children[i].onclick = () => pick(x);
     mark(0);
@@ -4034,10 +4038,7 @@ function moveCarry(by) {
     { section, ids: all } = carry.groups[now];
   message(
     (section ? section + " · " : "") +
-      "Position " +
-      (at + 1) +
-      " / " +
-      all.length,
+      L("Position {n} / {count}", { n: at + 1, count: all.length }),
   );
 }
 // Ends the move. Returns where the task was headed, or null if unchanged.

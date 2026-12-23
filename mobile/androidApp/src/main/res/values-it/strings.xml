@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 	<string name="error_invalid_recovery_code">Codice di recupero non valido o scaduto</string>
 	<string name="error_file_unavailable">File non disponibile</string>
 	<string name="error_incorrect_password">Password errata</string>
@@ -8,8 +8,6 @@
 	<string name="done">completata</string>
 	<string name="error_retry_expired_check_the_server_copy_before_recreating_t">Tempo per i nuovi tentativi scaduto. Controlla la versione sul server prima di ricreare l’attività.</string>
 	<string name="error_sync_conflict">Conflitto di sincronizzazione</string>
-	<string name="allow_notifications_in_your_browser_settings_then_tap_h">Consenti le notifiche nelle impostazioni del browser, poi tocca qui.</string>
-	<string name="notifications_could_not_be_restored_tap_to_retry">Impossibile riattivare le notifiche. Tocca per riprovare.</string>
 	<string name="error_invalid_time_zone">Fuso orario non valido</string>
 	<string name="error_invalid_date">Data non valida</string>
 	<string name="select_a_project_for_this_section">Scegli un progetto per questa sezione</string>
@@ -25,7 +23,6 @@
 	<string name="have_an_invitation_create_account">Hai un invito? Crea un account</string>
 	<string name="change_server">Cambia server</string>
 	<string name="inbox">Posta in arrivo</string>
-	<string name="ui_welcome_to_pairlist">Ti diamo il benvenuto in Pairlist</string>
 	<string name="ui_use_on_this_device">Solo su questo telefono</string>
 	<string name="ui_local_tasks_stay_on_phone">Nessun account. Le tue attività restano su questo telefono.</string>
 	<string name="ui_connect_to_a_server">Connetti a un server</string>
@@ -46,8 +43,6 @@
 	<string name="add_task">Aggiungi attività</string>
 	<string name="speak_tasks">Detta le attività</string>
 	<string name="browse">Elenchi</string>
-	<string name="text_new">Nuovo</string>
-	<string name="manage">Gestisci</string>
 	<string name="share">Condividi</string>
 	<string name="search_tasks_notes_and_projects">Cerca attività, note e progetti</string>
 	<string name="complete">Completa</string>
@@ -65,12 +60,9 @@
 	<string name="they_can_edit_all_tasks_remove_a_name">Possono modificare tutte le attività. Rimuovi un nome per revocare l’accesso.</string>
 	<string name="share_all_project_tasks_with">Condividere tutte le attività del progetto con </string>
 	<string name="remove_access_for">Rimuovere l’accesso a </string>
-	<string name="no_changes_made">Nessuna modifica</string>
 	<string name="text_delete">Elimina</string>
-	<string name="new_task">Nuova attività</string>
 	<string name="edit_task">Modifica attività</string>
 	<string name="task_name">Nome dell’attività</string>
-	<string name="notes">Note</string>
 	<string name="project">Progetto</string>
 	<string name="due_date">Scadenza</string>
 	<string name="priority">Priorità</string>
@@ -81,8 +73,6 @@
 	<string name="remind_at">Promemoria il</string>
 	<string name="assigned_to">Assegnata a</string>
 	<string name="both">Entrambi</string>
-	<string name="move_task_and_change_who_can_see_it">Spostare l’attività e cambiare chi può vederla?</string>
-	<string name="move_cancelled">Spostamento annullato</string>
 	<string name="delete_task_permanently">Eliminare definitivamente l’attività?</string>
 	<string name="delete_project_permanently">Eliminare definitivamente il progetto?</string>
 	<string name="enable_reminders">Attiva i promemoria</string>
@@ -90,7 +80,6 @@
 	<string name="invite_partner">Invita il partner</string>
 	<string name="sign_out">Esci</string>
 	<string name="share_this_one_use_code_privately_it_expires_in_24_hour">Condividi questo codice monouso in privato. Scade tra 24 ore. Dopo la registrazione, potrai condividere un progetto usando il suo nome utente.</string>
-	<string name="allow_notifications_in_a_supported_https_browser">Consenti le notifiche in un browser HTTPS supportato.</string>
 	<string name="reminders_enabled">Promemoria attivati</string>
 	<string name="could_not_sync_retrying">Sincronizzazione non riuscita. Riprovo…</string>
 	<string name="text_repeat">Ripetizione</string>
@@ -100,10 +89,8 @@
 	<string name="weekly">Ogni settimana</string>
 	<string name="monthly">Ogni mese</string>
 	<string name="yearly">Ogni anno</string>
-	<string name="last_matching_weekday_of_the_month">Ultimo giorno della settimana corrispondente del mese</string>
 	<string name="interval">Intervallo</string>
 	<string name="from_completion">Dal completamento</string>
-	<string name="from_due_date">Dalla scadenza</string>
 	<string name="next">Prossima</string>
 	<string name="section">Sezione</string>
 	<string name="add_section">Aggiungi sezione</string>
@@ -117,7 +104,6 @@
 	<string name="enter_a_task_name">Inserisci il nome dell’attività</string>
 	<string name="tomorrow_8am_make_tea">Domani alle 8 Preparare il tè</string>
 	<string name="description">Descrizione</string>
-	<string name="title">Titolo</string>
 	<string name="date">Data</string>
 	<string name="tomorrow">Domani</string>
 	<string name="next_week">Prossima settimana</string>
@@ -153,8 +139,6 @@
 	<string name="error_move_or_delete_subtasks_first">Prima sposta o elimina le sottoattività</string>
 	<string name="error_section_contains_tasks">La sezione contiene ancora attività</string>
 	<string name="error_invalid_parent_task">Attività principale non valida</string>
-	<string name="local_storage_full_please_free_some_space">Memoria del dispositivo piena. Libera dello spazio.</string>
-	<string name="this_action_requires_a_connection">Questa azione richiede una connessione.</string>
 	<string name="forgot_password">Password dimenticata?</string>
 	<string name="review_conflict">Esamina il conflitto</string>
 	<string name="sync">Sincronizza</string>
@@ -162,7 +146,7 @@
 	<string name="widget_synced_offline">Offline · aggiornato %1$s</string>
 	<string name="widget_offline">Offline</string>
 	<string name="pending">in sospeso</string>
-	<string name="position">Posizione </string>
+	<string name="position">Posizione %1$d / %2$d</string>
 	<string name="todoist_project_comments">Commenti del progetto di Todoist</string>
 	<string name="live_background_notifications">Notifiche in tempo reale in background</string>
 	<string name="recovery_code">Codice di recupero</string>
@@ -188,8 +172,6 @@
 	<string name="any_date">Qualsiasi scadenza</string>
 	<string name="overdue">In ritardo</string>
 	<string name="reset">Reimposta</string>
-	<string name="previous">Indietro</string>
-	<string name="mo_tu_we_th_fr_sa_su">Lu Ma Me Gi Ve Sa Do</string>
 	<string name="appearance">Aspetto</string>
 	<string name="theme">Tema</string>
 	<string name="system">Sistema</string>
@@ -220,12 +202,9 @@
 	<string name="choose_a_todoist_backup_zip_or_export_individual_projec">Scegli un backup di Todoist (ZIP) oppure esporta singoli progetti in CSV da «Importa ed esporta».</string>
 	<string name="choose_files">Scegli i file</string>
 	<string name="up_to_5_mib_pairlist_reads_files_on_your_server_project">Fino a 5 MiB. Pairlist legge i file sul tuo server. I progetti vengono creati solo dopo l’anteprima.</string>
-	<string name="preview">Anteprima</string>
 	<string name="select_all">Seleziona tutto</string>
 	<string name="deselect_all">Deseleziona tutto</string>
 	<string name="text_import">Importa</string>
-	<string name="please_wait">Attendi…</string>
-	<string name="text_5_mib_maximum">Massimo 5 MiB</string>
 	<string name="each_selected_project_is_created_separately_and_stays_p">Ogni progetto selezionato viene creato separatamente e resta privato, a meno che tu non lo condivida.</string>
 	<string name="unresolved_dates_times_reminders_and_task_comments_are_">Gli orari diventano promemoria. Le date non riconosciute, i promemoria di Todoist e i commenti alle attività vengono conservati nelle note. Controlla la prossima data suggerita per ogni ripetizione. Gli allegati non vengono scaricati.</string>
 	<string name="back">Indietro</string>
@@ -237,17 +216,7 @@
 	<string name="done_alt">Fatto</string>
 	<string name="remove_all_projects_from_this_import">Rimuovere tutti i progetti di questa importazione?</string>
 	<string name="projects_changed_or_time_expired_nothing_was_removed">I progetti sono stati modificati oppure il tempo è scaduto. Non è stato rimosso nulla.</string>
-	<string name="no_projects_found_in_this_export">Nessun progetto trovato in questa esportazione.</string>
-	<string name="choose_up_to_100_distinct_csv_files_totalling_at_most_8">Scegli al massimo 100 file CSV diversi, per un totale di al massimo 8 MiB non compressi.</string>
-	<string name="choose_each_project_once_and_check_file_names">Scegli ogni progetto una sola volta e controlla i nomi dei file.</string>
-	<string name="split_the_export_into_batches_of_up_to_15_000_rows">Dividi l’esportazione in blocchi di al massimo 15.000 righe.</string>
-	<string name="invalid_subtask_indentation">Rientro della sottoattività non valido.</string>
-	<string name="a_note_exceeds_4_000_characters_check_the_csv">Una nota supera i 4.000 caratteri. Controlla il CSV.</string>
-	<string name="check_task_titles_priorities_and_labels_titles_can_cont">Controlla titoli, priorità ed etichette delle attività. I titoli possono contenere al massimo 300 caratteri.</string>
 	<string name="invalid_todoist_export_check_your_zip_or_csv">Esportazione di Todoist non valida. Controlla lo ZIP o il CSV.</string>
-	<string name="project_name_taken_choose_a_new_name">Nome del progetto già in uso. Scegline un altro.</string>
-	<string name="already_imported_reload_the_preview">Già importato. Ricarica l’anteprima.</string>
-	<string name="check_the_pairlist_username">Controlla il nome utente Pairlist.</string>
 	<string name="connection_lost_check_your_projects_before_retrying">Connessione persa. Controlla i progetti prima di riprovare.</string>
 	<string name="calendar">Calendario</string>
 	<string name="favorites">Preferiti</string>
@@ -260,12 +229,10 @@
 	<string name="error_unsupported_row_type">Tipo di riga non supportato</string>
 	<string name="error_import_changed">Importazione modificata</string>
 	<string name="error_undo_expired">Tempo per annullare scaduto</string>
-	<string name="widget">Widget</string>
 	<string name="all_done">Tutto fatto</string>
 	<string name="live">In tempo reale</string>
 	<string name="stop">Interrompi</string>
 	<string name="reminders">Promemoria</string>
-	<string name="task_list">Elenco attività</string>
 	<string name="error_invalid_server">Server non valido</string>
 	<string name="server_address">Indirizzo del server</string>
 	<string name="text_continue">Continua</string>
@@ -282,17 +249,12 @@
 	<string name="error_todoist_already_imported">Già importato. Ricarica l’anteprima.</string>
 	<string name="error_todoist_check_partner_name">Controlla il nome utente Pairlist.</string>
 	<string name="ui_allow_notifications_in_settings">Consenti le notifiche nelle impostazioni</string>
-	<string name="ui_choose_date">Scegli la data</string>
 	<string name="ui_file_unavailable_or_over_5_mib">File non disponibile o più grande di 5 MiB</string>
 	<string name="ui_in_the_title_project_section_label_p1_p4_tomorrow_">Nel titolo: #progetto · /sezione · @etichetta · p1–p4 · domani alle 8</string>
-	<string name="ui_last">Ultimo</string>
-	<string name="ui_live_updates">Aggiornamenti in tempo reale</string>
 	<string name="ui_move_down">Sposta in basso</string>
 	<string name="ui_move_up">Sposta in alto</string>
 	<string name="ui_only_connect_to_your_own_trusted_server">Collegati solo a un server tuo e di cui ti fidi.</string>
-	<string name="ui_repeat_from">Ripeti da</string>
 	<string name="ui_your_pairlist_server">Il tuo server Pairlist</string>
-	<string name="ui_weekdays">giorni feriali</string>
 	<string name="widget_list">Elenco attività</string>
 	<string name="widget_list_description">Le attività di un elenco, da spuntare dalla schermata iniziale</string>
 	<string name="widget_choose_list">Scegli un elenco</string>
@@ -317,7 +279,7 @@
 	<string name="assigned_in">%1$s ha assegnato un’attività in %2$s</string>
 	<string name="completed_in">%1$s ha completato un’attività in %2$s</string>
 	<!-- Overrides the library string the bottom sheet's scrim reads out. -->
-	<string name="close_sheet">Chiudi</string>
+	<string name="close_sheet" tools:override="true">Chiudi</string>
 	<string name="ui_live_notifications_hint">Ti avvisa subito quando qualcuno ti assegna un’attività. Altrimenti possono volerci 15 minuti o più. I promemoria con orario non ne hanno bisogno. In cambio resta visibile una notifica e la batteria si scarica più in fretta.</string>
 	<string name="ui_when_snoozed">Quando posticipata</string>
 	<string name="ui_5_minutes">5 minuti</string>

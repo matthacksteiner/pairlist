@@ -4,6 +4,7 @@ import app.pairlist.shared.ApiError
 import app.pairlist.shared.json
 import app.pairlist.shared.localAlarmMillis
 import app.pairlist.shared.parseTask
+import app.pairlist.shared.trimJs
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -120,7 +121,6 @@ private fun timing(raw: String, now: LocalDateTime): Timing {
 
 private val projectId = Regex(""" \[([\w-]+)]$""")
 private val inbox = Regex("inbox|eingang", RegexOption.IGNORE_CASE)
-private val trimSpace = Regex(space)
 private val label = Regex("""(?:^|(?<=$space))@[\p{L}\p{N}_-]+(?=$space|$)""")
 
 private data class ExportTask(
@@ -133,12 +133,10 @@ private data class ExportProject(
 	val people: List<String>, val comments: List<String>,
 )
 
-private fun String.trimExport() = trim { trimSpace.matches(it.toString()) }
-
 private val decimal = Regex("""[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?""")
 private fun numberField(value: String, default: Int): Int? {
 	if (value.isEmpty()) return default
-	val text = value.trimExport()
+	val text = value.trimJs()
 	if (text.isEmpty()) return 0
 	val radix = when (text.take(2).lowercase()) {
 		"0x" -> 16
@@ -165,7 +163,7 @@ private fun parseProjects(files: JsonArray, now: Long): List<ExportProject> {
 			requireValid(count <= rowLimit, "Too many rows")
 			val source = filename.substringAfterLast('/').dropLast(4)
 			val id = projectId.find(source)
-			val name = source.replace(projectId, "").trimExport()
+			val name = source.replace(projectId, "").trimJs()
 			val key = digest(if (id != null) "id:" + id.groupValues[1] else buildJsonArray {
 				add(name)
 				add(JsonArray(rows.map { row -> JsonObject(row.mapValues { JsonPrimitive(it.value) }) }))
@@ -180,8 +178,8 @@ private fun parseProjects(files: JsonArray, now: Long): List<ExportProject> {
 			var section = ""
 			var last: ExportTask? = null
 			for (row in rows) {
-				val type = row.getValue("TYPE").trimExport()
-				val content = row.getValue("CONTENT").trimExport()
+				val type = row.getValue("TYPE").trimJs()
+				val content = row.getValue("CONTENT").trimJs()
 				when (type) {
 					"meta" -> continue
 					"" -> requireValid(content.isEmpty())
@@ -205,13 +203,13 @@ private fun parseProjects(files: JsonArray, now: Long): List<ExportProject> {
 						val depth = (numberField(row.getValue("INDENT"), 1) ?: 0) - 1
 						requireValid(depth in 0..stack.size && depth < 32, "Invalid subtask")
 						val labels = label.findAll(content).joinToString(" ") { it.value }
-						val title = label.replace(content, "").trimExport().ifEmpty { content }
+						val title = label.replace(content, "").trimJs().ifEmpty { content }
 						val priority = numberField(row.getValue("PRIORITY"), 4)
 						requireValid(
 							title.isNotEmpty() && title.length <= 300 && labels.length <= 500 && priority != null && priority in 1..4,
 							"Invalid task or field too long",
 						)
-						val responsible = row["RESPONSIBLE"].orEmpty().trimExport()
+						val responsible = row["RESPONSIBLE"].orEmpty().trimJs()
 						if (responsible.isNotEmpty() && responsible !in personIndex) {
 							requireValid(responsible.length <= 300 && personIndex.size < 500)
 							personIndex[responsible] = personIndex.size
@@ -223,7 +221,7 @@ private fun parseProjects(files: JsonArray, now: Long): List<ExportProject> {
 						).toMutableList()
 						last = ExportTask(
 							title, checkNotNull(priority), labels, notes, section, stack.getOrNull(depth - 1),
-							personIndex[responsible] ?: -1, timing(row["DATE"].orEmpty().trimExport(), localNow),
+							personIndex[responsible] ?: -1, timing(row["DATE"].orEmpty().trimJs(), localNow),
 						)
 						stack.subList(depth, stack.size).clear()
 						stack.add(tasks.size)

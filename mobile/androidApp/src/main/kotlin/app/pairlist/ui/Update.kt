@@ -1,7 +1,6 @@
 package app.pairlist.ui
 
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -18,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pairlist.*
@@ -63,7 +63,7 @@ private fun NoteList(notes: List<Note>) = Column(verticalArrangement = Arrangeme
 // What is new and the way to it. A rotation keeps a running download, closing the sheet ends it.
 // [published] is the update.json from when the sheet was opened. The caller saves it, so what was read here is what gets
 // installed, also when a check finds another release meanwhile or none.
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun UpdateSheet(published: String, state: State, local: Boolean, close: () -> Unit) {
 	val context = LocalContext.current
@@ -130,7 +130,7 @@ internal fun UpdateSheet(published: String, state: State, local: Boolean, close:
 						}
 					}) { Text(stringResource(R.string.ui_later)) }
 					if (!tooOld) PairButton({
-						if (asking) context.startActivity(Intent(ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)))
+						if (asking) context.startActivity(Intent(ACTION_MANAGE_UNKNOWN_APP_SOURCES, ("package:" + context.packageName).toUri()))
 						else if (allowed) Updates.install(context, update)
 						else asking = true
 					}) { Text(stringResource(if (asking) R.string.ui_open_settings else R.string.ui_update_now)) }

@@ -4,7 +4,7 @@ import { createECDH, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { createServer } from "node:net";
+import { connect, createServer } from "node:net";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
@@ -301,6 +301,49 @@ test("malformed requests get a 4xx, not a server error", async (t) => {
   await a("save", { ...draft, title: { x: 1 } }, 400);
   await a("theme", { theme: " coral " });
   assert.equal((await a("state")).me.theme, "coral");
+});
+
+test("a client that hangs up while it sends is not logged as an error", async (t) => {
+  const { url, output } = await start(t);
+  const socket = connect(new URL(url).port, "127.0.0.1");
+  await once(socket, "connect");
+  socket.write(
+    'POST /api HTTP/1.1\r\nHost: x\r\nX-Pairlist: 1\r\nContent-Length: 100\r\n\r\n{"action":',
+  );
+  await delay(100);
+  socket.destroy();
+  // The next request is answered after the server noticed.
+  await delay(100);
+  assert.equal((await fetch(url + "/api")).status, 400);
+  assert.doesNotMatch(output(), /aborted|ECONNRESET/);
+});
+
+test("large answers are compressed for clients that accept it", async (t) => {
+  const { url, client, code } = await start(t);
+  const a = client();
+  await a("register", { code, name: "anna", password });
+  const [cookie] = a.lastCookie.split(";");
+  for (let i = 0; i < 10; i++) await a("save", draft);
+  const state = (encoding) =>
+    fetch(url + "/api", {
+      method: "POST",
+      headers: {
+        cookie,
+        "x-pairlist": "1",
+        "accept-encoding": encoding,
+      },
+      body: JSON.stringify({ action: "state" }),
+    });
+  const packed = await state("gzip"),
+    plain = await state("identity"),
+    refused = await state("gzip;q=0, example-gzip");
+  assert.equal(packed.headers.get("content-encoding"), "gzip");
+  assert.equal(packed.headers.get("vary"), "Accept-Encoding");
+  assert.equal(plain.headers.get("content-encoding"), null);
+  assert.equal(refused.headers.get("content-encoding"), null);
+  const { tasks } = await packed.json();
+  assert.equal(tasks.length, 10);
+  assert.deepEqual((await plain.json()).tasks, tasks);
 });
 
 test("request bodies are limited, larger ones only for signed-in uploads", async (t) => {

@@ -7,7 +7,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-// Port of server/index.js. The JS is the source of truth.
+// Port of server/app.js. The JS is the source of truth.
 private val Row.id: Long get() = getValue("id") as Long
 private val Row.parent: Long get() = getValue("parent") as Long
 

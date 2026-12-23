@@ -21,7 +21,7 @@ fun deepest(projects: List<Project>, id: Long): Int = DEEPEST - height(projects,
 /** The projects that can take in [id], 0 for a new one: neither itself nor one below it. */
 fun parentChoices(projects: List<Project>, id: Long): List<Branch> {
 	val own = mutableSetOf(id)
-	while (own.addAll(projects.filter { it.parent in own && it.parent != 0L }.map { it.id })) Unit
+	while (own.addAll(projects.filter { it.parent in own && it.parent != 0L }.map { it.id })) {}
 	return projectTree(projects).filter { it.project.id !in own && it.depth < deepest(projects, if (id == 0L) -1 else id) }
 }
 

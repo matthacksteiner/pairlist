@@ -25,11 +25,6 @@
     scale: 0.8;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .voice-dot {
-    animation: none;
-  }
-}
 .voice-hint {
   text-align: center;
   color: var(--muted);
@@ -135,10 +130,6 @@ footer .voice-start:not([hidden]) + .primary {
   font-weight: 400;
   color: var(--muted);
 }
-.voice-models[hidden],
-.voice-own[hidden] {
-  display: none;
-}
 
 /* A saved key: one line says so and offers to replace or remove it, instead of an empty field */
 .voice-key {
@@ -204,9 +195,6 @@ footer .voice-start:not([hidden]) + .primary {
 .voice-key-new input {
   flex: 1;
   margin: 0;
-}
-.voice-key [hidden] {
-  display: none;
 }
 /* In the account of a member: whether the server has voice input, without a way to change it */
 .voice-status {

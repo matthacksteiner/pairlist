@@ -7,7 +7,7 @@ Run commands from the project root. For Docker, use a trusted Linux host with Ba
 You need a host with Docker, a DNS record for your hostname pointing at it, and ports 80 and 443 free (Caddy gets and renews the certificate itself).
 
 ```sh
-git clone <repository-url> pairlist && cd pairlist
+git clone https://github.com/matthacksteiner/pairlist.git && cd pairlist
 cp .env.example .env        # then set DOMAIN=tasks.example.org in .env
 docker compose up -d --build
 docker compose ps           # app and backup become healthy, proxy is running
@@ -46,7 +46,7 @@ curl --fail --silent --show-error --output /dev/null https://tasks.example.org/
 
 ### Hardening and logs
 
-The containers run as the unprivileged `node` user with a read-only root file system, all Linux capabilities dropped and `no-new-privileges`. The `app` only writes to `/data` and `backup` only to `/backups`. Caddy keeps `NET_BIND_SERVICE` for ports 80 and 443. Logs use Docker's `json-file` driver, rotated at 3 files of 10 MB per container.
+All containers have a read-only root file system, all Linux capabilities dropped and `no-new-privileges`. `app` and `backup` run as the unprivileged `node` user; apart from a scratch `/tmp` in memory, `app` only writes to `/data` and `backup` only to `/backups`. Caddy runs as root inside its container and keeps only `NET_BIND_SERVICE` for ports 80 and 443. Logs use Docker's `json-file` driver, rotated at 3 files of 10 MB per container.
 
 ## nginx on the host
 
@@ -87,7 +87,7 @@ Troubleshooting:
 
 ## Automatic deploys from GitHub
 
-After the checks pass on `main`, the `deploy` job in `.github/workflows/check.yml` pipes a `git archive` over SSH to the host. It only runs when the repository secret `DEPLOY_HOST` is set. In forks and clones without it, the job skips all steps and succeeds. The other secrets are `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS`, and the SSH user on the host is `agent`.
+After the checks pass on `main`, the `deploy` job in `.github/workflows/check.yml` pipes a `git archive` over SSH to the host. It only runs when the repository secret `DEPLOY_HOST` is set. In forks and clones without it, the job skips all steps and succeeds. The other secrets are `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS`, and the SSH user on the host is `agent`. The job log shows the output of the deploy on the host without web addresses and without the text of curl errors, because the logs of a public repository are public.
 
 On the host, `ops/ship.sh` is installed as root-owned `/usr/local/bin/pairlist-deploy` and replaces the code in `TARGET` before running the upgrade with `PROXY=host`. The deploy key in `authorized_keys` carries `restrict,command="sudo -n /usr/local/bin/pairlist-deploy"`, and a sudoers rule allows exactly that command without arguments. Because sudo starts the script with an empty environment, it reads its settings from the root-owned file `/etc/pairlist-deploy.env` (owner root, not writable by group or others, otherwise the script refuses it):
 

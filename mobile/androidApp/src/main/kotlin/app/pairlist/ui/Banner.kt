@@ -4,15 +4,12 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.*
 import androidx.compose.ui.res.stringResource
 import app.pairlist.*
 import app.pairlist.R
 import app.pairlist.shared.*
-import app.pairlist.shared.State
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 

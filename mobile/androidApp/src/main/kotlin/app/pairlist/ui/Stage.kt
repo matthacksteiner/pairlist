@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.core.view.WindowCompat
@@ -305,7 +306,7 @@ internal fun BuzzWhen(on: Boolean, kind: Buzz = Buzz.Tick) {
 @Composable
 internal fun Emphasized(id: Int, modifier: Modifier = Modifier, color: Color = Tokens.ink,
 	style: TextStyle = MaterialTheme.typography.bodyLarge, play: Boolean = true) {
-	val resources = LocalContext.current.resources
+	val resources = LocalResources.current
 	val configuration = LocalConfiguration.current
 	val raw = remember(id, configuration) { resources.getText(id) }
 	// The plain text and where its parts stand in it. A lone sign gets a thin space on each side, so its chip clears the words.

@@ -66,7 +66,6 @@ object Tokens {
 	val textBody = 16.sp
 	val maxFormWidth = 440.dp
 	val progressHeight = 6.dp
-	val rowRadius = 20.dp
 	val navItemHeight = 44.dp
 	// How far a subtask moves in per level, the same as on the web.
 	val indent = 26.dp
@@ -86,8 +85,7 @@ object Tokens {
 	// The same inside the large quick-add sheet, where the title stays in view: four and a half.
 	val suggestionsInside = 210.dp
 	val quickLabel = 128.dp
-	// The first start: the drawn brand mark, the picture on each page of the introduction, and the room around the two ways to use the app.
-	val stageMark = 96.dp
+	// The first start: the picture on each page of the introduction, and the room around the two ways to use the app.
 	val stageArt = 320.dp
 	val stageChoices = 360.dp
 	// The page dot of the introduction that is open stretches to this width.

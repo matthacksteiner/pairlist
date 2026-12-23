@@ -2,6 +2,7 @@ package app.pairlist.shared.local
 
 import app.pairlist.shared.ApiError
 import app.pairlist.shared.json
+import app.pairlist.shared.trimJs
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.SerializationException
@@ -14,7 +15,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-// Port of server/index.js. The JS is the source of truth.
+// Port of server/app.js. The JS is the source of truth.
 private val operationId = Regex("[a-zA-Z0-9_-]{8,100}")
 private const val staleTask = "Task changed. Reopen it to see the latest version."
 private const val hasSubtasks = "Move or delete subtasks first"
@@ -78,10 +79,6 @@ internal fun str(value: JsonElement?, max: Int): String {
 	val trimmed = text.trimJs()
 	checkRequest(trimmed.isNotEmpty() && text.length <= max)
 	return trimmed
-}
-
-private fun String.trimJs(): String = trim { c ->
-	c in '\u0009'..'\u000d' || c in '\u2000'..'\u200a' || c in " \u00a0\u1680\u2028\u2029\u202f\u205f\u3000\ufeff"
 }
 
 internal fun JsonElement?.truthy(): Boolean = when (this) {

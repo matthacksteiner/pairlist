@@ -24,6 +24,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.Density
@@ -411,12 +412,13 @@ internal fun DragScroll(drag: Drag, list: LazyListState) {
 internal fun Modifier.movable(task: Task, siblings: List<Long>, message: (String) -> Unit, move: (Drop, Long) -> Boolean): Modifier {
 	val up = stringResource(R.string.ui_move_up)
 	val down = stringResource(R.string.ui_move_down)
+	val resources = LocalResources.current
 	if (siblings.isEmpty() || task.id <= 0) return this
 	val from = siblings.indexOf(task.id)
 	// Without the line to look at, the new position is said out loud.
 	fun step(to: Int): Boolean {
 		val next = shift(siblings, task.id, to) ?: return false
-		return move(Drop(next, task.section, task.parent), task.id).also { if (it) message("Position ${to + 1} / ${next.size}") }
+		return move(Drop(next, task.section, task.parent), task.id).also { if (it) message(resources.getString(R.string.position, to + 1, next.size)) }
 	}
 	return semantics {
 		customActions = listOf(CustomAccessibilityAction(up) { step(from - 1) }, CustomAccessibilityAction(down) { step(from + 1) })

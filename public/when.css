@@ -19,9 +19,6 @@
 .when {
   width: 17.75rem;
 }
-.when [hidden] {
-  display: none;
-}
 .when-list {
   min-width: 14rem;
   max-width: calc(100vw - 0.875rem);

@@ -94,8 +94,8 @@ private fun Progress(pager: PagerState, count: Int) {
 
 @Composable
 private fun Page(page: IntroPage, local: Boolean?, pager: PagerState, index: Int) {
-	// How far this page is from the middle, -1 to 1 while swiping.
-	val offset = (pager.currentPage - index) + pager.currentPageOffsetFraction
+	// How far this page is from the middle, -1 to 1 while swiping. Only read while drawing, so a swipe does not compose the page again.
+	fun offset() = (pager.currentPage - index) + pager.currentPageOffsetFraction
 	val playing = pager.settledPage == index
 	val tilt = if (index % 2 == 0) -2.5f else 2.5f
 	val (title, body) = when (page) {
@@ -106,10 +106,10 @@ private fun Page(page: IntroPage, local: Boolean?, pager: PagerState, index: Int
 	}
 	Box(Modifier.fillMaxWidth().height(Tokens.stageArt), contentAlignment = Alignment.Center) {
 		// The drawing around the card, as around the pictures on the website: the card covers only the middle of the blob.
-		Drawing(Modifier.matchParentSize().graphicsLayer { translationX = offset * size.width * .2f }, playing, mirror = index % 2 == 1)
+		Drawing(Modifier.matchParentSize().graphicsLayer { translationX = offset() * size.width * .2f }, playing, mirror = index % 2 == 1)
 		PaperCard(Modifier.fillMaxWidth(.84f).graphicsLayer {
-			translationX = offset * size.width * .45f
-			rotationZ = offset * 12f
+			translationX = offset() * size.width * .45f
+			rotationZ = offset() * 12f
 		}, tilt) {
 			Box(Modifier.padding(Tokens.s20)) {
 				when (page) {
@@ -193,7 +193,6 @@ private fun alarmTime(parsed: app.pairlist.shared.Parsed): String {
 }
 
 // The example types itself, each part the input recognizes gets a marker as soon as it is typed, and its chip pops up below.
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TypeScene(playing: Boolean) {
 	val (text, parsed) = example()
@@ -293,7 +292,6 @@ private fun SpeakScene(playing: Boolean) {
 }
 
 // Handing a task over: a pointer picks Sam, the choice lights up, and Sam's face lands on the task.
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ShareScene(playing: Boolean) {
 	val (_, parsed) = example()
@@ -370,7 +368,6 @@ private fun Pointer(modifier: Modifier) {
 }
 
 // The reminder for the example: the bell rings, a finger taps Complete, the task is struck through and done.
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RemindScene(playing: Boolean) {
 	val (_, parsed) = example()

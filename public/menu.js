@@ -58,7 +58,7 @@ function draw(el, label, groups) {
       group.map((x) => (x.choices ? choicesHtml(x) : itemHtml(x))).join(""),
     )
     .join("<hr>");
-  lucide.createIcons();
+  lucide.createIcons({ root: el });
 }
 
 // Keeps `size` inside `room`: at the wanted spot, on the other side, or as

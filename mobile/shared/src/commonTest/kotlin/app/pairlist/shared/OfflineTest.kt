@@ -194,7 +194,7 @@ class OfflineTest {
 		assertEquals(400, e.status)
 		// The failed entry is discarded in the persisted record.
 		assertEquals(0, persisted!!.queue.size)
-		assertNull(persisted!!.conflict)
+		assertNull(persisted.conflict)
 
 		val (deleted) = add(start, "delete", obj("id" to 10, "v" to 1), uuid)
 		val (after, offline) = flush(deleted, denied(503), now = 0, direct = true, persist = {})
@@ -222,8 +222,8 @@ class OfflineTest {
 		assertEquals("No A", e.message)
 		assertEquals(listOf<String?>("A", "B", "C", "D"), sent)
 		assertEquals(0, persisted!!.queue.size)
-		assertNull(persisted!!.conflict)
-		assertEquals(setOf("B", "D", "Old"), preview(persisted!!)!!.tasks.map { if (it.id == 10L) "Old" else it.title }.toSet())
+		assertNull(persisted.conflict)
+		assertEquals(setOf("B", "D", "Old"), preview(persisted)!!.tasks.map { if (it.id == 10L) "Old" else it.title }.toSet())
 	}
 
 	@Test
@@ -238,7 +238,7 @@ class OfflineTest {
 		}
 		assertEquals("No A", e.message)
 		assertEquals(listOf<String?>("B"), persisted!!.queue.map { it.data.text("title") })
-		assertNull(persisted!!.conflict)
+		assertNull(persisted.conflict)
 	}
 
 	// JS test 8: 409 "Sign in again" is an account-guard mismatch, thrown as 401, never a conflict.
@@ -291,7 +291,7 @@ class OfflineTest {
 		var persisted: Record? = null
 		assertFailsWith<ApiError> { flush(queued, denied(409), now = 0, direct = true, persist = { persisted = it }) }
 		assertEquals(0, persisted!!.queue.size)
-		assertEquals(recurringState(), preview(persisted!!))
+		assertEquals(recurringState(), preview(persisted))
 
 		var record = add(start, "toggle", toggle, uuid).first
 		assertEquals(1, preview(record)!!.tasks[0].done)

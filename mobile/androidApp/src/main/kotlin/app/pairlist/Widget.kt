@@ -1,12 +1,12 @@
 package app.pairlist
 
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -73,7 +73,7 @@ internal suspend fun updateWidgetTheme(context: Context) {
 }
 
 internal fun openApp(context: Context, launch: Launch) = actionStartActivity(
-	Intent(Intent.ACTION_VIEW, Uri.parse(launchUri(launch))).setClass(context, PairActivity::class.java),
+	Intent(Intent.ACTION_VIEW, launchUri(launch).toUri()).setClass(context, PairActivity::class.java),
 )
 
 class Widget : GlanceAppWidgetReceiver() {

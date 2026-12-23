@@ -244,8 +244,14 @@ aside .active ~ :is(.dots, .fold) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.project.parent > :first-child {
-  padding-right: 2.625rem;
+/* Room for the menu button and the arrow. The rows below only set the width:
+   a rule with :has() that ends in "> :first-child" makes the browser restyle
+   the whole page on every key typed into a dialog. */
+.project > :first-child {
+  padding-right: var(--buttons, 0.875rem);
+}
+.project.parent {
+  --buttons: 2.625rem;
 }
 .project.parent .dots {
   right: 2.125rem;
@@ -259,21 +265,19 @@ aside .active ~ :is(.dots, .fold) {
   .project:is(:hover, :focus-within, :has(.dots[aria-expanded="true"])) small {
     display: none;
   }
-  .project:is(:hover, :focus-within, :has(.dots[aria-expanded="true"]))
-    > :first-child {
-    padding-right: 2.625rem;
+  .project:is(:hover, :focus-within, :has(.dots[aria-expanded="true"])) {
+    --buttons: 2.625rem;
   }
-  .project.parent:is(:hover, :focus-within, :has(.dots[aria-expanded="true"]))
-    > :first-child {
-    padding-right: 4.5rem;
+  .project.parent:is(:hover, :focus-within, :has(.dots[aria-expanded="true"])) {
+    --buttons: 4.5rem;
   }
 }
 @media (hover: none) {
-  .project > :first-child {
-    padding-right: 2.625rem;
+  .project {
+    --buttons: 2.625rem;
   }
-  .project.parent > :first-child {
-    padding-right: 4.5rem;
+  .project.parent {
+    --buttons: 4.5rem;
   }
 }
 .project :is(.dots, .fold) {
@@ -601,10 +605,7 @@ article > .browse > .projects {
 /* The day above its tasks in Upcoming, on the rows' left edge */
 h2.day {
   margin: 1.5rem 0 0.25rem;
-  font-size: 1.125rem;
-  font-weight: 600;
   letter-spacing: 0;
-  color: var(--ink);
 }
 h2.day:first-child {
   margin-top: 0;
@@ -877,8 +878,6 @@ main > .add:hover svg {
   text-align: center;
 }
 .empty h2 {
-  font-size: 1.125rem;
-  font-weight: 600;
   letter-spacing: 0;
 }
 .seal {
@@ -1395,11 +1394,11 @@ main > article {
   .project.parent .dots {
     right: 2.75rem;
   }
-  .project > :first-child {
-    padding-right: 3rem;
+  .project {
+    --buttons: 3rem;
   }
-  .project.parent > :first-child {
-    padding-right: 5.875rem;
+  .project.parent {
+    --buttons: 5.875rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

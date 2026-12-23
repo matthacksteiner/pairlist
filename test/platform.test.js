@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
@@ -58,4 +59,25 @@ test("adapters stay thin", () => {
     const sql = code.match(/\b(?:SELECT|INSERT|UPDATE|DELETE)\b/);
     assert.ok(!sql, `${path}: SQL keyword ${sql?.[0]}`);
   }
+});
+
+// Browsers keep the bundle for a year, so another content needs another name.
+test("the address of the icons follows their content", () => {
+  const bundle = readFileSync(new URL("public/icons.min.js", root));
+  const hash = createHash("sha256").update(bundle).digest("hex").slice(0, 8);
+  for (const path of ["public/index.html", "public/sw.js", "server/files.js"])
+    assert.ok(
+      readFileSync(new URL(path, root), "utf8").includes(`"/icons.${hash}.js"`),
+      `${path} needs /icons.${hash}.js`,
+    );
+});
+
+// Only the app needs the number, so nothing else would notice a difference.
+test("the server and the Android app name the same protocol", () => {
+  const of = (path) =>
+    /\bPROTOCOL = (\d+)/.exec(readFileSync(new URL(path, root), "utf8"))[1];
+  assert.equal(
+    of("server/app.js"),
+    of("mobile/shared/src/commonMain/kotlin/app/pairlist/shared/Version.kt"),
+  );
 });

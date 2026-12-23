@@ -3,7 +3,8 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { isIP } from "node:net";
 import { Readable } from "node:stream";
-import { gzipSync } from "node:zlib";
+import { promisify } from "node:util";
+import { gzip, gzipSync } from "node:zlib";
 import { createApp } from "./app.js";
 import { openDatabase } from "./db.js";
 import { baseHeaders, cacheControl, files } from "./files.js";
@@ -58,9 +59,15 @@ if (new URL(contact).hostname === "localhost")
     "Vapid subject points to a localhost web URI, which is unsupported by Apple's push notification server and will result in a BadJwtToken error when sending notifications.",
   );
 let warned = false;
+const compress = promisify(gzip);
+/** @param {import("node:http").IncomingMessage} req */
+const acceptsGzip = (req) =>
+  /(?:^|,)\s*gzip\s*(?:$|,|;(?!\s*q=0(?:\.0*)?\s*(?:,|$)))/i.test(
+    String(req.headers["accept-encoding"] || ""),
+  );
 // The compressed files, each with the version it was made from.
 const packed = new Map();
-function gzip(file, etag, body) {
+function compressedFile(file, etag, body) {
   if (packed.get(file)?.etag !== etag)
     packed.set(file, { etag, body: gzipSync(body) });
   return packed.get(file).body;
@@ -84,10 +91,9 @@ const server = createServer(async (req, res) => {
       }
       res.setHeader("Content-Type", type + "; charset=utf-8");
       // Fonts are compressed already.
-      if (font || !/\bgzip\b/.test(req.headers["accept-encoding"] || ""))
-        return res.end(body);
+      if (font || !acceptsGzip(req)) return res.end(body);
       res.setHeader("Content-Encoding", "gzip");
-      return res.end(gzip(file, etag, body));
+      return res.end(compressedFile(file, etag, body));
     }
 
     const forwarded = String(req.headers["x-forwarded-for"] || "")
@@ -138,13 +144,20 @@ const server = createServer(async (req, res) => {
     const cookies = response.headers.getSetCookie();
     if (cookies.length) res.setHeader("Set-Cookie", cookies);
     res.statusCode = response.status;
-    res.end(Buffer.from(await response.arrayBuffer()));
+    const body = Buffer.from(await response.arrayBuffer());
+    // The state of a busy account is more than a megabyte of JSON.
+    if (type !== "application/json" || body.length < 1024) return res.end(body);
+    res.setHeader("Vary", "Accept-Encoding");
+    if (!acceptsGzip(req)) return res.end(body);
+    const small = await compress(body);
+    res.setHeader("Content-Encoding", "gzip");
+    res.end(small);
   } catch (e) {
-    // Unexpected failures (busy database, I/O) are temporary: clients retry 5xx.
-    const status = e.status || (e instanceof SyntaxError ? 400 : 500);
-    if (status === 500) console.error(e);
-    res.statusCode = status;
-    res.end(JSON.stringify({ error: e.status ? e.message : "Request failed" }));
+    // The core answers its own errors. What is left is a file that cannot be read
+    // or a request that cannot be converted.
+    console.error(e);
+    res.statusCode = 500;
+    res.end(JSON.stringify({ error: "Request failed" }));
   }
 });
 server.on("error", (e) =>

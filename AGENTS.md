@@ -80,4 +80,4 @@ Rules:
 - Run the quick start commands in the README mentally against the current files after changing `compose.yaml`, `Dockerfile`, `.env.example` or the `invite`/`recover` commands. A quick start that fails is the worst documentation bug.
 - Do not put numbers into the docs that change with every build (version codes, commit counts). Describe where they come from instead.
 - Write the docs in English. Link between them with relative paths; files in `docs/` link to the root as `../README.md`. When you rename a heading, search for links to its anchor.
-- `docs/superpowers/` holds design notes and plans. They record decisions at the time and are not user documentation; do not update them to match later changes.
+- `docs/superpowers/` holds design notes and plans while a feature is being built. They are not user documentation. Delete them once the feature has shipped; Git keeps the history.

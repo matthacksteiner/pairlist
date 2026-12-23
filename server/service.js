@@ -102,6 +102,18 @@ export function setup({ db, run, one, all, transaction, check, str }) {
   }
   /** @returns {HistoryEntry[]} */
   function activity(u) {
+    // The newest 150 are mostly among the last 1000 entries of the server. +p
+    // reads those by id. Only an account with fewer there needs the index on p,
+    // which collects and sorts everything it can see.
+    const recent = all(
+      "SELECT * FROM history WHERE id>(SELECT max(id) FROM history)-1000 AND ((+p=0 AND u=?) OR +p IN (" +
+        mine +
+        ")) ORDER BY id DESC LIMIT 150",
+      u,
+      u,
+      u,
+    );
+    if (recent.length === 150) return recent;
     return all(
       "SELECT * FROM history WHERE (p=0 AND u=?) OR p IN (" +
         mine +
@@ -217,7 +229,10 @@ export function setup({ db, run, one, all, transaction, check, str }) {
       const data = Buffer.from(str(b.data, 7000000), "base64");
       check(data.length && data.length <= 5 * 1024 * 1024);
       // Also drop bidi controls that could disguise the file extension.
-      const name = str(b.name, 200).replace(/[\\/\x00-\x1f‪-‮⁦-⁩]/g, "_");
+      const name = str(b.name, 200).replace(
+        /[\\/\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,
+        "_",
+      );
       run(
         "INSERT INTO attachments(task,u,name,data,created) VALUES(?,?,?,?,?)",
         t.id,

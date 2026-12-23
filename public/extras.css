@@ -243,7 +243,6 @@
 
 /* The picked day, above its tasks */
 .calendar + h2 {
-  font-size: 1.125rem;
   letter-spacing: 0;
 }
 
@@ -311,6 +310,7 @@
 }
 .event strong {
   font-weight: 600;
+  color: var(--ink);
 }
 .event:enabled:hover strong {
   text-decoration: underline;
@@ -319,9 +319,6 @@
 }
 .event .what {
   color: var(--muted);
-}
-.event strong {
-  color: var(--ink);
 }
 .event small {
   flex-wrap: nowrap;

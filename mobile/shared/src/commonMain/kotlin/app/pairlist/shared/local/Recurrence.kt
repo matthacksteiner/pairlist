@@ -30,7 +30,8 @@ private fun nextNamed(rule: String, step: Int, base: LocalDate, today: LocalDate
 		else -> LocalDate(day.year, 1, 1)
 	}
 	val first = start(base)
-	var day = base.plus(1, DateTimeUnit.DAY)
+	// No day before this week, month or year can be the next one, so a task that is long overdue skips them all.
+	var day = maxOf(base.plus(1, DateTimeUnit.DAY), start(today))
 	while (true) {
 		val period = start(day)
 		val passed = first.until(period, unit)

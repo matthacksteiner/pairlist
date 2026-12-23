@@ -29,6 +29,7 @@ import app.pairlist.ui.*
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import androidx.core.net.toUri
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -78,7 +79,7 @@ internal fun speakShortcut(context: android.content.Context, voice: Boolean, nam
 	if (!voice) return@runCatching ShortcutManagerCompat.removeDynamicShortcuts(context, listOf("speak"))
 	ShortcutManagerCompat.pushDynamicShortcut(context, ShortcutInfoCompat.Builder(context, "speak")
 		.setShortLabel(name).setLongLabel(name).setIcon(IconCompat.createWithResource(context, R.drawable.ic_shortcut_mic))
-		.setIntent(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(launchUri(Launch.Speak)), context, PairActivity::class.java))
+		.setIntent(android.content.Intent(android.content.Intent.ACTION_VIEW, launchUri(Launch.Speak).toUri(), context, PairActivity::class.java))
 		.build())
 }
 
@@ -124,7 +125,7 @@ private fun PairApp(stored: Settings, model: PairModel = viewModel()) {
 		!prefs.introDone -> Step.Intro
 		else -> null
 	}
-	if (inApp && data != null) LaunchedEffect(prefs.server, data.me.id) { model.account(prefs.server, data.me.id) }
+	if (inApp) LaunchedEffect(prefs.server, data.me.id) { model.account(prefs.server, data.me.id) }
 	PairTheme(look.appearance, look.theme) {
 		if (step != null) Stage {
 			Surface(Modifier.fillMaxSize()) {
