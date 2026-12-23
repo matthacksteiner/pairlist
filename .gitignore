@@ -24,7 +24,8 @@ keystore.properties
 *.log
 .superpowers/
 .impeccable/
-.claude/
+.claude/settings.local.json
+.claude/worktrees/
 .wrangler/
 .dev.vars*
 !.dev.vars.example
