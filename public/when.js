@@ -94,7 +94,7 @@ export function openList(host, from, label, items) {
         `<button type="button" role="menuitemradio" aria-checked="${!!x.on}" tabindex="-1" data-item="${i}" class="${x.tone || ""}">${x.icon ? icon(x.icon) : ""}<span>${esc(x.name)} <small>${esc(x.detail)}</small></span>${x.on ? icon("check") : ""}</button>`,
     )
     .join("");
-  lucide.createIcons();
+  lucide.createIcons({ root: el });
   const buttons = /** @type {HTMLElement[]} */ ([...el.children]);
   el.onclick = (/** @type {Targeted<PointerEvent>} */ e) => {
     const button = e.target.closest("button");
@@ -456,7 +456,7 @@ export function openWhen(host, from, value, { repeats, text, apply, done }) {
   }
 
   draw();
-  lucide.createIcons();
+  lucide.createIcons({ root: el });
   // With a finger the field would open the keyboard over the calendar.
   (matchMedia("(pointer: fine)").matches
     ? say
