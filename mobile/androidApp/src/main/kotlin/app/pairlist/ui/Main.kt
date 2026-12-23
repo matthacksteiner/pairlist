@@ -19,6 +19,7 @@ import app.pairlist.R
 import app.pairlist.shared.*
 import app.pairlist.shared.State
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.*
@@ -234,6 +235,9 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 			LaunchedEffect(Unit) { fade.animateTo(1f, tween(Tokens.normal, easing = Tokens.ease)) }
 			SideEffect { drag.list = list }
 			DragScroll(drag, list)
+			// The calendar and the filters are an item of their own above the tasks.
+			val head = if (view == View.Calendar || view == View.Filters) 1 else 0
+			Reveal(model, list, live.indexOfFirst { it.task?.id == model.reveal }.let { if (it < 0) it else it + head }, animated)
 			LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.reorderable(drag, list, { id -> blocked ?: if (tasks.any { it.id == id && it.done != 0 }) unordered else null }, message, move = reorder), state = list,
 				contentPadding = PaddingValues(bottom = Tokens.s64 + Tokens.s36)) {
 				when (view) {
@@ -287,6 +291,30 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	}
 	if (notices) Notices(state, { notices = false }, open, message)
 	section?.let { name -> if (p != null) SectionDialog(p.id, name, { section = null }, message) }
+}
+
+// Scrolls to the task just added unless it is in sight. The list holds on to its first visible row, so a task
+// that comes in above it would stay hidden. [index] is its item in the list, -1 while the list does not have it.
+@Composable
+private fun Reveal(model: PairModel, list: LazyListState, index: Int, animated: Boolean) {
+	val id = model.reveal
+	val at by rememberUpdatedState(index)
+	LaunchedEffect(id) {
+		if (id == 0L) return@LaunchedEffect
+		try {
+			// A view that does not show the task never gets it.
+			withTimeoutOrNull(Tokens.ownTimeout) { snapshotFlow { at }.first { it >= 0 } } ?: return@LaunchedEffect
+			// The new row has to be laid out first.
+			withFrameNanos { }
+			withFrameNanos { }
+			val layout = list.layoutInfo
+			val bottom = layout.viewportEndOffset - layout.afterContentPadding
+			if (layout.visibleItemsInfo.any { it.key == id && it.offset >= 0 && it.offset + it.size <= bottom }) return@LaunchedEffect
+			// With some rows above it, so its place in the list shows.
+			val above = -layout.viewportSize.height / 3
+			if (animated) list.animateScrollToItem(at.coerceAtLeast(0), above) else list.scrollToItem(at.coerceAtLeast(0), above)
+		} finally { if (model.reveal == id) model.reveal = 0 }
+	}
 }
 
 // Pull down at the top of a list to send pending changes and load the latest state. A tick says the pull is far

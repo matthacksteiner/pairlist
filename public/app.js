@@ -37,7 +37,7 @@ import {
   resolveOffline,
   serverIds,
 } from "./offline.js";
-import { transition, todayProgress, dueTone } from "./motion.js";
+import { transition, reveal, todayProgress, dueTone } from "./motion.js";
 if ("serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 import { reconcilePush } from "./push.js";
@@ -1659,6 +1659,7 @@ async function act(action, button) {
         dialog,
         modal,
         message,
+        reveal: revealTask,
         paintMarks,
         state,
         p: chosen ? +chosen.value : typeof view === "number" ? view : 0,
@@ -2489,6 +2490,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
             },
           );
         if (spot) await arrange(saved.id, spot);
+        if (shown) revealTask(saved.id);
       };
     },
     t.id
@@ -3157,6 +3159,8 @@ function focusOn(el) {
   el.focus({ preventScroll: true });
   el.scrollIntoView({ block: "nearest" });
 }
+const revealTask = (id) =>
+  reveal($('article .row[data-task="' + Number(id) + '"]'));
 const focusTask = (id) =>
   focusOn($('article [data-task="' + Number(id) + '"] .body'));
 document.addEventListener(

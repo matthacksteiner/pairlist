@@ -70,7 +70,7 @@ const encode = (blob) =>
 /**
  * @param {{ api: ApiRequest, listen: (data: object) => Promise<VoiceResult>,
  *   dialog: Function, modal: HTMLDialogElement, message: (s: string) => void,
- *   paintMarks: Function, state: State, p: number }} app
+ *   reveal: (id: number) => void, paintMarks: Function, state: State, p: number }} app
  */
 export async function speak({
   api,
@@ -78,6 +78,7 @@ export async function speak({
   dialog,
   modal,
   message,
+  reveal,
   paintMarks,
   state,
   p,
@@ -149,7 +150,7 @@ export async function speak({
       });
       if (session !== current) return;
       session = null;
-      review({ api, dialog, modal, paintMarks, state, p }, heard);
+      review({ api, dialog, modal, reveal, paintMarks, state, p }, heard);
     } catch (e) {
       if (session !== current) return;
       session = null;
@@ -170,7 +171,7 @@ export async function speak({
  * @param {Omit<Parameters<typeof speak>[0], "message" | "listen">} app
  * @param {VoiceResult} heard
  */
-function review({ api, dialog, modal, paintMarks, state, p }, heard) {
+function review({ api, dialog, modal, reveal, paintMarks, state, p }, heard) {
   const projects = [...state.projects, { id: 0, name: L("Inbox") }],
     people = state.projects.flatMap((x) =>
       isShared(x)
@@ -214,11 +215,12 @@ function review({ api, dialog, modal, paintMarks, state, p }, heard) {
             }
           }
           const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+          let last = 0;
           // A saved line leaves the review, so a failure halfway through
           // offers only the rest again.
           try {
             for (const { input, x } of tasks) {
-              await api("save", {
+              const { id } = await api("save", {
                 title: x.title,
                 notes: "",
                 p: x.project ? x.project.id : p,
@@ -235,12 +237,14 @@ function review({ api, dialog, modal, paintMarks, state, p }, heard) {
                 until: x.until || "",
                 zone,
               });
+              last = id;
               input.closest("li").remove();
             }
           } finally {
             // Only now: the button stays off while the loop still runs.
             update();
           }
+          return () => reveal(last);
         },
   );
   const submit = /** @type {HTMLButtonElement | null} */ (

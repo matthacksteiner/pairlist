@@ -66,6 +66,21 @@ export function transition(update, { animate = false, type = "" } = {}) {
   return current.updateCallbackDone;
 }
 
+// Scrolls to the row of a task just added, unless it is already in sight. On
+// phones the tab bar covers the end of the page.
+export function reveal(row) {
+  if (!row) return;
+  const { top, bottom } = row.getBoundingClientRect(),
+    bar = document.querySelector(".tabbar")?.getBoundingClientRect().top;
+  if (top >= 0 && bottom <= (bar || innerHeight)) return;
+  row.scrollIntoView({
+    block: "center",
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "instant"
+      : "smooth",
+  });
+}
+
 export function localDay(ms) {
   const offset = new Date(ms).getTimezoneOffset() * 60000;
   return new Date(ms - offset).toISOString().slice(0, 10);

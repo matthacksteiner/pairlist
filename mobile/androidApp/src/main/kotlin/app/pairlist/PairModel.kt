@@ -45,6 +45,7 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		saveDone = false
 		saveError = ""
 		added = null
+		reveal = 0
 		completed = null
 		images.clear()
 		cancelVoice()
@@ -135,6 +136,8 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 	var saveDone by mutableStateOf(false)
 	// The task just created as it was sent, for the message that offers to open it. Consumed once.
 	var added by mutableStateOf<Task?>(null)
+	// The task just added, until the list has scrolled to it. 0 without one.
+	var reveal by mutableLongStateOf(0)
 	// Pasted images of the task being added. They follow once it exists.
 	val images = mutableStateListOf<Document>()
 	// The task was added, but not every image or subtask: the text that says so, or 0.
@@ -155,7 +158,7 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 					lost = if (!attach(id)) R.string.ui_task_added_but_not_all_images else if (!whole) R.string.ui_task_added_but_not_all_subtasks else 0
 					val subtask = (payload["parent"]?.jsonPrimitive?.long ?: 0) != 0L
 					// A subtask shows right away in the task it was added to.
-					if (subtask) last = id
+					if (subtask) last = id else reveal = id
 					if (!subtask || lost != 0) added = JsonObject(payload + ("id" to JsonPrimitive(id))).toTask()
 				}
 				// The sheet is free for the next one while this one finds its place.
@@ -297,7 +300,9 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		saveDone = false
 		viewModelScope.launch {
 			try {
-				Repo.writeAll { _, add -> for (payload in payloads) add("save", payload) }
+				val replies = Repo.writeAll { _, add -> for (payload in payloads) add("save", payload) }
+				// The last line is the newest task, the others stand next to it.
+				replies.lastOrNull()?.get("id")?.jsonPrimitive?.longOrNull?.let { reveal = it }
 				viewModelScope.launch { saved() }
 				voice = ""
 				voiceLines.clear()

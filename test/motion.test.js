@@ -4,6 +4,7 @@ import {
   transitionName,
   nameRows,
   transition,
+  reveal,
   localDay,
   todayProgress,
   dueTone,
@@ -207,4 +208,27 @@ test("the color of a due date says how close it is", () => {
   assert.equal(tone("2026-12-17", "2026-12-17T15:00"), "late");
   assert.equal(tone("2026-12-17", "2026-12-17T18:00"), "today");
   assert.equal(tone("2026-12-17", "2026-12-16T15:00"), "today");
+});
+
+test("reveal scrolls only to a row that is out of sight", () => {
+  const scrolled = (top, { bar = 0, reduced = false } = {}) => {
+    const calls = [];
+    globalThis.matchMedia = () => ({ matches: reduced });
+    globalThis.document = {
+      querySelector: () => ({ getBoundingClientRect: () => ({ top: bar }) }),
+    };
+    reveal({
+      getBoundingClientRect: () => ({ top, bottom: top + 44 }),
+      scrollIntoView: (options) => calls.push(options),
+    });
+    return calls;
+  };
+  assert.deepEqual(scrolled(300), []);
+  assert.deepEqual(scrolled(740), []);
+  assert.deepEqual(scrolled(-20), [{ block: "center", behavior: "smooth" }]);
+  assert.equal(scrolled(790).length, 1);
+  // Behind the tab bar of a phone.
+  assert.equal(scrolled(740, { bar: 740 }).length, 1);
+  assert.equal(scrolled(900, { reduced: true })[0].behavior, "instant");
+  reveal(null);
 });

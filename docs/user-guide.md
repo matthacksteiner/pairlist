@@ -7,6 +7,7 @@ How to use Pairlist in the browser and on Android. For running the server, see t
 **Tasks and projects**
 
 - On Android, the sheet for a new task starts small. Pull it up for a large view with room for a long title, the description and subtasks, and pull it down to make it small again or to close it.
+- After you add a task, the list scrolls to it if it is not already on screen.
 - Recurring tasks anchored to the original day across daylight saving changes, with quick input in English plus the interface language (German, French, Spanish, Italian or Dutch).
 - Voice input: speak several tasks at once, review them and add them all, after setting up a speech service.
 - Subtasks to any depth, completed, repeated and deleted together with their parent.
