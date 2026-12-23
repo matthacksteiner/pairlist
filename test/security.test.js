@@ -318,6 +318,32 @@ test("a client that hangs up while it sends is not logged as an error", async (t
   assert.doesNotMatch(output(), /aborted|ECONNRESET/);
 });
 
+test("large answers are compressed for clients that accept it", async (t) => {
+  const { url, client, code } = await start(t);
+  const a = client();
+  await a("register", { code, name: "anna", password });
+  const [cookie] = a.lastCookie.split(";");
+  for (let i = 0; i < 10; i++) await a("save", draft);
+  const state = (encoding) =>
+    fetch(url + "/api", {
+      method: "POST",
+      headers: {
+        cookie,
+        "x-pairlist": "1",
+        "accept-encoding": encoding,
+      },
+      body: JSON.stringify({ action: "state" }),
+    });
+  const packed = await state("gzip"),
+    plain = await state("identity");
+  assert.equal(packed.headers.get("content-encoding"), "gzip");
+  assert.equal(packed.headers.get("vary"), "Accept-Encoding");
+  assert.equal(plain.headers.get("content-encoding"), null);
+  const { tasks } = await packed.json();
+  assert.equal(tasks.length, 10);
+  assert.deepEqual((await plain.json()).tasks, tasks);
+});
+
 test("request bodies are limited, larger ones only for signed-in uploads", async (t) => {
   const { url, client, code } = await start(t);
   const post = (body, headers = {}) =>
