@@ -68,7 +68,7 @@ The input understands English plus the interface language: German, French, Spani
 - Shared projects with any number of members. Everyone can add, edit and complete tasks.
 - Assign a task to one person or leave it for everyone.
 - A notification when someone assigns you a task, or completes one you created or were assigned.
-- Comments and file attachments on shared tasks.
+- Comments and file attachments on tasks.
 
 **Organised**
 - Recurring tasks, subtasks, sections, labels and subprojects.
@@ -222,4 +222,4 @@ Never run `docker compose down -v`: it deletes the volumes and with them all tas
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first and open an issue before larger changes. Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), not in public issues.
 
-Pairlist is released under the [MIT licence](LICENSE).
+Pairlist is released under the [MIT licence](LICENSE). The bundled fonts are under the SIL Open Font License ([`public/fonts/OFL.txt`](public/fonts/OFL.txt)) and the Lucide icons under the ISC and MIT licences ([`public/icons-license.txt`](public/icons-license.txt)). The licences that ship inside the Android app are in [`mobile/androidApp/src/main/assets/licenses/`](mobile/androidApp/src/main/assets/licenses).

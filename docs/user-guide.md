@@ -12,7 +12,7 @@ How to use Pairlist in the browser and on Android. For running the server, see t
 - Voice input: speak several tasks at once, review them and add them all, after setting up a speech service.
 - Subtasks to any depth, completed, repeated and deleted together with their parent.
 - Subprojects over four levels: fold them, search and manage them on the **Projects** page, and drag them into another place or another project.
-- Comments and file attachments on shared tasks (up to 5 MiB each, stored in SQLite).
+- Comments and file attachments on every task (files up to 5 MiB each, stored in SQLite). In a shared project the members see them too.
 - Paste images from the clipboard into new and existing tasks.
 - Import from Todoist (backup ZIP or project CSVs).
 
