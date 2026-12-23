@@ -20,7 +20,8 @@ import kotlinx.serialization.json.*
 @Composable
 internal fun Search(model: PairModel) {
 	val focus = remember { FocusRequester() }
-	LaunchedEffect(Unit) { focus.requestFocus() }
+	// While selecting, a rotation must not bring up the keyboard over the list.
+	LaunchedEffect(Unit) { if (model.selected == null) focus.requestFocus() }
 	PairField(model.query, { model.query = it }, Modifier.fillMaxWidth().padding(top = Tokens.s12).focusRequester(focus), singleLine = true,
 		placeholder = { Text(stringResource(R.string.search_tasks_notes_and_projects)) },
 		trailingIcon = if (model.query.isEmpty()) null else ({

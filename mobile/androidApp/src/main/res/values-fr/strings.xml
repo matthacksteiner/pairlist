@@ -701,4 +701,30 @@
 		<item quantity="many">%d sélectionnées</item>
 		<item quantity="other">%d sélectionnées</item>
 	</plurals>
+	<string name="ui_another_day">Autre jour…</string>
+	<plurals name="ui_count_completed" tools:ignore="ImpliedQuantity">
+		<item quantity="one">Tâche terminée</item>
+		<item quantity="many">%d tâches terminées</item>
+		<item quantity="other">%d tâches terminées</item>
+	</plurals>
+	<plurals name="ui_count_dated" tools:ignore="ImpliedQuantity">
+		<item quantity="one">Date modifiée</item>
+		<item quantity="many">Date de %d tâches modifiée</item>
+		<item quantity="other">Date de %d tâches modifiée</item>
+	</plurals>
+	<plurals name="ui_count_moved">
+		<item quantity="one">Tâche déplacée vers %2$s</item>
+		<item quantity="many">%1$d tâches déplacées vers %2$s</item>
+		<item quantity="other">%1$d tâches déplacées vers %2$s</item>
+	</plurals>
+	<plurals name="ui_delete_count" tools:ignore="ImpliedQuantity">
+		<item quantity="one">Supprimer définitivement la tâche ?</item>
+		<item quantity="many">Supprimer définitivement %d tâches ?</item>
+		<item quantity="other">Supprimer définitivement %d tâches ?</item>
+	</plurals>
+	<plurals name="ui_delete_count_with">
+		<item quantity="one">Supprimer définitivement la tâche avec %2$s ?</item>
+		<item quantity="many">Supprimer définitivement %1$d tâches avec %2$s ?</item>
+		<item quantity="other">Supprimer définitivement %1$d tâches avec %2$s ?</item>
+	</plurals>
 </resources>

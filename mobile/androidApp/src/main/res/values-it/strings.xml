@@ -701,4 +701,30 @@
 		<item quantity="many">%d selezionate</item>
 		<item quantity="other">%d selezionate</item>
 	</plurals>
+	<string name="ui_another_day">Altro giorno…</string>
+	<plurals name="ui_count_completed">
+		<item quantity="one">Attività completata</item>
+		<item quantity="many">%d attività completate</item>
+		<item quantity="other">%d attività completate</item>
+	</plurals>
+	<plurals name="ui_count_dated">
+		<item quantity="one">Data modificata</item>
+		<item quantity="many">Data di %d attività modificata</item>
+		<item quantity="other">Data di %d attività modificata</item>
+	</plurals>
+	<plurals name="ui_count_moved">
+		<item quantity="one">Attività spostata in %2$s</item>
+		<item quantity="many">%1$d attività spostate in %2$s</item>
+		<item quantity="other">%1$d attività spostate in %2$s</item>
+	</plurals>
+	<plurals name="ui_delete_count">
+		<item quantity="one">Eliminare definitivamente l’attività?</item>
+		<item quantity="many">Eliminare definitivamente %d attività?</item>
+		<item quantity="other">Eliminare definitivamente %d attività?</item>
+	</plurals>
+	<plurals name="ui_delete_count_with">
+		<item quantity="one">Eliminare definitivamente l’attività con %2$s?</item>
+		<item quantity="many">Eliminare definitivamente %1$d attività con %2$s?</item>
+		<item quantity="other">Eliminare definitivamente %1$d attività con %2$s?</item>
+	</plurals>
 </resources>

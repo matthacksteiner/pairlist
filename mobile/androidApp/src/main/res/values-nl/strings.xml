@@ -672,4 +672,25 @@
 		<item quantity="one">%d geselecteerd</item>
 		<item quantity="other">%d geselecteerd</item>
 	</plurals>
+	<string name="ui_another_day">Andere dag…</string>
+	<plurals name="ui_count_completed">
+		<item quantity="one">Taak voltooid</item>
+		<item quantity="other">%d taken voltooid</item>
+	</plurals>
+	<plurals name="ui_count_dated">
+		<item quantity="one">Datum gewijzigd</item>
+		<item quantity="other">Datum van %d taken gewijzigd</item>
+	</plurals>
+	<plurals name="ui_count_moved">
+		<item quantity="one">Taak verplaatst naar %2$s</item>
+		<item quantity="other">%1$d taken verplaatst naar %2$s</item>
+	</plurals>
+	<plurals name="ui_delete_count">
+		<item quantity="one">Taak definitief verwijderen?</item>
+		<item quantity="other">%d taken definitief verwijderen?</item>
+	</plurals>
+	<plurals name="ui_delete_count_with">
+		<item quantity="one">Taak met %2$s definitief verwijderen?</item>
+		<item quantity="other">%1$d taken met %2$s definitief verwijderen?</item>
+	</plurals>
 </resources>

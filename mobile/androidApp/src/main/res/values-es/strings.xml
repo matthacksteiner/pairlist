@@ -701,4 +701,30 @@
 		<item quantity="many">%d seleccionadas</item>
 		<item quantity="other">%d seleccionadas</item>
 	</plurals>
+	<string name="ui_another_day">Otro día…</string>
+	<plurals name="ui_count_completed">
+		<item quantity="one">Tarea completada</item>
+		<item quantity="many">%d tareas completadas</item>
+		<item quantity="other">%d tareas completadas</item>
+	</plurals>
+	<plurals name="ui_count_dated">
+		<item quantity="one">Fecha cambiada</item>
+		<item quantity="many">Fecha de %d tareas cambiada</item>
+		<item quantity="other">Fecha de %d tareas cambiada</item>
+	</plurals>
+	<plurals name="ui_count_moved">
+		<item quantity="one">Tarea movida a %2$s</item>
+		<item quantity="many">%1$d tareas movidas a %2$s</item>
+		<item quantity="other">%1$d tareas movidas a %2$s</item>
+	</plurals>
+	<plurals name="ui_delete_count">
+		<item quantity="one">¿Eliminar definitivamente la tarea?</item>
+		<item quantity="many">¿Eliminar definitivamente %d tareas?</item>
+		<item quantity="other">¿Eliminar definitivamente %d tareas?</item>
+	</plurals>
+	<plurals name="ui_delete_count_with">
+		<item quantity="one">¿Eliminar definitivamente la tarea con %2$s?</item>
+		<item quantity="many">¿Eliminar definitivamente %1$d tareas con %2$s?</item>
+		<item quantity="other">¿Eliminar definitivamente %1$d tareas con %2$s?</item>
+	</plurals>
 </resources>

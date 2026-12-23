@@ -672,4 +672,25 @@
 		<item quantity="one">%d ausgewählt</item>
 		<item quantity="other">%d ausgewählt</item>
 	</plurals>
+	<string name="ui_another_day">Anderer Tag …</string>
+	<plurals name="ui_count_completed">
+		<item quantity="one">Aufgabe erledigt</item>
+		<item quantity="other">%d Aufgaben erledigt</item>
+	</plurals>
+	<plurals name="ui_count_dated">
+		<item quantity="one">Datum geändert</item>
+		<item quantity="other">Datum von %d Aufgaben geändert</item>
+	</plurals>
+	<plurals name="ui_count_moved">
+		<item quantity="one">Aufgabe wurde in %2$s verschoben</item>
+		<item quantity="other">%1$d Aufgaben wurden in %2$s verschoben</item>
+	</plurals>
+	<plurals name="ui_delete_count">
+		<item quantity="one">Aufgabe endgültig löschen?</item>
+		<item quantity="other">%d Aufgaben endgültig löschen?</item>
+	</plurals>
+	<plurals name="ui_delete_count_with">
+		<item quantity="one">Aufgabe mit %2$s endgültig löschen?</item>
+		<item quantity="other">%1$d Aufgaben mit %2$s endgültig löschen?</item>
+	</plurals>
 </resources>

@@ -186,6 +186,7 @@ private fun Routes(model: PairModel, state: State) {
 	if (sheet == null) {
 		AddedMessage(model, state, host, open)
 		CompletedMessage(model, host, message)
+		DoneMessage(model, host, message)
 	}
 	val addSubtask: (Task) -> Unit = { open(it.copy(due = model.newTask().due)) }
 	// Long-pressing the app icon offers "Speak tasks" while the server has a speech service.

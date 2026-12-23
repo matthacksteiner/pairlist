@@ -66,7 +66,7 @@ private const val sheetShare = .62f
 
 // One line of a page: icon, name, optionally a value at the end. [chosen] marks the current one of several choices.
 @Composable
-private fun Entry(icon: Int, name: String, modifier: Modifier = Modifier, tint: Color = Tokens.ink, color: Color = Tokens.ink, value: String = "",
+internal fun Entry(icon: Int, name: String, modifier: Modifier = Modifier, tint: Color = Tokens.ink, color: Color = Tokens.ink, value: String = "",
 	chosen: Boolean? = null, click: () -> Unit) {
 	Row(modifier.fillMaxWidth().clickable(role = Role.Button, onClick = click).heightIn(min = Tokens.s52).padding(horizontal = Tokens.s16)
 		.semantics { if (chosen != null) selected = chosen }, verticalAlignment = Alignment.CenterVertically) {
@@ -78,24 +78,45 @@ private fun Entry(icon: Int, name: String, modifier: Modifier = Modifier, tint: 
 	}
 }
 
-// The days to choose from. The last entry opens the picker for any day, which can have a time and repeat.
+// The four days to choose from, and with [clear] no date. [due] is marked among them.
 @Composable
-internal fun DateChoices(task: Task, set: (String) -> Unit, change: (Task.() -> Task) -> Unit) {
-	var picking by remember { mutableStateOf(false) }
+internal fun DayChoices(due: String, clear: Boolean, set: (String) -> Unit) {
 	val locale = LocalConfiguration.current.locales[0]
 	val today = LocalDate.now()
 	// The icons have the colors of the menu in the browser.
 	@Composable fun day(icon: Int, tint: Color, name: String, on: LocalDate) =
-		Entry(icon, name, tint = tint, value = on.format(datePattern(locale, "EEEdMMM")), chosen = task.due == on.toString()) { set(on.toString()) }
+		Entry(icon, name, tint = tint, value = on.format(datePattern(locale, "EEEdMMM")), chosen = due == on.toString()) { set(on.toString()) }
 	day(R.drawable.ic_calendar, Tokens.today, stringResource(R.string.today), today)
 	day(R.drawable.ic_sun, Tokens.p2, stringResource(R.string.tomorrow), today.plusDays(1))
 	day(R.drawable.ic_sofa, Tokens.p3, if (today.dayOfWeek >= DayOfWeek.SATURDAY) stringResource(R.string.ui_next_weekend) else stringResource(R.string.ui_this_weekend),
 		today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY)))
 	day(R.drawable.ic_calendar_days, Tokens.week, stringResource(R.string.next_week), today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)))
-	if (task.due.isNotEmpty()) Entry(R.drawable.ic_ban, stringResource(R.string.no_date)) { set("") }
+	if (clear) Entry(R.drawable.ic_ban, stringResource(R.string.no_date)) { set("") }
+}
+
+// The days of one task. The last entry opens the picker for any day, which can have a time and repeat.
+@Composable
+internal fun DateChoices(task: Task, set: (String) -> Unit, change: (Task.() -> Task) -> Unit) {
+	var picking by remember { mutableStateOf(false) }
+	DayChoices(task.due, task.due.isNotEmpty(), set)
 	HorizontalDivider(Modifier.padding(vertical = Tokens.s8), color = if (LocalDark.current) Tokens.field else Tokens.line)
 	Entry(R.drawable.ic_alarm_clock, if (task.done == 0) stringResource(R.string.ui_date_time_repeat) else stringResource(R.string.ui_date_and_time)) { picking = true }
 	if (picking) DuePicker(task, { picking = false }, change)
+}
+
+// The Inbox, the projects and their sections to move to. The place of [here] is marked.
+@Composable
+internal fun PlaceChoices(state: State, here: Task?, move: (Project?, String) -> Unit) {
+	val inbox = stringResource(R.string.inbox)
+	for ((p, depth) in listOf(null to 0) + projectTree(state.projects).map { it.project to it.depth }) {
+		val indent = Tokens.s20 * depth
+		val at = here?.let { (p?.id ?: 0) == it.p }
+		Entry(if (p == null) R.drawable.ic_inbox else if (!p.shared) R.drawable.ic_hash else R.drawable.ic_users, p?.name ?: inbox,
+			Modifier.padding(start = indent), chosen = at?.let { it && here.section.isEmpty() }) { move(p, "") }
+		if (p != null) for (section in state.sections.filter { it.p == p.id })
+			Entry(R.drawable.ic_gallery_vertical, section.name, Modifier.padding(start = Tokens.s24 + indent), Tokens.muted,
+				chosen = at?.let { it && here.section == section.name }) { move(p, section.name) }
+	}
 }
 
 // The name as typed into the sheet. It wraps on screen but stays one line: a single line break typed at the cursor ends
@@ -427,15 +448,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 				}
 			}
 		}
-		for ((p, depth) in listOf(null to 0) + projectTree(state.projects).map { it.project to it.depth }) {
-			val indent = Tokens.s20 * depth
-			val here = (p?.id ?: 0) == task.p
-			Entry(if (p == null) R.drawable.ic_inbox else if (!p.shared) R.drawable.ic_hash else R.drawable.ic_users, p?.name ?: inbox,
-				Modifier.padding(start = indent), chosen = here && task.section.isEmpty()) { move(p, "") }
-			if (p != null) for (section in state.sections.filter { it.p == p.id })
-				Entry(R.drawable.ic_gallery_vertical, section.name, Modifier.padding(start = Tokens.s24 + indent), Tokens.muted,
-					chosen = here && task.section == section.name) { move(p, section.name) }
-		}
+		PlaceChoices(state, task, ::move)
 	}
 
 	ModalBottomSheet(onClose, sheetState = sheet, shape = RoundedCornerShape(topStart = Tokens.sheetRadius, topEnd = Tokens.sheetRadius), containerColor = ground,

@@ -158,7 +158,9 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	val listed = remember(view, live, done) {
 		if (view == View.Activity) emptyList() else live.mapNotNull { it.task?.id } + done.map { it.first.id }
 	}
-	LaunchedEffect(listed, selecting) { model.selected?.let { model.selected = kept(it, listed) } }
+	// Not during an action: the list already hides tasks whose write may still be refused.
+	val acting = model.acting
+	LaunchedEffect(listed, selecting, acting) { if (!acting) model.selected?.let { model.selected = kept(it, listed) } }
 	val focus = LocalFocusManager.current
 	val select: (() -> Unit)? = if (listed.isEmpty()) null else { { focus.clearFocus(); model.selected = emptySet() } }
 	fun pick(id: Long) { model.selected = model.selected?.let { toggled(it, id) } }
@@ -183,8 +185,9 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 				model.voiceOrigin = it; model.voiceNext = true; open(model.newTask())
 			}
 	}, bottomBar = {
-		// The keyboard takes the bar's place, like it takes the screen's.
-		if (!ime) NavigationBar {
+		// The keyboard takes the tabs' place, like it takes the screen's. The actions on a selection stay above it.
+		if (selection != null) SelectionBar(model, state, kept(selection, listed), message)
+		else if (!ime) NavigationBar {
 			for (v in bar) {
 				val (_, name, icon) = tabs.first { it.first == v }
 				val selected = if (v == View.Browse) !tab else view == v
@@ -255,7 +258,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 			// The calendar and the filters are an item of their own above the tasks.
 			val head = if (view == View.Calendar || view == View.Filters) 1 else 0
 			Reveal(model, list, live.indexOfFirst { it.task?.id == model.reveal }.let { if (it < 0) it else it + head }, animated)
-			// Holding a task does nothing while selecting.
+			// Nothing is lifted while selecting. A long press released in place toggles the row like a tap.
 			val lift = if (selecting) Modifier else Modifier.reorderable(drag, list, { id -> blocked ?: if (tasks.any { it.id == id && it.done != 0 }) unordered else null }, message, move = reorder)
 			LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.then(lift), state = list,
 				contentPadding = PaddingValues(bottom = Tokens.s64 + Tokens.s36)) {

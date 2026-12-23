@@ -1,6 +1,7 @@
 package app.pairlist
 
 import android.app.Application
+import android.content.res.Resources
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -31,6 +32,13 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		}
 	// The tasks picked in the list, null while nothing is being selected.
 	var selected by mutableStateOf<Set<Long>?>(null)
+	// What an action on several tasks says once it is through, with the way back if there is one.
+	class Done(val text: (Resources) -> String, val undo: (suspend () -> Unit)?)
+	// Consumed once by the UI.
+	var done by mutableStateOf<Done?>(null)
+	// An action on the selection is being carried out.
+	var acting by mutableStateOf(false)
+		private set
 	var query by mutableStateOf("")
 	var filter by mutableStateOf(Filter())
 	var report by mutableStateOf(Report())
@@ -57,6 +65,7 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		added = null
 		reveal = 0
 		completed = null
+		done = null
 		images.clear()
 		cancelVoice()
 	}
@@ -349,6 +358,20 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 			// Also after a failure, part of it may have gone through.
 			saved()
 		}
+
+	// An action on the selected tasks. It ends the selection once it went through. After an error only that shows,
+	// and the tasks still listed stay selected.
+	fun act(message: (String) -> Unit, action: suspend () -> Done?) {
+		if (acting) return
+		acting = true
+		change(message) {
+			try {
+				val result = action()
+				selected = null
+				done = result
+			} finally { acting = false }
+		}
+	}
 
 	// Shown once by the UI after a failed poll, like the web's "Could not sync. Retrying…".
 	var syncFailed by mutableStateOf(false)
