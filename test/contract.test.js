@@ -389,6 +389,10 @@ test("body limits", async () => {
   assert.deepEqual((await owner("details", { id })).files, []);
 });
 
+test("state names the protocol of the server", async () => {
+  assert.equal((await owner("state")).protocol, 1);
+});
+
 test("recovery code resets the password", async () => {
   const name = "recovery";
   const account = await register(name);

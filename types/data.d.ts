@@ -154,6 +154,8 @@ interface State {
   history: HistoryEntry[];
   /** Whether the first account has set up a speech service for voice input. */
   voice: boolean;
+  /** What the server offers the Android app, see PROTOCOL in `server/app.js`. */
+  protocol: number;
 }
 
 /** The answer to `voice`: what was said and one quick-input line per task. */
