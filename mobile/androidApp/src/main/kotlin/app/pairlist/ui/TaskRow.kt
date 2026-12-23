@@ -2,6 +2,7 @@ package app.pairlist.ui
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -87,10 +88,11 @@ internal fun priorityIcon(priority: Int) = when (priority) {
 
 // [nested] is a subtask listed in its open parent: the project is clear there.
 // [count] says how many of its subtasks are done. With [fold] they follow in the list and can be hidden.
+// While tasks are being selected, [picked] says whether this one is, and a tap calls [pick] instead.
 @Composable
 internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, model: PairModel, open: (Task) -> Unit,
 	message: (String) -> Unit, divider: Boolean = true, nested: Boolean = false,
-	count: String = "", folded: Boolean = false, fold: (() -> Unit)? = null) {
+	count: String = "", folded: Boolean = false, fold: (() -> Unit)? = null, picked: Boolean? = null, pick: () -> Unit = {}) {
 	val project = state.projects.find { it.id == t.p }
 	val context = LocalContext.current
 	val haptics = LocalHapticFeedback.current
@@ -128,15 +130,19 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 	val line = Tokens.line
 	Row(modifier.fillMaxWidth().drawBehind {
 		if (divider) drawRect(line, Offset((Tokens.s20 + indent).toPx(), size.height - Tokens.s1.toPx()), Size(size.width, Tokens.s1.toPx()))
-	}.clickable { open(t) }.padding(start = Tokens.s6 + indent, end = Tokens.s20),
+	}.then(if (picked == null) Modifier.clickable { open(t) } else Modifier.toggleable(picked, role = Role.Checkbox) { pick() })
+		.padding(start = Tokens.s6 + indent, end = Tokens.s20),
 		verticalAlignment = Alignment.Top) {
 		// Larger system text moves the first line down, and the circle follows it.
 		val firstLine = with(LocalDensity.current) { LocalTextStyle.current.lineHeight.toDp() / 2 }
-		IconButton({
+		val boxed = Modifier.padding(top = (Tokens.s12 + firstLine - Tokens.s24).coerceAtLeast(Tokens.gapNone))
+		// A square box, so selected does not look like completed. It takes exactly the room of the check button.
+		if (picked != null) Box(boxed.minimumInteractiveComponentSize().size(Tokens.s40), Alignment.Center) { Checkbox(picked, null) }
+		else IconButton({
 			// Completing is the main moment of the app and answers clearly; reopening only lightly.
 			haptics.performHapticFeedback(if (t.done == 0) HapticFeedbackType.Confirm else HapticFeedbackType.ToggleOff)
 			model.toggle(t, context, message)
-		}, Modifier.padding(top = (Tokens.s12 + firstLine - Tokens.s24).coerceAtLeast(Tokens.gapNone)), enabled = !pending) {
+		}, boxed, enabled = !pending) {
 			Box(Modifier.size(Tokens.s20).drawBehind {
 				// Within the 40 dp of the button: 20 dp grow to 38 dp.
 				val p = burst.value

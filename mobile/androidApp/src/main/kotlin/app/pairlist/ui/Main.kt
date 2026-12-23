@@ -57,6 +57,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -125,7 +126,8 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	}
 	// Completed tasks of a project, the inbox or Today follow below all open ones. A completed subtask stays with its open parent.
 	val (finished, unfinished) = remember(tasks, view) { tree(tasks).partition { doneKey(view) != null && it.task.done != 0 } }
-	var allDone by remember(view) { mutableStateOf(false) }
+	// Saved, so a rotation does not fold away selected tasks.
+	var allDone by rememberSaveable(view) { mutableStateOf(false) }
 	val groups = remember(unfinished, p, state.sections) {
 		val nodes = unfinished
 		if (p == null) listOf("" to nodes) else grouped(state, p.id, nodes)
@@ -146,6 +148,20 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 			(if (name.isBlank()) emptyList() else listOf(ListEntry(null, name))) + nodes.flatMap { n -> flat(n, 0, folded).map { (t, depth) -> ListEntry(t, t.section, depth) } }
 		}
 	}
+	val selection = model.selected
+	val selecting = selection != null
+	BackHandler(selecting) { model.selected = null }
+	val done = remember(finished, allDone, folded) {
+		finished.take(if (allDone) finished.size else finishedShown).flatMap { flat(it, 0, folded) }
+	}
+	// The tasks the list shows, the only ones that can be selected.
+	val listed = remember(view, live, done) {
+		if (view == View.Activity) emptyList() else live.mapNotNull { it.task?.id } + done.map { it.first.id }
+	}
+	LaunchedEffect(listed, selecting) { model.selected?.let { model.selected = kept(it, listed) } }
+	val focus = LocalFocusManager.current
+	val select: (() -> Unit)? = if (listed.isEmpty()) null else { { focus.clearFocus(); model.selected = emptySet() } }
+	fun pick(id: Long) { model.selected = model.selected?.let { toggled(it, id) } }
 	SideEffect { if (!drag.active) drag.rows = if (view == View.Activity) emptyList() else live }
 	// Why holding a task does not lift it here.
 	val events = if (view == View.Activity) rememberEvents(model, state, status.offline, message) else null
@@ -162,7 +178,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	// A task the user just completed fades out of the list while the others close up, and fades back in when it is reopened.
 	val rowFade = if (drag.source == null && model.animate) tween<Float>(Tokens.normal, easing = Tokens.ease) else null
 	Scaffold(contentWindowInsets = WindowInsets.safeDrawing, snackbarHost = { SnackbarHost(host) }, floatingActionButton = {
-		if (view != View.Search && view != View.Activity && view != View.Projects)
+		if (!selecting && view != View.Search && view != View.Activity && view != View.Projects)
 			AddButton(state.voice, model.voice.isNotEmpty(), { open(model.newTask()) }, model::letGoVoice, model::cancelVoice) {
 				model.voiceOrigin = it; model.voiceNext = true; open(model.newTask())
 			}
@@ -178,7 +194,8 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 		}
 	}, topBar = {
 		if (view != View.Browse) Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-			Row(Modifier.fillMaxWidth().heightIn(min = Tokens.s48).padding(horizontal = Tokens.s6), verticalAlignment = Alignment.CenterVertically) {
+			if (selection != null) SelectionTitle(selection.size, { model.selected = allOrNone(selection, listed) }, { model.selected = null })
+			else Row(Modifier.fillMaxWidth().heightIn(min = Tokens.s48).padding(horizontal = Tokens.s6), verticalAlignment = Alignment.CenterVertically) {
 				if (tab) Spacer(Modifier.width(Tokens.s14))
 				else Glyph(R.drawable.ic_arrow_left, stringResource(R.string.back)) { model.goBack() }
 				Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -195,9 +212,9 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 						tint = if (p.favorite != 0) Tokens.p2 else Tokens.muted)
 				}
 				if (state.notices.isNotEmpty()) Glyph(R.drawable.ic_bell, stringResource(R.string.notifications)) { notices = true }
-				if (p != null) key(p.id) { ProjectMenu(p, model, state, project, run, message) { section = "" } }
-				else if (view == View.Inbox || view == View.Today) key(view) { ViewMenu(view, title, model, state, run, message) }
+				if (p != null) key(p.id) { ProjectMenu(p, model, state, project, run, message, { section = "" }, select) }
 				else if (view == View.Projects) Glyph(R.drawable.ic_plus, stringResource(R.string.new_project)) { project("0") }
+				else if (view == View.Inbox || view == View.Today || select != null) key(view) { ViewMenu(view, title, model, state, run, message, select) }
 			}
 			Column(Modifier.padding(horizontal = Tokens.s20, vertical = Tokens.s8)) {
 				val progress = if (view == View.Today) todayProgress(state, model.today, TimeZone.currentSystemDefault()) else null
@@ -238,7 +255,9 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 			// The calendar and the filters are an item of their own above the tasks.
 			val head = if (view == View.Calendar || view == View.Filters) 1 else 0
 			Reveal(model, list, live.indexOfFirst { it.task?.id == model.reveal }.let { if (it < 0) it else it + head }, animated)
-			LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.reorderable(drag, list, { id -> blocked ?: if (tasks.any { it.id == id && it.done != 0 }) unordered else null }, message, move = reorder), state = list,
+			// Holding a task does nothing while selecting.
+			val lift = if (selecting) Modifier else Modifier.reorderable(drag, list, { id -> blocked ?: if (tasks.any { it.id == id && it.done != 0 }) unordered else null }, message, move = reorder)
+			LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.then(lift), state = list,
 				contentPadding = PaddingValues(bottom = Tokens.s64 + Tokens.s36)) {
 				when (view) {
 					View.Calendar -> item { Calendar(model, state) }
@@ -258,10 +277,11 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 							val lifted = drag.source?.id == task?.id && task != null
 							val placed = Modifier.animateItem(fadeInSpec = if (task == null) null else rowFade, placementSpec = if (lifted) null else move, fadeOutSpec = if (task == null) null else rowFade)
 							if (task == null && days) DayHeader(entry.section, model.today.toJavaLocalDate(), placed)
-							else if (task == null) SectionHeader(entry.section, divider, placed, { open(model.newTask(entry.section)) }, { section = entry.section })
+							else if (task == null) SectionHeader(entry.section, divider, placed, !selecting, { open(model.newTask(entry.section)) }, { section = entry.section })
 							else TaskRow(placed.graphicsLayer { alpha = drag.alpha(task.id) }
-								.movable(task, if (blocked != null || task.done != 0) emptyList() else siblings[Triple(task.p, task.parent, task.section)].orEmpty(), message, reorder),
-								task, entry.depth, state, model, open, message, divider, count = counts[task.id].orEmpty(), folded = task.id in folded, fold = fold(task.id))
+								.then(if (selecting) Modifier else Modifier.movable(task, if (blocked != null || task.done != 0) emptyList() else siblings[Triple(task.p, task.parent, task.section)].orEmpty(), message, reorder)),
+								task, entry.depth, state, model, open, message, divider, count = counts[task.id].orEmpty(), folded = task.id in folded, fold = fold(task.id),
+								picked = selection?.contains(task.id), pick = { pick(task.id) })
 						}
 					}
 					if (drag.active && drag.index == entries.size) line()
@@ -271,12 +291,13 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 								run { Repo.setShowsDone(view, false) }
 							}
 						}
-						for ((task, depth) in finished.take(if (allDone) finished.size else finishedShown).flatMap { flat(it, 0, folded) }) {
+						for ((task, depth) in done) {
 							// Completed elsewhere while a task is held, it still stands among the frozen entries.
 							if (drag.active && entries.any { it.task?.id == task.id }) continue
 							item(key = task.id) {
 								TaskRow(Modifier.animateItem(fadeInSpec = rowFade, placementSpec = move, fadeOutSpec = rowFade), task, depth, state, model, open, message,
-									count = counts[task.id].orEmpty(), folded = task.id in folded, fold = fold(task.id))
+									count = counts[task.id].orEmpty(), folded = task.id in folded, fold = fold(task.id),
+									picked = selection?.contains(task.id), pick = { pick(task.id) })
 							}
 						}
 						if (!allDone && finished.size > finishedShown) item(key = "allDone") {
@@ -355,14 +376,16 @@ private fun DayHeader(value: String, today: LocalDate, modifier: Modifier) {
 
 // Bold on the plain background, set apart by the space above and a full-width divider.
 @Composable
-private fun SectionHeader(name: String, divider: Boolean, modifier: Modifier, add: () -> Unit, delete: () -> Unit) {
+private fun SectionHeader(name: String, divider: Boolean, modifier: Modifier, buttons: Boolean, add: () -> Unit, delete: () -> Unit) {
 	val line = Tokens.line
 	Row(modifier.fillMaxWidth().drawBehind {
 		if (divider) drawRect(line, Offset(0f, size.height - Tokens.s1.toPx()), Size(size.width, Tokens.s1.toPx()))
 	}.padding(start = Tokens.s20, end = Tokens.s6, top = Tokens.s16), verticalAlignment = Alignment.CenterVertically) {
 		Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-		Glyph(R.drawable.ic_plus, stringResource(R.string.add_task), add)
-		Glyph(R.drawable.ic_trash2, stringResource(R.string.text_delete), delete)
+		if (buttons) {
+			Glyph(R.drawable.ic_plus, stringResource(R.string.add_task), add)
+			Glyph(R.drawable.ic_trash2, stringResource(R.string.text_delete), delete)
+		} else Spacer(Modifier.height(Tokens.s48)) // As high as with them, so the list does not shift.
 	}
 }
 

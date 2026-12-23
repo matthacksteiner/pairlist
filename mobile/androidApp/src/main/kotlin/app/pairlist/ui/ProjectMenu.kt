@@ -24,6 +24,12 @@ private fun MenuEntry(name: String, icon: Int, close: () -> Unit, color: Color =
 	DropdownMenuItem({ Text(name, color = color) }, { close(); action() },
 		leadingIcon = { Icon(painterResource(icon), null, Modifier.size(Tokens.s20), tint = color) })
 
+// Absent while the list shows no task.
+@Composable
+private fun SelectTasks(select: (() -> Unit)?, close: () -> Unit) {
+	if (select != null) MenuEntry(stringResource(R.string.ui_select_tasks), R.drawable.ic_list_checks, close, action = select)
+}
+
 // What has been going on in a project, in the inbox or today.
 @Composable
 private fun DoneAndHistory(view: View, model: PairModel, state: State, run: (suspend () -> Unit) -> Unit, message: (String) -> Unit, close: () -> Unit) {
@@ -43,10 +49,15 @@ private fun DoneAndHistory(view: View, model: PairModel, state: State, run: (sus
 }
 
 @Composable
-internal fun ViewMenu(view: View, name: String, model: PairModel, state: State, run: (suspend () -> Unit) -> Unit, message: (String) -> Unit) = Box {
+internal fun ViewMenu(view: View, name: String, model: PairModel, state: State, run: (suspend () -> Unit) -> Unit, message: (String) -> Unit,
+	select: (() -> Unit)?) = Box {
 	var expanded by remember { mutableStateOf(false) }
 	Glyph(R.drawable.ic_ellipsis, stringResource(R.string.project_options, name)) { expanded = true }
-	DropdownMenu(expanded, { expanded = false }) { DoneAndHistory(view, model, state, run, message) { expanded = false } }
+	DropdownMenu(expanded, { expanded = false }) {
+		SelectTasks(select) { expanded = false }
+		// The other lists keep no completed tasks and have no activity of their own.
+		if (view == View.Inbox || view == View.Today) DoneAndHistory(view, model, state, run, message) { expanded = false }
+	}
 }
 
 @Composable
@@ -57,7 +68,7 @@ internal fun deleteQuestion(p: Project?, state: State?): String = stringResource
 // The three dots of the open project, the only place to manage it. The lists only open projects.
 @Composable
 internal fun ProjectMenu(p: Project, model: PairModel, state: State, project: (String) -> Unit, run: (suspend () -> Unit) -> Unit,
-	message: (String) -> Unit, addSection: () -> Unit) = Box {
+	message: (String) -> Unit, addSection: () -> Unit, select: (() -> Unit)?) = Box {
 	val context = LocalContext.current
 	val settings by Repo.settings.collectAsStateWithLifecycle()
 	var expanded by remember { mutableStateOf(false) }
@@ -85,6 +96,7 @@ internal fun ProjectMenu(p: Project, model: PairModel, state: State, project: (S
 			}
 			HorizontalDivider(color = Tokens.line)
 		}
+		SelectTasks(select) { expanded = false }
 		DoneAndHistory(View.ProjectView(p.id), model, state, run, message) { expanded = false }
 		if (own) {
 			HorizontalDivider(color = Tokens.line)

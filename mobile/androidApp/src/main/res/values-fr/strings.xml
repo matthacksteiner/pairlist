@@ -694,4 +694,11 @@
 	<string name="ui_sheet_larger">Agrandir</string>
 	<string name="ui_sheet_smaller">Réduire</string>
 	<string name="ui_task_added_but_not_all_subtasks">Tâche ajoutée, mais pas toutes les sous-tâches.</string>
+	<string name="ui_select_tasks">Sélectionner des tâches</string>
+	<string name="ui_all">Toutes</string>
+	<plurals name="ui_count_selected">
+		<item quantity="one">%d sélectionnée</item>
+		<item quantity="many">%d sélectionnées</item>
+		<item quantity="other">%d sélectionnées</item>
+	</plurals>
 </resources>

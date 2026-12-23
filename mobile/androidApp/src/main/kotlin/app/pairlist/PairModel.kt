@@ -21,7 +21,16 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 	var startupError by mutableStateOf<String?>(null)
 	var today by mutableStateOf(java.time.LocalDate.now().toKotlinLocalDate())
 	var date by mutableStateOf(today)
-	var view by mutableStateOf<View>(View.Inbox)
+	private var openView by mutableStateOf<View>(View.Inbox)
+	var view: View
+		get() = openView
+		set(value) {
+			// A selection belongs to the list it was made in.
+			if (value != openView) selected = null
+			openView = value
+		}
+	// The tasks picked in the list, null while nothing is being selected.
+	var selected by mutableStateOf<Set<Long>?>(null)
 	var query by mutableStateOf("")
 	var filter by mutableStateOf(Filter())
 	var report by mutableStateOf(Report())
@@ -36,6 +45,7 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 		if (user == (server to id)) return
 		user = server to id
 		view = View.Inbox
+		selected = null
 		filter = Filter()
 		report = Report()
 		back = View.Browse
