@@ -39,6 +39,16 @@ fun members(project: Project?): List<Long> = project?.takeIf { it.shared }?.peop
 fun movedTo(task: Task, project: Project?, section: String): Task = task.copy(p = project?.id ?: 0, section = section, parent = 0,
 	assigned = if (task.assigned in members(project)) task.assigned else 0)
 
+// Without a day there is nothing left to repeat.
+fun onDay(task: Task, day: String): Task =
+	task.copy(due = day, repeat = if (day.isEmpty()) "" else task.repeat, until = if (day.isEmpty()) "" else task.until)
+
+// The picked tasks without those that come along with another picked one.
+fun topmost(all: List<Task>, picked: List<Task>): List<Task> {
+	val below = picked.flatMap { task -> descendants(all, task.id).map { it.id } }.toSet()
+	return picked.filter { it.id !in below }
+}
+
 // A reminder in the past would go off at once.
 fun copied(task: Task, parent: Long, now: Long): Task =
 	task.copy(id = 0, v = 0, parent = parent, alarm = if (task.alarm > now) task.alarm else 0)
@@ -139,15 +149,85 @@ fun deletion(state: State, task: Task): JsonObject = buildJsonObject {
 
 // Opens the task and the subtasks that were completed along with it. They carry
 // the same time, while the ids of those made offline change in a sync.
+private fun reopen(state: State, add: (String, JsonObject) -> JsonObject, task: Task) {
+	if (task.done != 0) add("toggle", buildJsonObject {
+		put("id", task.id)
+		put("v", task.v)
+		put("below", idArray(descendants(state.tasks, task.id).filter { it.done != 0 && it.doneAt == task.doneAt }.map { it.id }))
+	})
+}
+
 suspend fun reopen(id: Long) {
-	Repo.writeAll { state, add ->
-		val task = state.task(id)
-		if (task.done != 0) add("toggle", buildJsonObject {
-			put("id", id)
-			put("v", task.v)
-			put("below", idArray(descendants(state.tasks, id).filter { it.done != 0 && it.doneAt == task.doneAt }.map { it.id }))
-		})
+	Repo.writeAll { state, add -> reopen(state, add, state.task(id)) }
+}
+
+suspend fun reopenAll(ids: List<Long>) {
+	Repo.writeAll { state, add -> for (task in state.tasks.filter { it.id in ids }) reopen(state, add, task) }
+}
+
+// Returns the tasks Undo can reopen. A recurring one that moved on would not get its previous date back.
+suspend fun completeAll(ids: Set<Long>): List<Long> {
+	var open = emptyList<Task>()
+	val replies = Repo.writeAll { state, add ->
+		open = topmost(state.tasks, state.tasks.filter { it.id in ids && it.done == 0 })
+		for (task in open) add("toggle", buildJsonObject { put("id", task.id); put("v", task.v) })
 	}
+	// A reply made offline does not tell whether a recurring task moved on.
+	val synced = Repo.status.value.pending == 0
+	return open.zip(replies).filter { (task, reply) -> "next" !in reply && (task.repeat.isEmpty() || synced) }.map { it.first.id }
+}
+
+// Saves every task that [next] changes, and returns those as they were.
+suspend fun changeAll(ids: Set<Long>, next: Task.() -> Task): List<Task> {
+	val before = mutableListOf<Task>()
+	Repo.writeAll { state, add ->
+		for (task in state.tasks.filter { it.id in ids }) {
+			val changed = task.next()
+			if (changed == task) continue
+			add("save", taskPayload(changed))
+			before += task
+		}
+	}
+	return before
+}
+
+// Returns the moved tasks and their subtasks as they were.
+suspend fun moveAll(ids: Set<Long>, to: Project?, section: String): List<Task> {
+	var before = emptyList<Task>()
+	Repo.writeAll { state, add ->
+		val moved = topmost(state.tasks, state.tasks.filter { it.id in ids }).filter { it.p != (to?.id ?: 0) || it.section != section }
+		before = moved.flatMap { listOf(it) + descendants(state.tasks, it.id) }
+		for (task in moved) add("save", taskPayload(movedTo(task, to, section)))
+	}
+	return before
+}
+
+// Puts some fields back on the tasks as they are by now, so other changes made since stay.
+private suspend fun putBack(before: List<Task>, back: Task.(Task) -> Task) {
+	Repo.writeAll { state, add ->
+		for (was in before) {
+			val task = state.tasks.find { it.id == was.id } ?: continue
+			val next = task.back(was)
+			if (next != task) add("save", taskPayload(next))
+		}
+	}
+}
+
+suspend fun undateAll(before: List<Task>) = putBack(before) { copy(due = it.due, repeat = it.repeat, until = it.until) }
+
+suspend fun unmoveAll(before: List<Task>) {
+	val moved = topmost(before, before)
+	putBack(moved) { copy(p = it.p, section = it.section, parent = it.parent, assigned = it.assigned) }
+	// A second write, because moving back raises the version of the subtasks. Someone assigned since the move stays.
+	putBack(before - moved.toSet()) { if (assigned == 0L) copy(assigned = it.assigned) else this }
+}
+
+fun deletions(state: State, ids: Set<Long>): List<JsonObject> =
+	topmost(state.tasks, state.tasks.filter { it.id in ids }).map { deletion(state, it) }
+
+// Takes what was made when the question was asked, so a subtask added since makes the server refuse.
+suspend fun deleteAll(payloads: List<JsonObject>) {
+	Repo.writeAll { _, add -> for (payload in payloads) add("delete", payload) }
 }
 
 // Ends the repetition first, otherwise completing only moves the task to its next date.

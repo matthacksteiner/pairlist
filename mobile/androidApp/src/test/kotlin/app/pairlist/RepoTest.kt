@@ -12,6 +12,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.IOException
 import java.security.MessageDigest
+import java.time.LocalDate
 import java.util.Base64
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -606,5 +607,135 @@ class RepoTest {
 			assertEquals(listOf(hotel.getValue("id").jsonPrimitive.long), below)
 		}
 		Unit
+	}
+
+	// A server for the actions on several tasks. It keeps a state and takes writes by the same rules as the queue,
+	// so versions, subtasks and removed assignees behave as they do for real.
+	private lateinit var server: State
+	private var refuse: Long? = null
+	private var created = 100L
+	private val sent = mutableListOf<Pair<String, JsonObject>>()
+
+	private fun answer(action: String, data: JsonObject): JsonElement {
+		fail?.let { throw ApiError(it, "Request failed") }
+		if (action == "state") return json.encodeToJsonElement(server)
+		sent += action to data
+		val id = data["id"]?.jsonPrimitive?.long
+		if (id != null && id == refuse) throw ApiError(409, "Task changed. Reopen it to see the latest version.")
+		val task = server.tasks.find { it.id == id }
+		if (action == "toggle" && task != null && task.done == 0 && task.repeat.isNotEmpty() && (task.until.isEmpty() || task.due < task.until)) {
+			val next = LocalDate.parse(task.due).plusDays(1).toString()
+			server = server.copy(tasks = server.tasks.map { if (it.id == id) it.copy(due = next, v = it.v + 1) else it })
+			return buildJsonObject { put("id", task.id); put("v", task.v + 1); put("next", next) }
+		}
+		val (record, reply) = enqueue(Record(server, next = created++), action, data, 1) { "op" }
+		server = preview(record)!!
+		return reply
+	}
+
+	private suspend fun start(state: State) {
+		server = state
+		Repo.start(store) { _, _, action, data -> answer(action, data) }
+		Repo.refresh()
+	}
+
+	private fun tasks(vararg tasks: Task) = State(Me(1, "test"), tasks = tasks.toList())
+	private fun task(id: Long) = Repo.state.value!!.tasks.first { it.id == id }
+	private fun sentIds(action: String) = sent.filter { it.first == action }.map { it.second.getValue("id").jsonPrimitive.long }
+	private val daily = Task(2, "Water", due = "2026-12-23", repeat = "daily")
+
+	@Test fun completingSeveralSendsEachTopmostOpenTaskOnce() = runBlocking {
+		start(tasks(Task(1, done = 1), Task(2, parent = 1), Task(3), Task(4, parent = 3)))
+		assertEquals(listOf(2L, 3L), completeAll(setOf(1, 2, 3, 4)))
+		assertEquals(listOf(2L, 3L), sentIds("toggle"))
+	}
+
+	@Test fun aRecurringTaskThatMovedOnIsNotOfferedForUndo() = runBlocking {
+		start(tasks(Task(1), daily))
+		assertEquals(listOf(1L), completeAll(setOf(1, 2)))
+		assertEquals("2026-12-24", task(2).due)
+	}
+
+	@Test fun theLastDateOfARecurringTaskCanBeUndone() = runBlocking {
+		start(tasks(daily.copy(until = daily.due)))
+		val done = completeAll(setOf(2))
+		assertEquals(listOf(2L), done)
+		assertEquals(1, task(2).done)
+		reopenAll(done)
+		assertEquals(0, task(2).done)
+	}
+
+	@Test fun aRecurringTaskWaitingOfflineIsNotOfferedForUndo() = runBlocking {
+		start(tasks(daily.copy(until = daily.due)))
+		fail = 503
+		assertEquals(emptyList(), completeAll(setOf(2)))
+		assertEquals(1, Repo.status.value.pending)
+	}
+
+	@Test fun changingSeveralLeavesUnchangedOnesOut() = runBlocking {
+		val weekly = Task(1, "Bins", due = "2026-12-23", repeat = "weekly:3", until = "2027-01-31")
+		start(tasks(weekly, Task(2)))
+		val before = changeAll(setOf(1, 2)) { onDay(this, "") }
+		assertEquals(listOf(weekly), before)
+		assertEquals(listOf(1L), sentIds("save"))
+		changeTask(1) { copy(title = "Paper bin") }
+		undateAll(before)
+		val now = task(1)
+		assertEquals(listOf("Paper bin", "2026-12-23", "weekly:3", "2027-01-31"), listOf(now.title, now.due, now.repeat, now.until))
+	}
+
+	private val house = Project(3, "House", owner = 1, partner = 2)
+	private val mine = Project(4, "Mine", owner = 1)
+
+	@Test fun movingToTheSamePlaceKeepsSubtasksWhereTheyAre() = runBlocking {
+		start(tasks(Task(1, p = 3), Task(2, p = 3, parent = 1)).copy(projects = listOf(house)))
+		assertEquals(emptyList(), moveAll(setOf(2), house, ""))
+		assertTrue(sent.isEmpty())
+		assertEquals(1, task(2).parent)
+	}
+
+	@Test fun movingSeveralCanBeUndone() = runBlocking {
+		val parent = Task(1, p = 3, section = "Bath", assigned = 2)
+		val child = Task(2, p = 3, section = "Bath", parent = 1, assigned = 2)
+		val taken = Task(3, p = 3, section = "Bath", parent = 1, assigned = 2)
+		val single = Task(5, p = 3, parent = 6)
+		start(tasks(parent, child, taken, single, Task(6, p = 3)).copy(projects = listOf(house, mine)))
+		val before = moveAll(setOf(1, 2, 5), mine, "")
+		assertEquals(listOf(1L, 2L, 3L, 5L), before.map { it.id })
+		assertEquals(listOf(1L, 5L), sentIds("save"))
+		assertEquals(listOf(4L, 0L), listOf(task(2).p, task(2).assigned))
+		changeTask(1) { copy(notes = "Tiles") }
+		changeTask(2) { copy(notes = "Grout") }
+		changeTask(3) { copy(assigned = 1) }
+		unmoveAll(before)
+		fun place(t: Task) = listOf(t.p, t.section, t.parent, t.assigned)
+		for (old in listOf(parent, child, single)) assertEquals(place(old), place(task(old.id)))
+		assertEquals(listOf("Tiles", "Grout"), listOf(task(1).notes, task(2).notes))
+		assertEquals(place(taken.copy(assigned = 1)), place(task(3)))
+	}
+
+	@Test fun aRefusedTaskIsReportedAndTheOthersGoThrough() = runBlocking {
+		start(tasks(Task(1), Task(2), Task(3)))
+		refuse = 2
+		assertFailsWith<ApiError> { deleteAll(deletions(Repo.state.value!!, setOf(1, 2, 3))) }
+		Repo.refresh()
+		assertEquals(listOf(2L), Repo.state.value?.tasks?.map { it.id })
+		assertEquals(0, Repo.status.value.pending)
+	}
+
+	@Test fun aSubtaskAddedAfterTheQuestionIsNotDeleted() = runBlocking {
+		start(tasks(Task(1)))
+		val asked = deletions(Repo.state.value!!, setOf(1))
+		Repo.write("save", taskPayload(Task(0, "Late", parent = 1)))
+		assertFailsWith<ApiError> { deleteAll(asked) }
+		assertEquals(setOf(1L, 100L), Repo.state.value?.tasks?.map { it.id }?.toSet())
+	}
+
+	@Test fun severalChangesWaitTogetherOffline() = runBlocking {
+		start(tasks(Task(1), Task(2)))
+		fail = 503
+		deleteAll(deletions(Repo.state.value!!, setOf(1, 2)))
+		assertEquals(2, Repo.status.value.pending)
+		assertTrue(Repo.state.value!!.tasks.isEmpty())
 	}
 }

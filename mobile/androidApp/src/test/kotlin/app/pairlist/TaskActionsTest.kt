@@ -49,4 +49,21 @@ class TaskActionsTest {
 		assertEquals(listOf("2026-12-15T11:30", "2026-12-15T18:00", "2026-12-16T09:00"), times("10:30"))
 		assertEquals(listOf("2026-12-15T19:00", null, "2026-12-16T09:00"), times("18:00"))
 	}
+
+	@Test fun subtasksOfPickedTasksAreNotHandledTwice() {
+		val all = listOf(Task(1), Task(2, parent = 1), Task(3, parent = 2), Task(4))
+		assertEquals(listOf(1L, 4L), topmost(all, listOf(all[0], all[2], all[3])).map { it.id })
+		assertEquals(listOf(3L), topmost(all, listOf(all[2])).map { it.id })
+	}
+
+	@Test fun noDayEndsTheRepetition() {
+		val weekly = task.copy(due = "2026-12-23", repeat = "weekly:3", until = "2027-01-31")
+		assertEquals(weekly.copy(due = "2026-12-24"), onDay(weekly, "2026-12-24"))
+		assertEquals(weekly.copy(due = "", repeat = "", until = ""), onDay(weekly, ""))
+	}
+
+	@Test fun deletionsNameEverySubtaskOnce() {
+		val state = State(Me(1, "Me"), tasks = listOf(Task(1, v = 2), Task(2, parent = 1), Task(3, v = 5)))
+		assertEquals(listOf("""{"id":1,"v":2,"below":[2]}""", """{"id":3,"v":5,"below":[]}"""), deletions(state, setOf(1, 2, 3)).map { it.toString() })
+	}
 }

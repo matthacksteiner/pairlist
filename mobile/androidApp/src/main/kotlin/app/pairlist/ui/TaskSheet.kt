@@ -382,9 +382,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 		line()
 		Entry(R.drawable.ic_trash2, stringResource(R.string.ui_delete_task), tint = Tokens.danger, color = Tokens.danger) { confirm = "delete" }
 	}
-	@Composable fun dates() = DateChoices(task, { day ->
-		change { copy(due = day, repeat = if (day.isEmpty()) "" else repeat, until = if (day.isEmpty()) "" else until) }
-	}) { change(it) }
+	@Composable fun dates() = DateChoices(task, { day -> change { onDay(this, day) } }) { change(it) }
 	@Composable fun alarms() {
 		val future = stringResource(R.string.choose_a_future_reminder)
 		fun set(at: Long, day: String) {
@@ -411,17 +409,22 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 		val undo = stringResource(R.string.undo)
 		val resources = LocalResources.current
 		fun move(to: Project?, section: String) {
-			val before = task
-			if ((to?.id ?: 0) == before.p && section == before.section) { page = ""; return }
-			change { movedTo(this, to, section) }
-			if ((to?.id ?: 0) == before.p) return
+			val same = (to?.id ?: 0) == task.p
+			page = ""
+			if (same && section == task.section) return
+			var before = emptyList<Task>()
+			val moving = model.change(notify) { before = moveAll(setOf(id), to, section) }
+			if (same) return
 			// No question beforehand, the toast offers to undo exactly this move.
 			val where = listOf(to?.name ?: inbox, section).filter(String::isNotBlank).joinToString(" / ")
 			val text = resources.getString(R.string.ui_task_moved_to, where)
 			host.currentSnackbarData?.dismiss()
 			scope.launch {
-				if (host.showSnackbar(text, undo, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed)
-					change { copy(p = before.p, section = before.section, parent = before.parent, assigned = before.assigned) }
+				if (host.showSnackbar(text, undo, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
+					// Undo can be tapped while the move is still on its way.
+					moving.join()
+					model.change(notify) { unmoveAll(before) }
+				}
 			}
 		}
 		for ((p, depth) in listOf(null to 0) + projectTree(state.projects).map { it.project to it.depth }) {
