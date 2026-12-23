@@ -102,8 +102,10 @@ export function setup({ db, run, one, all, transaction, check, str }) {
   }
   /** @returns {HistoryEntry[]} */
   function activity(u) {
+    // +p keeps SQLite from collecting and sorting every visible entry through
+    // the index on p. Read newest first, it can stop after 150.
     return all(
-      "SELECT * FROM history WHERE (p=0 AND u=?) OR p IN (" +
+      "SELECT * FROM history WHERE (+p=0 AND u=?) OR +p IN (" +
         mine +
         ") ORDER BY id DESC LIMIT 150",
       u,
