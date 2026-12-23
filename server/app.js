@@ -125,6 +125,11 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
       )
         db.exec("ALTER TABLE tasks ADD COLUMN " + field + " " + type);
     }
+    // On Cloudflare the next reminder is looked up after every request, and
+    // each row read counts towards the daily limit.
+    db.exec(
+      "CREATE INDEX IF NOT EXISTS pending_alarms ON tasks(alarm) WHERE done=0 AND sent=0 AND alarm>0",
+    );
     db.exec(
       "CREATE TABLE IF NOT EXISTS sections(p INTEGER,name TEXT COLLATE NOCASE,UNIQUE(p,name))",
     );
