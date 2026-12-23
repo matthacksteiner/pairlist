@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 	<string name="error_invalid_recovery_code">Ungültiger oder abgelaufener Wiederherstellungscode</string>
 	<string name="error_file_unavailable">Datei nicht verfügbar</string>
 	<string name="error_incorrect_password">Passwort falsch</string>
@@ -279,7 +279,7 @@
 	<string name="assigned_in">%1$s hat in %2$s eine Aufgabe zugewiesen</string>
 	<string name="completed_in">%1$s hat in %2$s eine Aufgabe erledigt</string>
 	<!-- Overrides the library string the bottom sheet's scrim reads out. -->
-	<string name="close_sheet">Schließen</string>
+	<string name="close_sheet" tools:override="true">Schließen</string>
 	<string name="ui_live_notifications_hint">Meldet sofort, wenn dir jemand eine Aufgabe zuweist. Sonst kann das 15 Minuten oder länger dauern. Erinnerungen mit Uhrzeit brauchen das nicht. Dafür bleibt eine Benachrichtigung sichtbar, und der Akku hält kürzer.</string>
 	<string name="ui_when_snoozed">Schlummer-Pause</string>
 	<string name="ui_5_minutes">5 Minuten</string>

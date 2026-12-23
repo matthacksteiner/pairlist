@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 	<string name="error_invalid_recovery_code">Ongeldige of verlopen herstelcode</string>
 	<string name="error_file_unavailable">Bestand niet beschikbaar</string>
 	<string name="error_incorrect_password">Onjuist wachtwoord</string>
@@ -279,7 +279,7 @@
 	<string name="assigned_in">%1$s heeft een taak toegewezen in %2$s</string>
 	<string name="completed_in">%1$s heeft een taak voltooid in %2$s</string>
 	<!-- Overrides the library string the bottom sheet’s scrim reads out. -->
-	<string name="close_sheet">Sluiten</string>
+	<string name="close_sheet" tools:override="true">Sluiten</string>
 	<string name="ui_live_notifications_hint">Meldt direct wanneer iemand je een taak toewijst. Anders kan dat 15 minuten of langer duren. Herinneringen op een vast tijdstip hebben dit niet nodig. In ruil blijft er één melding zichtbaar en loopt de batterij sneller leeg.</string>
 	<string name="ui_when_snoozed">Bij uitstellen</string>
 	<string name="ui_5_minutes">5 minuten</string>

@@ -278,8 +278,8 @@
 	<string name="sharing_description">Les tâches qu’une personne vous assigne ou termine pour vous</string>
 	<string name="assigned_in">%1$s a assigné une tâche dans %2$s</string>
 	<string name="completed_in">%1$s a terminé une tâche dans %2$s</string>
-	<!-- Remplace le texte de la bibliothèque que lit le voile de la feuille inférieure. -->
-	<string name="close_sheet">Fermer</string>
+	<!-- Overrides the library string the bottom sheet's scrim reads out. -->
+	<string name="close_sheet" tools:override="true">Fermer</string>
 	<string name="ui_live_notifications_hint">Vous prévient aussitôt qu’une personne vous assigne une tâche. Sinon, cela peut prendre 15 minutes ou plus. Les rappels à heure fixe n’en ont pas besoin. En contrepartie, une notification reste visible et la batterie se vide plus vite.</string>
 	<string name="ui_when_snoozed">Durée du report</string>
 	<string name="ui_5_minutes">5 minutes</string>

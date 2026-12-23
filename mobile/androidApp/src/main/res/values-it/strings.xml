@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 	<string name="error_invalid_recovery_code">Codice di recupero non valido o scaduto</string>
 	<string name="error_file_unavailable">File non disponibile</string>
 	<string name="error_incorrect_password">Password errata</string>
@@ -279,7 +279,7 @@
 	<string name="assigned_in">%1$s ha assegnato un’attività in %2$s</string>
 	<string name="completed_in">%1$s ha completato un’attività in %2$s</string>
 	<!-- Overrides the library string the bottom sheet's scrim reads out. -->
-	<string name="close_sheet">Chiudi</string>
+	<string name="close_sheet" tools:override="true">Chiudi</string>
 	<string name="ui_live_notifications_hint">Ti avvisa subito quando qualcuno ti assegna un’attività. Altrimenti possono volerci 15 minuti o più. I promemoria con orario non ne hanno bisogno. In cambio resta visibile una notifica e la batteria si scarica più in fretta.</string>
 	<string name="ui_when_snoozed">Quando posticipata</string>
 	<string name="ui_5_minutes">5 minuti</string>

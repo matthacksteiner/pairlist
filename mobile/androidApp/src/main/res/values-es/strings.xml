@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 	<string name="error_invalid_recovery_code">Código de recuperación no válido o caducado</string>
 	<string name="error_file_unavailable">Archivo no disponible</string>
 	<string name="error_incorrect_password">Contraseña incorrecta</string>
@@ -279,7 +279,7 @@
 	<string name="assigned_in">%1$s ha asignado una tarea en %2$s</string>
 	<string name="completed_in">%1$s ha completado una tarea en %2$s</string>
 	<!-- Overrides the library string the bottom sheet's scrim reads out. -->
-	<string name="close_sheet">Cerrar</string>
+	<string name="close_sheet" tools:override="true">Cerrar</string>
 	<string name="ui_live_notifications_hint">Te avisa al instante cuando alguien te asigna una tarea. Si no, puede tardar 15 minutos o más. Los recordatorios con hora no lo necesitan. A cambio, queda visible una notificación y la batería se gasta más rápido.</string>
 	<string name="ui_when_snoozed">Al posponer</string>
 	<string name="ui_5_minutes">5 minutos</string>

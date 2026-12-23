@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 	<string name="error_invalid_recovery_code">Invalid recovery code</string>
 	<string name="error_file_unavailable">File unavailable</string>
 	<string name="error_incorrect_password">Incorrect password</string>
@@ -279,7 +279,7 @@
 	<string name="assigned_in">%1$s assigned a task in %2$s</string>
 	<string name="completed_in">%1$s completed a task in %2$s</string>
 	<!-- Overrides the library string the bottom sheet's scrim reads out. -->
-	<string name="close_sheet">Close</string>
+	<string name="close_sheet" tools:override="true" tools:ignore="UnusedResources">Close</string>
 	<string name="ui_live_notifications_hint">Tells you at once when someone assigns you a task. Otherwise that can take 15 minutes or longer. Timed reminders do not need this. In return, one notification stays visible and the battery drains faster.</string>
 	<string name="ui_when_snoozed">When snoozed</string>
 	<string name="ui_5_minutes">5 minutes</string>
