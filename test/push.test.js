@@ -50,6 +50,37 @@ test("focus recovers rotated or missing subscriptions without worker events", as
     ["rotated", "new"],
   );
 });
+test("a subscription for the key of an earlier server is replaced", async () => {
+  const { options, saved } = fixture();
+  const bytes = Uint8Array.from({ length: 65 }, (_, i) => 255 - i);
+  options.account.pub = Buffer.from(bytes).toString("base64url");
+  const calls = [];
+  const subscription = (endpoint, key) => ({
+    endpoint,
+    options: { applicationServerKey: key.buffer },
+    unsubscribe: async () => calls.push("unsubscribe " + endpoint),
+  });
+  let sub = subscription("current", bytes);
+  options.manager = async () => ({
+    getSubscription: async () => sub,
+    subscribe: async () => {
+      calls.push("subscribe");
+      return subscription("fresh", bytes);
+    },
+  });
+  await reconcilePush({ ...options, manual: true });
+  assert.deepEqual(calls, []);
+  sub = subscription(
+    "old",
+    bytes.map((x) => x ^ 1),
+  );
+  await reconcilePush({ ...options, manual: true });
+  assert.deepEqual(calls, ["unsubscribe old", "subscribe"]);
+  assert.deepEqual(
+    saved.map((s) => s.sub.endpoint),
+    ["current", "fresh"],
+  );
+});
 test("revoked permission prompts an in-app warning and a stale account cannot subscribe", async () => {
   const { options, saved } = fixture();
   options.account.pushEnabled = true;

@@ -6,8 +6,6 @@ export default {
   "Incorrect password": "Onjuist wachtwoord",
   "Sync first": "Synchroniseer eerst",
   "Server unreachable": "Server niet bereikbaar",
-  open: "open",
-  done: "klaar",
   "Retry expired. Check the server copy before recreating this task.":
     "De synchronisatietermijn is verlopen. Controleer de serverversie voordat je de taak opnieuw aanmaakt.",
   "Sync conflict": "Synchronisatieconflict",

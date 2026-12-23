@@ -7,8 +7,6 @@ export default {
   "Incorrect password": "Passwort falsch",
   "Sync first": "Bitte zuerst synchronisieren",
   "Server unreachable": "Server nicht erreichbar",
-  open: "offen",
-  done: "erledigt",
   "Retry expired. Check the server copy before recreating this task.":
     "Synchronisierungsfrist abgelaufen. Prüfe vor dem erneuten Anlegen die Serverversion.",
   "Sync conflict": "Synchronisierungskonflikt",
