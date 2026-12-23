@@ -47,7 +47,7 @@ private fun JsonObject.text(key: String): String? =
 /** Every task below this one, on all levels. */
 fun descendants(tasks: List<Task>, id: Long): List<Task> {
 	val ids = mutableSetOf(id)
-	while (ids.addAll(tasks.filter { it.parent in ids }.map { it.id })) Unit
+	while (ids.addAll(tasks.filter { it.parent in ids }.map { it.id })) {}
 	return tasks.filter { it.id != id && it.id in ids }
 }
 
