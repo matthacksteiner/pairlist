@@ -94,8 +94,8 @@ private fun Progress(pager: PagerState, count: Int) {
 
 @Composable
 private fun Page(page: IntroPage, local: Boolean?, pager: PagerState, index: Int) {
-	// How far this page is from the middle, -1 to 1 while swiping.
-	val offset = (pager.currentPage - index) + pager.currentPageOffsetFraction
+	// How far this page is from the middle, -1 to 1 while swiping. Only read while drawing, so a swipe does not compose the page again.
+	fun offset() = (pager.currentPage - index) + pager.currentPageOffsetFraction
 	val playing = pager.settledPage == index
 	val tilt = if (index % 2 == 0) -2.5f else 2.5f
 	val (title, body) = when (page) {
@@ -106,10 +106,10 @@ private fun Page(page: IntroPage, local: Boolean?, pager: PagerState, index: Int
 	}
 	Box(Modifier.fillMaxWidth().height(Tokens.stageArt), contentAlignment = Alignment.Center) {
 		// The drawing around the card, as around the pictures on the website: the card covers only the middle of the blob.
-		Drawing(Modifier.matchParentSize().graphicsLayer { translationX = offset * size.width * .2f }, playing, mirror = index % 2 == 1)
+		Drawing(Modifier.matchParentSize().graphicsLayer { translationX = offset() * size.width * .2f }, playing, mirror = index % 2 == 1)
 		PaperCard(Modifier.fillMaxWidth(.84f).graphicsLayer {
-			translationX = offset * size.width * .45f
-			rotationZ = offset * 12f
+			translationX = offset() * size.width * .45f
+			rotationZ = offset() * 12f
 		}, tilt) {
 			Box(Modifier.padding(Tokens.s20)) {
 				when (page) {

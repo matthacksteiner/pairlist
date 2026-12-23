@@ -176,7 +176,10 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	val update = rememberUpdate(settings)
 	var offered by rememberSaveable { mutableStateOf("") }
 	if (offered.isNotEmpty()) UpdateSheet(offered, state, settings.local) { offered = "" }
-	val ime = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+	val insets = WindowInsets.ime
+	val density = LocalDensity.current
+	// Derived, because the inset changes with every frame while the keyboard moves.
+	val ime by remember(insets, density) { derivedStateOf { insets.getBottom(density) > 0 } }
 	val animated = animationsOn(LocalContext.current)
 	// Rows make room while dragging; otherwise only the user's own changes animate.
 	val move = if (drag.source != null) (if (animated) tween<IntOffset>(Tokens.shift, easing = Tokens.ease) else null)

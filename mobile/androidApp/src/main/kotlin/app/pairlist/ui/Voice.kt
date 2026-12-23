@@ -180,7 +180,8 @@ private fun Listening(model: PairModel, recording: Boolean) {
 			delay(60)
 		}
 	}
-	val pulse by rememberInfiniteTransition(label = "dot").animateFloat(1f, .3f,
+	// Only read while drawing, else the whole screen would compose again with every frame of the recording.
+	val pulse = rememberInfiniteTransition(label = "dot").animateFloat(1f, .3f,
 		infiniteRepeatable(tween(700, easing = Tokens.ease), RepeatMode.Reverse), label = "dot")
 	Column(Modifier.fillMaxSize().padding(horizontal = Tokens.s28)) {
 		Column(Modifier.weight(1f).fillMaxWidth(), Arrangement.Center) {
@@ -196,7 +197,7 @@ private fun Listening(model: PairModel, recording: Boolean) {
 			}
 		}
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s8)) {
-			if (recording) Box(Modifier.size(Tokens.s8).alpha(pulse).background(Tokens.danger, CircleShape))
+			if (recording) Box(Modifier.size(Tokens.s8).graphicsLayer { alpha = pulse.value }.background(Tokens.danger, CircleShape))
 			Text(if (recording) "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}" else stringResource(R.string.ui_one_moment),
 				style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
 		}
