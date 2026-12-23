@@ -146,7 +146,7 @@
 	<string name="widget_synced_offline">Offline · updated %1$s</string>
 	<string name="widget_offline">Offline</string>
 	<string name="pending">pending</string>
-	<string name="position">Position </string>
+	<string name="position">Position %1$d / %2$d</string>
 	<string name="todoist_project_comments">Todoist project comments</string>
 	<string name="live_background_notifications">Live background notifications</string>
 	<string name="recovery_code">Recovery code</string>

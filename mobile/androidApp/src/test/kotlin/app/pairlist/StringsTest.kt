@@ -40,4 +40,12 @@ class StringsTest {
 			}
 		}
 	}
+
+	// A text written into the code would show in English in every language.
+	@Test fun messagesAreTranslated() {
+		val inCode = File("src/main/kotlin").walk().filter { it.extension == "kt" }
+			.flatMap { Regex("""\bmessage\("[^"]*""").findAll(it.readText()) }.map { it.value }.toList()
+		assertEquals(emptyList<String>(), inCode)
+		assertEquals("Posición 2 / 5", say(Locale.forLanguageTag("es"))(R.string.position, 2, 5))
+	}
 }

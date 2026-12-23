@@ -146,7 +146,7 @@
 	<string name="widget_synced_offline">Offline · bijgewerkt %1$s</string>
 	<string name="widget_offline">Offline</string>
 	<string name="pending">in behandeling</string>
-	<string name="position">Positie </string>
+	<string name="position">Positie %1$d / %2$d</string>
 	<string name="todoist_project_comments">Todoist-projectopmerkingen</string>
 	<string name="live_background_notifications">Live meldingen op de achtergrond</string>
 	<string name="recovery_code">Herstelcode</string>
