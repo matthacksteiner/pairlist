@@ -4,7 +4,7 @@ import { createECDH, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { createServer } from "node:net";
+import { connect, createServer } from "node:net";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
@@ -301,6 +301,21 @@ test("malformed requests get a 4xx, not a server error", async (t) => {
   await a("save", { ...draft, title: { x: 1 } }, 400);
   await a("theme", { theme: " coral " });
   assert.equal((await a("state")).me.theme, "coral");
+});
+
+test("a client that hangs up while it sends is not logged as an error", async (t) => {
+  const { url, output } = await start(t);
+  const socket = connect(new URL(url).port, "127.0.0.1");
+  await once(socket, "connect");
+  socket.write(
+    'POST /api HTTP/1.1\r\nHost: x\r\nX-Pairlist: 1\r\nContent-Length: 100\r\n\r\n{"action":',
+  );
+  await delay(100);
+  socket.destroy();
+  // The next request is answered after the server noticed.
+  await delay(100);
+  assert.equal((await fetch(url + "/api")).status, 400);
+  assert.doesNotMatch(output(), /aborted|ECONNRESET/);
 });
 
 test("request bodies are limited, larger ones only for signed-in uploads", async (t) => {

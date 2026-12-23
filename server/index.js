@@ -140,11 +140,11 @@ const server = createServer(async (req, res) => {
     res.statusCode = response.status;
     res.end(Buffer.from(await response.arrayBuffer()));
   } catch (e) {
-    // Unexpected failures (busy database, I/O) are temporary: clients retry 5xx.
-    const status = e.status || (e instanceof SyntaxError ? 400 : 500);
-    if (status === 500) console.error(e);
-    res.statusCode = status;
-    res.end(JSON.stringify({ error: e.status ? e.message : "Request failed" }));
+    // The core answers its own errors. What is left is a file that cannot be read
+    // or a request that cannot be converted.
+    console.error(e);
+    res.statusCode = 500;
+    res.end(JSON.stringify({ error: "Request failed" }));
   }
 });
 server.on("error", (e) =>

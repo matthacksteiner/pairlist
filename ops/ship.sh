@@ -52,5 +52,11 @@ rsync -rlt --delete --exclude=/.env "$bundle/" "$target/"
 cd "$target"
 PROXY=host bash ops/deploy.sh upgrade "$project" "$domain"
 docker image prune -f --filter "label=com.docker.compose.project=$project"
-curl --fail --silent --show-error --retry 5 --retry-delay 2 --retry-connrefused --output /dev/null "https://$domain/"
-echo "Deployed $project to https://$domain/"
+# GitHub shows this output in the log of the deploy job, which everyone can read in a public
+# repository. So the domain stays out of it, also when curl fails: its own messages name the host.
+curl --fail --silent --retry 5 --retry-delay 2 --retry-connrefused --output /dev/null "https://$domain/" || {
+  code=$?
+  echo "The site did not answer over HTTPS (curl exit code $code)." >&2
+  exit "$code"
+}
+echo "Deployed $project"

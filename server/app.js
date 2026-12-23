@@ -125,6 +125,11 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
       )
         db.exec("ALTER TABLE tasks ADD COLUMN " + field + " " + type);
     }
+    // On Cloudflare the next reminder is looked up after every request, and
+    // each row read counts towards the daily limit.
+    db.exec(
+      "CREATE INDEX IF NOT EXISTS pending_alarms ON tasks(alarm) WHERE done=0 AND sent=0 AND alarm>0",
+    );
     db.exec(
       "CREATE TABLE IF NOT EXISTS sections(p INTEGER,name TEXT COLLATE NOCASE,UNIQUE(p,name))",
     );
@@ -1214,6 +1219,7 @@ ALTER TABLE notices_new RENAME TO notices;`);
             labels,
             place,
           ];
+          let taskId = t?.id;
           if (t)
             run(
               "UPDATE tasks SET title=?,notes=?,p=?,u=?,due=?,alarm=?,priority=?,assigned=?,repeat=?,zone=?,anchor=?,interval=?,fromDone=?,until=?,parent=?,section=?,labels=?,place=?,sent=CASE WHEN alarm=? THEN sent ELSE 0 END,v=v+1 WHERE id=?",
@@ -1222,16 +1228,11 @@ ALTER TABLE notices_new RENAME TO notices;`);
               t.id,
             );
           else
-            run(
+            taskId = run(
               "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,repeat,zone,anchor,interval,fromDone,until,parent,section,labels,place,creator) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
               ...args,
               u,
-            );
-          const taskId =
-            t?.id ??
-            /** @type {{ id: number }} */ (
-              one("SELECT last_insert_rowid() AS id")
-            ).id;
+            ).lastInsertRowid;
           if (t?.assigned !== b.assigned) {
             run("DELETE FROM notices WHERE task=? AND kind='assigned'", taskId);
             if (b.assigned && b.assigned !== u && !t?.done) {
@@ -1361,7 +1362,8 @@ ALTER TABLE notices_new RENAME TO notices;`);
     } catch (e) {
       // Unexpected failures (busy database, I/O) are temporary: clients retry 5xx.
       status = e.status || (e instanceof SyntaxError ? 400 : 500);
-      if (status === 500) console.error(e);
+      // A client that hangs up while it sends is no failure of the server.
+      if (status === 500 && !request.signal.aborted) console.error(e);
       result = JSON.stringify({
         error: e.status ? e.message : "Request failed",
         // Tells the app to show the setup page instead of the sign-in.

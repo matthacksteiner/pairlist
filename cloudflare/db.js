@@ -49,8 +49,9 @@ export function cloudDb(sql, storage) {
     /** @type {Record<string, SqlStorageValue | Uint8Array>[]} */
     const rows = sql.exec(q, ...args.map(bind)).toArray();
     for (const row of rows)
-      for (const [key, value] of Object.entries(row))
-        if (value instanceof ArrayBuffer) row[key] = new Uint8Array(value);
+      for (const key in row)
+        if (row[key] instanceof ArrayBuffer)
+          row[key] = new Uint8Array(row[key]);
     // The query at each call site determines which columns come back.
     return /** @type {Row[]} */ (rows);
   }

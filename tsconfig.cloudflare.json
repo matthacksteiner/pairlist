@@ -1,8 +1,10 @@
 {
+  // `pnpm run types` writes .wrangler/types.d.ts: the types of the Workers runtime
+  // and of the bindings in wrangler.jsonc.
   "extends": "./tsconfig.json",
   "include": [
     "cloudflare/*.js",
-    "types/cloudflare.d.ts",
+    ".wrangler/types.d.ts",
     "types/data.d.ts",
     "types/browser.d.ts"
   ]

@@ -102,8 +102,10 @@ export function setup({ db, run, one, all, transaction, check, str }) {
   }
   /** @returns {HistoryEntry[]} */
   function activity(u) {
+    // +p keeps SQLite from collecting and sorting every visible entry through
+    // the index on p. Read newest first, it can stop after 150.
     return all(
-      "SELECT * FROM history WHERE (p=0 AND u=?) OR p IN (" +
+      "SELECT * FROM history WHERE (+p=0 AND u=?) OR +p IN (" +
         mine +
         ") ORDER BY id DESC LIMIT 150",
       u,
@@ -217,7 +219,10 @@ export function setup({ db, run, one, all, transaction, check, str }) {
       const data = Buffer.from(str(b.data, 7000000), "base64");
       check(data.length && data.length <= 5 * 1024 * 1024);
       // Also drop bidi controls that could disguise the file extension.
-      const name = str(b.name, 200).replace(/[\\/\x00-\x1f‪-‮⁦-⁩]/g, "_");
+      const name = str(b.name, 200).replace(
+        /[\\/\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,
+        "_",
+      );
       run(
         "INSERT INTO attachments(task,u,name,data,created) VALUES(?,?,?,?,?)",
         t.id,
