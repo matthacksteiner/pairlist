@@ -335,10 +335,12 @@ test("large answers are compressed for clients that accept it", async (t) => {
       body: JSON.stringify({ action: "state" }),
     });
   const packed = await state("gzip"),
-    plain = await state("identity");
+    plain = await state("identity"),
+    refused = await state("gzip;q=0, identity");
   assert.equal(packed.headers.get("content-encoding"), "gzip");
   assert.equal(packed.headers.get("vary"), "Accept-Encoding");
   assert.equal(plain.headers.get("content-encoding"), null);
+  assert.equal(refused.headers.get("content-encoding"), null);
   const { tasks } = await packed.json();
   assert.equal(tasks.length, 10);
   assert.deepEqual((await plain.json()).tasks, tasks);

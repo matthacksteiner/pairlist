@@ -62,7 +62,9 @@ let warned = false;
 const compress = promisify(gzip);
 /** @param {import("node:http").IncomingMessage} req */
 const acceptsGzip = (req) =>
-  /\bgzip\b/.test(String(req.headers["accept-encoding"] || ""));
+  /\bgzip\b(?!\s*;\s*q=0(?:\.0*)?\s*(?:,|$))/i.test(
+    String(req.headers["accept-encoding"] || ""),
+  );
 // The compressed files, each with the version it was made from.
 const packed = new Map();
 function compressedFile(file, etag, body) {
