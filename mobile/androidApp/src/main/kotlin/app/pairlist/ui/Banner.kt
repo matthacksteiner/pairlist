@@ -21,9 +21,11 @@ import kotlinx.serialization.json.*
 internal fun showsBanner(status: Status, waited: Boolean) =
 	status.offline || status.conflict != null || status.pending > 0 && waited
 
+// While [held], a drop is on its way: announcing it would push the list down and up again while the task lands.
+// [otherwise] stands here when there is nothing to say about syncing.
 @Composable
-internal fun Banner(status: Status, message: (String) -> Unit) {
-	val sending = status.pending > 0
+internal fun Banner(status: Status, message: (String) -> Unit, held: Boolean, otherwise: @Composable () -> Unit) {
+	val sending = status.pending > 0 && !held
 	var waited by remember { mutableStateOf(false) }
 	LaunchedEffect(sending) {
 		waited = false
@@ -32,7 +34,7 @@ internal fun Banner(status: Status, message: (String) -> Unit) {
 			waited = true
 		}
 	}
-	if (!showsBanner(status, waited)) return
+	if (!showsBanner(status, waited && !held)) return otherwise()
 	var confirm by remember { mutableStateOf(false) }
 	val run = actionRunner(message)
 	val reason = status.conflict?.let { stringResource(R.string.review_conflict) + " · " + errorText(LocalContext.current, it) }

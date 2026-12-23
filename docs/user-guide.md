@@ -120,6 +120,17 @@ The native app needs Android 8 or later. On first start, a short introduction sh
 
 Share a link or text from another app and choose **Pairlist**: the new-task sheet opens over that app with the text filled in. A page title becomes the task name and the link its description. **Use exact title** starts ticked, so words in the shared text do not set a date, project or labels; untick it to read them. The task goes to the Inbox unless you pick another project before saving. Saving or closing the sheet takes you back to the app you shared from.
 
+### Updating the Android app
+
+When a new version has something new for you, a line above your list says **New version available**. Tap **View** to read what is new and **Update** to install it. Nothing is installed until you tap. The first time, Android asks you to allow Pairlist to install apps: tap **Open settings**, allow it and come back. Depending on the Android version and phone, the system asks once more. Pairlist closes for the update; open it again afterwards. Your tasks, unsent changes and settings stay.
+
+- **✕** and **Later** hide the line until a later version has more to tell. **Update available** in **Lists → Settings** (with a server, your username) stays, also for versions with only small fixes.
+- If the new version needs a newer server than yours, the app says so instead of offering **Update**. Update the server first.
+- **What’s new** in the same place lists the changes in the version you have.
+- The app asks GitHub at most once a day, when you open it. Switch off **Look for updates** if you do not want that, or if another app such as Obtainium keeps Pairlist up to date.
+
+This works in the releases from the [releases page](https://github.com/matthacksteiner/pairlist/releases). A version you built or signed yourself does not look for updates. Versions from before this feature need one more update by hand.
+
 ### Using the app without a server
 
 **Only on this phone** opens your inbox without an account. Tasks, projects, reminders, comments and attachments are stored on your phone. Repeating tasks, calendars, filters, activity, widgets and the Todoist import work in this mode too. Opening the local database removes activity older than 180 days.

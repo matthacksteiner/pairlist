@@ -123,6 +123,8 @@ data class State(
 	val history: List<History> = emptyList(),
 	/** The server can turn speech into tasks. */
 	val voice: Boolean = false,
+	/** What the server offers, compared with what an update needs. A server that does not say counts as 1. */
+	val protocol: Int = 1,
 )
 
 @Serializable

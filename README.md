@@ -173,7 +173,7 @@ pnpm dev
 
 ## Android app
 
-The app needs Android 8 or later. Download the APK from the [releases page](https://github.com/matthacksteiner/pairlist/releases) and install it, or build it yourself as described in [docs/android.md](docs/android.md). For automatic updates, add the repository's address to an app that installs from GitHub releases, such as Obtainium.
+The app needs Android 8 or later. Download the APK from the [releases page](https://github.com/matthacksteiner/pairlist/releases) and install it, or build it yourself as described in [docs/android.md](docs/android.md). The app tells you when there is something new and [updates itself when you ask](docs/user-guide.md#updating-the-android-app).
 
 On first start, a short introduction shows the main features. Then choose **Only on this phone** to keep your tasks on your phone, or **With my server** to use an account and sync across devices.
 
@@ -187,7 +187,7 @@ git pull
 docker compose up -d --build
 ```
 
-The server updates its database by itself on start. Update the server before the Android app. To go back to an older Docker version, restore the snapshot you took before the update: an older server does not run on a newer database.
+The server updates its database by itself on start. Update the server before the Android app; the app does not offer a version your server is too old for. To go back to an older Docker version, restore the snapshot you took before the update: an older server does not run on a newer database.
 
 ## Backups
 

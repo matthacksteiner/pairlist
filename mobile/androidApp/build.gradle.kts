@@ -25,6 +25,9 @@ android {
 		targetSdk = 36
 		versionCode = build
 		versionName = named
+		// Where the release build looks for a new version. -PupdateUrl tries the whole path against a local file, see docs/android.md.
+		resValue("string", "update_url", providers.gradleProperty("updateUrl")
+			.getOrElse("https://github.com/matthacksteiner/pairlist/releases/latest/download/update.json"))
 	}
 
 	buildTypes {

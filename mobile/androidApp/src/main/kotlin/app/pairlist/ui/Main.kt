@@ -173,6 +173,9 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	LaunchedEffect(p, view) { if (p == null && view is View.ProjectView) model.view = View.Inbox }
 	var notices by rememberSaveable { mutableStateOf(false) }
 	var section by rememberSaveable { mutableStateOf<String?>(null) }
+	val update = rememberUpdate(settings)
+	var offered by rememberSaveable { mutableStateOf("") }
+	if (offered.isNotEmpty()) UpdateSheet(offered, state, settings.local) { offered = "" }
 	val ime = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 	val animated = animationsOn(LocalContext.current)
 	// Rows make room while dragging; otherwise only the user's own changes animate.
@@ -236,8 +239,7 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 						color = if (LocalDark.current) Tokens.accent else Tokens.ink, trackColor = Tokens.line,
 						gapSize = Tokens.gapNone, drawStopIndicator = {})
 				}
-				// A drop is sent right away. Announcing it would push the list down and up again while the task lands.
-				if (!drag.busy || status.offline || status.conflict != null) Banner(status, message)
+				Banner(status, message, drag.busy) { if (update != null) UpdateHint(update, settings.notesSeen) { offered = settings.published } }
 				if (view == View.Search) Search(model)
 			}
 			HorizontalDivider(color = Tokens.line)

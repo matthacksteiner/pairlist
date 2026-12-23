@@ -48,6 +48,7 @@ import app.pairlist.R
 import app.pairlist.Repo
 import app.pairlist.shared.localOrigin
 import app.pairlist.shared.normalizeServer
+import app.pairlist.looksForUpdates
 import app.pairlist.setLiveService
 import app.pairlist.shared.State
 import app.pairlist.shared.watched
@@ -210,6 +211,8 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 	val open = rememberLauncherForActivityResult(OpenDocument()) { uri ->
 		if (settings.local) selectedImport = uri
 	}
+	val update = rememberUpdate(settings)
+	var offered by rememberSaveable { mutableStateOf("") }
 	var exportHint by remember { mutableStateOf(false) }
 	LaunchedEffect(settings.local, state) {
 		exportHint = settings.local && try {
@@ -301,6 +304,19 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 			Act(R.drawable.ic_log_out, stringResource(R.string.sign_out), !busy, Tokens.danger) { if (status.pending > 0) message(sync) else perform { Repo.signOut() } }
 		}
 		if (busy) LinearProgressIndicator()
+		HorizontalDivider()
+		if (update != null) Act(R.drawable.ic_download, stringResource(R.string.ui_update_available), !busy) { offered = settings.published }
+		Act(R.drawable.ic_sparkles, stringResource(R.string.ui_whats_new), !busy) { dialog = "news" }
+		if (looksForUpdates(context)) Row(verticalAlignment = Alignment.CenterVertically) {
+			Column(Modifier.weight(1f).padding(end = Tokens.s12)) {
+				Text(stringResource(R.string.ui_look_for_updates))
+				Text(stringResource(R.string.ui_look_for_updates_hint), color = Tokens.muted, style = MaterialTheme.typography.bodySmall)
+			}
+			Switch(settings.updates, { on ->
+				haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+				perform { Repo.setUpdates(on) }
+			}, enabled = !busy)
+		}
 		val build = remember {
 			val info = context.packageManager.getPackageInfo(context.packageName, 0)
 			"Build ${if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()} · ${info.versionName}"
@@ -320,8 +336,10 @@ fun Account(state: State, onClose: () -> Unit, onTodoist: () -> Unit, message: (
 			}
 		}
 	}
+	if (offered.isNotEmpty()) UpdateSheet(offered, state, settings.local) { offered = "" }
 	if (dialog == "server") ChangeServerDialog(settings.server, status.pending, ::dismiss)
 	else if (dialog == "voice") VoiceSettings(settings.local, ::dismiss)
+	else if (dialog == "news") WhatsNew(::dismiss)
 	else if (!settings.local && dialog.isNotBlank()) {
 		fun create() = perform {
 			error = ""

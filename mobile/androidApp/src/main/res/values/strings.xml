@@ -693,4 +693,23 @@
 		<item quantity="one">Delete task with %2$s permanently?</item>
 		<item quantity="other">Delete %1$d tasks with %2$s permanently?</item>
 	</plurals>
+	<string name="ui_update_hint">New version available</string>
+	<string name="ui_update_view">View</string>
+	<string name="ui_later">Later</string>
+	<string name="ui_update_news">New in Pairlist</string>
+	<string name="ui_update_small">Small fixes and improvements.</string>
+	<string name="ui_update_closes">Pairlist closes for the update. Open it again afterwards.</string>
+	<string name="ui_update_now">Update</string>
+	<string name="ui_update_available">Update available</string>
+	<string name="ui_whats_new">What’s new</string>
+	<string name="ui_look_for_updates">Look for updates</string>
+	<string name="ui_look_for_updates_hint">Asks GitHub for a new version, at most once a day.</string>
+	<string name="ui_update_needs_server">This version needs a newer Pairlist server. Update the server first.</string>
+	<string name="ui_update_allow">Allow Pairlist to install apps in the settings, then come back here.</string>
+	<string name="ui_update_loading">Downloading …</string>
+	<string name="ui_update_installing">Installing …</string>
+	<string name="ui_update_no_download">The download failed. Check your connection and try again.</string>
+	<string name="ui_update_bad_file">The downloaded file is damaged. Try again later.</string>
+	<string name="ui_update_no_space">There is not enough space for the update.</string>
+	<string name="ui_update_failed">Android could not install the update.</string>
 </resources>

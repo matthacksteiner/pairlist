@@ -693,4 +693,23 @@
 		<item quantity="one">Taak met %2$s definitief verwijderen?</item>
 		<item quantity="other">%1$d taken met %2$s definitief verwijderen?</item>
 	</plurals>
+	<string name="ui_update_hint">Nieuwe versie beschikbaar</string>
+	<string name="ui_update_view">Bekijken</string>
+	<string name="ui_later">Later</string>
+	<string name="ui_update_news">Nieuw in Pairlist</string>
+	<string name="ui_update_small">Kleine correcties en verbeteringen.</string>
+	<string name="ui_update_closes">Pairlist sluit voor de update. Open het daarna opnieuw.</string>
+	<string name="ui_update_now">Bijwerken</string>
+	<string name="ui_update_available">Update beschikbaar</string>
+	<string name="ui_whats_new">Wat is er nieuw</string>
+	<string name="ui_look_for_updates">Naar updates zoeken</string>
+	<string name="ui_look_for_updates_hint">Vraagt GitHub hooguit één keer per dag om een nieuwe versie.</string>
+	<string name="ui_update_needs_server">Deze versie heeft een nieuwere Pairlist-server nodig. Werk eerst de server bij.</string>
+	<string name="ui_update_allow">Sta Pairlist in de instellingen toe om apps te installeren en kom dan hier terug.</string>
+	<string name="ui_update_loading">Downloaden …</string>
+	<string name="ui_update_installing">Installeren …</string>
+	<string name="ui_update_no_download">Downloaden is mislukt. Controleer de verbinding en probeer het opnieuw.</string>
+	<string name="ui_update_bad_file">Het gedownloade bestand is beschadigd. Probeer het later opnieuw.</string>
+	<string name="ui_update_no_space">Er is niet genoeg ruimte voor de update.</string>
+	<string name="ui_update_failed">Android kon de update niet installeren.</string>
 </resources>

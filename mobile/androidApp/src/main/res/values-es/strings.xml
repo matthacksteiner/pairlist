@@ -727,4 +727,23 @@
 		<item quantity="many">¿Eliminar definitivamente %1$d tareas con %2$s?</item>
 		<item quantity="other">¿Eliminar definitivamente %1$d tareas con %2$s?</item>
 	</plurals>
+	<string name="ui_update_hint">Nueva versión disponible</string>
+	<string name="ui_update_view">Ver</string>
+	<string name="ui_later">Más tarde</string>
+	<string name="ui_update_news">Novedades de Pairlist</string>
+	<string name="ui_update_small">Pequeñas correcciones y mejoras.</string>
+	<string name="ui_update_closes">Pairlist se cierra para actualizarse. Vuelve a abrirlo después.</string>
+	<string name="ui_update_now">Actualizar</string>
+	<string name="ui_update_available">Actualización disponible</string>
+	<string name="ui_whats_new">Novedades</string>
+	<string name="ui_look_for_updates">Buscar actualizaciones</string>
+	<string name="ui_look_for_updates_hint">Pregunta a GitHub por una versión nueva, como máximo una vez al día.</string>
+	<string name="ui_update_needs_server">Esta versión necesita un servidor de Pairlist más reciente. Actualiza primero el servidor.</string>
+	<string name="ui_update_allow">Permite en los ajustes que Pairlist instale aplicaciones y vuelve aquí.</string>
+	<string name="ui_update_loading">Descargando …</string>
+	<string name="ui_update_installing">Instalando …</string>
+	<string name="ui_update_no_download">La descarga ha fallado. Comprueba la conexión e inténtalo de nuevo.</string>
+	<string name="ui_update_bad_file">El archivo descargado está dañado. Inténtalo más tarde.</string>
+	<string name="ui_update_no_space">No hay espacio suficiente para la actualización.</string>
+	<string name="ui_update_failed">Android no ha podido instalar la actualización.</string>
 </resources>

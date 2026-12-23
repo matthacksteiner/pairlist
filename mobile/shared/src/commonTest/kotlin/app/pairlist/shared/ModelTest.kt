@@ -10,6 +10,12 @@ class ModelTest {
 	private val state = json.decodeFromString<State>(readResource("state.json"))
 
 	@Test
+	fun aServerWithoutAProtocolCountsAsTheFirst() {
+		assertEquals(1, state.protocol)
+		assertEquals(2, json.decodeFromString<State>("""{"me":{"id":1,"name":"a"},"protocol":2}""").protocol)
+	}
+
+	@Test
 	fun decodesRealState() {
 		assertEquals("bob", state.me.name)
 		assertEquals(3, state.tasks.size)

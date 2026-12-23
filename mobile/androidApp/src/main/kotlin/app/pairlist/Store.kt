@@ -36,6 +36,14 @@ data class Settings(
 	val snooze: Int = 30,
 	// False until the introduction after the first start was finished or skipped.
 	val introDone: Boolean = false,
+	// Look for new versions of the app.
+	val updates: Boolean = true,
+	// The last update.json that was read, empty before the first one.
+	val published: String = "",
+	// The newest release note that was dismissed.
+	val notesSeen: Int = 0,
+	// When to look for a new version again, in epoch milliseconds.
+	val nextCheck: Long = 0,
 ) {
 	val local: Boolean get() = server == localOrigin
 
@@ -62,6 +70,10 @@ internal val foldedTasksKey = stringSetPreferencesKey("foldedTasks")
 internal val snoozeKey = intPreferencesKey("snooze")
 internal val migratedKey = booleanPreferencesKey("migrated")
 internal val introDoneKey = booleanPreferencesKey("introDone")
+internal val updatesKey = booleanPreferencesKey("updates")
+internal val publishedKey = stringPreferencesKey("published")
+internal val notesSeenKey = intPreferencesKey("notesSeen")
+internal val nextCheckKey = longPreferencesKey("nextCheck")
 
 // Written once, when the key is missing: an install that already has a server or the
 // local mode came from a version without the introduction and skips it.
@@ -73,6 +85,7 @@ internal fun Preferences.settings() = Settings(
 	this[serverKey].orEmpty(), this[languageKey].orEmpty(), this[appearanceKey] ?: "system", this[themeKey] ?: "lemon",
 	this[liveKey] ?: false, this[seenKey].orEmpty(), this[withDoneKey].orEmpty(), this[foldedKey].orEmpty(), this[foldedTasksKey].orEmpty(),
 	this[snoozeKey] ?: 30, this[introDoneKey] ?: false,
+	this[updatesKey] ?: true, this[publishedKey].orEmpty(), this[notesSeenKey] ?: 0, this[nextCheckKey] ?: 0,
 )
 
 internal class Store(private val dir: File, val preferences: DataStore<Preferences>) {

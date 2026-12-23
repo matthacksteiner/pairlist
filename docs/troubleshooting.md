@@ -26,6 +26,12 @@ Problems people run into when they host Pairlist. Errors that only occur behind 
 
 **Moving a task says "Move or delete subtasks first".** The server is older than the app and cannot move a task together with its subtasks. [Update the server](../README.md#updating).
 
+**The Android app says a new version needs a newer server.** The new version uses something your server does not have yet. [Update the server](../README.md#updating), open the app again and tap **Update**.
+
+**The Android app does not find a new version.** It asks at most once a day, and only the releases from the releases page do. A version with only small fixes shows no line above the list, but **Update available** in the settings. Check that **Look for updates** is on. A version from before this feature needs one update by hand.
+
+**Android does not install the update.** Allow **Install unknown apps** for Pairlist in the Android settings and free some storage. If it still fails, download the APK from the [releases page](https://github.com/matthacksteiner/pairlist/releases) and open it. Do not uninstall the app first: that deletes the data stored only on the phone and unsent changes.
+
 ## Cloudflare Workers
 
 **Sign-in fails with error 1102.** Check the Worker's metrics for whether Cloudflare stopped the request for CPU or memory use. Sign-in uses scrypt to hash passwords. If requests exceed the Workers Free CPU limit, upgrade to Workers Paid for a higher Worker CPU budget. See [Cloudflare's error reference](https://developers.cloudflare.com/workers/observability/errors/) and [Workers limits](https://developers.cloudflare.com/workers/platform/limits/).

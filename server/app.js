@@ -9,6 +9,10 @@ import { Buffer } from "node:buffer";
 import { generateKeys, sendPush as sendWebPush } from "./push.js";
 import { baseHeaders, notFound } from "./files.js";
 
+// What the Android app can rely on. It goes up together with PROTOCOL in Version.kt when the app starts to need something
+// new from the server; the app does not offer an update that needs more than its server has.
+const PROTOCOL = 1;
+
 // promisify picks the overload without options, so the type says which one.
 /** @type {(password: string, salt: string, keylen: number, options: import("node:crypto").ScryptOptions) => Promise<Buffer>} */
 const derive = promisify(scrypt);
@@ -772,6 +776,7 @@ ALTER TABLE notices_new RENAME TO notices;`);
         tasks: service.tasks(u),
         history: service.activity(u),
         voice: voice.ready(),
+        protocol: PROTOCOL,
       };
       return state;
     } else if (a === "voice") {

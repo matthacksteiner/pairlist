@@ -26,13 +26,24 @@ if $publish; then
   code="$(git rev-list --count HEAD)"
   name="$(git log -1 --format=%cd --date=format:%Y.%m.%d) · $(git rev-parse --short HEAD)"
   tag="android-$code"
+  command -v jq >/dev/null || die "'jq' not found. Install it to publish."
   if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
     die "release $tag exists already. Commit something new first."
+  fi
+  # What the app shows is every entry the installed version lacks, so only new ones make it tell its users about this release.
+  list=androidApp/src/main/assets/release-notes.json
+  previous="$(git describe --tags --abbrev=0 --match 'android-*' 2>/dev/null || true)"
+  before="$([[ -n "$previous" ]] && git show "$previous:mobile/$list" 2>/dev/null || echo '[]')"
+  news="$(jq -r --argjson before "$before" '([$before[].id] | max // 0) as $newest | .[] | select(.id > $newest) | "- " + .en' "$list")"
+  if [[ -n "$news" ]]; then
+    printf 'New for users since %s:\n%s\n' "${previous:-the beginning}" "$news"
+  else
+    echo "No new entry in mobile/$list: the app will not point its users to this release."
   fi
 fi
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 tools="$ANDROID_HOME/build-tools/36.0.0"
-[[ -x "$tools/apksigner" && -x "$tools/zipalign" ]] || die "Android Build Tools 36.0.0 not found in $tools. Install them or set ANDROID_HOME."
+[[ -x "$tools/apksigner" && -x "$tools/zipalign" && -x "$tools/aapt2" ]] || die "Android Build Tools 36.0.0 not found in $tools. Install them or set ANDROID_HOME."
 store="$HOME/Library/Application Support/Pairlist Signing"
 key="$store/release.p12"
 item=(-s Pairlist-APK -a app.pairlist.release)
@@ -75,11 +86,10 @@ if $publish; then
   cp "$out/Pairlist-release.apk" "$asset"
   notes="$out/notes.md"
   printf 'Install `Pairlist-%s.apk` on Android 8 or later. It updates earlier releases in place.\n' "$code" >"$notes"
-  previous="$(git describe --tags --abbrev=0 --match 'android-*' 2>/dev/null || true)"
-  if [[ -n "$previous" ]]; then
-    printf '\nChanges since %s:\n\n' "$previous" >>"$notes"
-    git log --no-merges --format='- %s' "$previous..HEAD" >>"$notes"
-  fi
-  gh release create "$tag" "$asset" --target "$(git rev-parse HEAD)" \
+  printf '\n%s\n' "${news:-Small fixes and improvements.}" >>"$notes"
+  repo="$(gh repo view --json url --jq .url)"
+  "$PWD/update-json.sh" "$asset" "$repo/releases/download/$tag/$(basename "$asset")" >"$out/update.json"
+  # gh publishes the release once both files are there. The app reads update.json from the latest one.
+  gh release create "$tag" "$asset" "$out/update.json" --latest --target "$(git rev-parse HEAD)" \
     --title "Pairlist for Android $name" --notes-file "$notes"
 fi
