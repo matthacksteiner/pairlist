@@ -296,8 +296,8 @@ export default {
   "Update your server": "Mettre à jour le serveur",
   "If you deployed from a clone, run this in its folder. If you used the deploy button, merge the new version into your copy on GitHub.":
     "Si vous avez déployé depuis un clone, exécutez ceci dans son dossier. Si vous avez utilisé le bouton de déploiement, fusionnez la nouvelle version dans votre copie sur GitHub.",
-  "Run this in the Pairlist folder on your server. The first command saves a snapshot.":
-    "Exécutez ceci dans le dossier Pairlist de votre serveur. La première commande enregistre une sauvegarde.",
+  "With Docker Compose, run this in the Pairlist folder on your server. The first command saves a snapshot. If you installed with ops/deploy.sh, update with that script instead.":
+    "Avec Docker Compose, exécutez ceci dans le dossier Pairlist de votre serveur. La première commande enregistre une sauvegarde. Si vous avez installé avec ops/deploy.sh, utilisez plutôt ce script.",
   "Read the instructions": "Lire les instructions",
   "Copy commands": "Copier les commandes",
   "Commands copied": "Commandes copiées",

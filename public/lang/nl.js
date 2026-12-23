@@ -293,8 +293,8 @@ export default {
   "Update your server": "Je server bijwerken",
   "If you deployed from a clone, run this in its folder. If you used the deploy button, merge the new version into your copy on GitHub.":
     "Heb je vanuit een kloon gedeployd, voer dit dan uit in die map. Heb je de deploy-knop gebruikt, voeg de nieuwe versie dan samen met je kopie op GitHub.",
-  "Run this in the Pairlist folder on your server. The first command saves a snapshot.":
-    "Voer dit uit in de Pairlist-map op je server. Het eerste commando maakt een back-up.",
+  "With Docker Compose, run this in the Pairlist folder on your server. The first command saves a snapshot. If you installed with ops/deploy.sh, update with that script instead.":
+    "Voer dit met Docker Compose uit in de Pairlist-map op je server. Het eerste commando maakt een back-up. Heb je met ops/deploy.sh geïnstalleerd, gebruik dan dat script.",
   "Read the instructions": "Lees de instructies",
   "Copy commands": "Commando’s kopiëren",
   "Commands copied": "Commando’s gekopieerd",

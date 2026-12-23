@@ -52,6 +52,7 @@ import {
 } from "./keys.js";
 import { closeMenu, menuOpen, openMenu } from "./menu.js";
 import {
+  RELEASE,
   updateCommands,
   updateGuide,
   lacking,
@@ -175,8 +176,8 @@ function showPushStatus() {
     banner.textContent = L(pushWarning);
   }
 }
-// The release notes this page was loaded with, what the server lacks, when it
-// was asked for that and the version the reload was put off for.
+// The release notes, what the server lacks, when it was asked for that and the
+// version the reload was put off for.
 /** @type {Note[]} */
 let releaseNotes = [],
   /** @type {Note[]} */
@@ -188,16 +189,15 @@ fetch("/release-notes.json")
   .then((response) => (response.ok ? response.json() : []))
   .then((loaded) => {
     releaseNotes = loaded;
-    // Someone who is new here has not missed anything.
-    if (!localStorage.getItem("releaseSeen")) markSeen();
     showUpdate();
   })
   .catch(() => {});
-const markSeen = () =>
-  releaseNotes.length &&
-  localStorage.setItem("releaseSeen", String(newest(releaseNotes)));
+// Someone who is new here has not missed anything.
+if (!localStorage.getItem("releaseSeen"))
+  localStorage.setItem("releaseSeen", String(RELEASE));
 const currentLine = () =>
   updateLine({
+    own: RELEASE,
     notes: releaseNotes,
     seen: Number(localStorage.getItem("releaseSeen")),
     release: state.release,
@@ -227,7 +227,8 @@ function showUpdate() {
 function dismissUpdate() {
   const line = currentLine();
   if (line?.kind === "reload") laterRelease = state.release;
-  if (line?.kind === "news") markSeen();
+  if (line?.kind === "news")
+    localStorage.setItem("releaseSeen", String(newest(line.notes)));
   if (line?.kind === "server")
     localStorage.setItem("serverUpdateDismissed", String(newest(line.notes)));
   showUpdate();
@@ -259,7 +260,7 @@ function serverUpdate() {
               "If you deployed from a clone, run this in its folder. If you used the deploy button, merge the new version into your copy on GitHub.",
             )
           : L(
-              "Run this in the Pairlist folder on your server. The first command saves a snapshot.",
+              "With Docker Compose, run this in the Pairlist folder on your server. The first command saves a snapshot. If you installed with ops/deploy.sh, update with that script instead.",
             )
       }</p><code class="code commands">${esc(updateCommands(onCloudflare))}</code>
  <p><a href="${updateGuide(onCloudflare)}" target="_blank" rel="noopener">${L("Read the instructions")}</a></p>`,
@@ -1985,6 +1986,9 @@ window.addEventListener("storage", (e) => {
     resetAccount();
     location.reload();
   }
+  // Read or hidden in another tab.
+  if (["releaseSeen", "serverUpdateDismissed"].includes(e.key) && state)
+    showUpdate();
 });
 let focusTimer;
 function onReturn() {

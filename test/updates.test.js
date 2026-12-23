@@ -4,7 +4,12 @@ import { createServer } from "node:http";
 import test from "node:test";
 import { openDatabase } from "../server/db.js";
 import { SOURCE, setup } from "../server/updates.js";
-import { updateCommands, notesHtml, updateLine } from "../public/updates.js";
+import {
+  RELEASE,
+  updateCommands,
+  notesHtml,
+  updateLine,
+} from "../public/updates.js";
 
 const own = JSON.parse(readFileSync("public/release-notes.json", "utf8"));
 const note = (id) => ({ id, en: "New " + id, de: "Neu " + id });
@@ -39,6 +44,10 @@ test("the release notes keep to their format", () => {
     for (const text of [entry.en, entry.de])
       assert.ok(text.trim() && text.length <= 120, text);
   });
+});
+
+test("the web app names the version it belongs to", () => {
+  assert.equal(RELEASE, own[0].id);
 });
 
 test("the address is the same on both platforms", () => {
@@ -115,6 +124,7 @@ test("two questions at once ask one time, an empty address none", async (t) => {
 });
 
 const calm = {
+  own: 2,
   notes: [note(2), note(1)],
   seen: 2,
   release: 2,
@@ -131,8 +141,11 @@ test("an open page offers to reload once the server is newer", () => {
   assert.equal(line({ release: 3, later: 3 }), null);
   assert.equal(line({ release: 4, later: 3 }).kind, "reload");
   assert.equal(line({ release: 3, offline: true }), null);
-  // Notes that could not be loaded say nothing about the version of the page.
-  assert.equal(line({ notes: [], release: 3 }), null);
+  // Also when the notes could not be loaded, or came from the newer server.
+  assert.equal(line({ notes: [], release: 3 }).kind, "reload");
+  const notes = [note(3), ...calm.notes];
+  assert.equal(line({ notes, release: 3 }).kind, "reload");
+  assert.equal(line({ notes, release: 3, later: 3 }), null);
   // The server went back to an older version, or does not name one.
   assert.equal(line({ release: 1 }), null);
   assert.equal(line({ release: undefined }), null);
@@ -152,10 +165,7 @@ test("the first account sees what its server lacks", () => {
   assert.equal(line({ published, dismissed: 4 }), null);
   assert.equal(line({ published, dismissed: 3 }).notes.length, 2);
   // Updated after it was asked.
-  assert.equal(
-    line({ published, release: 4, notes: [note(4)], seen: 4 }),
-    null,
-  );
+  assert.equal(line({ published, own: 4, release: 4, seen: 4 }), null);
 });
 
 test("notes are escaped and in the language of the app", () => {
@@ -170,7 +180,7 @@ test("notes are escaped and in the language of the app", () => {
 test("the commands are the ones in the documentation", () => {
   const read = (path) => readFileSync(path, "utf8");
   assert.ok(read("README.md").includes(updateCommands(false)));
-  for (const command of updateCommands(true).split("\n"))
+  for (const command of updateCommands(true).split(" &&\n"))
     assert.ok(
       read("docs/operations.md").includes("`" + command + "`"),
       command,

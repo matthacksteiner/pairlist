@@ -293,8 +293,8 @@ export default {
   "Update your server": "Actualizar tu servidor",
   "If you deployed from a clone, run this in its folder. If you used the deploy button, merge the new version into your copy on GitHub.":
     "Si desplegaste desde un clon, ejecuta esto en su carpeta. Si usaste el botón de despliegue, fusiona la nueva versión en tu copia en GitHub.",
-  "Run this in the Pairlist folder on your server. The first command saves a snapshot.":
-    "Ejecuta esto en la carpeta de Pairlist de tu servidor. El primer comando guarda una copia de seguridad.",
+  "With Docker Compose, run this in the Pairlist folder on your server. The first command saves a snapshot. If you installed with ops/deploy.sh, update with that script instead.":
+    "Con Docker Compose, ejecuta esto en la carpeta de Pairlist de tu servidor. El primer comando guarda una copia de seguridad. Si instalaste con ops/deploy.sh, actualiza con ese script.",
   "Read the instructions": "Leer las instrucciones",
   "Copy commands": "Copiar los comandos",
   "Commands copied": "Comandos copiados",

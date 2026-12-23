@@ -3,13 +3,20 @@
 
 import { esc } from "./extras.js";
 
+/**
+ * The version of these files, the newest id in release-notes.json. It stands
+ * here because that file is loaded later, maybe from a server updated since.
+ */
+export const RELEASE = 1;
+
 /** @param {Note[]} notes */
 export const newest = (notes) => Math.max(0, ...notes.map((x) => x.id));
 
 /**
  * The line above the list, null when there is nothing to say.
  * @param {object} now
- * @param {Note[]} now.notes what this page was loaded with, empty if unknown
+ * @param {number} now.own the version of this page
+ * @param {Note[]} now.notes the release notes, empty until they are loaded
  * @param {number} now.seen the newest entry this browser has shown
  * @param {number} now.release the newest entry of the server
  * @param {boolean} now.offline
@@ -19,10 +26,11 @@ export const newest = (notes) => Math.max(0, ...notes.map((x) => x.id));
  * @returns {{ kind: "reload" | "news" | "server", notes: Note[] } | null}
  */
 export function updateLine(now) {
-  const { notes, seen, release, offline, later, published, dismissed } = now;
-  if (notes.length && release > newest(notes) && release > later && !offline)
+  const { own, notes, seen, release, offline, later, published, dismissed } =
+    now;
+  if (release > own && release > later && !offline)
     return { kind: "reload", notes: [] };
-  const news = notes.filter((x) => x.id > seen);
+  const news = notes.filter((x) => x.id > seen && x.id <= own);
   if (news.length) return { kind: "news", notes: news };
   const missing = lacking(published, release);
   if (newest(missing) > dismissed) return { kind: "server", notes: missing };
@@ -43,7 +51,8 @@ export function notesHtml(notes, lang) {
     .join("")}</ul>`;
 }
 
-// The same steps as in the README and in docs/operations.md.
+// The same steps as in the README and in docs/operations.md. A step that fails
+// stops the rest, so nothing is updated without a snapshot.
 /** @param {boolean} cloudflare */
 export const updateCommands = (cloudflare) =>
   (cloudflare
@@ -57,7 +66,7 @@ export const updateCommands = (cloudflare) =>
         "git pull",
         "docker compose up -d --build",
       ]
-  ).join("\n");
+  ).join(" &&\n");
 
 /** @param {boolean} cloudflare */
 export const updateGuide = (cloudflare) =>

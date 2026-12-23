@@ -182,10 +182,12 @@ On first start, a short introduction shows the main features. Then choose **Only
 On Cloudflare, follow the [update instructions](docs/operations.md#update-a-cloudflare-deployment). On Docker, take a snapshot, fetch the new code and rebuild:
 
 ```sh
-docker compose exec -T backup node ops/backup.mjs once
-git pull
+docker compose exec -T backup node ops/backup.mjs once &&
+git pull &&
 docker compose up -d --build
 ```
+
+If you installed with `ops/deploy.sh`, update with [that script](docs/operations.md#deployment-with-the-scripts) instead.
 
 Pairlist tells the first account in the browser when there is something new, with these commands to copy. It never updates the server itself. [Turn the hint off](docs/configuration.md#server-settings) if you do not want it.
 
