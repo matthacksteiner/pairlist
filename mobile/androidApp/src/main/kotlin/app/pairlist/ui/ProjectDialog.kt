@@ -21,7 +21,6 @@ import androidx.compose.ui.res.*
 import app.pairlist.*
 import app.pairlist.R
 import app.pairlist.shared.*
-import app.pairlist.shared.State
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 

@@ -61,8 +61,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import app.pairlist.PairModel
 import app.pairlist.R
 import app.pairlist.Repo
@@ -180,7 +178,8 @@ private fun Listening(model: PairModel, recording: Boolean) {
 			delay(60)
 		}
 	}
-	val pulse by rememberInfiniteTransition(label = "dot").animateFloat(1f, .3f,
+	// Only read while drawing, else the whole screen would compose again with every frame of the recording.
+	val pulse = rememberInfiniteTransition(label = "dot").animateFloat(1f, .3f,
 		infiniteRepeatable(tween(700, easing = Tokens.ease), RepeatMode.Reverse), label = "dot")
 	Column(Modifier.fillMaxSize().padding(horizontal = Tokens.s28)) {
 		Column(Modifier.weight(1f).fillMaxWidth(), Arrangement.Center) {
@@ -196,7 +195,7 @@ private fun Listening(model: PairModel, recording: Boolean) {
 			}
 		}
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.s8)) {
-			if (recording) Box(Modifier.size(Tokens.s8).alpha(pulse).background(Tokens.danger, CircleShape))
+			if (recording) Box(Modifier.size(Tokens.s8).graphicsLayer { alpha = pulse.value }.background(Tokens.danger, CircleShape))
 			Text(if (recording) "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}" else stringResource(R.string.ui_one_moment),
 				style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
 		}
@@ -330,7 +329,6 @@ internal fun sameService(before: String, after: String): Boolean {
 // A saved key in one line instead of an empty field: it says so and offers to replace or remove it.
 // [moved]: the address now points to another service, which drops the key on save.
 // When large text leaves no room, the buttons move below the status instead of breaking its words.
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SavedKey(mode: KeyMode, moved: Boolean, enabled: Boolean, change: (KeyMode) -> Unit) {
 	val gone = mode == KeyMode.Remove || moved

@@ -176,7 +176,10 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 	val update = rememberUpdate(settings)
 	var offered by rememberSaveable { mutableStateOf("") }
 	if (offered.isNotEmpty()) UpdateSheet(offered, state, settings.local) { offered = "" }
-	val ime = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+	val insets = WindowInsets.ime
+	val density = LocalDensity.current
+	// Derived, because the inset changes with every frame while the keyboard moves.
+	val ime by remember(insets, density) { derivedStateOf { insets.getBottom(density) > 0 } }
 	val animated = animationsOn(LocalContext.current)
 	// Rows make room while dragging; otherwise only the user's own changes animate.
 	val move = if (drag.source != null) (if (animated) tween<IntOffset>(Tokens.shift, easing = Tokens.ease) else null)
@@ -346,7 +349,6 @@ private fun Reveal(model: PairModel, list: LazyListState, index: Int, animated: 
 
 // Pull down at the top of a list to send pending changes and load the latest state. A tick says the pull is far
 // enough to sync on release; as the spinner stops, a light click says it went through, a firmer buzz that it did not.
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Pull(model: PairModel, message: (String) -> Unit, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
 	val offline = stringResource(R.string.ui_offline_changes_will_sync_later)

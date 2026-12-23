@@ -4,10 +4,10 @@ import android.annotation.SuppressLint
 import android.app.*
 import android.content.*
 import android.graphics.drawable.Icon
-import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import app.pairlist.shared.Notice
@@ -110,7 +110,7 @@ private fun post(context: Context, channel: NotificationChannel, id: Long, title
 }
 
 private fun openTask(context: Context, id: Long): PendingIntent = PendingIntent.getActivity(
-	context, id.toInt(), Intent(Intent.ACTION_VIEW, Uri.parse(launchUri(Launch.OpenTask(id))), context, PairActivity::class.java)
+	context, id.toInt(), Intent(Intent.ACTION_VIEW, launchUri(Launch.OpenTask(id)).toUri(), context, PairActivity::class.java)
 		.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE,
 )
 

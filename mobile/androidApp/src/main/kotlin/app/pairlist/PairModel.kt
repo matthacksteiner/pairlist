@@ -307,7 +307,7 @@ class PairModel(app: Application) : AndroidViewModel(app) {
 			} catch (e: Exception) {
 				voiceError = errorText(getApplication(), e.message ?: "Request failed")
 				voice = ""
-			} finally { withContext(NonCancellable) { file.delete() } }
+			} finally { file.delete() }
 		}
 	}
 

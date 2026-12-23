@@ -43,7 +43,7 @@ import androidx.compose.ui.window.DialogProperties
 
 // A dialog with the measure of the task list: 20 dp inside, a title one step above the text, the actions in one row
 // that wraps when the labels are long. Takes the same slots as AlertDialog.
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PairDialog(onDismissRequest: () -> Unit, confirmButton: @Composable () -> Unit, modifier: Modifier = Modifier,
 	dismissButton: (@Composable () -> Unit)? = null, title: (@Composable () -> Unit)? = null, text: (@Composable () -> Unit)? = null,
@@ -112,7 +112,6 @@ internal fun PairField(value: TextFieldValue, onValueChange: (TextFieldValue) ->
 @Composable
 private fun fieldStyle(enabled: Boolean) = MaterialTheme.typography.bodyLarge.copy(color = if (enabled) Tokens.ink else Tokens.muted)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FieldLook(text: String, inner: @Composable () -> Unit, enabled: Boolean, singleLine: Boolean, visualTransformation: VisualTransformation,
 	interaction: MutableInteractionSource, isError: Boolean, label: (@Composable () -> Unit)?, placeholder: (@Composable () -> Unit)?,

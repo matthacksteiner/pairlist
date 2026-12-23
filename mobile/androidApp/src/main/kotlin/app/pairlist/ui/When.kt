@@ -107,13 +107,12 @@ private fun Month(month: YearMonth, chosen: LocalDate, today: LocalDate, future:
 			Row {
 				repeat(7) { weekday ->
 					val day = start.plusDays(week * 7L + weekday)
-					val name = viewDate(day, locale)
 					if (YearMonth.from(day) != month) Spacer(Modifier.weight(1f).height(Tokens.s42))
 					else Box(Modifier.weight(1f).height(Tokens.s42), contentAlignment = Alignment.Center) {
 						Box(Modifier.size(Tokens.s40).clip(CircleShape).background(if (day == chosen) Tokens.accent else Color.Transparent)
 							.then(if (day == today) Modifier.border(Tokens.s1, Tokens.ink, CircleShape) else Modifier)
 							.clickable(!future || day >= today, role = Role.Button) { pick(day) }
-							.clearAndSetSemantics { contentDescription = name; selected = day == chosen }, contentAlignment = Alignment.Center) {
+							.clearAndSetSemantics { contentDescription = viewDate(day, locale); selected = day == chosen }, contentAlignment = Alignment.Center) {
 							Text(day.dayOfMonth.toString(), color = if (day == chosen) Tokens.onAccent else if (day < today) Tokens.muted else Tokens.ink,
 								style = MaterialTheme.typography.labelLarge)
 						}
