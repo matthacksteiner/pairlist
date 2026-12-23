@@ -194,7 +194,7 @@ const shell = new Set([
   "/menu.css",
   "/when.css",
   "/voice.css",
-  "/icons.1.9.0.js",
+  "/icons.d3607df9.js",
   "/manifest.webmanifest",
   "/icon.svg",
 ]);

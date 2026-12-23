@@ -56,7 +56,7 @@ The web app uses a small set of Lucide icons bundled into `public/icons.min.js`.
 pnpm exec node scripts/build-icons.mjs
 ```
 
-The script needs network access, because it runs `esbuild` through `pnpm dlx`. It also rewrites `public/icons-license.txt`.
+The script needs network access, because it runs `esbuild` through `pnpm dlx`. It also rewrites `public/icons-license.txt` and prints the address of the new bundle, which contains a hash of its content. Put that address into `public/index.html`, the shell in `public/sw.js` and `server/files.js`, where the older ones stay; `test/platform.test.js` checks it.
 
 ## Pull requests
 

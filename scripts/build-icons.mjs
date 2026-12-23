@@ -1,5 +1,6 @@
 // Run with pnpm exec node scripts/build-icons.mjs
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { fileURLToPath } from "node:url";
@@ -53,5 +54,7 @@ const document = {
 runInNewContext(js + "\nlucide.createIcons()", { document, console });
 assert.deepEqual(rendered, names);
 writeFileSync(root + "public/icons-license.txt", license);
-writeFileSync(root + "public/icons.min.js", "/*! Lucide — see icons-license.txt */\n" + js);
-console.log("Verified", names.length, "icons");
+const bundle = "/*! Lucide — see icons-license.txt */\n" + js;
+writeFileSync(root + "public/icons.min.js", bundle);
+const name = `/icons.${createHash("sha256").update(bundle).digest("hex").slice(0, 8)}.js`;
+console.log("Verified", names.length, "icons. Their address is now", name);

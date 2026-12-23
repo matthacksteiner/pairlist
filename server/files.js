@@ -50,6 +50,9 @@ export const files = {
   "/icon.svg": ["public/icon.svg", "image/svg+xml"],
   "/style.css": ["public/style.css", "text/css"],
   "/sw.js": ["public/sw.js", "text/javascript"],
+  // Browsers keep the icons for a year, so the name follows the content. Pages
+  // from before an update still ask for them by an older name.
+  "/icons.d3607df9.js": ["public/icons.min.js", "text/javascript"],
   "/icons.1.91.0.js": ["public/icons.min.js", "text/javascript"],
   "/icons.1.2.0.js": ["public/icons.min.js", "text/javascript"],
   "/icons.1.3.0.js": ["public/icons.min.js", "text/javascript"],
