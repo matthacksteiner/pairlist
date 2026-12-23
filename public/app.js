@@ -2059,7 +2059,7 @@ function rowDate(value) {
 // The day above its tasks, written like the title in the Calendar view.
 function dayTitle(value) {
   const date = new Date(value + "T12:00");
-  if (isNaN(date.getTime())) return value;
+  if (isNaN(date.getTime())) return esc(value);
   const title = date.toLocaleDateString(lang, {
       weekday: "long",
       day: "numeric",
@@ -2460,7 +2460,9 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
     basis: t.fromDone || 0,
     until: t.until || "",
   })
-    .map(([name, v]) => `<input type="hidden" name="${name}" value="${v}">`)
+    .map(
+      ([name, v]) => `<input type="hidden" name="${name}" value="${esc(v)}">`,
+    )
     .join("");
   const panels = {
     alarm: `<div class="panel" id="panel-alarm" hidden><input name="alarm" type="datetime-local" aria-label="${L("Remind at")}" value="${initialAlarm}">
