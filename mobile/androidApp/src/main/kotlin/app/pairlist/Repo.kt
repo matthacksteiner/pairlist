@@ -194,6 +194,13 @@ object Repo {
 	suspend fun setAppearance(value: String) = setting { it[appearanceKey] = value }
 	suspend fun setSnooze(minutes: Int) = setting { it[snoozeKey] = minutes }
 	suspend fun setIntroDone(value: Boolean) = setting { it[introDoneKey] = value }
+	suspend fun setUpdates(on: Boolean) = setting { it[updatesKey] = on }
+	suspend fun setNotesSeen(id: Int) = setting { it[notesSeenKey] = maxOf(id, it[notesSeenKey] ?: 0) }
+	// A check that found nothing readable keeps the last result.
+	suspend fun setPublished(text: String?, next: Long) = setting {
+		if (text != null) it[publishedKey] = text
+		it[nextCheckKey] = next
+	}
 	suspend fun setTheme(value: String) = setting { it[themeKey] = value; it[themeUnsentKey] = "$origin ${state.value?.me?.id}" }
 	// Turning Live off always sticks; turning it on is dropped when the session ended since the caller started.
 	suspend fun setLive(value: Boolean) {

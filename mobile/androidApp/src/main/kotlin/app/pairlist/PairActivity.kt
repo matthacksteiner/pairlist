@@ -104,6 +104,7 @@ private fun PairApp(stored: Settings, model: PairModel = viewModel()) {
 					runCatching { setLiveService(context, true) }
 			}
 		}
+		LaunchedEffect(owner, prefs.updates) { owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { Updates.check(context) } }
 		LaunchedEffect(owner, prefs.server, status.signedIn) {
 			if (status.signedIn) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { model.watch() }
 		}
