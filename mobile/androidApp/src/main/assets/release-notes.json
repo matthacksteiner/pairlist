@@ -1,5 +1,10 @@
 [
 	{
+		"id": 3,
+		"en": "Share something to Pairlist and a short message confirms that the task was added",
+		"de": "Teilst du etwas mit Pairlist, bestätigt eine kurze Meldung, dass die Aufgabe angelegt ist"
+	},
+	{
 		"id": 2,
 		"en": "Look for a new version at any time with Look for updates now in the settings",
 		"de": "In den Einstellungen kannst du jederzeit selbst nach einer neuen Version suchen"

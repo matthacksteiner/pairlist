@@ -13,6 +13,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import app.pairlist.shared.State
 import app.pairlist.shared.View
 import app.pairlist.ui.*
 import kotlinx.coroutines.CancellationException
@@ -60,12 +61,21 @@ class ShareTask : AppCompatActivity() {
 						// Signed out in the meantime: nothing to add to.
 						if (current == null) LaunchedEffect(Unit) { finish() }
 						// Without the microphone: every model records to the same file.
-						else Editor(model, current.copy(voice = false), null, draft, ::finish, {}, { Toast.makeText(applicationContext, it, Toast.LENGTH_LONG).show() },
+						else Editor(model, current.copy(voice = false), null, draft, { confirm(current); finish() }, {}, { Toast.makeText(applicationContext, it, Toast.LENGTH_LONG).show() },
 							exact = true)
 					}
 				}
 			}
 		}
+	}
+
+	// The app behind the sheet is not ours, so a toast says where the task went. Closed without saving, there is none.
+	private fun confirm(state: State) {
+		val added = model.added ?: return
+		model.added = null
+		val project = state.projects.find { it.id == added.p }?.name ?: getString(R.string.inbox)
+		if (model.lost != 0) Toast.makeText(applicationContext, getString(model.lost), Toast.LENGTH_LONG).show()
+		else Toast.makeText(applicationContext, getString(R.string.ui_added_to_project, project), Toast.LENGTH_SHORT).show()
 	}
 }
 
