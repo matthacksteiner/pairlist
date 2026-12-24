@@ -7,7 +7,7 @@ import { esc } from "./extras.js";
  * The version of these files, the newest id in release-notes.json. It stands
  * here because that file is loaded later, maybe from a server updated since.
  */
-export const RELEASE = 1;
+export const RELEASE = 2;
 
 /** @param {Note[]} notes */
 export const newest = (notes) => Math.max(0, ...notes.map((x) => x.id));

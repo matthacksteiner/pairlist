@@ -319,6 +319,7 @@ fun TaskSheet(model: PairModel, state: State, id: Long, open: (Task) -> Unit, on
 					}, textStyle = big.copy(color = Tokens.ink, textDecoration = if (task.done != 0) TextDecoration.LineThrough else null),
 						keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
 						keyboardActions = KeyboardActions(onDone = { focus?.clearFocus() }), cursorBrush = SolidColor(Tokens.ink))
+					cardOf(task)?.let { LinkCard(it, Modifier.padding(top = Tokens.s8)) }
 					if (about.isNotEmpty() || describing || asked) {
 						val small = MaterialTheme.typography.bodyMedium
 						BasicTextField(about, { about = it.take(4000) }, Modifier.padding(top = Tokens.s6).fillMaxWidth().focusRequester(notesFocus).onFocusChanged {

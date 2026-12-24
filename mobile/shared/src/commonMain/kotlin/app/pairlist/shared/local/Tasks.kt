@@ -1,6 +1,8 @@
 package app.pairlist.shared.local
 
 import app.pairlist.shared.ApiError
+import app.pairlist.shared.Card
+import app.pairlist.shared.encoded
 import app.pairlist.shared.json
 import app.pairlist.shared.trimJs
 import kotlinx.datetime.LocalDate
@@ -25,6 +27,20 @@ private const val hasSubtasks = "Move or delete subtasks first"
 private val placeToken = Regex(
 	"""[ \t\r\n]+|[{}\[\]:,]|"([^"\\\u0000-\u001f]|\\(["\\/bfnrt]|u[0-9a-fA-F]{4}))*"|(?:null|true|false|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)(?=[ \t\r\n,}\]]|$)""",
 )
+
+private val webAddress = Regex("""https?://[^\s/]\S*""", RegexOption.IGNORE_CASE)
+
+private fun checkCard(value: JsonElement?): String {
+	if (!value.truthy()) return ""
+	val card = try {
+		json.decodeFromString<Card>(str(value, 5000))
+	} catch (_: SerializationException) {
+		throw ApiError(400, "Invalid request")
+	}
+	checkRequest(webAddress.matches(card.url) && card.url.length <= 2000 && card.by.length <= 120 && card.text.length <= 1000)
+	date(card.date)
+	return card.encoded()
+}
 
 private fun checkPlace(value: JsonElement?): String {
 	if (!value.truthy()) return ""
@@ -98,6 +114,7 @@ internal fun state(db: Db, voice: Boolean): JsonObject = buildJsonObject {
 	put("tasks", rowsJson(tasks(db)))
 	put("history", rowsJson(activity(db)))
 	put("voice", voice)
+	put("cards", true)
 }
 
 // The receipt is saved in the caller's transaction, together with the task and history.
@@ -178,7 +195,7 @@ private fun repeatTask(env: LocalEnv, t: Row, due: String, alarm: Long, named: S
 	val db = env.db
 	val id = t.getValue("id") as Long
 	db.run(
-		"INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,done,sent,doneAt,past) SELECT title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,1,1,?,1 FROM tasks WHERE id=?",
+		"INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,section,labels,place,card,parent,done,sent,doneAt,past) SELECT title,notes,p,u,due,alarm,priority,assigned,section,labels,place,card,parent,1,1,?,1 FROM tasks WHERE id=?",
 		now, id,
 	)
 	db.run("UPDATE tasks SET due=?,alarm=?,sent=0,v=v+1 WHERE id=?", due, alarm, id)
@@ -250,6 +267,7 @@ private fun save(env: LocalEnv, b: JsonObject, t: Row?): JsonObject {
 	val labels = field("labels", JsonPrimitive("")).string()?.trimJs() ?: throw ApiError(400, "Invalid request")
 	checkRequest(section.length <= 80 && labels.length <= 500)
 	val place = checkPlace(field("place", JsonPrimitive("")))
+	val card = checkCard(field("card", JsonPrimitive("")))
 	var ancestor = parent
 	while (ancestor != 0L) {
 		val row = db.one("SELECT * FROM tasks WHERE id=?", ancestor)
@@ -267,17 +285,17 @@ private fun save(env: LocalEnv, b: JsonObject, t: Row?): JsonObject {
 
 	val args = arrayOf(
 		str(b["title"], 300), notes, p, localUser, due, alarm, priority, assigned, repeat, zone,
-		anchor, checkNotNull(interval).toLong(), fromDone, until, parent, section, labels, place,
+		anchor, checkNotNull(interval).toLong(), fromDone, until, parent, section, labels, place, card,
 	)
 	val taskId = if (t != null) {
 		val id = t.getValue("id") as Long
 		db.run(
-			"UPDATE tasks SET title=?,notes=?,p=?,u=?,due=?,alarm=?,priority=?,assigned=?,repeat=?,zone=?,anchor=?,interval=?,fromDone=?,until=?,parent=?,section=?,labels=?,place=?,sent=CASE WHEN alarm=? THEN sent ELSE 0 END,v=v+1 WHERE id=?",
+			"UPDATE tasks SET title=?,notes=?,p=?,u=?,due=?,alarm=?,priority=?,assigned=?,repeat=?,zone=?,anchor=?,interval=?,fromDone=?,until=?,parent=?,section=?,labels=?,place=?,card=?,sent=CASE WHEN alarm=? THEN sent ELSE 0 END,v=v+1 WHERE id=?",
 			*args, alarm, id,
 		)
 		id
 	} else db.run(
-		"INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,repeat,zone,anchor,interval,fromDone,until,parent,section,labels,place) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+		"INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,repeat,zone,anchor,interval,fromDone,until,parent,section,labels,place,card) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
 		*args,
 	).lastInsertRowid
 	if (t?.get("assigned") != assigned) db.run("DELETE FROM notices WHERE task=?", taskId)

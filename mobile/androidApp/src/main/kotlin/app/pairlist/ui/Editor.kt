@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.DialogWindowProvider
 import app.pairlist.R
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
@@ -71,6 +72,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.content.ContextCompat
+import app.pairlist.Linked
 import app.pairlist.PairModel
 import app.pairlist.voiceTask
 import app.pairlist.deletion
@@ -239,7 +241,7 @@ private fun PastedImages(model: PairModel, busy: Boolean, paste: () -> Unit) {
 @Composable
 // Editing an existing task takes the full screen, a new one (also a subtask) the quick-add sheet. Both share this state.
 fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: () -> Unit, onOpen: (Task) -> Unit, message: (String) -> Unit,
-	exact: Boolean = false) =
+	exact: Boolean = false, linked: Deferred<Linked?>? = null) =
 	key(state.me.id, task?.id, initial.parent) {
 		val context = LocalContext.current
 		val original = rememberSaveable(saver = taskSaver) { task ?: initial }
@@ -466,8 +468,22 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 		LaunchedEffect(model.voiceError) {
 			if (task == null && model.voiceError.isNotEmpty() && model.voice != "review") { quiet = false; notify(failure); model.voiceError = "" }
 		}
+		// The page behind a shared link is still being read. Sent meanwhile, the task waits for it.
+		var looking by rememberSaveable { mutableStateOf(linked != null) }
+		var waiting by rememberSaveable { mutableStateOf(false) }
+		LaunchedEffect(Unit) {
+			if (!looking) return@LaunchedEffect
+			linked?.await()?.let {
+				// What was typed in the meantime stays.
+				if (draft.title == original.title) type(TextFieldValue(it.title, TextRange(it.title.length)))
+				if (notes.text.toString() == original.notes) notes.setTextAndPlaceCursorAtEnd(it.notes)
+				draft = draft.copy(notes = notes.text.toString(), card = it.card.encoded())
+			}
+			looking = false
+		}
 		fun submit(delete: Boolean = false) {
 			if (busy || reading > 0) return
+			if (looking) { waiting = true; return }
 			val moving = confirm == "move"
 			confirm = ""
 			if (!delete) {
@@ -501,6 +517,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 				put("alarm", draft.alarm)
 				put("repeat", draft.repeat)
 				put("place", draft.place)
+				put("card", draft.card)
 				put("interval", if (draft.repeat.isBlank()) 1 else draft.interval)
 				put("fromDone", draft.fromDone)
 				put("until", if (draft.repeat.isBlank()) "" else draft.until)
@@ -509,6 +526,12 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 			started = true
 			sent = draft.title + "\n" + draft.notes
 			model.save(if (delete) "delete" else "save", payload, lines)
+		}
+
+		LaunchedEffect(looking, waiting) {
+			if (looking || !waiting) return@LaunchedEffect
+			waiting = false
+			submit()
 		}
 
 		val save = stringResource(R.string.save)
@@ -583,6 +606,8 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 											}
 										}
 									}
+									val cardSpace = Modifier.padding(vertical = Tokens.s8)
+									if (looking) LoadingCard(cardSpace) else cardOf(draft)?.let { LinkCard(it, cardSpace, 4) }
 									val body = MaterialTheme.typography.bodyLarge
 									val tone by animateColorAsState(if (big) Tokens.ink else Tokens.muted, tween(Tokens.normal), label = "notes")
 									LaunchedEffect(notes) { snapshotFlow { notes.text.toString() }.collect { draft = draft.copy(notes = it) } }
@@ -613,7 +638,7 @@ fun Editor(model: PairModel, state: State, task: Task?, initial: Task, onClose: 
 							}) {
 								// Next to the send button, so it is in reach and not lost among the chips.
 								if (!subtask && state.voice && model.voice.isEmpty() && draft.title.isBlank() && notes.text.isBlank() && model.images.isEmpty()) QuickIcon(R.drawable.ic_mic, "", stringResource(R.string.speak_tasks), false) { record() }
-								val ready = !busy && reading == 0 && draft.title.isNotBlank()
+								val ready = !busy && !waiting && reading == 0 && draft.title.isNotBlank()
 								Box(Modifier.size(Tokens.s44).alpha(if (ready) 1f else .4f).clip(CircleShape).background(Tokens.brand)
 									.clickable(ready, role = Role.Button) { haptics.performHapticFeedback(HapticFeedbackType.VirtualKey); submit() }, contentAlignment = Alignment.Center) {
 									Icon(painterResource(R.drawable.ic_arrow_up), stringResource(R.string.add_task), Modifier.size(Tokens.s22), tint = Tokens.onBrand)

@@ -118,6 +118,28 @@ test("tasks and conflicts", async () => {
   assert.equal(completed.v, toggled.v);
 });
 
+test("a task keeps the card of its link", async () => {
+  const card = JSON.stringify({
+    url: "https://example.com/a",
+    by: "Example",
+    text: "What it is about",
+    date: "2026-12-23",
+  });
+  const saved = await owner("save", { ...draft, card });
+  // An app that does not know cards yet leaves the field out.
+  await owner("save", { ...draft, ...saved, title: "Read this" });
+  const state = await owner("state");
+  assert.equal(state.cards, true);
+  const task = state.tasks.find(({ id }) => id === saved.id);
+  assert.equal(task.title, "Read this");
+  assert.equal(task.card, card);
+  const script = JSON.stringify({
+    ...JSON.parse(card),
+    url: "javascript:alert(1)",
+  });
+  await owner("save", { ...draft, card: script }, 400);
+});
+
 async function assertPending(requests, milliseconds) {
   const pending = await Promise.race([
     ...requests.map((request) => request.then(() => false)),

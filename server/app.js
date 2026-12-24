@@ -109,6 +109,8 @@ CREATE TABLE IF NOT EXISTS keys(pub TEXT,priv TEXT);`);
       labels: "TEXT DEFAULT ''",
       // Reminder at a place: {name,lat,lon,radius,leave} as JSON
       place: "TEXT DEFAULT ''",
+      // What a shared link leads to: {url,by,text,date} as JSON
+      card: "TEXT DEFAULT ''",
       // When the task was completed, 0 while it is open or if unknown
       doneAt: "INTEGER DEFAULT 0",
       // 1 for the copy that a repeating task leaves behind for each finished date
@@ -302,6 +304,34 @@ ALTER TABLE notices_new RENAME TO notices;`);
       "Invalid place",
     );
     return JSON.stringify({ name: str(name, 120), lat, lon, radius, leave });
+  }
+  /** @param {unknown} json */
+  function checkCard(json) {
+    if (!json) return "";
+    let card;
+    try {
+      card = JSON.parse(str(json, 5000));
+    } catch {
+      check(false);
+    }
+    const { url, by, text, date } = card ?? {};
+    check(
+      [url, by, text, date].every((x) => typeof x === "string") &&
+        // It becomes a link, so nothing but a web address may pass.
+        /^https?:\/\/[^\s/]\S*$/i.test(url) &&
+        url.length <= 2000 &&
+        by.length <= 120 &&
+        text.length <= 1000,
+    );
+    check(date === "" || isDate(date), "Invalid date");
+    return JSON.stringify({ url, by, text, date });
+  }
+  function isDate(day) {
+    return (
+      /^\d{4}-\d\d-\d\d$/.test(day) &&
+      Number.isFinite(Date.parse(day)) &&
+      new Date(day).toISOString().slice(0, 10) === day
+    );
   }
   function str(s, max = 100) {
     check(typeof s === "string" && s.trim() && s.length <= max);
@@ -790,6 +820,7 @@ ALTER TABLE notices_new RENAME TO notices;`);
         tasks: service.tasks(u),
         history: service.activity(u),
         voice: voice.ready(),
+        cards: true,
         protocol: PROTOCOL,
         release: RELEASE,
       };
@@ -1056,7 +1087,7 @@ ALTER TABLE notices_new RENAME TO notices;`);
         // After its last day a repeating task is completed like any other.
         if (next && (!t.until || next.due <= t.until)) {
           const copy = run(
-            "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,creator,done,sent,doneAt,past) SELECT title,notes,p,u,due,alarm,priority,assigned,section,labels,place,parent,creator,1,1,?,1 FROM tasks WHERE id=?",
+            "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,section,labels,place,card,parent,creator,done,sent,doneAt,past) SELECT title,notes,p,u,due,alarm,priority,assigned,section,labels,place,card,parent,creator,1,1,?,1 FROM tasks WHERE id=?",
             now,
             t.id,
           );
@@ -1127,10 +1158,6 @@ ALTER TABLE notices_new RENAME TO notices;`);
               b.notes.length <= 4000 &&
               [1, 2, 3, 4].includes(b.priority),
           );
-          const isDate = (day) =>
-            /^\d{4}-\d\d-\d\d$/.test(day) &&
-            Number.isFinite(Date.parse(day)) &&
-            new Date(day).toISOString().slice(0, 10) === day;
           check(b.due === "" || isDate(b.due), "Invalid date");
           check(
             Number.isSafeInteger(b.alarm) &&
@@ -1177,6 +1204,7 @@ ALTER TABLE notices_new RENAME TO notices;`);
           labels = labels.trim();
           check(section.length <= 80 && labels.length <= 500);
           const place = checkPlace(b.place ?? t?.place);
+          const card = checkCard(b.card ?? t?.card);
           let ancestor = parent;
           while (ancestor) {
             /** @type {Task} */
@@ -1218,18 +1246,19 @@ ALTER TABLE notices_new RENAME TO notices;`);
             section,
             labels,
             place,
+            card,
           ];
           let taskId = t?.id;
           if (t)
             run(
-              "UPDATE tasks SET title=?,notes=?,p=?,u=?,due=?,alarm=?,priority=?,assigned=?,repeat=?,zone=?,anchor=?,interval=?,fromDone=?,until=?,parent=?,section=?,labels=?,place=?,sent=CASE WHEN alarm=? THEN sent ELSE 0 END,v=v+1 WHERE id=?",
+              "UPDATE tasks SET title=?,notes=?,p=?,u=?,due=?,alarm=?,priority=?,assigned=?,repeat=?,zone=?,anchor=?,interval=?,fromDone=?,until=?,parent=?,section=?,labels=?,place=?,card=?,sent=CASE WHEN alarm=? THEN sent ELSE 0 END,v=v+1 WHERE id=?",
               ...args,
               b.alarm,
               t.id,
             );
           else
             taskId = run(
-              "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,repeat,zone,anchor,interval,fromDone,until,parent,section,labels,place,creator) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+              "INSERT INTO tasks(title,notes,p,u,due,alarm,priority,assigned,repeat,zone,anchor,interval,fromDone,until,parent,section,labels,place,card,creator) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
               ...args,
               u,
             ).lastInsertRowid;

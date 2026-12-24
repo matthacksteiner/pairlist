@@ -91,6 +91,7 @@ data class Task(
 	val section: String = "",
 	val labels: String = "",
 	val place: String = "",
+	val card: String = "",
 	val pos: Int? = null,
 	val commentCount: Int = 0,
 	val fileCount: Int = 0,
@@ -123,6 +124,8 @@ data class State(
 	val history: List<History> = emptyList(),
 	/** The server can turn speech into tasks. */
 	val voice: Boolean = false,
+	/** The server keeps the card of a link. */
+	val cards: Boolean = false,
 	/** What the server offers, compared with what an update needs. A server that does not say counts as 1. */
 	val protocol: Int = 1,
 )

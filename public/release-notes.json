@@ -1,5 +1,10 @@
 [
   {
+    "id": 2,
+    "en": "Links you share from the Android app get a title and a card that shows what they are about",
+    "de": "Links, die du aus der Android-App teilst, bekommen einen Titel und eine Karte mit dem Inhalt"
+  },
+  {
     "id": 1,
     "en": "Pairlist tells you when there is a new version and what is new in it",
     "de": "Pairlist sagt dir, wenn es eine neue Version gibt und was darin neu ist"

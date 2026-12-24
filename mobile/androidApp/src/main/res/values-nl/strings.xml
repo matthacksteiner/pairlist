@@ -313,6 +313,7 @@
 	<string name="ui_my_projects">Mijn projecten</string>
 	<string name="ui_sections">Secties</string>
 	<string name="ui_choose_project">Kies een project</string>
+	<string name="ui_loading_preview">Voorbeeld laden…</string>
 	<string name="ui_images_need_connection">Voor afbeeldingen heb je verbinding nodig. Verwijder ze of probeer het later opnieuw.</string>
 	<string name="ui_allow_the_microphone_in_settings">Sta de microfoon toe in de instellingen</string>
 	<string name="ui_subtask">Subtaak</string>

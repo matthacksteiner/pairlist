@@ -305,6 +305,251 @@
     }
   },
   {
+    "name": "the card of a link is kept as it was checked",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Read this",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "card": "{\"url\":\"https://example.com/a?b=1\",\"by\":\"Example\",\"text\":\"First\\nsecond\",\"date\":\"2026-12-23\",\"extra\":true}"
+        },
+        "as": "saved"
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Read it",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "id": "$saved.id",
+          "v": "$saved.v"
+        }
+      }
+    ],
+    "state": {
+      "cards": true,
+      "tasks": [
+        {
+          "title": "Read it",
+          "card": "{\"url\":\"https://example.com/a?b=1\",\"by\":\"Example\",\"text\":\"First\\nsecond\",\"date\":\"2026-12-23\"}"
+        }
+      ]
+    }
+  },
+  {
+    "name": "a repeating task leaves its card on the finished copy",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Read this",
+          "p": 0,
+          "notes": "",
+          "due": "$today",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "repeat": "daily",
+          "zone": "Europe/Vienna",
+          "card": "{\"url\":\"https://example.com/a?b=1\",\"by\":\"Example\",\"text\":\"First\\nsecond\",\"date\":\"2026-12-23\"}"
+        },
+        "as": "saved"
+      },
+      {
+        "action": "toggle",
+        "data": {
+          "id": "$saved.id",
+          "v": "$saved.v"
+        }
+      }
+    ],
+    "state": {
+      "tasks": {
+        "$includes": [
+          {
+            "done": 1,
+            "card": "{\"url\":\"https://example.com/a?b=1\",\"by\":\"Example\",\"text\":\"First\\nsecond\",\"date\":\"2026-12-23\"}"
+          },
+          {
+            "done": 0,
+            "card": "{\"url\":\"https://example.com/a?b=1\",\"by\":\"Example\",\"text\":\"First\\nsecond\",\"date\":\"2026-12-23\"}"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "a card that is no web link is refused",
+    "steps": [
+      {
+        "action": "save",
+        "data": {
+          "title": "Read this",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "card": "{\"url\":\"javascript:alert(1)\",\"by\":\"Example\",\"text\":\"First\\nsecond\",\"date\":\"2026-12-23\"}"
+        },
+        "status": 400,
+        "reply": {
+          "error": "Invalid request"
+        }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Read this",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "card": "{\"url\":\"https:///a\",\"by\":\"Example\",\"text\":\"First\\nsecond\",\"date\":\"2026-12-23\"}"
+        },
+        "status": 400,
+        "reply": {
+          "error": "Invalid request"
+        }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Read this",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "card": "{\"url\":\"https://a b\",\"by\":\"Example\",\"text\":\"First\\nsecond\",\"date\":\"2026-12-23\"}"
+        },
+        "status": 400,
+        "reply": {
+          "error": "Invalid request"
+        }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Read this",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "card": "{\"url\":\"https://example.com/a?b=1\",\"by\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"text\":\"First\\nsecond\",\"date\":\"2026-12-23\"}"
+        },
+        "status": 400,
+        "reply": {
+          "error": "Invalid request"
+        }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Read this",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "card": "{\"url\":\"https://example.com/a?b=1\",\"by\":\"Example\",\"text\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"date\":\"2026-12-23\"}"
+        },
+        "status": 400,
+        "reply": {
+          "error": "Invalid request"
+        }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Read this",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "card": "{\"url\":\"https://example.com/a?b=1\",\"by\":\"Example\",\"text\":1,\"date\":\"2026-12-23\"}"
+        },
+        "status": 400,
+        "reply": {
+          "error": "Invalid request"
+        }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Read this",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "card": "{"
+        },
+        "status": 400,
+        "reply": {
+          "error": "Invalid request"
+        }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Read this",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "card": "{\"url\":\"https://example.com\"}"
+        },
+        "status": 400,
+        "reply": {
+          "error": "Invalid request"
+        }
+      },
+      {
+        "action": "save",
+        "data": {
+          "title": "Read this",
+          "p": 0,
+          "notes": "",
+          "due": "",
+          "alarm": 0,
+          "priority": 4,
+          "assigned": 0,
+          "card": "{\"url\":\"https://example.com/a?b=1\",\"by\":\"Example\",\"text\":\"First\\nsecond\",\"date\":\"2026-02-31\"}"
+        },
+        "status": 400,
+        "reply": {
+          "error": "Invalid date"
+        }
+      }
+    ],
+    "state": {
+      "tasks": []
+    }
+  },
+  {
     "name": "an invalid place is refused",
     "steps": [
       {

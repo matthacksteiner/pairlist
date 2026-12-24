@@ -3,8 +3,8 @@ package app.pairlist.shared.local
 import app.pairlist.shared.ApiError
 
 // Port of server/app.js. The JS is the source of truth.
-// The first local schema uses the current server columns from the start.
-const val localSchema = 1
+// The first local schema has the server columns of its time. Later ones are added in migrateLocal.
+const val localSchema = 2
 const val localDatabase = "pairlist-local.db"
 
 fun migrateLocal(db: Db) {
@@ -12,6 +12,8 @@ fun migrateLocal(db: Db) {
 		val version = db.one("PRAGMA user_version")?.get("user_version") as Long
 		if (version > localSchema) throw ApiError(409, "This data comes from a newer version of Pairlist")
 		if (version < 1) schema1.forEach(db::exec)
+		// What a shared link leads to: {url,by,text,date} as JSON.
+		if (version < 2 && db.all("PRAGMA table_info(tasks)").none { it["name"] == "card" }) db.exec("ALTER TABLE tasks ADD COLUMN card TEXT DEFAULT ''")
 		db.exec("INSERT INTO users(id,name,theme) SELECT 1,'','' WHERE NOT EXISTS (SELECT 1 FROM users WHERE id=1)")
 		if (version < localSchema) db.exec("PRAGMA user_version = $localSchema")
 	}

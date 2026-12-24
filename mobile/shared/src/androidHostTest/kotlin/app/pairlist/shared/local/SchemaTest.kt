@@ -38,7 +38,7 @@ class SchemaTest {
 		val columns = db.all("PRAGMA table_info(tasks)").map { it["name"] }
 		assertTrue(columns.containsAll(listOf(
 			"repeat", "zone", "anchor", "interval", "fromDone", "until", "parent", "section",
-			"labels", "place", "doneAt", "past",
+			"labels", "place", "card", "doneAt", "past",
 		)))
 		val namedObjects = db.all("SELECT name FROM sqlite_master WHERE type IN ('index','trigger') AND sql IS NOT NULL")
 		assertEquals(setOf(
@@ -61,6 +61,17 @@ class SchemaTest {
 		assertEquals(listOf(mapOf("theme" to "lemon")), db.all("SELECT theme FROM users"))
 		assertEquals(listOf(mapOf("title" to "Milk")), db.all("SELECT title FROM tasks"))
 		assertEquals(mapOf("user_version" to localSchema.toLong()), db.one("PRAGMA user_version"))
+	}
+
+	@Test fun `a database from before cards gets the column`() {
+		val db = jdbcDb()
+		db.run("INSERT INTO tasks(title) VALUES(?)", "Milk")
+		db.exec("ALTER TABLE tasks DROP COLUMN card")
+		db.exec("PRAGMA user_version=1")
+
+		migrateLocal(db)
+
+		assertEquals(mapOf("title" to "Milk", "card" to ""), db.one("SELECT title,card FROM tasks"))
 	}
 
 	@Test fun `the local user exists`() {

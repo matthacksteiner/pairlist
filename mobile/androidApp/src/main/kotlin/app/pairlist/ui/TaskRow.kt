@@ -205,6 +205,7 @@ internal fun TaskRow(modifier: Modifier, t: Task, depth: Int, state: State, mode
 				}
 				placeOf(t)?.let { meta(R.drawable.ic_map_pin, it.name.substringBefore(",")) }
 				if (t.repeat.isNotEmpty()) meta(R.drawable.ic_repeat, repeatText(t))
+				cardOf(t)?.let { meta(R.drawable.ic_link, hostOf(it.url)) }
 				if (t.notes.isNotEmpty()) meta(R.drawable.ic_align_left)
 				if (count.isNotEmpty() && fold == null) meta(R.drawable.ic_list_plus, count)
 				// A subtask below its parent shares its project, which the parent already names.

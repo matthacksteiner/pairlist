@@ -13,13 +13,16 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import app.pairlist.shared.Card
 import app.pairlist.shared.State
 import app.pairlist.shared.View
 import app.pairlist.ui.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 // "Pairlist" in the share sheet: the new-task sheet, filled with what was shared, over the app it came from.
 class ShareTask : AppCompatActivity() {
@@ -33,8 +36,9 @@ class ShareTask : AppCompatActivity() {
 		// The activity is exported, so an explicit intent can skip the filter in the manifest.
 		val plain = intent.action == Intent.ACTION_SEND && intent.type?.substringBefore(';')?.trim() == "text/plain"
 		// Some apps send styled text, which a plain getStringExtra drops.
-		val content = if (plain) shared(intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString(),
-			intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()) else null
+		val subject = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString()
+		val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+		val content = if (plain) shared(subject, text) else null
 		if (content == null) return finish()
 		lifecycleScope.launch {
 			val ready = try {
@@ -50,6 +54,13 @@ class ShareTask : AppCompatActivity() {
 				Toast.makeText(applicationContext, getString(R.string.share_open_first), Toast.LENGTH_LONG).show()
 				return@launch finish()
 			}
+			val linked = sharedLink(subject, text)?.let { link ->
+				async {
+					// An older server would drop the card and with it the link. The saved state can be from before its update.
+					if (!cards()) withTimeoutOrNull(6_000) { runCatching { Repo.refresh() } }
+					if (cards()) look(link)?.let { withPreview(subject, text, link, it) } else null
+				}
+			}
 			setContent {
 				val settings by Repo.settings.collectAsStateWithLifecycle()
 				val state by Repo.state.collectAsStateWithLifecycle()
@@ -62,12 +73,14 @@ class ShareTask : AppCompatActivity() {
 						if (current == null) LaunchedEffect(Unit) { finish() }
 						// Without the microphone: every model records to the same file.
 						else Editor(model, current.copy(voice = false), null, draft, { confirm(current); finish() }, {}, { Toast.makeText(applicationContext, it, Toast.LENGTH_LONG).show() },
-							exact = true)
+							exact = true, linked = linked)
 					}
 				}
 			}
 		}
 	}
+
+	private fun cards() = Repo.state.value?.cards == true
 
 	// The app behind the sheet is not ours, so a toast says where the task went. Closed without saving, there is none.
 	private fun confirm(state: State) {
@@ -98,5 +111,24 @@ fun shared(subject: String?, text: String?): Shared? {
 	return Shared(whole.cut(300), (if (rest.isEmpty()) whole else whole + "\n\n" + rest).cut(4000))
 }
 
+// The web address a shared text starts or ends with, if it is the only one. In the middle of a sentence it has to stay there.
+fun sharedLink(subject: String?, text: String?): String? {
+	val body = text.orEmpty().trim().ifEmpty { subject.orEmpty().trim() }
+	val url = Regex("^https?://[^\\s/]\\S*|(?<=\\s)https?://[^\\s/]\\S*$", RegexOption.IGNORE_CASE).find(body)?.value ?: return null
+	return url.takeIf { it.length <= 2000 && body.split("://").size == 2 }
+}
+
+// A new task with a card. The link moves into the card, and the page names the task unless the other app did.
+data class Linked(val title: String, val notes: String, val card: Card)
+
+fun withPreview(subject: String?, text: String?, url: String, page: Preview): Linked {
+	val own = shared(subject?.takeUnless { "://" in it }, text.orEmpty().trim().removePrefix(url).removeSuffix(url))
+		?: return Linked(page.title, "", page.card)
+	// The name of the page has no other place then. A post cut for its name stands in the card as a whole already.
+	val known = own.title == page.title || (page.title.endsWith("…") && page.card.text.startsWith(page.title.dropLast(1)))
+	val about = if (known) page.card.text else (page.title + "\n" + page.card.text).trim().cut(1000)
+	return Linked(own.title, own.notes, page.card.copy(text = about))
+}
+
 // Cut to a length without splitting an emoji or another character that takes two units.
-private fun String.cut(max: Int) = if (length > max && this[max - 1].isHighSurrogate()) take(max - 1) else take(max)
+internal fun String.cut(max: Int) = if (length > max && this[max - 1].isHighSurrogate()) take(max - 1) else take(max)

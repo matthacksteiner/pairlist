@@ -525,7 +525,10 @@ const tabs = {
 };
 function matches(t, v, now = today()) {
   if (v === "Search")
-    return [t.title, t.notes, t.section, t.labels, title(t.p)]
+    return [
+      ...[t.title, t.notes, t.section, t.labels, title(t.p)],
+      ...Object.values(cardOf(t) || {}),
+    ]
       .join(" ")
       .toLowerCase()
       .includes(query.toLowerCase());
@@ -1078,11 +1081,11 @@ function sidebarTarget(x, y, { id }) {
 function fields(t) {
   const { id, v, title, notes, p, due, alarm, priority, assigned } = t;
   const { repeat, zone, interval, fromDone, parent, labels, section } = t;
-  const { place = "", until } = t;
+  const { place = "", card = "", until } = t;
   return {
     ...{ id, v, title, notes, p, due, alarm, priority, assigned },
     ...{ repeat, zone, interval, fromDone, until, parent, labels },
-    ...{ section, place },
+    ...{ section, place, card },
   };
 }
 // The open tasks next to `t`, in their own order.
@@ -2076,6 +2079,26 @@ function dayTitle(value) {
 }
 const mediumDate = (value) =>
   new Date(value + "T12:00").toLocaleDateString(lang, { dateStyle: "medium" });
+// What a shared link leads to, stored as text: { url, by, text, date }.
+/** @returns {{ url: string, by: string, text: string, date: string } | null} */
+const cardOf = (t) => (t.card ? JSON.parse(t.card) : null);
+const hostOf = (url) =>
+  url
+    .split("://")[1]
+    .split(/[/?#]/)[0]
+    .split("@")
+    .pop()
+    .toLowerCase()
+    .replace(/^www\./, "");
+function linkCard(t) {
+  const card = cardOf(t);
+  if (!card) return "";
+  const host = hostOf(card.url),
+    source = [host !== card.by && host, card.date && mediumDate(card.date)]
+      .filter(Boolean)
+      .join(" · ");
+  return `<a class="link-card" href="${esc(card.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(card.by)}${icon("link")}</b>${card.text ? "<span>" + esc(card.text) + "</span>" : ""}${source ? "<small>" + esc(source) + "</small>" : ""}</a>`;
+}
 function lastDayLabel(due) {
   const name = new Date((due || today()) + "T12:00").toLocaleDateString(lang, {
     weekday: "long",
@@ -2176,6 +2199,7 @@ function renderRows(items) {
  ${reminder ? "<span>!" + reminder + "</span>" : ""}
  ${spot ? "<span>" + icon("map-pin") + esc(spot.name.split(",")[0]) + "</span>" : ""}
  ${t.repeat ? "<span>" + icon("repeat") + repeatText(t) + "</span>" : ""}
+ ${t.card ? "<span>" + icon("link") + esc(hostOf(cardOf(t).url)) + "</span>" : ""}
   ${t.notes ? icon("align-left") : ""}
  ${count && !children.length ? "<span>" + icon("list-plus") + count + "</span>" : ""}
  ${view !== t.p && t.p && !depth ? "<span>#" + esc(title(t.p)) + (t.section ? " /" + esc(t.section) : "") + "</span>" : t.done && !depth && t.section ? "<span>/" + esc(t.section) + "</span>" : ""}
@@ -2489,6 +2513,7 @@ function task(t = {}, { spot, chain, comment, panel } = {}) {
   const basics = `
  <div class="title-field grows"><div class="marks" aria-hidden="true"><span></span></div><textarea class="title" aria-label="${L("Task name")}" name="title" rows="1" placeholder="${L("Tomorrow 8am Make tea")}" maxlength="300" required ${ready ? "autofocus" : ""} autocomplete="off" enterkeyhint="done" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="suggestions">${esc(oneLine(t.title || ""))}</textarea></div>
  <div id="suggestions" role="listbox" popover="manual" aria-label="${L("Suggestions")}"></div>
+ ${linkCard(t)}
  <textarea class="description" name="notes" rows="1" aria-label="${L("Notes")}" placeholder="${L("Description")}" maxlength="4000">${esc(t.notes)}</textarea>
  <div id="preview" hidden></div>
  <label class="literal" hidden><input type="checkbox" id="literal" ${t.id ? "checked" : ""}>${L("Use exact title")}</label>

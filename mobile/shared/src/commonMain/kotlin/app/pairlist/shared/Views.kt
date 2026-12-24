@@ -59,7 +59,7 @@ private fun matches(
 	query: String,
 ): Boolean {
 	if (view is View.Search) {
-		return listOf(t.title, t.notes, t.section, t.labels, projectName(state, t.p))
+		return listOf(t.title, t.notes, t.section, t.labels, projectName(state, t.p), cardOf(t)?.let { it.url + " " + it.by + " " + it.text }.orEmpty())
 			.joinToString(" ").lowercase().contains(query.lowercase())
 	}
 	if (t.done != 0) return false

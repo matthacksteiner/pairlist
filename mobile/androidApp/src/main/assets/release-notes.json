@@ -1,5 +1,10 @@
 [
 	{
+		"id": 4,
+		"en": "Share a link and the task gets its title and a card that shows what it is about",
+		"de": "Teilst du einen Link, bekommt die Aufgabe seinen Titel und eine Karte mit dem Inhalt"
+	},
+	{
 		"id": 3,
 		"en": "Share something to Pairlist and a short message confirms that the task was added",
 		"de": "Teilst du etwas mit Pairlist, bestätigt eine kurze Meldung, dass die Aufgabe angelegt ist"

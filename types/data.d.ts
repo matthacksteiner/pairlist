@@ -88,6 +88,8 @@ interface Task {
   labels: string;
   /** Reminder at a place as JSON {name,lat,lon,radius,leave}, empty without. */
   place: string;
+  /** What a shared link leads to as JSON {url,by,text,date}, empty without. */
+  card?: string;
   doneAt?: number;
   /** 1 for the finished copy a repeating task leaves behind. */
   past?: number;
@@ -165,6 +167,8 @@ interface State {
   history: HistoryEntry[];
   /** Whether the first account has set up a speech service for voice input. */
   voice: boolean;
+  /** The server keeps the card of a link, so the app may send one. */
+  cards: boolean;
   /** What the server offers the Android app, see PROTOCOL in `server/app.js`. */
   protocol: number;
   /** The newest entry in the release notes of the server. */

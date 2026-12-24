@@ -23,6 +23,10 @@ A short map of the code for people who want to change it. How to set up a develo
 - `mobile/`: the Android app. `shared/` holds the code shared with tests (including the Kotlin port of the quick-input parser), `androidApp/` the Compose app. See [android.md](android.md).
 - The [local backend](../mobile/shared/src/commonMain/kotlin/app/pairlist/shared/local/) ports the server's task actions to SQLite on Android. It stores comments and attachments alongside their tasks and reads attachments in chunks so a 5 MiB file fits through Android's SQLite cursor. It also supplies paged activity reports, widget and alarm queries, and a theme stored in the local database. The shared JSON cases check its API replies against the server's behaviour.
 
+## Cards of shared links
+
+`Preview.kt` in the Android app reads the page behind a shared link and `Share.kt` puts the result into the new task. The card is JSON in the column `card`, like a reminder place in `place`. An app or browser that does not know the field leaves it out when it saves, and the server keeps the card. `cards` in `state` says that the server stores cards. Without it the app leaves the link in the text, so it does not get lost.
+
 ## Updates of the Android app
 
 `shared/Update.kt` decides whether a release fits the device and has news, from its `update.json`. `Updates.kt` in the app fetches that file while the app is open and keeps the last one in the settings, downloads the APK into a `PackageInstaller` session and checks it before Android installs it. `ui/Update.kt` shows the line above the list, the sheet and **What’s new**. The release notes are an asset of the app, so it knows which entries its own version has. The server names its protocol in `state`; a release that needs a higher one is not offered. How the file is made is in [android.md](android.md#publishing-a-release).

@@ -313,6 +313,7 @@
 	<string name="ui_my_projects">Mes projets</string>
 	<string name="ui_sections">Sections</string>
 	<string name="ui_choose_project">Choisir un projet</string>
+	<string name="ui_loading_preview">Chargement de l’aperçu…</string>
 	<string name="ui_images_need_connection">Les images nécessitent une connexion. Retirez-les ou réessayez plus tard.</string>
 	<string name="ui_allow_the_microphone_in_settings">Autorisez le micro dans les réglages</string>
 	<string name="ui_subtask">Sous-tâche</string>
