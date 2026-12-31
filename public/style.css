@@ -1137,6 +1137,7 @@ footer:empty {
 
 /* Toast */
 [role="alert"] {
+  --shift: -50%;
   position: fixed;
   bottom: 1.375rem;
   left: 50%;
@@ -1148,7 +1149,7 @@ footer:empty {
   background: var(--ink);
   color: var(--bg);
   box-shadow: 0 0.75rem 1.875rem -0.75rem #12172666;
-  translate: -50% 0;
+  translate: var(--shift) 0;
   opacity: 1;
   transition:
     opacity 200ms var(--ease),
@@ -1159,7 +1160,7 @@ footer:empty {
 [role="alert"][hidden] {
   display: none;
   opacity: 0;
-  translate: -50% 0.5rem;
+  translate: var(--shift) 0.5rem;
   transition-duration: 150ms;
 }
 /* A message that replaces the one on screen nods once. */
@@ -1168,7 +1169,7 @@ footer:empty {
 }
 @keyframes again {
   from {
-    translate: -50% 0.25rem;
+    translate: var(--shift) 0.25rem;
   }
 }
 [role="alert"]:has(button):not([hidden]) {
@@ -1191,7 +1192,7 @@ footer:empty {
 @starting-style {
   [role="alert"] {
     opacity: 0;
-    translate: -50% 0.75rem;
+    translate: var(--shift) 0.75rem;
   }
 }
 #push-status {
@@ -1344,6 +1345,26 @@ main > article {
   [role="alert"] {
     bottom: calc(var(--bar) + var(--inset) + 5.125rem);
   }
+  /* On the page it sits above the tab bar, as high as the add button. In a
+     dialog it keeps the place above. */
+  body > [role="alert"] {
+    --shift: 0rem;
+    right: max(0.875rem, env(safe-area-inset-right));
+    bottom: calc(var(--bar) + var(--inset) + 0.875rem);
+    left: max(0.875rem, env(safe-area-inset-left));
+    align-content: center;
+    width: auto;
+    max-width: none;
+    min-height: 3.5rem;
+  }
+  /* Next to the add button, which stays free. A long text grows upwards. */
+  body:has(.fab) > [role="alert"] {
+    right: calc(max(0.875rem, env(safe-area-inset-right)) + 4.25rem);
+  }
+  body > [role="alert"] button {
+    align-self: stretch;
+    margin-left: auto;
+  }
   h1 {
     flex-basis: 5.625rem;
   }
@@ -1412,7 +1433,7 @@ main > article {
   /* Messages still fade, without moving. */
   [role="alert"],
   [role="alert"][hidden] {
-    translate: -50% 0;
+    translate: var(--shift) 0;
     transition:
       opacity 200ms,
       display 200ms allow-discrete !important;

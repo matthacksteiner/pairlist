@@ -186,11 +186,18 @@ fun Main(model: PairModel, state: State, open: (Task) -> Unit, project: (String)
 		else if (model.animate) tween<IntOffset>(Tokens.normal, easing = Tokens.ease) else null
 	// A task the user just completed fades out of the list while the others close up, and fades back in when it is reopened.
 	val rowFade = if (drag.source == null && model.animate) tween<Float>(Tokens.normal, easing = Tokens.ease) else null
-	Scaffold(contentWindowInsets = WindowInsets.safeDrawing, snackbarHost = { SnackbarHost(host) }, floatingActionButton = {
-		if (!selecting && view != View.Search && view != View.Activity && view != View.Projects)
-			AddButton(state.voice, model.voice.isNotEmpty(), { open(model.newTask()) }, model::letGoVoice, model::cancelVoice) {
-				model.voiceOrigin = it; model.voiceNext = true; open(model.newTask())
+	Scaffold(contentWindowInsets = WindowInsets.safeDrawing, snackbarHost = {
+		// The plus button stands in this slot too, so a message sits next to it instead of above it, over the list.
+		val adding = !selecting && view != View.Search && view != View.Activity && view != View.Projects
+		Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+			// As high as the button with its margins, which centers a short message on it. A longer one grows upwards.
+			Box(Modifier.weight(1f).heightIn(min = if (adding) Tokens.s60 + Tokens.s32 else Tokens.gapNone), Alignment.Center) { SnackbarHost(host) }
+			if (adding) Box(Modifier.padding(end = Tokens.s16, bottom = Tokens.s16)) {
+				AddButton(state.voice, model.voice.isNotEmpty(), { open(model.newTask()) }, model::letGoVoice, model::cancelVoice) {
+					model.voiceOrigin = it; model.voiceNext = true; open(model.newTask())
+				}
 			}
+		}
 	}, bottomBar = {
 		// The keyboard takes the tabs' place, like it takes the screen's. The actions on a selection stay above it.
 		if (selection != null) SelectionBar(model, state, kept(selection, listed), message)
